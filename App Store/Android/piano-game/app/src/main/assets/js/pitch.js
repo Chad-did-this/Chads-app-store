@@ -1,6 +1,6 @@
 'use strict';
 
-const MIC_SENSITIVITY = {low: 0.004, normal: 0.001, high: 0.0002, max: 0.00006};
+const MIC_SENSITIVITY = {low: 0.004, normal: 0.001, high: 0.00006, max: 0.00002};
 const down = new Float32Array(8192);
 const diff = new Float32Array(4096);
 

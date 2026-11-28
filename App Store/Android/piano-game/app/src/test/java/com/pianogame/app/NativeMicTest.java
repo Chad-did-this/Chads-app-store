@@ -87,7 +87,52 @@ public final class NativeMicTest {
         mic.start();
         await(() -> mic.status().equals("ready"));
 
-        assertEquals(Arrays.asList(9, 9, 9, 9, 9, 1), sources);
+        assertEquals(Arrays.asList(9, 9, 9, 9, 9, 6), sources);
+        assertEquals(1, working.starts);
+    }
+
+    @Test public void supportedRawInputIsPreferredBeforeProcessedSources() throws Exception {
+        List<Integer> sources = Collections.synchronizedList(new ArrayList<>());
+        FakeRecorder working = new FakeRecorder();
+        working.feed(4, 20);
+        mic = new NativeMic((source, rate) -> {
+            sources.add(source);
+            return working;
+        }, true);
+        mic.start();
+        await(() -> mic.status().equals("ready"));
+
+        assertEquals(Collections.singletonList(9), sources);
+        assertEquals(1, working.starts);
+    }
+
+    @Test public void unsupportedRawInputStartsWithVoiceRecognition() throws Exception {
+        List<Integer> sources = Collections.synchronizedList(new ArrayList<>());
+        FakeRecorder working = new FakeRecorder();
+        working.feed(4, 20);
+        mic = new NativeMic((source, rate) -> {
+            sources.add(source);
+            return working;
+        }, false);
+        mic.start();
+        await(() -> mic.status().equals("ready"));
+
+        assertEquals(Collections.singletonList(6), sources);
+        assertEquals(1, working.starts);
+    }
+
+    @Test public void unavailableVoiceRecognitionFallsBackToTheMicrophone() throws Exception {
+        List<Integer> sources = Collections.synchronizedList(new ArrayList<>());
+        FakeRecorder working = new FakeRecorder();
+        working.feed(4, 20);
+        mic = new NativeMic((source, rate) -> {
+            sources.add(source);
+            return source == 1 ? working : null;
+        }, false);
+        mic.start();
+        await(() -> mic.status().equals("ready"));
+
+        assertEquals(Arrays.asList(6, 6, 6, 6, 6, 1), sources);
         assertEquals(1, working.starts);
     }
 

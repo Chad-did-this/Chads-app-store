@@ -508,7 +508,7 @@ test('high sensitivity recognizes quiet piano tones rejected by the previous lou
 test('very high sensitivity supports weaker notes while retaining a silence floor', () => {
     const app = loadGame();
     app.context.input = Float32Array.from({length: 4096}, (_, i) =>
-        0.00015 * Math.sin(2 * Math.PI * 261.625565 * i / 48000));
+        0.00005 * Math.sin(2 * Math.PI * 261.625565 * i / 48000));
     assert.equal(app.run("detectPitch(input,48000,microphoneThreshold('high')).frequency"), null);
     const result = app.run("detectPitch(input,48000,microphoneThreshold('max'))");
     assert.ok(Math.abs(result.frequency - 261.625565) < 1);
@@ -546,6 +546,80 @@ test('quiet signed PCM from the native bridge registers a correct piano note', a
     app.run('closeMic()');
 });
 
+test('default sensitivity scores faint 16-bit keyboard notes at every supported sample rate', async () => {
+    for (const rate of [16000,22050,32000,44100,48000]) {
+        for (const midi of [48,60,67]) {
+            const bridge = fakeBridge();
+            const app = loadGame(bridge);
+            await app.run('startMic()');
+            app.element('mode').value = 'wait';
+            app.run(`queue=[{m:${midi},clef:'${midi<60?'bass':'treble'}',spell:spelling(${midi}),at:1,result:null}];beat=1;lastTime=100;`);
+            bridge.packet = quietPianoPacket(1, 0.00012, midi, rate);
+            app.run('analyze(200)');
+            bridge.packet = quietPianoPacket(2, 0.00012, midi, rate);
+            app.run('analyze(240)');
+            assert.equal(app.run('correct'), 1, `Faint MIDI ${midi} at ${rate} Hz`);
+            assert.equal(app.run('wrong+missed'), 0);
+            app.run('closeMic()');
+        }
+    }
+});
+
+test('very high sensitivity recognizes keyboard tones close to the 16-bit input resolution', async () => {
+    for (const rate of [16000,48000]) {
+        for (const midi of [48,60,67]) {
+            const bridge = fakeBridge();
+            const app = loadGame(bridge);
+            await app.run('startMic()');
+            app.element('mode').value = 'wait';
+            app.run(`setMicrophoneSensitivity('max');
+                queue=[{m:${midi},clef:'${midi<60?'bass':'treble'}',spell:spelling(${midi}),at:1,result:null}];beat=1;lastTime=100;`);
+            bridge.packet = quietPianoPacket(1, 0.000045, midi, rate);
+            app.run('analyze(200)');
+            bridge.packet = quietPianoPacket(2, 0.000045, midi, rate);
+            app.run('analyze(240)');
+            assert.equal(app.run('correct'), 1, `Very faint MIDI ${midi} at ${rate} Hz`);
+            assert.equal(app.run('wrong+missed'), 0);
+            app.run('closeMic()');
+        }
+    }
+});
+
+test('near-silent quantized hiss does not become a note at the highest sensitivity', () => {
+    const app = loadGame();
+    for (const rate of [16000,48000]) {
+        for (const amplitude of [0.001,0.0001,0.00003]) {
+            for (const seed of [1,17,137,997]) {
+                const noise = noiseGenerator(seed);
+                app.context.input = Float32Array.from({length:4096}, () =>
+                    Math.round(noise()*amplitude*32767)/32768);
+                assert.equal(app.run(`detectPitch(input,${rate},microphoneThreshold('max')).frequency`), null);
+            }
+        }
+    }
+});
+
+test('faint quantized keyboard overtones and light hiss retain the fundamental pitch', () => {
+    const app = loadGame();
+    for (const rate of [16000,22050,32000,44100,48000]) {
+        for (const midi of [48,60,67]) {
+            const frequency = 440 * 2 ** ((midi-69)/12);
+            const noise = noiseGenerator(rate+midi);
+            app.context.input = Float32Array.from({length:4096}, (_, i) => {
+                const phase = 2*Math.PI*frequency*i/rate;
+                const sample = 0.00009*Math.sin(phase)+0.00005*Math.sin(2*phase)
+                    +0.00002*Math.sin(3*phase)+0.00002*noise();
+                return Math.round(sample*32767)/32768;
+            });
+            const rejected = app.run(`detectPitch(input,${rate},0.0002)`);
+            assert.equal(rejected.frequency, null, 'The old High cutoff rejected this signal');
+            const detected = app.run(`detectPitch(input,${rate},microphoneThreshold('high'))`);
+            assert.ok(detected.frequency, `Faint keyboard MIDI ${midi} at ${rate} Hz`);
+            assert.ok(Math.abs(1200*Math.log2(detected.frequency/frequency)) < 20);
+        }
+    }
+});
+
 test('a quiet repeated note can register a fresh attack without reaching the former loud attack floor', async () => {
     const bridge = fakeBridge();
     const app = loadGame(bridge);
@@ -576,7 +650,7 @@ test('live sensitivity changes stay in sync and preserve the recording session a
     app.element('micSensitivityQuick').value = 'max';
     app.element('micSensitivityQuick').onchange();
     assert.equal(app.element('micSensitivity').value, 'max');
-    assert.equal(app.run('minimumMicRms()'), 0.00006);
+    assert.equal(app.run('minimumMicRms()'), 0.00002);
     assert.equal(app.run('correct'), 7);
     assert.equal(app.run('mic'), true);
     assert.equal(bridge.stops, stops);

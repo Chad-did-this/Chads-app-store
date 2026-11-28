@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        mic = new NativeMic();
+        mic = new NativeMic(this);
         web = new WebView(this);
         setContentView(web);
 

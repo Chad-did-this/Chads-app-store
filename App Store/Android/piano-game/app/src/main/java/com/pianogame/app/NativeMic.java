@@ -1,23 +1,35 @@
 package com.pianogame.app;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioRecordingConfiguration;
 import android.media.MediaRecorder;
+import android.media.audiofx.AcousticEchoCanceler;
+import android.media.audiofx.AudioEffect;
+import android.media.audiofx.AutomaticGainControl;
+import android.media.audiofx.NoiseSuppressor;
 import android.os.Build;
 
 import java.util.Base64;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.IntFunction;
 
 final class NativeMic {
     private static final int WINDOW = 4096;
-    private static final int[] SOURCES = {
+    private static final int[] RAW_SOURCES = {
         MediaRecorder.AudioSource.UNPROCESSED,
+        MediaRecorder.AudioSource.VOICE_RECOGNITION,
         MediaRecorder.AudioSource.MIC,
-        MediaRecorder.AudioSource.DEFAULT,
-        MediaRecorder.AudioSource.VOICE_RECOGNITION
+        MediaRecorder.AudioSource.DEFAULT
+    };
+    private static final int[] FALLBACK_SOURCES = {
+        MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        MediaRecorder.AudioSource.MIC,
+        MediaRecorder.AudioSource.DEFAULT
     };
     private static final int[] RATES = {48000, 44100, 32000, 22050, 16000};
 
@@ -38,6 +50,7 @@ final class NativeMic {
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final RecorderFactory factory;
+    private final int[] sources;
     private volatile String state = "stopped";
     private volatile String latest = "";
     private Session active;
@@ -48,12 +61,28 @@ final class NativeMic {
         Recorder recorder;
     }
 
-    NativeMic() {
-        this(AndroidRecorder::create);
+    NativeMic(Context context) {
+        this(AndroidRecorder::create, supportsUnprocessed(context));
     }
 
     NativeMic(RecorderFactory factory) {
+        this(factory, true);
+    }
+
+    NativeMic(RecorderFactory factory, boolean rawSupported) {
         this.factory = factory;
+        sources = rawSupported ? RAW_SOURCES : FALLBACK_SOURCES;
+    }
+
+    private static boolean supportsUnprocessed(Context context) {
+        try {
+            AudioManager manager = context.getSystemService(AudioManager.class);
+            return manager != null && Boolean.parseBoolean(
+                manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED)
+            );
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     String status() {
@@ -117,7 +146,7 @@ final class NativeMic {
     }
 
     private void capture(Session session) {
-        for (int source : SOURCES) {
+        for (int source : sources) {
             for (int rate : RATES) {
                 if (session.cancelled) return;
                 Recorder recorder = null;
@@ -199,6 +228,7 @@ final class NativeMic {
     @SuppressLint("MissingPermission")
     private static final class AndroidRecorder implements Recorder {
         private final AudioRecord recorder;
+        private final AudioEffect[] effects = new AudioEffect[3];
 
         private AndroidRecorder(AudioRecord recorder) {
             this.recorder = recorder;
@@ -220,7 +250,19 @@ final class NativeMic {
         }
 
         @Override public void start() {
+            disableEffect(0, NoiseSuppressor::create);
+            disableEffect(1, AutomaticGainControl::create);
+            disableEffect(2, AcousticEchoCanceler::create);
             recorder.startRecording();
+        }
+
+        private void disableEffect(int index, IntFunction<? extends AudioEffect> create) {
+            try {
+                AudioEffect effect = create.apply(recorder.getAudioSessionId());
+                effects[index] = effect;
+                if (effect != null) effect.setEnabled(false);
+            } catch (RuntimeException ignored) {
+            }
         }
 
         @Override public boolean recording() {
@@ -246,6 +288,13 @@ final class NativeMic {
         }
 
         @Override public void release() {
+            for (AudioEffect effect : effects) {
+                if (effect == null) continue;
+                try {
+                    effect.release();
+                } catch (RuntimeException ignored) {
+                }
+            }
             recorder.release();
         }
     }
