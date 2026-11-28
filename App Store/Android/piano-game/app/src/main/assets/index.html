@@ -59,6 +59,33 @@
     <button id="modeBack" class="mode-back">Back</button>
 </section>
 
+<section id="modernSettings" class="settings" hidden>
+    <div class="top"><h2>Modern settings</h2><button id="modernSettingsBack">Done</button></div>
+    <div class="group">
+        <h3>Practice hand</h3>
+        <label class="control">Hand<select id="modernSettingsHand"><option value="treble">Right</option><option value="bass">Left</option><option value="both">Both hands</option></select></label>
+        <p class="small">Both hands alternates single notes between hands.</p>
+        <label class="control"><span>Tempo: <strong id="modernSettingsTempoOut">75 BPM</strong></span><input id="modernSettingsTempo" type="range" min="30" max="180" value="75" step="5"></label>
+        <label class="control">Note density<select id="modernSettingsDensity"><option value="1">1 note per beat</option><option value="2">2 notes per beat</option></select></label>
+        <label class="control">Practice mode<select id="modernSettingsMode"><option value="timed">Timed — keep scrolling</option><option value="wait">Wait for correct note</option></select></label>
+    </div>
+    <div class="group">
+        <h3>Difficulty</h3>
+        <label class="control">Note range<select id="modernSettingsRange"><option value="beginner">Beginner</option><option value="staff">Full staff</option><option value="extended">Ledger lines</option></select></label>
+        <label class="control">Notes<select id="modernSettingsAcc"><option value="natural">Natural notes</option><option value="all">Sharps and flats</option></select></label>
+        <label class="control">My piano calls middle C<select id="modernSettingsMiddleC"><option value="3">C3</option><option value="4">C4</option></select></label>
+        <label class="control"><span><input id="modernSettingsNames" type="checkbox" checked> Show note names</span></label>
+    </div>
+    <div class="group">
+        <h3>Input</h3>
+        <label class="control">Microphone sensitivity<select id="modernSettingsSensitivity"><option value="low">Low</option><option value="normal">Normal</option><option value="high" selected>High</option><option value="max">Very high</option></select></label>
+        <p class="small">Raise sensitivity for quiet piano notes. Lower it if room noise triggers notes.</p>
+        <label class="control">Input<select id="modernSettingsInput"><option value="microphone">Microphone</option><option value="touch">Touch keys</option></select></label>
+        <button id="modernSettingsDemo" class="wide">Play with on-screen test keys</button>
+        <p class="small">Play single notes without the sustain pedal.</p>
+    </div>
+</section>
+
 <section id="modernScreen" class="modern-screen" aria-label="Modern falling-note practice" hidden>
     <header class="modern-header">
         <div><span class="modern-eyebrow">PIANO GAME</span><h1>Modern</h1></div>
@@ -84,7 +111,11 @@
         <div id="modernPausePanel" class="modern-pause-panel" hidden>
             <h2 id="modernPauseTitle">Paused</h2>
             <button id="modernResume" class="primary">Resume</button>
+            <button id="modernOpenSettings">Settings</button>
+            <button id="modernNoteGuide">Note guide</button>
+            <button id="modernToggleNames" aria-pressed="true">Names: On</button>
             <button id="modernRestart">Restart notes</button>
+            <button id="modernQuit">Main menu</button>
             <button id="modernTouch">Use touch keys</button>
         </div>
     </div>

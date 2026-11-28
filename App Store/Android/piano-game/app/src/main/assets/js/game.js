@@ -192,7 +192,7 @@ async function startMic() {
 }
 let settingsReturn='home';
 function audioInterrupted(reason){game=false;paused=false;lastTime=null;closeMic();showScreen('home');status('Microphone: '+reason);}
-function showScreen(id){for(const s of ['home','settings','gameScreen','pauseScreen','flashcardScreen','noteCardScreen','noteGuideScreen'])$(s).hidden=s!==id;if(id==='gameScreen'){fill();draw();}}
+function showScreen(id){for(const s of ['home','settings','gameScreen','pauseScreen','flashcardScreen','noteCardScreen','noteGuideScreen','modernSettings','modernScreen'])$(s).hidden=s!==id;if(id==='gameScreen'){fill();draw();}}
 function togglePause(){if(!game)return;paused=!paused;lastTime=null;resetTracking();if(paused){$('level').style.width='0';showScreen('pauseScreen');}else{showScreen('gameScreen');feedback('Keep playing');}}
 function openSettings(from){settingsReturn=from;showScreen('settings');}
 $('openSettings').onclick=()=>openSettings('home');

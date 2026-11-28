@@ -178,6 +178,14 @@ const NoteStudy = (() => {
             studyRange = $('range').value;
             accidentals = $('acc').value;
         }
+        if (from === 'modernScreen') {
+            const settings = ModernPractice.getSettings();
+            if (settings) {
+                studyHand = settings.hand;
+                studyRange = settings.range;
+                accidentals = settings.accidentals;
+            }
+        }
         if (from === 'home') {
             history = [];
             game = false;

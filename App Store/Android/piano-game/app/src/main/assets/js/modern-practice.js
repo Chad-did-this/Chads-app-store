@@ -47,7 +47,9 @@ const ModernPractice = (() => {
         text('modernPause', session.paused ? 'Resume' : 'Pause');
         text('modernPauseTitle', startingInput ? 'Starting microphone…' : 'Paused');
         $('modernMicControls').style.visibility = session.input === 'touch' ? 'hidden' : 'visible';
-        text('modernInstruction', 'Play while the red line touches the matching note.');
+        text('modernInstruction', session.mode === 'wait' ? 'Notes stop at the red line until you play correctly.' : 'Play while the red line touches the matching note.');
+        text('modernToggleNames', session.names ? 'Names: On' : 'Show names');
+        $('modernToggleNames').setAttribute('aria-pressed', String(session.names));
         text('modernLegend', session.hand === 'both' ? 'Yellow: right hand · Blue: left hand' : 'Endless practice');
         for (const [key,value] of Object.entries(session.score)) {
             text('modern'+key[0].toUpperCase()+key.slice(1), value);
@@ -55,7 +57,7 @@ const ModernPractice = (() => {
     }
 
     function draw(time = performance.now()) {
-        if (!session) return;
+        if (!session || $('modernScreen').hidden) return;
         sync();
         const stage = $('modernStage');
         session.setViewport(stage.clientHeight || 360);
@@ -67,7 +69,7 @@ const ModernPractice = (() => {
         svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
         svg.style.width = width+'px';
         svg.style.height = height+'px';
-        const nextLayout = [width,session.input,$('middleCLabel').value,...session.pitches()].join(':');
+        const nextLayout = [width,session.input,session.names,$('middleCLabel').value,...session.pitches()].join(':');
         if (nextLayout !== layoutKey) {
             let markup = `<defs><clipPath id="modernFallingClip"><rect id="modernClipRect" width="${width}" height="${height}"/></clipPath></defs>`;
             markup += `<rect id="modernBackground" width="${width}" height="${height}" fill="#15171d"/>`;
@@ -81,7 +83,7 @@ const ModernPractice = (() => {
                 const keyHeight = key.black ? keyboardHeight*.63 : keyboardHeight;
                 markup += `<g data-modern-key="${key.m}" role="button" tabindex="${session.input === 'touch' ? 0 : -1}" aria-label="Play ${nameOf(key.m)}">`;
                 markup += `<rect id="modernKeyFace${key.m}" data-key-midi="${key.m}" x="${key.x+.6}" y="${hit+1}" width="${key.width-1.2}" height="${keyHeight-2}" rx="2" stroke="#30343b"/>`;
-                markup += `<text id="modernKeyLabel${key.m}" x="${key.x+key.width/2}" y="${hit+keyHeight-9}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${key.black ? Math.min(14,Math.max(9,key.width*.4)) : Math.min(16,Math.max(11,key.width*.35))}" font-weight="650">${key.black ? NAMES[key.m%12] : nameOf(key.m)}</text></g>`;
+                markup += `<text id="modernKeyLabel${key.m}" x="${key.x+key.width/2}" y="${hit+keyHeight-9}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${key.black ? Math.min(14,Math.max(9,key.width*.4)) : Math.min(16,Math.max(11,key.width*.35))}" font-weight="650">${session.names ? (key.black ? NAMES[key.m%12] : nameOf(key.m)) : ''}</text></g>`;
             }
             markup += `<line id="modernHitLine" data-modern-hit="true" x1="0" x2="${width}" y1="${hit}" y2="${hit}" stroke="#ff756c" stroke-width="3" pointer-events="none"/>`;
             svg.innerHTML = markup;
@@ -117,7 +119,7 @@ const ModernPractice = (() => {
             const barWidth = key.width*.82;
             bars += `<g data-modern-note="${note.m}" data-note-at="${note.at}" data-hand="${note.clef}" data-result="${note.result || 'pending'}">`;
             bars += `<rect x="${x}" y="${bottom-length}" width="${barWidth}" height="${length}" rx="${Math.min(8,barWidth/4)}" fill="${color}" stroke="#fff" stroke-opacity=".3"/>`;
-            bars += `<text x="${key.x+key.width/2}" y="${bottom-length/2+5}" text-anchor="middle" fill="#252313" font-family="system-ui,sans-serif" font-weight="750" font-size="${Math.min(18,Math.max(10,barWidth*.45))}">${NAMES[note.m%12]}</text></g>`;
+            bars += `<text x="${key.x+key.width/2}" y="${bottom-length/2+5}" text-anchor="middle" fill="#252313" font-family="system-ui,sans-serif" font-weight="750" font-size="${Math.min(18,Math.max(10,barWidth*.45))}">${session.names ? NAMES[note.m%12] : ''}</text></g>`;
         }
         $('modernFallingBars').innerHTML = bars;
         for (const key of keys) {
@@ -243,7 +245,8 @@ const ModernPractice = (() => {
         closeMic();
         options = {
             tempo:bpm(), hand, density:Number($('density').value),
-            range:$('range').value, accidentals:$('acc').value, input
+            range:$('range').value, accidentals:$('acc').value, input,
+            mode:$('mode').value, names:$('hintToggle').checked
         };
         session = new ModernSession(options);
         session.paused = true;
@@ -264,6 +267,10 @@ const ModernPractice = (() => {
         options.hand = session.hand;
         options.density = session.density;
         options.input = session.input;
+        options.range = session.range;
+        options.accidentals = session.accidentals;
+        options.mode = session.mode;
+        options.names = session.names;
         session = new ModernSession(options);
         session.paused = paused;
         if (preserveScore) session.score = score;
@@ -272,6 +279,71 @@ const ModernPractice = (() => {
         feedback('Get ready…');
         draw();
     }
+
+    function getSettings() {
+        if (!session) return null;
+        return {hand:session.hand, range:session.range, accidentals:session.accidentals};
+    }
+
+    function openSettings() {
+        if (!session || startingInput) return;
+        pause();
+        $('modernSettingsHand').value = session.hand;
+        $('modernSettingsTempo').value = String(session.tempo);
+        text('modernSettingsTempoOut', session.tempo+' BPM');
+        $('modernSettingsDensity').value = String(session.density);
+        $('modernSettingsMode').value = session.mode;
+        $('modernSettingsRange').value = session.range;
+        $('modernSettingsAcc').value = session.accidentals;
+        $('modernSettingsMiddleC').value = $('middleCLabel').value;
+        $('modernSettingsNames').checked = session.names;
+        $('modernSettingsSensitivity').value = $('modernSensitivity').value;
+        $('modernSettingsInput').value = session.input;
+        showScreen('modernSettings');
+    }
+
+    function applySettings(useTouch = false) {
+        if (!session) return;
+        const next = {
+            hand:$('modernSettingsHand').value, density:Number($('modernSettingsDensity').value),
+            mode:$('modernSettingsMode').value, range:$('modernSettingsRange').value,
+            accidentals:$('modernSettingsAcc').value
+        };
+        const rebuild = Object.keys(next).some(key => next[key] !== session[key]);
+        Object.assign(session, next);
+        session.names = $('modernSettingsNames').checked;
+        session.input = useTouch ? 'touch' : $('modernSettingsInput').value;
+        session.setTempo($('modernSettingsTempo').value, performance.now());
+        $('modernSensitivity').value = $('modernSettingsSensitivity').value;
+        const middle = $('modernSettingsMiddleC').value;
+        if (middle !== $('middleCLabel').value) {
+            $('middleCLabel').value = middle;
+            $('middleCLabel').onchange();
+        }
+        showScreen('modernScreen');
+        if (rebuild) restart(true);
+        else draw();
+        if (useTouch) return resume();
+    }
+
+    $('modernOpenSettings').onclick = openSettings;
+    $('modernSettingsBack').onclick = () => applySettings();
+    $('modernSettingsDemo').onclick = () => applySettings(true);
+    $('modernSettingsTempo').oninput = () => text('modernSettingsTempoOut', $('modernSettingsTempo').value+' BPM');
+    $('modernToggleNames').onclick = () => {
+        if (!session) return;
+        session.names = !session.names;
+        draw();
+    };
+    $('modernNoteGuide').onclick = () => {
+        if (!session || startingInput) return;
+        pause();
+        NoteStudy.openGuide('modernScreen');
+    };
+    $('modernQuit').onclick = () => {
+        stop();
+        showScreen('home');
+    };
 
     $('modernPause').onclick = () => session && (session.paused ? resume() : pause());
     $('modernResume').onclick = resume;
@@ -324,5 +396,5 @@ const ModernPractice = (() => {
     document.addEventListener('visibilitychange', () => { if (document.hidden) background(); });
     window.addEventListener('pagehide', background);
 
-    return {start, stop, pause, resume, background};
+    return {start, stop, pause, resume, background, getSettings};
 })();

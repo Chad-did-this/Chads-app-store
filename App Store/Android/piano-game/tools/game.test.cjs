@@ -1153,9 +1153,9 @@ test('Modern early and late edges accept both hands with microphone compensation
     }
 });
 
-test('Modern keeps scrolling when Traditional is set to wait for a correct note', () => {
+test('Modern timed mode keeps scrolling and records misses', () => {
     const app = loadGame();
-    const session = app.run('new ModernSession({wait:true})');
+    const session = app.run('new ModernSession({mode:'timed'})');
     const target = session.activeNote();
     for (let time=100; time<10000; time+=100) session.advance(time);
     assert.ok(session.beat > target.at+1);
@@ -1566,4 +1566,55 @@ test('quiet repeated attacks and strong keyboard overtones retain the exact fund
             assert.deepEqual(events,notes.map(n=>n.m),`${rate} Hz, second harmonic ${harmonic}`);
         }
     }
+});
+
+
+test('Modern wait mode stops at the exact target until the correct key is played', () => {
+    const app = loadGame();
+    const session = app.run("new ModernSession({mode:'wait',input:'touch'})");
+    const target = session.activeNote();
+    for (let time=100; time<=10000; time+=100) session.advance(time);
+    assert.equal(session.beat,target.at);
+    assert.equal(session.score.missed,0);
+    assert.equal(session.press(target.m===60?62:60,10000).kind,'wrong');
+    assert.equal(session.beat,target.at);
+    assert.equal(session.press(target.m,10000).kind,'correct');
+    session.advance(10100);
+    assert.ok(session.beat>target.at);
+    assert.equal(session.score.correct,1);
+});
+
+test('Modern settings expose difficulty, wait mode, names, input and note guide without resetting scores', async () => {
+    const app = loadGame(fakeBridge());
+    await app.run("ModernPractice.start('touch')");
+    app.element('modernOpenSettings').onclick();
+    assert.equal(app.element('modernSettings').hidden,false);
+    assert.equal(app.element('modernScreen').hidden,true);
+    assert.equal(app.element('modernSettingsNames').checked,true);
+    app.element('modernSettingsMode').value='wait';
+    app.element('modernSettingsRange').value='extended';
+    app.element('modernSettingsAcc').value='all';
+    app.element('modernSettingsHand').value='both';
+    app.element('modernSettingsTempo').value='120';
+    app.element('modernSettingsNames').checked=false;
+    app.element('modernSettingsSensitivity').value='max';
+    app.element('modernSettingsBack').onclick();
+    assert.equal(app.element('modernScreen').hidden,false);
+    assert.equal(app.element('modernPausePanel').hidden,false);
+    assert.equal(app.element('modernBpmOut').textContent,'120 BPM');
+    assert.equal(app.element('modernSensitivity').value,'max');
+    assert.match(app.element('modernInstruction').textContent,/stop/);
+    assert.match(app.element('modernFallingBars').innerHTML,/<\/text>/);
+    assert.doesNotMatch(app.element('modernFallingBars').innerHTML,/>[A-G]♯?<\/text>/);
+    assert.equal(app.element('range').value,'beginner');
+    assert.equal(app.element('mode').value,'timed');
+    app.element('modernNoteGuide').onclick();
+    assert.equal(app.element('noteGuideScreen').hidden,false);
+    assert.equal(app.element('modernScreen').hidden,true);
+    app.element('guideBack').onclick();
+    assert.equal(app.element('modernScreen').hidden,false);
+    assert.equal(app.element('modernPausePanel').hidden,false);
+    await app.element('modernResume').onclick();
+    app.element('modernQuit').onclick();
+    assert.equal(app.element('home').hidden,false);
 });

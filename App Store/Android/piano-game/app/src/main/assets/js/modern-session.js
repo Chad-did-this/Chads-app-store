@@ -8,6 +8,8 @@ class ModernSession {
         this.range = options.range || 'beginner';
         this.accidentals = options.accidentals || 'natural';
         this.input = options.input || 'microphone';
+        this.mode = options.mode === 'wait' ? 'wait' : 'timed';
+        this.names = options.names !== false;
         this.viewportHeight = 360;
         this.beat = 0;
         this.lastTime = null;
@@ -29,7 +31,7 @@ class ModernSession {
     }
 
     get delay() {
-        return this.input === 'microphone' ? this.tempo / 60000 * MICROPHONE_TIMING.delay : 0;
+        return this.input === 'microphone' && this.mode !== 'wait' ? this.tempo / 60000 * MICROPHONE_TIMING.delay : 0;
     }
 
     get preview() {
@@ -107,10 +109,14 @@ class ModernSession {
         this.lastTime = time;
         this.beat += elapsed * this.tempo / 60000;
         const missed = [];
+        if (this.mode === 'wait') {
+            const target = this.activeNote();
+            if (target) this.beat = Math.min(this.beat, target.at);
+        }
         const confirmation = this.input === 'microphone' ? this.tempo/60000*MICROPHONE_TIMING.confirmation : 0;
         const deadline = this.lateWindow+this.delay+confirmation;
         for (const note of this.queue) {
-            if (note.result === null && this.beat > note.at+deadline+1e-9) {
+            if (this.mode !== 'wait' && note.result === null && this.beat > note.at+deadline+1e-9) {
                 note.result = 'missed';
                 this.score.missed++;
                 this.score.streak = 0;
@@ -130,7 +136,10 @@ class ModernSession {
         this.advance(time);
         const playedAt = this.beat - (source === 'microphone' ? this.delay : 0);
         const firstHeardAt = playedAt-(source === 'microphone' ? Math.max(0,time-heardAt)*this.tempo/60000 : 0);
-        const eligible = this.queue.filter(note => note.result === null && (
+        const target = this.activeNote();
+        const eligible = this.mode === 'wait'
+            ? (target && Math.abs(target.at-this.beat) <= this.window+1e-9 ? [target] : [])
+            : this.queue.filter(note => note.result === null && (
             this.lineTouches(note) || (playedAt >= note.at-this.window-1e-9 && playedAt <= note.at+this.lateWindow+1e-9)
             || (firstHeardAt >= note.at-this.window-1e-9 && firstHeardAt <= note.at+this.lateWindow+1e-9)
         ));
