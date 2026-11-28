@@ -64,7 +64,7 @@ function loadGame(bridge) {
         }
     });
     context.window = context;
-    for (const name of ['pitch.js', 'native-microphone.js', 'game.js', 'note-study.js', 'modern-session.js', 'modern-practice.js', 'play-modes.js']) {
+    for (const name of ['pitch.js', 'native-microphone.js', 'piano-input.js', 'game.js', 'note-study.js', 'modern-session.js', 'modern-practice.js', 'play-modes.js']) {
         vm.runInContext(fs.readFileSync(path.join(assets, 'js', name), 'utf8'), context);
     }
     function frame(time) {
@@ -108,7 +108,7 @@ test('pitch detection covers both hands at every fallback sample rate', () => {
     assert.equal(app.run('detectPitch(input, 48000).frequency'), null);
 });
 
-test('native frames decode signed PCM and ignore duplicates', async () => {
+test('native frames decode signed PCM and ignore duplicate or out-of-order packets', async () => {
     const bridge = fakeBridge();
     const app = loadGame(bridge);
     await app.run('startMic()');
@@ -120,6 +120,8 @@ test('native frames decode signed PCM and ignore duplicates', async () => {
     assert.equal(app.run('nativeMicrophone.read(120)'), null);
     bridge.packet = packet(2);
     assert.ok(app.run('nativeMicrophone.read(10000)'));
+    bridge.packet = packet(1);
+    assert.equal(app.run('nativeMicrophone.read(10020)'), null);
     assert.throws(() => app.run('nativeMicrophone.read(14001)'), /stopped sending audio/);
     app.run('closeMic()');
 });
@@ -521,7 +523,7 @@ test('high sensitivity recognizes quiet piano tones rejected by the previous lou
 test('very high sensitivity supports weaker notes while retaining a silence floor', () => {
     const app = loadGame();
     app.context.input = Float32Array.from({length: 4096}, (_, i) =>
-        0.00005 * Math.sin(2 * Math.PI * 261.625565 * i / 48000));
+        0.000018 * Math.sin(2 * Math.PI * 261.625565 * i / 48000));
     assert.equal(app.run("detectPitch(input,48000,microphoneThreshold('high')).frequency"), null);
     const result = app.run("detectPitch(input,48000,microphoneThreshold('max'))");
     assert.ok(Math.abs(result.frequency - 261.625565) < 1);
@@ -624,9 +626,8 @@ test('faint quantized keyboard overtones and light hiss retain the fundamental p
                     +0.00002*Math.sin(3*phase)+0.00002*noise();
                 return Math.round(sample*32767)/32768;
             });
-            const rejected = app.run(`detectPitch(input,${rate},0.0002)`);
-            assert.equal(rejected.frequency, null, 'The old High cutoff rejected this signal');
             const detected = app.run(`detectPitch(input,${rate},microphoneThreshold('high'))`);
+            assert.ok(detected.rms < .0002, 'The signal is below the former hard cutoff');
             assert.ok(detected.frequency, `Faint keyboard MIDI ${midi} at ${rate} Hz`);
             assert.ok(Math.abs(1200*Math.log2(detected.frequency/frequency)) < 20);
         }
@@ -793,7 +794,7 @@ test('live speed changes sync with settings and preserve both hand notes, scores
     const bridge = fakeBridge();
     const app = loadGame(bridge);
     await app.run('startMic()');
-    app.run("setPracticeHand('both');correct=7;wrong=2;missed=1;streak=3;advanceTo(100);sounding=60;candidate=60;candidateCount=2;");
+    app.run("setPracticeHand('both');correct=7;wrong=2;missed=1;streak=3;advanceTo(100);pianoInput.tracker.sounding=60;pianoInput.tracker.candidate=60;pianoInput.tracker.count=2;");
     const notes = app.run('queue.slice()');
     const timeline = app.run('JSON.stringify(queue)');
     const stops = bridge.stops;
@@ -810,7 +811,7 @@ test('live speed changes sync with settings and preserve both hand notes, scores
     assert.equal(app.run('hand'), 'both');
     assert.equal(app.element('leftPaper').hidden, false);
     assert.equal(app.run('game && mic && !paused'), true);
-    assert.equal(app.run('sounding===60 && candidate===60 && candidateCount===2'), true);
+    assert.equal(app.run('pianoInput.tracker.sounding===60 && pianoInput.tracker.candidate===60 && pianoInput.tracker.count===2'), true);
     assert.equal(bridge.stops, stops);
     app.run('closeMic()');
 });
@@ -882,6 +883,8 @@ test('notes outside the wider window still fail and a missed note cannot score l
                 beat=4+${direction * milliseconds}*bpm()/60000+inputDelayBeats();play(60,100,'mic');`);
             assert.equal(app.run('correct'), 0);
             assert.equal(app.run('wrong'), 1);
+            assert.equal(app.run('missed'), 0, 'The confirmation grace must not extend the scoring window');
+            if (direction > 0) app.run('beat+=bpm()/60000*60;advanceTo(100);');
             assert.equal(app.run('missed'), direction > 0 ? 1 : 0);
             app.run("play(60,100,'mic')");
             assert.equal(app.run('correct'), 0);
@@ -896,7 +899,9 @@ test('a note stays eligible until the compensated late deadline and is missed on
         queue=[{m:60,clef:'treble',spell:spelling(60),at:4,result:null}];
         beat=4+0.74+inputDelayBeats();advanceTo(100);`);
     assert.equal(app.run('missed'), 0);
-    app.run('beat=4+0.76+inputDelayBeats();advanceTo(100);advanceTo(100);');
+    app.run('beat=4+0.8+inputDelayBeats();advanceTo(100);');
+    assert.equal(app.run('missed'), 0, 'Two-frame confirmation has a 50 ms grace period');
+    app.run('beat=4+0.82+inputDelayBeats();advanceTo(100);advanceTo(100);');
     assert.equal(app.run('missed'), 1);
 });
 
@@ -1240,7 +1245,7 @@ test('Modern marks a note missed once only after its full line-contact deadline 
         model.advance(100);
         assert.equal(note.result,null);
         assert.equal(model.score.missed,0);
-        model.beat=4+model.lateWindow+model.delay+.00001;
+        model.beat=4+model.lateWindow+model.delay+(input==='microphone' ? model.tempo/60000*50 : 0)+.00001;
         model.advance(100);model.advance(100);
         assert.equal(note.result,'missed');
         assert.equal(model.score.missed,1);
@@ -1377,4 +1382,188 @@ test('Modern microphone errors preserve practice and offer touch input without p
     await app.element('modernResume').onclick();
     assert.equal(app.element('modernPausePanel').hidden, true);
     app.run('ModernPractice.stop()');
+});
+
+function keyboardRecording(notes, {rate = 48000, amplitude = .00007, harmonic = .35, hiss = .000025, length = 3.3} = {}) {
+    const noise = noiseGenerator(271828 + rate);
+    const pcm = new Int16Array(Math.ceil(length*rate));
+    for (let i=0;i<pcm.length;i++) {
+        const time=i/rate;
+        let sample=hiss*noise();
+        for (const note of notes) {
+            const age=time-note.time;
+            const duration=note.duration ?? .14;
+            if (age<0 || age>duration+.2) continue;
+            const envelope=(1-Math.exp(-age/.007))*Math.exp(-age/1.1)
+                * (age>duration ? Math.exp(-(age-duration)/.035) : 1);
+            const phase=2*Math.PI*440*2**((note.m-69)/12)*age;
+            sample+=amplitude*envelope*(Math.sin(phase)+harmonic*Math.sin(2*phase)+.15*Math.sin(3*phase));
+        }
+        pcm[i]=Math.max(-32768,Math.min(32767,Math.round(sample*32767)));
+    }
+    return {
+        samples(time) {
+            const end=Math.round(time*rate);
+            return Float32Array.from({length:4096},(_,i)=>(pcm[end-4096+i] || 0)/32768);
+        },
+        packet(sequence,time) {
+            const end=Math.round(time*rate);
+            const bytes=Buffer.alloc(8192);
+            for(let i=0;i<4096;i++) bytes.writeInt16LE(pcm[end-4096+i] || 0,2*i);
+            return `${sequence}:${rate}:${bytes.toString('base64')}`;
+        }
+    };
+}
+
+test('a stable note first heard just early is retried once it becomes eligible in either game', async () => {
+    for (const modern of [false,true]) {
+        const bridge=fakeBridge();
+        const app=loadGame(bridge);
+        if (modern) {
+            app.run('Math.random=()=>0;');
+            await app.run('ModernPractice.start()');
+            for (let time=100;time<=1820;time+=40) app.frame(time);
+        } else {
+            await app.run('startMic()');
+            app.run(`queue=[{m:60,clef:'treble',spell:spelling(60),at:4,result:null},
+                {m:60,clef:'treble',spell:spelling(60),at:5,result:null}];
+                nextBeat=100;beat=4-windowBeats()+inputDelayBeats()-.125;`);
+            app.frame(100);
+        }
+        const begin=modern ? 1860 : 140;
+        for (const [index,time] of [begin,begin+40].entries()) {
+            bridge.packet=quietPianoPacket(index+1,.00012);
+            app.frame(time);
+        }
+        const score=()=>modern ? Number(app.element('modernCorrect').textContent) : app.run('correct');
+        const wrong=()=>modern ? Number(app.element('modernWrong').textContent) : app.run('wrong');
+        assert.equal(score(),0,'The first confirmed event is outside the early edge');
+        assert.equal(wrong(),0,'A brief pending onset is not an immediate error');
+        const retryEnd=begin+(modern ? 120 : 80);
+        for (let time=begin+80;time<=retryEnd;time+=40) {
+            bridge.packet=quietPianoPacket(time,.00012);
+            app.frame(time);
+        }
+        assert.equal(score(),1,`${modern ? 'Modern' : 'Traditional'} must retry when the window opens`);
+        for (let time=retryEnd+40;time<=begin+2200;time+=40) {
+            bridge.packet=quietPianoPacket(time,.00012);
+            app.frame(time);
+        }
+        assert.equal(score(),1,'Holding the key cannot play the next copy of it');
+        assert.equal(wrong(),0);
+        app.run(modern ? 'ModernPractice.stop()' : 'closeMic()');
+    }
+});
+
+test('expired early input and wrong pitches are rejected once and cannot turn into later green notes', () => {
+    const app=loadGame();
+    const input=app.run('new PianoMicrophoneInput()');
+    const tone=Float32Array.from({length:4096},(_,i)=>.001*Math.sin(2*Math.PI*261.625565*i/48000));
+    let correct=0,wrong=0;
+    for (let time=100;time<=900;time+=40) {
+        input.analyze(tone,48000,.00006,time,()=>{
+            if(time<500)return false;
+            correct++;return true;
+        },()=>wrong++);
+    }
+    assert.equal(correct,0,'A held early note cannot wait indefinitely for a future target');
+    assert.equal(wrong,1);
+    input.reset();correct=wrong=0;
+    const wrongTone=Float32Array.from({length:4096},(_,i)=>.001*Math.sin(2*Math.PI*293.664768*i/48000));
+    for (let time=100;time<=900;time+=40) {
+        input.analyze(wrongTone,48000,.00006,time,midi=>{
+            if(midi!==60)return false;
+            correct++;return true;
+        },midi=>{assert.equal(midi,62);wrong++;});
+    }
+    assert.equal(correct,0);
+    assert.equal(wrong,1);
+});
+
+test('two-frame microphone confirmation preserves a correct first detection at the late edge', () => {
+    const app=loadGame();
+    for (const modern of [false,true]) {
+        if (modern) {
+            const model=app.run("new ModernSession({input:'microphone'})");
+            model.queue=[{m:60,clef:'treble',at:4,result:null}];
+            model.nextBeat=100;model.lastTime=100;
+            model.beat=4+model.lateWindow+model.delay+model.tempo/60000*15;
+            assert.equal(model.press(60,100,'microphone',{scoreErrors:false,heardAt:60}).kind,'correct');
+            assert.equal(model.score.missed+model.score.wrong,0);
+        } else {
+            app.run(`game=true;mic=true;lastTime=100;nextBeat=100;
+                queue=[{m:60,clef:'treble',spell:spelling(60),at:4,result:null}];
+                beat=4+windowBeats()+inputDelayBeats()+bpm()/60000*15;
+                play(60,100,'mic',{scoreErrors:false,heardAt:60});`);
+            assert.equal(app.run('correct'),1);
+            assert.equal(app.run('wrong+missed'),0);
+        }
+    }
+});
+
+test('quiet short notes with real attacks, releases, overlapping tails and PCM quantization score in both modes at every recording rate', async () => {
+    for (const modern of [false,true]) {
+        for (const rate of [16000,22050,32000,44100,48000]) {
+            const bridge=fakeBridge();
+            const app=loadGame(bridge);
+            app.run("setPracticeTempo(125);$('density').value='2';let randomIndex=0;Math.random=()=>[0,.3,.6,.9,.2,.8,.4,.7,.1,.99][randomIndex++%10];");
+            let notes;
+            if (modern) {
+                notes=app.run("new ModernSession({tempo:125,density:2}).queue.slice(0,10).map(n=>({m:n.m,time:n.at*60/125}))");
+                app.run('randomIndex=0;');
+                await app.run('ModernPractice.start()');
+            } else {
+                notes=[60,62,64,65,67,60,62,64,65,67].map((m,i)=>({m,time:.72+i*.24}));
+                await app.run('startMic()');
+                app.context.streamNotes=notes;
+                app.run("queue=streamNotes.map(n=>({m:n.m,clef:'treble',spell:spelling(n.m),at:n.time*125/60,result:null}));nextBeat=100;");
+            }
+            assert.ok(new Set(notes.map(n=>n.m)).size>=4);
+            const recording=keyboardRecording(notes,{rate});
+            for (let time=100;time<=3380;time+=20) {
+                bridge.packet=recording.packet(time,(time-100)/1000);
+                app.frame(time);
+            }
+            const score=modern ? ['modernCorrect','modernWrong','modernMissed'].map(id=>Number(app.element(id).textContent))
+                : app.run('[correct,wrong,missed]');
+            assert.deepEqual(Array.from(score),[10,0,0],`${modern ? 'Modern' : 'Traditional'} at ${rate} Hz`);
+            app.run(modern ? 'ModernPractice.stop()' : 'closeMic()');
+        }
+    }
+});
+
+test('fading keyboard notes in hiss do not create phantom keys or octave errors', () => {
+    const app=loadGame();
+    for (const rate of [16000,48000]) {
+        const notes=Array.from({length:18},(_,i)=>({m:[48,50,52,53,55,60,62,64,65,67,72,74,76,77,79,60,65,67][i],time:.3+i*.6,duration:.3}));
+        const recording=keyboardRecording(notes,{rate,amplitude:.0002,harmonic:.6,hiss:.00015,length:11.2});
+        const tracker=app.run('new PianoNoteTracker()');
+        const events=[];
+        for (let time=100;time<=11200;time+=40) {
+            app.context.streamFrame=recording.samples(time/1000);
+            const pitch=app.run(`detectPitch(streamFrame,${rate},microphoneThreshold('high'))`);
+            const midi=tracker.accept(pitch,.00006,time);
+            if (midi!==null) events.push(midi);
+        }
+        assert.deepEqual(events,notes.map(n=>n.m),`${rate} Hz must produce one exact key per attack`);
+    }
+});
+
+test('quiet repeated attacks and strong keyboard overtones retain the exact fundamental in streaming audio', () => {
+    const app=loadGame();
+    for (const rate of [16000,22050,32000,44100,48000]) {
+        for (const harmonic of [.35,3]) {
+            const notes=[60,60,62,62,64,64,65,65,67,67].map((m,i)=>({m,time:.3+i*.4}));
+            const recording=keyboardRecording(notes,{rate,amplitude:.0001,harmonic,length:4.5});
+            const tracker=app.run('new PianoNoteTracker()');
+            const events=[];
+            for(let time=100;time<=4500;time+=40) {
+                app.context.streamFrame=recording.samples(time/1000);
+                const pitch=app.run(`detectPitch(streamFrame,${rate},microphoneThreshold('high'))`);
+                const midi=tracker.accept(pitch,.00006,time);
+                if(midi!==null)events.push(midi);
+            }
+            assert.deepEqual(events,notes.map(n=>n.m),`${rate} Hz, second harmonic ${harmonic}`);
+        }
+    }
 });

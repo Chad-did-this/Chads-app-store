@@ -2,7 +2,7 @@
 
 const ModernPractice = (() => {
     const microphone = new NativeMicrophone();
-    const tracker = new ModernNoteTracker();
+    const pianoInput = new PianoMicrophoneInput();
     let session = null;
     let options = null;
     let generation = 0;
@@ -29,7 +29,7 @@ const ModernPractice = (() => {
         if (listening || startingInput) microphone.stop();
         listening = false;
         startingInput = false;
-        tracker.reset();
+        pianoInput.reset();
         lastAnalysis = 0;
         $('modernLevel').style.width = '0%';
     }
@@ -133,15 +133,16 @@ const ModernPractice = (() => {
         }
     }
 
-    function press(midi, time = performance.now(), source = 'touch') {
-        if (!session) return;
+    function press(midi, time = performance.now(), source = 'touch', options = {}) {
+        if (!session) return false;
         session.setViewport($('modernStage').clientHeight || 360);
-        const result = session.press(midi, time, source);
-        if (!result) return;
+        const result = session.press(midi, time, source, options);
+        if (!result || (result.kind !== 'correct' && options.scoreErrors === false)) return false;
         const message = result.kind === 'correct' ? 'Correct' : result.kind === 'timing' ? 'Too early or late' : 'Wrong key';
         feedback(message+' · '+nameOf(midi), result.kind === 'correct' ? 'good' : 'bad');
         flash = {m:midi, kind:result.kind, until:time+220};
         draw(time);
+        return result.kind === 'correct';
     }
 
     function analyze(time) {
@@ -157,15 +158,15 @@ const ModernPractice = (() => {
         }
         if (!frame) return;
         const minimum = microphoneThreshold($('modernSensitivity').value);
-        const result = detectPitch(frame.samples, frame.sampleRate, minimum);
-        if (!result) return;
-        $('modernLevel').style.width = microphoneLevel(result.rms, minimum)+'%';
-        const midi = tracker.accept(result, minimum, time);
-        if (midi !== null) {
-            press(midi, time, 'microphone');
-            text('modernStatus', 'Heard '+nameOf(midi));
-        } else if (!result.frequency && tracker.quietFrames >= 2) {
-            text('modernStatus', result.rms < minimum ? 'Listening · quiet input' : 'Listening for a clear note');
+        const input = pianoInput.analyze(frame.samples, frame.sampleRate, minimum, time,
+            (m,now,at) => press(m,now,'microphone',{scoreErrors:false,heardAt:at}),
+            (m,now,at) => press(m,now,'microphone',{allowHit:false,heardAt:at}));
+        if (!input) return;
+        $('modernLevel').style.width = microphoneLevel(input.pitch.rms, minimum)+'%';
+        if (input.midi !== null) {
+            text('modernStatus', 'Heard '+nameOf(input.midi));
+        } else if (!input.clear && pianoInput.tracker.quietFrames >= 2) {
+            text('modernStatus', input.pitch.rms < minimum ? 'Listening · quiet input' : 'Listening for a clear note');
         }
     }
 
@@ -266,7 +267,7 @@ const ModernPractice = (() => {
         session = new ModernSession(options);
         session.paused = paused;
         if (preserveScore) session.score = score;
-        tracker.reset();
+        pianoInput.reset();
         flash = null;
         feedback('Get ready…');
         draw();

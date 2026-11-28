@@ -52,7 +52,7 @@ class NativeMicrophone {
             || sequence < 1 || ![16000, 22050, 32000, 44100, 48000].includes(sampleRate)) {
             throw new Error('Microphone returned invalid audio data. Tap Play to retry.');
         }
-        if (sequence === this.sequence) return this.waitForFrame(time);
+        if (sequence <= this.sequence) return this.waitForFrame(time);
 
         let bytes;
         try {

@@ -29,7 +29,7 @@ class ModernSession {
     }
 
     get delay() {
-        return this.input === 'microphone' ? this.tempo / 60000 * 75 : 0;
+        return this.input === 'microphone' ? this.tempo / 60000 * MICROPHONE_TIMING.delay : 0;
     }
 
     get preview() {
@@ -107,7 +107,8 @@ class ModernSession {
         this.lastTime = time;
         this.beat += elapsed * this.tempo / 60000;
         const missed = [];
-        const deadline = this.lateWindow+this.delay;
+        const confirmation = this.input === 'microphone' ? this.tempo/60000*MICROPHONE_TIMING.confirmation : 0;
+        const deadline = this.lateWindow+this.delay+confirmation;
         for (const note of this.queue) {
             if (note.result === null && this.beat > note.at+deadline+1e-9) {
                 note.result = 'missed';
@@ -123,25 +124,27 @@ class ModernSession {
         return missed;
     }
 
-    press(midi, time, source = 'touch') {
+    press(midi, time, source = 'touch', options = {}) {
+        const {scoreErrors = true, heardAt = time, allowHit = true} = options;
         if (this.paused) return null;
         this.advance(time);
         const playedAt = this.beat - (source === 'microphone' ? this.delay : 0);
+        const firstHeardAt = playedAt-(source === 'microphone' ? Math.max(0,time-heardAt)*this.tempo/60000 : 0);
         const eligible = this.queue.filter(note => note.result === null && (
             this.lineTouches(note) || (playedAt >= note.at-this.window-1e-9 && playedAt <= note.at+this.lateWindow+1e-9)
+            || (firstHeardAt >= note.at-this.window-1e-9 && firstHeardAt <= note.at+this.lateWindow+1e-9)
         ));
         const matching = eligible.filter(note => note.m === midi)
             .sort((a,b) => Number(this.lineTouches(b))-Number(this.lineTouches(a))
                 || (this.lineTouches(a) && this.lineTouches(b) ? a.at-b.at
                     : Math.abs(a.at-playedAt)-Math.abs(b.at-playedAt)))[0];
-        if (matching) {
+        if (matching && allowHit) {
             matching.result = 'correct';
             this.score.correct++;
             this.score.streak++;
             return {kind:'correct', note:matching};
         }
-        this.score.wrong++;
-        this.score.streak = 0;
+        if (scoreErrors) {this.score.wrong++;this.score.streak = 0;}
         return {kind:eligible.length ? 'wrong' : 'timing', note:null};
     }
 
@@ -151,72 +154,6 @@ class ModernSession {
         const next = Math.max(30, Math.min(180, Math.round(numeric/5)*5));
         if (next !== this.tempo) this.advance(time);
         this.tempo = next;
-    }
-}
-
-
-class ModernNoteTracker {
-    constructor() {
-        this.reset();
-    }
-
-    reset() {
-        this.candidate = null;
-        this.count = 0;
-        this.sounding = null;
-        this.lastEvent = 0;
-        this.priorRms = 0;
-        this.quietFrames = 0;
-        this.peak = 0;
-        this.armed = false;
-        this.attack = 0;
-    }
-
-    accept(result, minimum, time) {
-        if (!result) return null;
-        const rms = result.rms;
-        if (!result.frequency) {
-            if (++this.quietFrames === 2) {
-                this.candidate = null;
-                this.count = 0;
-                this.sounding = null;
-                this.peak = 0;
-                this.armed = false;
-                this.attack = 0;
-            }
-            this.priorRms = rms;
-            return null;
-        }
-        this.quietFrames = 0;
-        const midi = Math.round(69+12*Math.log2(result.frequency/440));
-        if (midi < 21 || midi > 108) {
-            this.priorRms = rms;
-            return null;
-        }
-        if (midi === this.sounding) {
-            this.peak = Math.max(this.peak, rms);
-            if (rms < this.peak*.6) this.armed = true;
-        }
-        if ((midi !== this.sounding || this.armed)
-            && rms > Math.max(minimum*1.25, this.priorRms*1.65) && time-this.lastEvent > 85) {
-            this.attack = time;
-        }
-        if (midi === this.candidate) this.count++;
-        else {
-            this.candidate = midi;
-            this.count = 1;
-        }
-        const changed = midi !== this.sounding;
-        const repeated = !changed && this.armed && this.attack > this.lastEvent
-            && time-this.attack < 130 && time-this.lastEvent > 85;
-        this.priorRms = rms;
-        if (this.count < 2 || (!changed && !repeated)) return null;
-        this.sounding = midi;
-        this.lastEvent = time;
-        this.attack = 0;
-        this.peak = rms;
-        this.armed = false;
-        return midi;
     }
 }
 

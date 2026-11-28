@@ -20,13 +20,13 @@ function poolFor(clef,range,acc) {
 let hand='treble', queue=[], nextBeat=0, beat=0, lastTime=null, game=false, paused=false, correct=0, wrong=0, missed=0, streak=0;
 const nativeMicrophone = new NativeMicrophone();
 let mic=false,starting=false,token=0;
-let candidate=null,candidateCount=0,sounding=null,lastEvent=0,priorRms=0,quietFrames=0,pendingAttack=0,lastAnalysis=0;
-let soundingPeak=0,attackArmed=false;
+const pianoInput = new PianoMicrophoneInput();
+let lastAnalysis=0;
 let lastNote=null, hinting=false, nextHand='treble';
 let currentTempo=Number($('bpm').value)||75;
 const bpm=()=>currentTempo, step=()=>1/Number($('density').value), waitMode=()=>$('mode').value==='wait';
 const windowBeats=()=>Math.min(step()*.8,bpm()/60*.6);
-const inputDelayBeats=()=>mic&&!waitMode()?bpm()/60000*75:0;
+const inputDelayBeats=()=>mic&&!waitMode()?bpm()/60000*MICROPHONE_TIMING.delay:0;
 const minimumMicRms=()=>microphoneThreshold($('micSensitivity').value||'high');
 const lookahead=()=>Math.max(3.8,Math.min(7,($('paper').clientWidth-125)/55));
 const active=()=>queue.find(n=>n.result===null);
@@ -67,13 +67,15 @@ function advanceTo(time){
  const dt=Math.max(0,Math.min(100,time-lastTime));lastTime=time;
  beat+=dt*bpm()/60000;
  if(waitMode()){const n=active();if(n&&beat>n.at)beat=n.at;}
- else {for(const n of queue){if(n.result===null&&beat-inputDelayBeats()>n.at+windowBeats()){n.result='missed';missed++;streak=0;feedback('Missed note','bad');stats();}}}
+ else {for(const n of queue){if(n.result===null&&beat-inputDelayBeats()-(mic?bpm()/60000*MICROPHONE_TIMING.confirmation:0)>n.at+windowBeats()){n.result='missed';missed++;streak=0;feedback('Missed note','bad');stats();}}}
  queue=queue.filter(n=>n.result===null||n.at>beat-step()*2.3);fill();updateHint();
 }
-function play(m,time=performance.now(),source='test'){
- if(!game||paused)return;
+function play(m,time=performance.now(),source='test',options={}){
+ const {scoreErrors=true,heardAt=time,allowHit=true}=options;
+ if(!game||paused)return false;
  advanceTo(time);
  const playedAt=beat-(source==='mic'?inputDelayBeats():0);
+ const firstHeardAt=playedAt-(source==='mic'?Math.max(0,time-heardAt)*bpm()/60000:0);
  let n=null,inHitArea=false;
  if(waitMode()){
   const a=active();
@@ -81,14 +83,17 @@ function play(m,time=performance.now(),source='test'){
   if(inHitArea&&a.m===m)n=a;
  }
  else {
-  const candidates=queue.filter(x=>x.result===null&&Math.abs(x.at-playedAt)<=windowBeats());
+  const candidates=queue.filter(x=>x.result===null&&(Math.abs(x.at-playedAt)<=windowBeats()||Math.abs(x.at-firstHeardAt)<=windowBeats()));
   inHitArea=candidates.length>0;
   candidates.sort((a,b)=>Math.abs(a.at-playedAt)-Math.abs(b.at-playedAt));
   n=candidates.find(x=>x.m===m)||null;
  }
+ if(!allowHit)n=null;
+ if(!n&&!scoreErrors)return false;
  if(n){n.result='correct';correct++;streak++;feedback('Correct · '+nameOf(m),'good');}
  else {wrong++;streak=0;feedback((inHitArea?'Wrong · ':'Too early or late · ')+nameOf(m),'bad');}
  stats();updateHint();draw();
+ return Boolean(n);
 }
 function drawPracticeRow(clef, svgId, paperId, labelId, instructionId) {
  const svg=$(svgId),w=Math.max(300,$(paperId).clientWidth||340);
@@ -132,7 +137,7 @@ function draw() {
  if(both)drawPracticeRow('bass','leftStaff','leftPaper','leftHandLabel','leftInstruction');
 }
 function renderKeys(){const cs=hand==='both'?['treble','bass']:[hand],notes=[...new Set(cs.flatMap(c=>poolFor(c,$('range').value,$('acc').value)))].sort((a,b)=>a-b);$('testkeys').replaceChildren(...notes.map(m=>{const b=document.createElement('button');b.textContent=nameOf(m);if(!(m%12 in naturalSteps))b.className='black';b.onclick=()=>play(m);return b;}));}
-function resetTracking(){candidate=null;candidateCount=0;sounding=null;lastEvent=0;priorRms=0;quietFrames=0;pendingAttack=0;lastAnalysis=0;soundingPeak=0;attackArmed=false;}
+function resetTracking(){pianoInput.reset();lastAnalysis=0;}
 function analyze(time) {
  if(!mic||!game||paused||time-lastAnalysis<26)return;
  lastAnalysis=time;
@@ -146,31 +151,13 @@ function analyze(time) {
  if(!frame)return;
  const {samples,sampleRate:rate}=frame;
  const minimumRms=minimumMicRms();
- const r=detectPitch(samples,rate,minimumRms);if(!r)return;
- const rms=r.rms;$('level').style.width=microphoneLevel(rms,minimumRms)+'%';
- if(!r.frequency){
-  if(++quietFrames===2){
-   candidate=null;candidateCount=0;sounding=null;pendingAttack=0;soundingPeak=0;attackArmed=false;
-   status(rms<minimumRms?'Listening · quiet input':'Listening · waiting for a clear piano note');
-  }
-  priorRms=rms;return;
- }
- quietFrames=0;const m=Math.round(69+12*Math.log2(r.frequency/440));if(m<21||m>108){priorRms=rms;return;}
- if(m===sounding){
-  soundingPeak=Math.max(soundingPeak,rms);
-  if(rms<soundingPeak*.6)attackArmed=true;
- }
- if((m!==sounding||attackArmed)&&rms>Math.max(minimumRms*1.25,priorRms*1.65)&&time-lastEvent>85)pendingAttack=time;
- if(m===candidate)candidateCount++;else{candidate=m;candidateCount=1;}
- if(candidateCount>=2){
-  const changed=m!==sounding;
-  const reattack=!changed&&attackArmed&&pendingAttack>lastEvent&&time-pendingAttack<130&&time-lastEvent>85;
-  if(changed||reattack){
-   play(m,time,'mic');sounding=m;lastEvent=time;pendingAttack=0;soundingPeak=rms;attackArmed=false;
-   status('Heard '+nameOf(m));
-  }
- }
- priorRms=rms;
+ const input=pianoInput.analyze(samples,rate,minimumRms,time,
+  (m,now,at)=>play(m,now,'mic',{scoreErrors:false,heardAt:at}),
+  (m,now,at)=>play(m,now,'mic',{allowHit:false,heardAt:at}));
+ if(!input)return;
+ $('level').style.width=microphoneLevel(input.pitch.rms,minimumRms)+'%';
+ if(input.midi!==null)status('Heard '+nameOf(input.midi));
+ else if(!input.clear&&pianoInput.tracker.quietFrames>=2)status(input.pitch.rms<minimumRms?'Listening · quiet input':'Listening · waiting for a clear piano note');
 }
 function tick(t){if(game&&!paused){advanceTo(t);analyze(t);draw();}requestAnimationFrame(tick);}
 function begin(){showScreen('gameScreen');$('keyDetails').hidden=mic;$('micIndicator').hidden=!mic;game=true;paused=false;resetTracking();restart(true);$('pause').disabled=false;$('pause').textContent='Pause';}
