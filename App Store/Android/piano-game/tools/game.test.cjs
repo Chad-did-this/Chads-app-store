@@ -1155,7 +1155,7 @@ test('Modern early and late edges accept both hands with microphone compensation
 
 test('Modern timed mode keeps scrolling and records misses', () => {
     const app = loadGame();
-    const session = app.run('new ModernSession({mode:'timed'})');
+    const session = app.run("new ModernSession({mode:'timed'})");
     const target = session.activeNote();
     for (let time=100; time<10000; time+=100) session.advance(time);
     assert.ok(session.beat > target.at+1);
