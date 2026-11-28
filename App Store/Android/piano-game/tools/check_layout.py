@@ -32,9 +32,10 @@ class LayoutResult(HTMLParser):
 def fixture_html():
     assets = Path(__file__).resolve().parent.parent / "app/src/main/assets"
     page = (assets / "index.html").read_text()
-    page = page.replace(
-        '<link rel="stylesheet" href="css/game.css">',
-        "<style>" + (assets / "css/game.css").read_text() + "</style>",
+    page = re.sub(
+        r'<link rel="stylesheet" href="([^"]+)">',
+        lambda match: "<style>" + (assets / match[1]).read_text() + "</style>",
+        page,
     )
     page = re.sub(
         r'<script src="([^"]+)"></script>',
@@ -103,6 +104,7 @@ function snapshot(doc) {
                 const leftHit = doc.querySelector('#leftStaff line[stroke-dasharray]').getBoundingClientRect();
                 if (Math.abs(rightHit.x-leftHit.x)>0.5) throw new Error('Hand hit lines are misaligned');
             }
+            for (let settle=0;settle<3;settle++) frame.contentWindow.draw();
             doc.scrollingElement.scrollTop = Math.min(40, doc.scrollingElement.scrollHeight - height);
             const initial = snapshot(doc);
             const scrollTop = doc.scrollingElement.scrollTop;
@@ -150,6 +152,77 @@ function snapshot(doc) {
                 }
             }
             }
+            doc.getElementById('pause').click();
+            doc.getElementById('quit').click();
+            doc.getElementById('start').click();
+            if (doc.getElementById('modeChooser').hidden || !doc.getElementById('home').hidden) {
+                throw new Error('Play did not open the mode picker');
+            }
+            await doc.getElementById('chooseModern').onclick();
+            doc.getElementById('modernTouch').click();
+            if (doc.getElementById('modernScreen').hidden || !doc.getElementById('gameScreen').hidden) {
+                throw new Error('Modern did not open independently of Traditional');
+            }
+            for (const modernHand of ['treble','bass','both']) {
+                const hand = doc.getElementById('modernHands');
+                hand.value = modernHand;
+                hand.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
+                const board = doc.getElementById('modernStage').getBoundingClientRect();
+                const footer = doc.getElementById('modernFeedback').getBoundingClientRect();
+                const screen = doc.getElementById('modernScreen').getBoundingClientRect();
+                const legend = doc.getElementById('modernLegend').getBoundingClientRect();
+                if (board.height < 118 || board.top < screen.top || footer.top < board.bottom-1 || legend.bottom > screen.bottom+.5) {
+                    throw new Error(`${width}x${height}: Modern board or footer does not fit the screen`);
+                }
+                const svg = doc.getElementById('modernPiano');
+                const hit = svg.querySelector('[data-modern-hit]');
+                if (!hit || hit.y1.baseVal.value <= 0 || hit.y1.baseVal.value >= svg.viewBox.baseVal.height) {
+                    throw new Error('Modern keyboard hit line is missing or outside the board');
+                }
+                const keys = new Map([...svg.querySelectorAll('[data-modern-key]')].map(key => [key.dataset.modernKey,key]));
+                if (keys.size < 13 || !svg.querySelectorAll('[data-modern-note]').length) {
+                    throw new Error('Modern must render a piano keyboard and upcoming notes');
+                }
+                for (const note of svg.querySelectorAll('[data-modern-note]')) {
+                    const key = keys.get(note.dataset.modernNote);
+                    const bar = note.querySelector('rect'), face = key && key.querySelector('rect');
+                    if (!bar || !face || Math.abs(bar.x.baseVal.value+bar.width.baseVal.value/2-face.x.baseVal.value-face.width.baseVal.value/2) > .1) {
+                        throw new Error('A falling note is not aligned with its exact piano key');
+                    }
+                    if (bar.y.baseVal.value+bar.height.baseVal.value > hit.y1.baseVal.value+.1) {
+                        throw new Error('A pending bar overlaps the keyboard');
+                    }
+                }
+                const key = keys.values().next().value;
+                const stableIds = ['modernStage','modernFeedback','modernStatus','modernBpm','modernBpmOut'];
+                const before = stableIds.map(id => {
+                    const r=doc.getElementById(id).getBoundingClientRect();
+                    return [r.x,r.y,r.width,r.height];
+                });
+                const speed=doc.getElementById('modernBpm');
+                speed.value='180';
+                speed.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+                if (!key.isConnected || !doc.getElementById('modernPiano').contains(key)) {
+                    throw new Error('Animation replaced a live touch-key node');
+                }
+                for (const message of ['Correct · C3','Missed · C3','Microphone input needs the Android app. Use the on-screen test keys here.']) {
+                    doc.getElementById('modernFeedback').textContent=message;
+                    doc.getElementById('modernStatus').textContent=message;
+                    stableIds.forEach((id,index) => {
+                        const r=doc.getElementById(id).getBoundingClientRect();
+                        [r.x,r.y,r.width,r.height].forEach((value,axis) => {
+                            if (Math.abs(value-before[index][axis])>.5) throw new Error(`${width}x${height}: Modern ${id} moved with feedback`);
+                        });
+                    });
+                    checks++;
+                }
+            }
+            doc.getElementById('modernModes').click();
+            if (!doc.getElementById('modernScreen').hidden || doc.getElementById('modeChooser').hidden) {
+                throw new Error('Modern did not return to the mode picker');
+            }
+            doc.getElementById('modeBack').click();
+            if (doc.getElementById('home').hidden) throw new Error('Mode Back did not return home');
             frame.remove();
         }
         result.dataset.state = 'passed';

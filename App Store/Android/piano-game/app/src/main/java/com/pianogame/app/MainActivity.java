@@ -107,6 +107,22 @@ public final class MainActivity extends Activity {
                 file = "js/note-study.js";
                 type = "application/javascript";
                 break;
+            case ROOT + "css/modern.css":
+                file = "css/modern.css";
+                type = "text/css";
+                break;
+            case ROOT + "js/modern-session.js":
+                file = "js/modern-session.js";
+                type = "application/javascript";
+                break;
+            case ROOT + "js/modern-practice.js":
+                file = "js/modern-practice.js";
+                type = "application/javascript";
+                break;
+            case ROOT + "js/play-modes.js":
+                file = "js/play-modes.js";
+                type = "application/javascript";
+                break;
             default:
                 return blocked();
         }
@@ -195,7 +211,8 @@ public final class MainActivity extends Activity {
         if (web != null) {
             web.evaluateJavascript(
                 "if (typeof starting !== 'undefined' && (starting || mic)) "
-                    + "audioInterrupted('Recording stopped. Tap Play to restart.');",
+                    + "audioInterrupted('Recording stopped. Tap Play to restart.');"
+                    + "if (typeof ModernPractice !== 'undefined') ModernPractice.background();",
                 null
             );
         }
