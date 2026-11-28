@@ -2,7 +2,7 @@
 
 Endless piano sight-reading practice with Android's native AudioRecord microphone input. The WebView displays bundled offline assets; it does not request browser microphone permission.
 
-The Android activity handles permission requests and stops recording when the app enters the background. NativeMic owns the recording session, audio-source and sample-rate fallbacks, and PCM frames. The assets folder separates the page, styles, pitch detection, microphone bridge, game logic, and note-study screens.
+The Android activity keeps the phone screen awake while its window is visible, handles permission requests and stops recording when the app enters the background. Android allows normal screen timeout after leaving the app. NativeMic owns the recording session, audio-source and sample-rate fallbacks, and PCM frames. The assets folder separates the page, styles, pitch detection, microphone bridge, game logic, and note-study screens.
 
 The Flashcards screen immediately shows C D E F G in separate Right hand and Left hand sections, with all names visible. Right-hand beginner practice starts at C3; the left-hand row starts one octave lower at C2. Each Starting C control changes only that hand and its beginner practice range. Every piano key contains its own staff note, including ledger lines and accidentals, and can be tapped or keyboard-activated to enlarge the note. Tap a letter or piano key to enlarge its staff note and piano key. The note guide pauses active practice and preserves the current notes and score. Study screens need no microphone permission. Note-name labels start enabled in scrolling practice.
 
