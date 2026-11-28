@@ -75,13 +75,14 @@ const ModernPractice = (() => {
                 if (!key.black) markup += `<line id="modernLane${key.m}" x1="${key.x}" x2="${key.x}" y1="0" y2="${hit}" stroke="#ffffff" stroke-opacity=".065"/>`;
             }
             markup += `<rect id="modernLandingArea" x="0" y="${hit-24}" width="${width}" height="24" fill="#ffdd4a" opacity=".055"/>`;
+            markup += '<g id="modernFallingBars" clip-path="url(#modernFallingClip)" pointer-events="none"></g>';
+            markup += `<rect id="modernKeyboardBed" x="0" y="${hit}" width="${width}" height="${keyboardHeight}" fill="#15181e"/>`;
             for (const key of keys) {
                 const keyHeight = key.black ? keyboardHeight*.63 : keyboardHeight;
                 markup += `<g data-modern-key="${key.m}" role="button" tabindex="${session.input === 'touch' ? 0 : -1}" aria-label="Play ${nameOf(key.m)}">`;
                 markup += `<rect id="modernKeyFace${key.m}" data-key-midi="${key.m}" x="${key.x+.6}" y="${hit+1}" width="${key.width-1.2}" height="${keyHeight-2}" rx="2" stroke="#30343b"/>`;
                 markup += `<text id="modernKeyLabel${key.m}" x="${key.x+key.width/2}" y="${hit+keyHeight-9}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${key.black ? Math.min(14,Math.max(9,key.width*.4)) : Math.min(16,Math.max(11,key.width*.35))}" font-weight="650">${key.black ? NAMES[key.m%12] : nameOf(key.m)}</text></g>`;
             }
-            markup += '<g id="modernFallingBars" clip-path="url(#modernFallingClip)" pointer-events="none"></g>';
             markup += `<line id="modernHitLine" data-modern-hit="true" x1="0" x2="${width}" y1="${hit}" y2="${hit}" stroke="#ff756c" stroke-width="3" pointer-events="none"/>`;
             svg.innerHTML = markup;
             layoutKey = nextLayout;
@@ -91,6 +92,8 @@ const ModernPractice = (() => {
             $('modernClipRect').setAttribute('height',height);
             $('modernBackground').setAttribute('height',height);
             $('modernLandingArea').setAttribute('y',hit-24);
+            $('modernKeyboardBed').setAttribute('y',hit);
+            $('modernKeyboardBed').setAttribute('height',keyboardHeight);
             $('modernHitLine').setAttribute('y1',hit);
             $('modernHitLine').setAttribute('y2',hit);
             for (const key of keys) {

@@ -274,9 +274,36 @@ function snapshot(doc) {
             if (!below || below.y.baseVal.value<=line || below.getAttribute('fill')!=='#8ce6b7') {
                 throw new Error('A green bar disappeared before passing below the line');
             }
+            async function keyboardPixels(includeNotes) {
+                const copy=piano.cloneNode(true);
+                if (!includeNotes) copy.querySelector('#modernFallingBars').remove();
+                const width=Math.ceil(piano.viewBox.baseVal.width);
+                const height=Math.ceil(piano.viewBox.baseVal.height);
+                copy.setAttribute('width',String(width));
+                copy.setAttribute('height',String(height));
+                const source=new XMLSerializer().serializeToString(copy);
+                const url=URL.createObjectURL(new Blob([source],{type:'image/svg+xml'}));
+                try {
+                    const image=new Image();
+                    image.src=url;
+                    await image.decode();
+                    const canvas=document.createElement('canvas');
+                    canvas.width=width;canvas.height=height;
+                    const context=canvas.getContext('2d');
+                    context.drawImage(image,0,0,width,height);
+                    const top=Math.ceil(line+3);
+                    return context.getImageData(0,top,width,height-top).data;
+                } finally {
+                    URL.revokeObjectURL(url);
+                }
+            }
+            const [withNotes,withoutNotes]=await Promise.all([keyboardPixels(true),keyboardPixels(false)]);
+            if (withNotes.some((value,index)=>value!==withoutNotes[index])) {
+                throw new Error('Falling notes are visible over the piano instead of behind it');
+            }
             advanceToBeat(1.5+(length+keyboardHeight+1)/scale);
             if (piano.querySelector('[data-note-at="1.5"]')) throw new Error('A fully offscreen bar was retained');
-            checks+=5;
+            checks+=6;
             doc.getElementById('modernModes').click();
             if (!doc.getElementById('modernScreen').hidden || doc.getElementById('modeChooser').hidden) {
                 throw new Error('Modern did not return to the mode picker');
