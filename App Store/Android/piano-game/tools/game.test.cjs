@@ -43,6 +43,7 @@ function loadGame(bridge) {
     }
     const animations = new Map();
     let nextAnimation = 1;
+    let clock = 100;
     const document = {
         hidden: false,
         getElementById: element,
@@ -52,7 +53,7 @@ function loadGame(bridge) {
     };
     const context = vm.createContext({
         document, AndroidMic: bridge, Float32Array, console,
-        performance: {now: () => 100},
+        performance: {now: () => clock},
         setTimeout, clearTimeout,
         requestAnimationFrame(callback) { const id=nextAnimation++; animations.set(id,callback); return id; },
         cancelAnimationFrame(id) { animations.delete(id); },
@@ -67,6 +68,7 @@ function loadGame(bridge) {
         vm.runInContext(fs.readFileSync(path.join(assets, 'js', name), 'utf8'), context);
     }
     function frame(time) {
+        clock = time;
         const current = [...animations.entries()];
         for (const [id,callback] of current) { animations.delete(id); callback(time); }
     }
@@ -1146,16 +1148,132 @@ test('Modern early and late edges accept both hands with microphone compensation
     }
 });
 
-test('Modern waits at the line and a wrong input leaves the waiting note playable', () => {
+test('Modern keeps scrolling when Traditional is set to wait for a correct note', () => {
     const app = loadGame();
     const session = app.run('new ModernSession({wait:true})');
     const target = session.activeNote();
     for (let time=100; time<10000; time+=100) session.advance(time);
-    assert.equal(session.beat, target.at);
-    assert.equal(session.score.missed, 0);
-    assert.equal(session.press(target.m+1,10000).kind, 'wrong');
-    assert.equal(target.result, null);
-    assert.equal(session.press(target.m,10000,'microphone').kind, 'correct');
+    assert.ok(session.beat > target.at+1);
+    assert.ok(session.score.missed > 0);
+    assert.equal(target.result, 'missed');
+});
+
+test('Modern bars keep moving below the line instead of pinning their lower edge', async () => {
+    const app = loadGame();
+    app.run('Math.random=()=>0;');
+    await app.run("ModernPractice.start('touch')");
+    for (let time=100; time<=2500; time+=100) app.frame(time);
+    function bottom() {
+        const markup=app.element('modernFallingBars').innerHTML;
+        const rect=markup.match(/data-modern-note="60"[^>]*><rect[^>]* y="([\d.-]+)"[^>]* height="([\d.-]+)"/);
+        assert.ok(rect, 'The first C must remain visible as it passes the line');
+        return Number(rect[1])+Number(rect[2]);
+    }
+    const atLine=bottom();
+    app.frame(2600);
+    const belowLine=bottom();
+    assert.ok(belowLine>atLine, 'The bar must continue down after reaching the line');
+    app.frame(2700);
+    assert.ok(bottom()>belowLine);
+    app.run('ModernPractice.stop()');
+});
+
+test('Modern gives green for a bar still crossing the line after its old timing window', async () => {
+    const app=loadGame();
+    app.run("Math.random=()=>0;setPracticeTempo(180);$('density').value='2';");
+    await app.run("ModernPractice.start('touch')");
+    for (let time=100;time<=800;time+=100) app.frame(time);
+    assert.equal(app.element('modernMissed').textContent, '0');
+    app.element('modernPiano').onpointerdown({target:{closest:()=>({dataset:{modernKey:'60'}})}});
+    assert.equal(app.element('modernCorrect').textContent, '1');
+    assert.equal(app.element('modernWrong').textContent, '0');
+    assert.equal(app.element('modernKeyFace60').fill, '#8ce6b7');
+    app.frame(900);
+    assert.match(app.element('modernFallingBars').innerHTML, /data-modern-note="60"[^>]*data-result="correct"/);
+    app.frame(1000);
+    assert.match(app.element('modernFallingBars').innerHTML, /data-modern-note="60"[^>]*data-result="correct"/);
+    const scored=app.element('modernFallingBars').innerHTML.match(/data-modern-note="60" data-note-at="1.5"[^>]*><rect[^>]* y="([\d.-]+)"/);
+    assert.ok(scored, 'The green bar must stay visible below the line');
+    const line=app.element('modernPiano').innerHTML.match(/id="modernHitLine"[^>]*y1="([\d.]+)"/);
+    assert.ok(Number(scored[1])>Number(line[1]), 'The entire green bar must be able to pass below the line');
+    for (let time=1100;time<=2200;time+=100) app.frame(time);
+    assert.doesNotMatch(app.element('modernFallingBars').innerHTML, /data-note-at="1.5"/);
+    app.run('ModernPractice.stop()');
+});
+
+test('every part of a Modern bar touching the line accepts the exact note across viewports and speeds', () => {
+    const app=loadGame();
+    for (const height of [120,180,253,360,640,915]) {
+        for (const tempo of [30,75,180]) {
+            for (const density of [1,2]) {
+                for (const source of ['touch','microphone']) {
+                    for (const midi of [48,60]) {
+                        const model=app.run(`new ModernSession({tempo:${tempo},density:${density},input:'${source}'})`);
+                        model.setViewport(height);
+                        const {span,margin,hit}=model.fallLayout;
+                        for (const offset of [-margin+.00001,0,span*.25,span*.5,span*.75,span,span+margin-.00001]) {
+                            const note={m:midi,clef:midi===48?'bass':'treble',at:4,result:null};
+                            model.queue=[note];model.nextBeat=100;model.lastTime=100;
+                            model.beat=4+offset;
+                            const bounds=model.barBounds(note);
+                            assert.ok(bounds.bottom>=hit-2.001 && bounds.top<=hit+2.001);
+                            assert.equal(model.lineTouches(note),true);
+                            const missed=model.score.missed;
+                            assert.equal(model.press(midi,100,source).kind,'correct',`${height}px ${tempo} BPM density ${density} ${source} offset ${offset}`);
+                            assert.equal(model.score.missed,missed);
+                        }
+                    }
+                }
+            }
+        }
+    }
+});
+
+test('Modern marks a note missed once only after its full line-contact deadline has passed', () => {
+    const app=loadGame();
+    for (const input of ['touch','microphone']) {
+        const model=app.run(`new ModernSession({tempo:180,density:2,input:'${input}'})`);
+        model.setViewport(120);
+        const note={m:60,clef:'treble',at:4,result:null};
+        model.queue=[note];model.nextBeat=100;model.lastTime=100;
+        model.beat=4+model.fallLayout.span;
+        model.advance(100);
+        assert.equal(note.result,null);
+        assert.equal(model.score.missed,0);
+        model.beat=4+model.lateWindow+model.delay+.00001;
+        model.advance(100);model.advance(100);
+        assert.equal(note.result,'missed');
+        assert.equal(model.score.missed,1);
+        assert.notEqual(model.press(60,100,input).kind,'correct');
+        assert.equal(model.score.missed,1);
+    }
+});
+
+test('Modern scores the matching bar crossing the line before an approaching copy of the same pitch', () => {
+    const app=loadGame();
+    const model=app.run("new ModernSession({tempo:180,density:2,input:'touch'})");
+    model.queue=[{m:60,clef:'treble',at:3,result:null},{m:62,clef:'treble',at:3.5,result:null},{m:60,clef:'treble',at:4,result:null}];
+    model.nextBeat=100;model.lastTime=100;model.beat=3.85;
+    assert.equal(model.press(60,100).kind,'correct');
+    assert.equal(model.queue[0].result,'correct');
+    assert.equal(model.queue[1].result,null);
+    assert.equal(model.queue[2].result,null);
+});
+
+test('Modern removes passed bars offscreen while keeping endless queues bounded on short and tall screens', () => {
+    const app=loadGame();
+    for (const height of [120,180,360,915]) {
+        const model=app.run("new ModernSession({tempo:180,density:2,hand:'both'})");
+        model.setViewport(height);
+        let maximum=0;
+        for (let step=0;step<10000;step++) {
+            model.advance(step*100);
+            maximum=Math.max(maximum,model.queue.length);
+        }
+        assert.ok(model.score.missed>5000);
+        assert.ok(maximum<80);
+        assert.ok(model.queue.every(note=>note.result===null || model.barBounds(note).top<=height+.001));
+    }
 });
 
 test('Modern speed and pause preserve notes and account for elapsed time at the previous tempo', () => {

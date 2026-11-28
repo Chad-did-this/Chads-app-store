@@ -60,6 +60,6 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists."
           else
-            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Play now offers Traditional and Modern. Traditional keeps the existing scrolling staff game. Modern adds endless falling-note practice with a labeled piano keyboard, live speed, right/left/both hands, note density, microphone input and optional touch keys."
+            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Modern notes now pass through the red line and off the bottom. Playing the matching key anywhere while the line touches the bar scores green. Successful and missed notes keep moving, and Traditional is unchanged."
           fi
 

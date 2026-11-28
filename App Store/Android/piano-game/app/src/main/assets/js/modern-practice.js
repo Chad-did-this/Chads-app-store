@@ -47,9 +47,7 @@ const ModernPractice = (() => {
         text('modernPause', session.paused ? 'Resume' : 'Pause');
         text('modernPauseTitle', startingInput ? 'Starting microphone…' : 'Paused');
         $('modernMicControls').style.visibility = session.input === 'touch' ? 'hidden' : 'visible';
-        text('modernInstruction', session.wait
-            ? 'Notes stop at the line until you play the matching key.'
-            : 'Play the matching key as its bar reaches the red line.');
+        text('modernInstruction', 'Play while the red line touches the matching note.');
         text('modernLegend', session.hand === 'both' ? 'Yellow: right hand · Blue: left hand' : 'Endless practice');
         for (const [key,value] of Object.entries(session.score)) {
             text('modern'+key[0].toUpperCase()+key.slice(1), value);
@@ -60,39 +58,37 @@ const ModernPractice = (() => {
         if (!session) return;
         sync();
         const stage = $('modernStage');
-        const height = Math.max(120, stage.clientHeight || 360);
-        const keyboardHeight = Math.min(96, Math.max(56, height*.23));
-        const hit = height-keyboardHeight;
+        session.setViewport(stage.clientHeight || 360);
+        const {height,keyboardHeight,hit} = session.fallLayout;
         const layout = modernKeyboardLayout(session.pitches(), Math.max(280, stage.clientWidth || 360));
         const {width, keys} = layout;
         const keyMap = new Map(keys.map(key => [key.m,key]));
-        const scale = Math.max(1, hit-8)/session.preview;
         const svg = $('modernPiano');
         svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
         svg.style.width = width+'px';
         svg.style.height = height+'px';
         const nextLayout = [width,session.input,$('middleCLabel').value,...session.pitches()].join(':');
         if (nextLayout !== layoutKey) {
-            let markup = `<defs><clipPath id="modernFallingClip"><rect id="modernClipRect" width="${width}" height="${hit}"/></clipPath></defs>`;
+            let markup = `<defs><clipPath id="modernFallingClip"><rect id="modernClipRect" width="${width}" height="${height}"/></clipPath></defs>`;
             markup += `<rect id="modernBackground" width="${width}" height="${height}" fill="#15171d"/>`;
             for (const key of keys) {
                 if (!key.black) markup += `<line id="modernLane${key.m}" x1="${key.x}" x2="${key.x}" y1="0" y2="${hit}" stroke="#ffffff" stroke-opacity=".065"/>`;
             }
             markup += `<rect id="modernLandingArea" x="0" y="${hit-24}" width="${width}" height="24" fill="#ffdd4a" opacity=".055"/>`;
-            markup += '<g id="modernFallingBars" clip-path="url(#modernFallingClip)"></g>';
             for (const key of keys) {
                 const keyHeight = key.black ? keyboardHeight*.63 : keyboardHeight;
                 markup += `<g data-modern-key="${key.m}" role="button" tabindex="${session.input === 'touch' ? 0 : -1}" aria-label="Play ${nameOf(key.m)}">`;
                 markup += `<rect id="modernKeyFace${key.m}" data-key-midi="${key.m}" x="${key.x+.6}" y="${hit+1}" width="${key.width-1.2}" height="${keyHeight-2}" rx="2" stroke="#30343b"/>`;
                 markup += `<text id="modernKeyLabel${key.m}" x="${key.x+key.width/2}" y="${hit+keyHeight-9}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${key.black ? Math.min(14,Math.max(9,key.width*.4)) : Math.min(16,Math.max(11,key.width*.35))}" font-weight="650">${key.black ? NAMES[key.m%12] : nameOf(key.m)}</text></g>`;
             }
-            markup += `<line id="modernHitLine" data-modern-hit="true" x1="0" x2="${width}" y1="${hit}" y2="${hit}" stroke="#ff756c" stroke-width="3"/>`;
+            markup += '<g id="modernFallingBars" clip-path="url(#modernFallingClip)" pointer-events="none"></g>';
+            markup += `<line id="modernHitLine" data-modern-hit="true" x1="0" x2="${width}" y1="${hit}" y2="${hit}" stroke="#ff756c" stroke-width="3" pointer-events="none"/>`;
             svg.innerHTML = markup;
             layoutKey = nextLayout;
             layoutHeight = height;
         }
         if (layoutHeight !== height) {
-            $('modernClipRect').setAttribute('height',hit);
+            $('modernClipRect').setAttribute('height',height);
             $('modernBackground').setAttribute('height',height);
             $('modernLandingArea').setAttribute('y',hit-24);
             $('modernHitLine').setAttribute('y1',hit);
@@ -109,23 +105,22 @@ const ModernPractice = (() => {
         let bars = '';
         for (const note of session.queue) {
             const key = keyMap.get(note.m);
-            if (!key || (note.result && session.beat-note.at > session.tempo/60*.25)) continue;
-            const bottom = Math.min(hit, hit-(note.at-session.beat)*scale);
-            const length = Math.max(26, Math.min(76, session.interval*scale*.55));
-            if (bottom < 0 || bottom-length > hit) continue;
+            if (!key) continue;
+            const {bottom,top,length} = session.barBounds(note);
+            if (bottom < 0 || top > height) continue;
             const color = note.result === 'correct' ? '#8ce6b7' : note.result ? '#ff827c'
                 : note.clef === 'bass' ? '#6bdcff' : '#ffdd4a';
             const x = key.x+key.width*.09;
             const barWidth = key.width*.82;
-            bars += `<g data-modern-note="${note.m}" data-hand="${note.clef}" data-result="${note.result || 'pending'}">`;
+            bars += `<g data-modern-note="${note.m}" data-note-at="${note.at}" data-hand="${note.clef}" data-result="${note.result || 'pending'}">`;
             bars += `<rect x="${x}" y="${bottom-length}" width="${barWidth}" height="${length}" rx="${Math.min(8,barWidth/4)}" fill="${color}" stroke="#fff" stroke-opacity=".3"/>`;
             bars += `<text x="${key.x+key.width/2}" y="${bottom-length/2+5}" text-anchor="middle" fill="#252313" font-family="system-ui,sans-serif" font-weight="750" font-size="${Math.min(18,Math.max(10,barWidth*.45))}">${NAMES[note.m%12]}</text></g>`;
         }
         $('modernFallingBars').innerHTML = bars;
-        const cue = session.activeNote();
         for (const key of keys) {
+            const cue = session.queue.find(note => note.result === null && note.m === key.m && session.lineTouches(note));
             const recentlyPlayed = flash && flash.m === key.m && time < flash.until;
-            const atLine = cue && cue.m === key.m && Math.abs(cue.at-session.beat) < session.interval*.14;
+            const atLine = Boolean(cue);
             const activeColor = recentlyPlayed ? (flash.kind === 'correct' ? '#8ce6b7' : '#ff827c')
                 : atLine ? (cue.clef === 'bass' ? '#6bdcff' : '#ffdd4a') : null;
             const fill = activeColor || (key.black ? '#15181e' : '#fffdf3');
@@ -137,6 +132,7 @@ const ModernPractice = (() => {
 
     function press(midi, time = performance.now(), source = 'touch') {
         if (!session) return;
+        session.setViewport($('modernStage').clientHeight || 360);
         const result = session.press(midi, time, source);
         if (!result) return;
         const message = result.kind === 'correct' ? 'Correct' : result.kind === 'timing' ? 'Too early or late' : 'Wrong key';
@@ -172,6 +168,7 @@ const ModernPractice = (() => {
 
     function tick(time) {
         if (!session) return;
+        session.setViewport($('modernStage').clientHeight || 360);
         const missed = session.advance(time);
         if (missed.length) feedback('Missed · '+nameOf(missed[missed.length-1].m), 'bad');
         analyze(time);
@@ -242,8 +239,7 @@ const ModernPractice = (() => {
         closeMic();
         options = {
             tempo:bpm(), hand, density:Number($('density').value),
-            range:$('range').value, accidentals:$('acc').value,
-            wait:waitMode(), input
+            range:$('range').value, accidentals:$('acc').value, input
         };
         session = new ModernSession(options);
         session.paused = true;

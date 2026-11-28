@@ -7,8 +7,8 @@ class ModernSession {
         this.density = options.density === 2 ? 2 : 1;
         this.range = options.range || 'beginner';
         this.accidentals = options.accidentals || 'natural';
-        this.wait = Boolean(options.wait);
         this.input = options.input || 'microphone';
+        this.viewportHeight = 360;
         this.beat = 0;
         this.lastTime = null;
         this.paused = false;
@@ -29,11 +29,41 @@ class ModernSession {
     }
 
     get delay() {
-        return this.input === 'microphone' && !this.wait ? this.tempo / 60000 * 75 : 0;
+        return this.input === 'microphone' ? this.tempo / 60000 * 75 : 0;
     }
 
     get preview() {
         return Math.max(this.interval * 4, this.tempo / 60 * 3.2);
+    }
+
+    setViewport(height) {
+        const numeric = Number(height);
+        if (Number.isFinite(numeric)) this.viewportHeight = Math.max(120,numeric);
+    }
+
+    get fallLayout() {
+        const height = this.viewportHeight;
+        const keyboardHeight = Math.min(96,Math.max(56,height*.23));
+        const hit = height-keyboardHeight;
+        const scale = Math.max(1,hit-8)/this.preview;
+        const length = Math.max(26,Math.min(76,this.interval*scale*.55));
+        return {height,keyboardHeight,hit,scale,length,span:length/scale,margin:2/scale};
+    }
+
+    barBounds(note, atBeat = this.beat) {
+        const layout = this.fallLayout;
+        const bottom = layout.hit+(atBeat-note.at)*layout.scale;
+        return {top:bottom-layout.length,bottom,length:layout.length};
+    }
+
+    lineTouches(note, atBeat = this.beat) {
+        const {span,margin} = this.fallLayout;
+        return atBeat >= note.at-margin-1e-9 && atBeat <= note.at+span+margin+1e-9;
+    }
+
+    get lateWindow() {
+        const {span,margin} = this.fallLayout;
+        return Math.max(this.window,span+margin+this.tempo/60000*50);
     }
 
     notesFor(clef) {
@@ -76,20 +106,19 @@ class ModernSession {
         const elapsed = Math.max(0, Math.min(100, time-this.lastTime));
         this.lastTime = time;
         this.beat += elapsed * this.tempo / 60000;
-        const next = this.activeNote();
-        if (this.wait && next && this.beat > next.at) this.beat = next.at;
         const missed = [];
-        if (!this.wait) {
-            for (const note of this.queue) {
-                if (note.result === null && this.beat-this.delay > note.at+this.window) {
-                    note.result = 'missed';
-                    this.score.missed++;
-                    this.score.streak = 0;
-                    missed.push(note);
-                }
+        const deadline = this.lateWindow+this.delay;
+        for (const note of this.queue) {
+            if (note.result === null && this.beat > note.at+deadline+1e-9) {
+                note.result = 'missed';
+                this.score.missed++;
+                this.score.streak = 0;
+                missed.push(note);
             }
         }
-        this.queue = this.queue.filter(note => note.result === null || note.at > this.beat-this.interval*2.3);
+        const {length,keyboardHeight,scale} = this.fallLayout;
+        const offscreen = (length+keyboardHeight)/scale;
+        this.queue = this.queue.filter(note => note.result === null || this.beat <= note.at+offscreen+1e-9);
         this.fill();
         return missed;
     }
@@ -98,11 +127,13 @@ class ModernSession {
         if (this.paused) return null;
         this.advance(time);
         const playedAt = this.beat - (source === 'microphone' ? this.delay : 0);
-        const eligible = this.wait
-            ? [this.activeNote()].filter(note => note && Math.abs(note.at-this.beat) <= this.window)
-            : this.queue.filter(note => note.result === null && Math.abs(note.at-playedAt) <= this.window);
+        const eligible = this.queue.filter(note => note.result === null && (
+            this.lineTouches(note) || (playedAt >= note.at-this.window-1e-9 && playedAt <= note.at+this.lateWindow+1e-9)
+        ));
         const matching = eligible.filter(note => note.m === midi)
-            .sort((a,b) => Math.abs(a.at-playedAt)-Math.abs(b.at-playedAt))[0];
+            .sort((a,b) => Number(this.lineTouches(b))-Number(this.lineTouches(a))
+                || (this.lineTouches(a) && this.lineTouches(b) ? a.at-b.at
+                    : Math.abs(a.at-playedAt)-Math.abs(b.at-playedAt)))[0];
         if (matching) {
             matching.result = 'correct';
             this.score.correct++;

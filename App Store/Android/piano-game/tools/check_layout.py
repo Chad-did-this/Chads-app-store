@@ -42,7 +42,19 @@ def fixture_html():
         lambda match: "<script>" + (assets / match[1]).read_text() + "</script>",
         page,
     )
-    page = page.replace("</head>", "<script>window.requestAnimationFrame = () => 0;</script></head>")
+    page = page.replace("</head>", """<script>
+window.__pianoFrames = new Map();
+window.__pianoFrameId = 0;
+window.__pianoTime = 100;
+window.requestAnimationFrame = callback => {const id=++window.__pianoFrameId;window.__pianoFrames.set(id,callback);return id;};
+window.cancelAnimationFrame = id => window.__pianoFrames.delete(id);
+performance.now = () => window.__pianoTime;
+window.__pianoAdvance = time => {
+    window.__pianoTime=time;
+    const callbacks=[...window.__pianoFrames.entries()];
+    for (const [id,callback] of callbacks) {window.__pianoFrames.delete(id);callback(time);}
+};
+</script></head>""")
     return page
 
 
@@ -189,9 +201,10 @@ function snapshot(doc) {
                     if (!bar || !face || Math.abs(bar.x.baseVal.value+bar.width.baseVal.value/2-face.x.baseVal.value-face.width.baseVal.value/2) > .1) {
                         throw new Error('A falling note is not aligned with its exact piano key');
                     }
-                    if (bar.y.baseVal.value+bar.height.baseVal.value > hit.y1.baseVal.value+.1) {
-                        throw new Error('A pending bar overlaps the keyboard');
-                    }
+                }
+                if (svg.querySelector('#modernClipRect').height.baseVal.value !== svg.viewBox.baseVal.height
+                    || svg.querySelector('#modernFallingBars').getAttribute('pointer-events') !== 'none') {
+                    throw new Error('Falling notes must pass below the line without blocking touch keys');
                 }
                 const key = keys.values().next().value;
                 const stableIds = ['modernStage','modernFeedback','modernStatus','modernBpm','modernBpmOut'];
@@ -217,6 +230,53 @@ function snapshot(doc) {
                     checks++;
                 }
             }
+            for (const [id,value] of [['modernHands','treble'],['modernDensity','2']]) {
+                const control=doc.getElementById(id);
+                control.value=value;
+                control.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
+            }
+            const piano=doc.getElementById('modernPiano');
+            const first=piano.querySelector('[data-note-at="1.5"]');
+            if (!first) throw new Error('Missing first Modern note for crossing test');
+            const midi=first.dataset.modernNote;
+            const rect=first.querySelector('rect');
+            const line=piano.querySelector('[data-modern-hit]').y1.baseVal.value;
+            const length=rect.height.baseVal.value;
+            const scale=(line-rect.y.baseVal.value-length)/1.5;
+            const span=length/scale;
+            const tempo=Number(doc.getElementById('modernBpm').value);
+            let clock=100;
+            frame.contentWindow.__pianoAdvance(clock);
+            function advanceToBeat(beat) {
+                const target=100+beat/tempo*60000;
+                while (clock<target-.001) {clock=Math.min(target,clock+50);frame.contentWindow.__pianoAdvance(clock);}
+            }
+            advanceToBeat(1.5+span);
+            const crossing=piano.querySelector('[data-note-at="1.5"] rect');
+            if (!crossing || crossing.y.baseVal.value < line-.1 || Number(doc.getElementById('modernMissed').textContent)!==0) {
+                throw new Error('A bar must pass through the line and remain hittable at its trailing edge');
+            }
+            const face=piano.querySelector(`[data-modern-key="${midi}"] rect`);
+            const keyRect=face.getBoundingClientRect();
+            const target=doc.elementFromPoint(keyRect.x+keyRect.width/2,keyRect.y+Math.min(8,keyRect.height/3));
+            if (!target || target.closest('[data-modern-key]')?.dataset.modernKey!==midi) {
+                throw new Error('A passing bar blocked its underlying touch key');
+            }
+            target.dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{bubbles:true}));
+            const green=piano.querySelector('[data-note-at="1.5"]');
+            if (doc.getElementById('modernCorrect').textContent!=='1' || green?.dataset.result!=='correct'
+                || green.querySelector('rect').getAttribute('fill')!=='#8ce6b7') {
+                throw new Error('Line contact must score the matching bar green');
+            }
+            const keyboardHeight=piano.viewBox.baseVal.height-line;
+            advanceToBeat(1.5+span+keyboardHeight*.35/scale);
+            const below=piano.querySelector('[data-note-at="1.5"] rect');
+            if (!below || below.y.baseVal.value<=line || below.getAttribute('fill')!=='#8ce6b7') {
+                throw new Error('A green bar disappeared before passing below the line');
+            }
+            advanceToBeat(1.5+(length+keyboardHeight+1)/scale);
+            if (piano.querySelector('[data-note-at="1.5"]')) throw new Error('A fully offscreen bar was retained');
+            checks+=5;
             doc.getElementById('modernModes').click();
             if (!doc.getElementById('modernScreen').hidden || doc.getElementById('modeChooser').hidden) {
                 throw new Error('Modern did not return to the mode picker');
