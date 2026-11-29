@@ -19,9 +19,14 @@ function loadGame(bridge) {
         return elements.get(id);
     }
     for (const [id, value] of Object.entries({
-        bpm: '75', density: '1', mode: 'timed', range: 'beginner', acc: 'natural', middleCLabel: '3', micSensitivity: 'high', micSensitivityQuick: 'high', gameHands: 'treble', gameBpm: '75'
+        bpm: '75', density: '1', mode: 'timed', range: 'beginner', acc: 'natural', middleCLabel: '3', micSensitivity: 'high', practiceInput: 'microphone', rightStartingC: '60', leftStartingC: '48',
+        modernSettingsTempo: '75', modernSettingsHand: 'treble', modernSettingsDensity: '1',
+        modernSettingsMode: 'timed', modernSettingsRange: 'beginner', modernSettingsAcc: 'natural',
+        modernSettingsSensitivity: 'high', modernSettingsInput: 'microphone'
     })) element(id).value = value;
     element('hintToggle').checked = true;
+    element('modernSettingsNames').checked = true;
+    for (const id of ['rightStartingC','leftStartingC']) element(id).options = [36,48,60,72].map(value => ({value:String(value)}));
     function node() {
         return {dataset: {}, style: {}, children: [],
             setAttribute(name, value) { this[name] = value; },
@@ -247,7 +252,7 @@ test('Flashcards opens ordered right and left hand rows with names already visib
 test('starting C choices update only that hand and match the actual practice notes', () => {
     const app = loadGame();
     app.element('openFlashcards').onclick();
-    const rightSelect = app.element('handCards').children[0].children[0].children[1].children[1];
+    const rightSelect = app.element('rightStartingC');
     assert.equal(rightSelect.value, '60');
     rightSelect.value = '72';
     rightSelect.onchange();
@@ -299,7 +304,7 @@ test('opening the note guide freezes practice and returns without changing notes
     app.element('demo').onclick();
     app.run('beat=4.5; correct=3; wrong=2; missed=1; lastTime=100;');
     const before = app.run('JSON.stringify(queue)');
-    app.element('gameNoteGuide').onclick();
+    app.run("NoteStudy.openGuide('gameScreen')");
     assert.equal(app.element('noteGuideScreen').hidden, false);
     assert.equal(app.run('paused'), true);
     app.run('advanceTo(600000)');
@@ -312,11 +317,6 @@ test('opening the note guide freezes practice and returns without changing notes
     assert.equal(app.element('gameScreen').hidden, false);
     assert.equal(app.run('paused'), false);
     assert.equal(app.run('lastTime'), null);
-    app.element('pause').onclick();
-    app.element('pauseNoteGuide').onclick();
-    app.element('guideBack').onclick();
-    assert.equal(app.element('pauseScreen').hidden, false);
-    assert.equal(app.run('paused'), true);
 });
 
 test('guide filters include both clefs, sharps and flats without changing game settings', () => {
@@ -383,18 +383,20 @@ test('low starting notes stay inside their staff image and away from their label
     assert.ok(label >= lowestHead + 28);
 });
 
-test('visible game name toggle labels each scrolling note and can hide them again', () => {
+test('Settings note-name toggle labels each scrolling note and can hide them again', () => {
     const app = loadGame();
     app.element('demo').onclick();
     assert.equal(app.run('hinting'), true);
     assert.match(app.element('staff').innerHTML, /<text[^>]+>[A-G]3<\/text>/);
-    app.element('gameNoteNames').onclick();
+    app.element('hintToggle').checked = !app.element('hintToggle').checked;
+    app.element('hintToggle').onchange();
     assert.equal(app.run('hinting'), false);
     assert.equal(app.element('hintToggle').checked, false);
     assert.doesNotMatch(app.element('staff').innerHTML, /<text/);
-    app.element('gameNoteNames').onclick();
+    app.element('hintToggle').checked = !app.element('hintToggle').checked;
+    app.element('hintToggle').onchange();
     assert.equal(app.run('hinting'), true);
-    assert.equal(app.element('gameNoteNames')['aria-pressed'], 'true');
+    assert.equal(app.element('hintToggle').checked, true);
 });
 
 test('flashcards cancel a pending microphone request and ignore its late answer', async () => {
@@ -655,22 +657,21 @@ test('a quiet repeated note can register a fresh attack without reaching the for
     app.run('closeMic()');
 });
 
-test('live sensitivity changes stay in sync and preserve the recording session and score', async () => {
+test('Settings sensitivity updates recognition without resetting the recording session or score', async () => {
     const bridge = fakeBridge();
     const app = loadGame(bridge);
     await app.run('startMic()');
     const stops = bridge.stops;
     app.run('correct=7;');
-    app.element('micSensitivityQuick').value = 'max';
-    app.element('micSensitivityQuick').onchange();
-    assert.equal(app.element('micSensitivity').value, 'max');
+    app.element('micSensitivity').value = 'max';
+    app.element('micSensitivity').onchange();
     assert.equal(app.run('minimumMicRms()'), 0.00002);
     assert.equal(app.run('correct'), 7);
     assert.equal(app.run('mic'), true);
     assert.equal(bridge.stops, stops);
     app.element('micSensitivity').value = 'normal';
     app.element('micSensitivity').onchange();
-    assert.equal(app.element('micSensitivityQuick').value, 'normal');
+    assert.equal(app.element('micSensitivity').value, 'normal');
     app.run('closeMic()');
 });
 
@@ -719,8 +720,7 @@ test('raising sensitivity while holding a note does not create another key press
 test('both hands shows a right-hand row above a separate left-hand row', () => {
     const app = loadGame();
     app.element('demo').onclick();
-    app.element('gameHands').value = 'both';
-    app.element('gameHands').onchange();
+    app.document.querySelectorAll('[data-clef]').find(button => button.dataset.clef === 'both').onclick();
     assert.equal(app.run('hand'), 'both');
     assert.equal(app.element('leftPaper').hidden, false);
     assert.equal(app.element('handLabel').textContent, 'Right hand · Treble clef');
@@ -754,7 +754,7 @@ test('switching between right, left and both keeps the score and updates setting
     app.run("setPracticeHand('bass')");
     assert.equal(app.element('leftPaper').hidden, true);
     assert.equal(app.element('handLabel').textContent, 'Left hand · Bass clef');
-    assert.equal(app.element('gameHands').value, 'bass');
+    assert.equal(app.run('hand'), 'bass');
     assert.equal(app.run("queue.every(note=>note.clef==='bass')"), true);
     assert.equal(app.document.querySelectorAll('[data-clef]').find(button=>button.dataset.clef==='bass')['aria-pressed'], 'true');
     app.run("setPracticeHand('treble')");
@@ -798,12 +798,11 @@ test('live speed changes sync with settings and preserve both hand notes, scores
     const notes = app.run('queue.slice()');
     const timeline = app.run('JSON.stringify(queue)');
     const stops = bridge.stops;
-    app.element('gameBpm').value = '180';
-    app.element('gameBpm').oninput();
+    app.element('bpm').value = '180';
+    app.element('bpm').oninput();
     assert.equal(app.run('bpm()'), 180);
     assert.equal(app.element('bpm').value, '180');
     assert.equal(app.element('bpmOut').textContent, '180 BPM');
-    assert.equal(app.element('gameBpmOut').textContent, '180 BPM');
     assert.equal(app.run('JSON.stringify(queue)'), timeline);
     assert.ok(app.run('queue').every((note, index) => note === notes[index]));
     assert.equal(app.run('beat'), 0);
@@ -826,23 +825,33 @@ test('tempo changes account for elapsed time at the old speed before using the n
     app.context.performance.now = () => 400;
     app.element('bpm').value = '30';
     app.element('bpm').oninput();
-    assert.equal(app.element('gameBpm').value, '30');
-    assert.equal(app.element('gameBpmOut').textContent, '30 BPM');
+    assert.equal(app.element('bpm').value, '30');
+    assert.equal(app.element('bpmOut').textContent, '30 BPM');
     assert.equal(app.run('beat'), 0.625);
     app.run('advanceTo(500)');
     assert.equal(app.run('beat'), 0.675);
 });
 
-test('changing speed while paused keeps the pause and resumes at the selected tempo', () => {
-    const app = loadGame();
-    app.element('demo').onclick();
-    app.run('advanceTo(100);togglePause();setPracticeTempo(120,5000);');
-    assert.equal(app.run('paused'), true);
-    assert.equal(app.run('beat'), 0);
-    assert.equal(app.run('lastTime'), null);
-    assert.equal(app.element('gameBpm').value, '120');
-    app.run('togglePause();advanceTo(10000);advanceTo(10100);');
-    assert.equal(app.run('beat'), 0.2);
+test('Back to Home stops Traditional and Settings tempo applies to the next practice', async () => {
+    const bridge = fakeBridge();
+    const app = loadGame(bridge);
+    await app.run('startMic()');
+    app.element('gameHome').onclick();
+    assert.equal(bridge.state, 'stopped');
+    assert.equal(app.run('game || mic || starting'), false);
+    assert.equal(app.element('home').hidden, false);
+    app.element('openSettings').onclick();
+    app.element('bpm').value = '120';
+    app.element('bpm').oninput();
+    app.element('practiceInput').value = 'touch';
+    app.element('settingsBack').onclick();
+    app.element('start').onclick();
+    await app.element('chooseTraditional').onclick();
+    assert.equal(app.run('bpm()'), 120);
+    assert.equal(app.run('game && !mic'), true);
+    assert.equal(bridge.starts, 1);
+    app.run('advanceTo(100);advanceTo(200)');
+    assert.equal(app.run('beat'), .2);
 });
 
 test('live speed changes preserve wait mode at the current note', () => {
@@ -1061,27 +1070,34 @@ test('Play offers Traditional and Modern before requesting microphone access', a
     app.run('closeMic()');
 });
 
-test('Modern opens falling notes and leaves Traditional scores and settings intact', async () => {
+test('Modern reads its Settings before Play and leaves Traditional preferences intact', async () => {
     const app = loadGame(fakeBridge());
     app.run('correct=9;wrong=3;missed=2;streak=4;');
     const settings = app.run('JSON.stringify([hand,bpm(),queue,correct,wrong,missed,streak])');
+    app.element('openSettings').onclick();
+    app.element('settingsModern').onclick();
+    assert.equal(app.element('modernSettings').hidden, false);
+    assert.equal(app.element('traditionalSettings').hidden, true);
+    app.element('modernSettingsTempo').value = '150';
+    app.element('modernSettingsTempo').oninput();
+    app.element('modernSettingsHand').value = 'both';
+    app.element('modernSettingsDensity').value = '2';
+    app.element('settingsBack').onclick();
     app.element('start').onclick();
     await app.element('chooseModern').onclick();
     assert.equal(app.element('modernScreen').hidden, false);
     assert.equal(app.element('modeChooser').hidden, true);
     assert.equal(app.element('gameScreen').hidden, true);
     assert.match(app.element('modernPiano').innerHTML, /data-modern-key="60"/);
-    assert.match(app.element('modernFallingBars').innerHTML, /data-modern-note=/);
-    app.element('modernBpm').value = '150';
-    app.element('modernBpm').oninput();
-    app.element('modernHands').value = 'both';
-    app.element('modernHands').onchange();
-    app.element('modernDensity').value = '2';
-    app.element('modernDensity').onchange();
-    assert.equal(app.run('JSON.stringify([hand,bpm(),queue,correct,wrong,missed,streak])'), settings);
-    assert.equal(app.element('modernBpmOut').textContent, '150 BPM');
     assert.match(app.element('modernFallingBars').innerHTML, /data-hand="treble"/);
     assert.match(app.element('modernFallingBars').innerHTML, /data-hand="bass"/);
+    assert.equal(app.element('modernSettingsTempoOut').textContent, '150 BPM');
+    assert.equal(app.run('JSON.stringify([hand,bpm(),queue,correct,wrong,missed,streak])'), settings);
+    app.element('modernHome').onclick();
+    assert.equal(app.element('home').hidden, false);
+    await app.element('chooseModern').onclick();
+    assert.equal(app.element('modernSettingsHand').value, 'both');
+    assert.equal(app.element('modernSettingsTempo').value, '150');
     app.run('ModernPractice.stop()');
 });
 
@@ -1091,10 +1107,11 @@ test('Modern can switch back to Traditional without leaving a second microphone 
     app.element('start').onclick();
     await app.element('chooseModern').onclick();
     assert.equal(bridge.state, 'ready');
-    app.element('modernModes').onclick();
+    app.element('modernHome').onclick();
     assert.equal(bridge.state, 'stopped');
     assert.equal(app.element('modernScreen').hidden, true);
-    assert.equal(app.element('modeChooser').hidden, false);
+    assert.equal(app.element('home').hidden, false);
+    app.element('start').onclick();
     await app.element('chooseTraditional').onclick();
     assert.equal(bridge.starts, 2);
     assert.equal(app.run('game && mic'), true);
@@ -1185,7 +1202,7 @@ test('Modern bars keep moving below the line instead of pinning their lower edge
 
 test('Modern gives green for a bar still crossing the line after its old timing window', async () => {
     const app=loadGame();
-    app.run("Math.random=()=>0;setPracticeTempo(180);$('density').value='2';");
+    app.run("Math.random=()=>0;$('modernSettingsTempo').value='180';$('modernSettingsDensity').value='2';");
     await app.run("ModernPractice.start('touch')");
     for (let time=100;time<=800;time+=100) app.frame(time);
     assert.equal(app.element('modernMissed').textContent, '0');
@@ -1344,44 +1361,50 @@ test('Modern recognizes faint native keyboard input and ignores a held note grow
     app.run('ModernPractice.stop()');
 });
 
-test('Modern backgrounding and cancellation ignore late microphone permission results', async () => {
-    const bridge = fakeBridge();
-    bridge.start = function() { this.state='starting'; this.starts++; };
-    const app = loadGame(bridge);
-    const pending = app.run('ModernPractice.start()');
-    app.document.hidden = true;
-    app.events.visibilitychange();
-    bridge.state = 'ready';
-    await pending;
-    assert.equal(app.element('modernPausePanel').hidden, false);
-    app.document.hidden = false;
-    app.element('modernModes').onclick();
-    app.element('modeBack').onclick();
-    assert.equal(app.element('home').hidden, false);
-    assert.equal(app.element('modernScreen').hidden, true);
-    assert.equal(app.run('game || mic || starting'), false);
+test('Modern backgrounding and Back to Home cancel late microphone results', async () => {
+    for (const background of [false,true]) {
+        const bridge = fakeBridge();
+        bridge.start = function() { this.state='starting'; this.starts++; };
+        const app = loadGame(bridge);
+        const pending = app.run('ModernPractice.start()');
+        if (background) {
+            app.document.hidden = true;
+            app.events.visibilitychange();
+        } else app.element('modernHome').onclick();
+        assert.equal(bridge.state, 'stopped');
+        bridge.state = 'ready';
+        await pending;
+        assert.equal(app.element('home').hidden, false);
+        assert.equal(app.element('modernScreen').hidden, true);
+        assert.equal(app.run('ModernPractice.getSettings()'), null);
+        assert.equal(app.run('game || mic || starting'), false);
+        assert.ok(bridge.stops > 0);
+    }
 });
 
-test('Modern microphone errors preserve practice and offer touch input without permission', async () => {
+test('Modern microphone errors return home and touch input can be selected in Settings', async () => {
     const app = loadGame();
     await app.run('ModernPractice.start()');
-    assert.equal(app.element('modernPausePanel').hidden, false);
-    assert.match(app.element('modernStatus').textContent, /Android app/);
-    app.element('modernTouch').onclick();
-    assert.equal(app.element('modernInput').value, 'touch');
-    assert.equal(app.element('modernPausePanel').hidden, true);
+    assert.equal(app.element('home').hidden, false);
+    assert.equal(app.element('modernScreen').hidden, true);
+    assert.match(app.element('homeStatus').textContent, /Android app/);
+    app.element('openSettings').onclick();
+    app.element('settingsModern').onclick();
+    app.element('modernSettingsInput').value = 'touch';
+    app.element('settingsBack').onclick();
+    app.element('start').onclick();
+    await app.element('chooseModern').onclick();
+    assert.equal(app.element('modernScreen').hidden, false);
     assert.equal(app.element('modernMicControls').style.visibility, 'hidden');
     const keyboard = app.element('modernPiano').innerHTML;
     app.frame(100);
     app.frame(200);
     assert.equal(app.element('modernPiano').innerHTML, keyboard, 'Animation must preserve touch-key nodes');
-    app.element('modernPause').onclick();
+    app.element('modernHome').onclick();
     const bars = app.element('modernFallingBars').innerHTML;
     app.frame(100000);
     assert.equal(app.element('modernFallingBars').innerHTML, bars);
-    await app.element('modernResume').onclick();
-    assert.equal(app.element('modernPausePanel').hidden, true);
-    app.run('ModernPractice.stop()');
+    assert.equal(app.element('home').hidden, false);
 });
 
 function keyboardRecording(notes, {rate = 48000, amplitude = .00007, harmonic = .35, hiss = .000025, length = 3.3} = {}) {
@@ -1511,6 +1534,8 @@ test('quiet short notes with real attacks, releases, overlapping tails and PCM q
             if (modern) {
                 notes=app.run("new ModernSession({tempo:125,density:2}).queue.slice(0,10).map(n=>({m:n.m,time:n.at*60/125}))");
                 app.run('randomIndex=0;');
+                app.element('modernSettingsTempo').value='125';
+                app.element('modernSettingsDensity').value='2';
                 await app.run('ModernPractice.start()');
             } else {
                 notes=[60,62,64,65,67,60,62,64,65,67].map((m,i)=>({m,time:.72+i*.24}));
@@ -1584,13 +1609,11 @@ test('Modern wait mode stops at the exact target until the correct key is played
     assert.equal(session.score.correct,1);
 });
 
-test('Modern settings expose difficulty, wait mode, names, input and note guide without resetting scores', async () => {
-    const app = loadGame(fakeBridge());
-    await app.run("ModernPractice.start('touch')");
-    app.element('modernOpenSettings').onclick();
-    assert.equal(app.element('modernSettings').hidden,false);
-    assert.equal(app.element('modernScreen').hidden,true);
-    assert.equal(app.element('modernSettingsNames').checked,true);
+test('Settings configures Modern difficulty, wait mode, names and input from Home', async () => {
+    const bridge = fakeBridge();
+    const app = loadGame(bridge);
+    app.element('openSettings').onclick();
+    app.element('settingsModern').onclick();
     app.element('modernSettingsMode').value='wait';
     app.element('modernSettingsRange').value='extended';
     app.element('modernSettingsAcc').value='all';
@@ -1598,23 +1621,23 @@ test('Modern settings expose difficulty, wait mode, names, input and note guide 
     app.element('modernSettingsTempo').value='120';
     app.element('modernSettingsNames').checked=false;
     app.element('modernSettingsSensitivity').value='max';
-    app.element('modernSettingsBack').onclick();
+    app.element('modernSettingsInput').value='touch';
+    app.element('settingsBack').onclick();
+    app.element('start').onclick();
+    await app.element('chooseModern').onclick();
     assert.equal(app.element('modernScreen').hidden,false);
-    assert.equal(app.element('modernPausePanel').hidden,false);
-    assert.equal(app.element('modernBpmOut').textContent,'120 BPM');
-    assert.equal(app.element('modernSensitivity').value,'max');
+    assert.equal(app.element('settings').hidden,true);
     assert.match(app.element('modernInstruction').textContent,/stop/);
-    assert.match(app.element('modernFallingBars').innerHTML,/<\/text>/);
     assert.doesNotMatch(app.element('modernFallingBars').innerHTML,/>[A-G]♯?<\/text>/);
+    assert.equal(JSON.stringify(app.run('ModernPractice.getSettings()')), JSON.stringify({hand:'both',range:'extended',accidentals:'all'}));
+    assert.equal(bridge.starts,0);
     assert.equal(app.element('range').value,'beginner');
     assert.equal(app.element('mode').value,'timed');
-    app.element('modernNoteGuide').onclick();
-    assert.equal(app.element('noteGuideScreen').hidden,false);
-    assert.equal(app.element('modernScreen').hidden,true);
-    app.element('guideBack').onclick();
-    assert.equal(app.element('modernScreen').hidden,false);
-    assert.equal(app.element('modernPausePanel').hidden,false);
-    await app.element('modernResume').onclick();
-    app.element('modernQuit').onclick();
+    app.element('modernHome').onclick();
+    app.element('openSettings').onclick();
+    app.element('settingsTraditional').onclick();
+    assert.equal(app.element('traditionalSettings').hidden,false);
+    assert.equal(app.element('modernSettings').hidden,true);
+    app.element('settingsBack').onclick();
     assert.equal(app.element('home').hidden,false);
 });

@@ -54,8 +54,6 @@ function updateHint() {
  $('hintText').hidden=!hinting;
  const label=hinting&&n?(hand==='both'?(n.clef==='treble'?'Right: ':'Left: '):'Next note: ')+n.spell.label:'';
  setTextIfChanged('hintText',label);
- setTextIfChanged('gameNoteNames',hinting?'Names: On':'Show names');
- $('gameNoteNames').setAttribute('aria-pressed',String(hinting));
 }
 function restart(clearScore=true){
  if(clearScore){correct=wrong=missed=streak=0;stats();}
@@ -160,7 +158,7 @@ function analyze(time) {
  else if(!input.clear&&pianoInput.tracker.quietFrames>=2)status(input.pitch.rms<minimumRms?'Listening · quiet input':'Listening · waiting for a clear piano note');
 }
 function tick(t){if(game&&!paused){advanceTo(t);analyze(t);draw();}requestAnimationFrame(tick);}
-function begin(){showScreen('gameScreen');$('keyDetails').hidden=mic;$('micIndicator').hidden=!mic;game=true;paused=false;resetTracking();restart(true);$('pause').disabled=false;$('pause').textContent='Pause';}
+function begin(){showScreen('gameScreen');$('keyDetails').hidden=mic;$('micIndicator').hidden=!mic;game=true;paused=false;resetTracking();restart(true);}
 function closeMic() {
  ++token;
  starting=false;
@@ -190,32 +188,21 @@ async function startMic() {
   if(id===token){starting=false;$('start').disabled=false;}
  }
 }
-let settingsReturn='home';
 function audioInterrupted(reason){game=false;paused=false;lastTime=null;closeMic();showScreen('home');status('Microphone: '+reason);}
-function showScreen(id){for(const s of ['home','settings','gameScreen','pauseScreen','flashcardScreen','noteCardScreen','noteGuideScreen','modernSettings','modernScreen'])$(s).hidden=s!==id;if(id==='gameScreen'){fill();draw();}}
-function togglePause(){if(!game)return;paused=!paused;lastTime=null;resetTracking();if(paused){$('level').style.width='0';showScreen('pauseScreen');}else{showScreen('gameScreen');feedback('Keep playing');}}
-function openSettings(from){settingsReturn=from;showScreen('settings');}
-$('openSettings').onclick=()=>openSettings('home');
-$('pauseSettings').onclick=()=>openSettings('pauseScreen');
-$('settingsBack').onclick=()=>showScreen(settingsReturn);
+function showScreen(id){for(const s of ['home','settings','gameScreen','flashcardScreen','noteCardScreen','noteGuideScreen','modeChooser','modernScreen'])$(s).hidden=s!==id;if(id==='gameScreen'){fill();draw();}}
+function openSettings(){showScreen('settings');}
+$('openSettings').onclick=openSettings;
+$('settingsBack').onclick=()=>showScreen('home');
 $('start').onclick=startMic;
-$('demo').onclick=()=>{closeMic();begin();status('Test mode');};
-$('pause').onclick=togglePause;
-$('resume').onclick=togglePause;
-$('reset').onclick=()=>{paused=false;showScreen('gameScreen');resetTracking();restart(true);};
-$('quit').onclick=()=>{game=false;paused=false;lastTime=null;closeMic();$('homeStatus').textContent='';showScreen('home');};
+$('demo').onclick=()=>{$('practiceInput').value='touch';closeMic();begin();status('Touch keys · tap the keyboard below');};
+function leaveTraditional(){game=false;paused=false;lastTime=null;closeMic();$('homeStatus').textContent='';showScreen('home');}
+$('gameHome').onclick=leaveTraditional;
 $('hintToggle').onchange=()=>{hinting=$('hintToggle').checked;updateHint();draw();};
-$('gameNoteNames').onclick=()=>{
- $('hintToggle').checked=!$('hintToggle').checked;
- $('hintToggle').onchange();
-};
 function setMicrophoneSensitivity(level) {
  if(!Object.prototype.hasOwnProperty.call(MIC_SENSITIVITY,level))return;
  $('micSensitivity').value=level;
- $('micSensitivityQuick').value=level;
 }
 $('micSensitivity').onchange=()=>setMicrophoneSensitivity($('micSensitivity').value);
-$('micSensitivityQuick').onchange=()=>setMicrophoneSensitivity($('micSensitivityQuick').value);
 function setPracticeTempo(value, time=performance.now()) {
  const numeric=Number(value);
  if(!Number.isFinite(numeric))return;
@@ -223,34 +210,53 @@ function setPracticeTempo(value, time=performance.now()) {
  if(next!==currentTempo&&game&&!paused)advanceTo(time);
  currentTempo=next;
  $('bpm').value=String(next);
- $('gameBpm').value=String(next);
  setTextIfChanged('bpmOut',next+' BPM');
- setTextIfChanged('gameBpmOut',next+' BPM');
 }
 $('bpm').oninput=()=>setPracticeTempo($('bpm').value);
-$('gameBpm').oninput=()=>setPracticeTempo($('gameBpm').value);
 $('middleCLabel').onchange=()=>{
  for(const note of queue)note.spell=spelling(note.m,note.spell.acc==='♭');
  renderKeys();updateHint();draw();
+ syncStartingCLabels();
  NoteStudy.refreshLabels();
 };
 function setPracticeHand(value) {
  if(!['treble','bass','both'].includes(value)||hand===value)return;
  hand=value;
- $('gameHands').value=hand;
  for(const button of document.querySelectorAll('[data-clef]'))button.setAttribute('aria-pressed',String(button.dataset.clef===hand));
  resetTracking();restart(false);
 }
 for(const button of document.querySelectorAll('[data-clef]'))button.onclick=()=>setPracticeHand(button.dataset.clef);
-$('gameHands').onchange=()=>setPracticeHand($('gameHands').value);
 for(const id of ['density','range','acc','mode'])$(id).onchange=()=>{resetTracking();restart(false);};
 window.addEventListener('resize',()=>{fill();draw();});document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)return;
  if(mic||starting)audioInterrupted('Recording stopped. Tap Play to restart.');
- else if(game&&!paused)togglePause();
+ else if(game)leaveTraditional();
 });
 window.addEventListener('pagehide',()=>{
  if(mic||starting)audioInterrupted('Recording stopped. Tap Play to restart.');
- else if(game&&!paused)togglePause();
+ else if(game)leaveTraditional();
 });
 restart();requestAnimationFrame(tick);
+
+function selectSettingsTab(mode) {
+ $('traditionalSettings').hidden=mode!=='traditional';
+ $('modernSettings').hidden=mode!=='modern';
+ $('settingsTraditional').setAttribute('aria-pressed',String(mode==='traditional'));
+ $('settingsModern').setAttribute('aria-pressed',String(mode==='modern'));
+}
+$('settingsTraditional').onclick=()=>selectSettingsTab('traditional');
+$('settingsModern').onclick=()=>selectSettingsTab('modern');
+
+function syncStartingCLabels() {
+ for(const id of ['rightStartingC','leftStartingC']) {
+  for(const option of $(id).options)option.textContent=nameOf(Number(option.value));
+ }
+}
+function setStartingC(clef, value) {
+ const root=Number(value);
+ if(![36,48,60,72].includes(root))return;
+ beginnerRoots[clef]=root;
+ resetTracking();restart(false);NoteStudy.refreshLabels();
+}
+$('rightStartingC').onchange=()=>setStartingC('treble',$('rightStartingC').value);
+$('leftStartingC').onchange=()=>setStartingC('bass',$('leftStartingC').value);

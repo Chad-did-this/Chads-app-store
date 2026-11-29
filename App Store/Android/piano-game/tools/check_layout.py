@@ -78,7 +78,7 @@ const messages = [
     ['Missed note','Microphone listening · play your piano'],
     ['Get ready…','Listening · quiet input']
 ];
-const anchors = ['gameScreen','practiceRows','gameHands','gameBpm','gameBpmOut','paper','gameFooter','feedback','hintSlot','micIndicator','status','micSensitivityQuick'];
+const anchors = ['gameScreen','gameHome','practiceRows','paper','gameFooter','feedback','hintSlot','micIndicator','status'];
 function snapshot(doc) {
     const visibleAnchors = doc.getElementById('leftPaper').hidden ? anchors : [...anchors,'leftPaper'];
     return Object.fromEntries(visibleAnchors.map(id => {
@@ -97,13 +97,20 @@ function snapshot(doc) {
             document.body.append(frame);
             await loaded;
             const doc = frame.contentDocument;
+            for (const control of doc.querySelectorAll('input,select')) {
+                if (!control.closest('#settings')) throw new Error('Setting remains outside Settings: '+control.outerHTML);
+            }
+            for (const [screen,home] of [['gameScreen','gameHome'],['modernScreen','modernHome']]) {
+                const buttons=[...doc.getElementById(screen).querySelectorAll('button')].filter(button=>!button.closest('#testkeys'));
+                if (buttons.length!==1 || buttons[0].id!==home || buttons[0].textContent!=='Back to Home') {
+                    throw new Error(screen+' must have only Back to Home besides piano input keys');
+                }
+            }
             doc.getElementById('demo').click();
             doc.getElementById('micIndicator').hidden = false;
             doc.getElementById('keyDetails').hidden = true;
             for (const practiceHand of ['treble','bass','both']) {
-            const handControl = doc.getElementById('gameHands');
-            handControl.value = practiceHand;
-            handControl.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
+            doc.querySelector(`[data-clef="${practiceHand}"]`).click();
             const left = doc.getElementById('leftPaper');
             if (left.hidden !== (practiceHand !== 'both')) throw new Error('Incorrect hand row visibility');
             if (practiceHand === 'both') {
@@ -123,10 +130,10 @@ function snapshot(doc) {
             const scrollHeight = doc.scrollingElement.scrollHeight;
             for (let pass=0;pass<3;pass++) {
                 const speed = [30,75,180][pass];
-                const speedControl = doc.getElementById('gameBpm');
+                const speedControl = doc.getElementById('bpm');
                 speedControl.value = String(speed);
                 speedControl.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
-                if (doc.getElementById('bpm').value !== String(speed) || doc.getElementById('gameBpmOut').textContent !== `${speed} BPM`) {
+                if (doc.getElementById('bpm').value !== String(speed) || doc.getElementById('bpmOut').textContent !== `${speed} BPM`) {
                     throw new Error('Live speed control did not sync with Settings');
                 }
                 frame.contentWindow.draw();
@@ -140,12 +147,13 @@ function snapshot(doc) {
                     }
                 }
                 const showNames = pass !== 1;
-                if (doc.getElementById('hintToggle').checked !== showNames) doc.getElementById('gameNoteNames').click();
+                doc.getElementById('hintToggle').checked=showNames;
+                doc.getElementById('hintToggle').dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
                 for (const [feedback,status] of messages) {
                     doc.getElementById('feedback').textContent = feedback;
                     doc.getElementById('status').textContent = status;
                     doc.getElementById('hintText').textContent = pass === 2 ? 'Next note: C♯3' : 'Next note: C3';
-                    doc.getElementById('micSensitivityQuick').value = ['high','max','low'][pass];
+                    doc.getElementById('micSensitivity').value = ['high','max','low'][pass];
                     for (const id of ['correct','wrong','missed','streak']) {
                         doc.getElementById(id).textContent = pass === 2 ? '9999' : '0';
                     }
@@ -164,21 +172,20 @@ function snapshot(doc) {
                 }
             }
             }
-            doc.getElementById('pause').click();
-            doc.getElementById('quit').click();
+            doc.getElementById('gameHome').click();
             doc.getElementById('start').click();
             if (doc.getElementById('modeChooser').hidden || !doc.getElementById('home').hidden) {
                 throw new Error('Play did not open the mode picker');
             }
+            doc.getElementById('modernSettingsInput').value='touch';
             await doc.getElementById('chooseModern').onclick();
-            doc.getElementById('modernTouch').click();
             if (doc.getElementById('modernScreen').hidden || !doc.getElementById('gameScreen').hidden) {
                 throw new Error('Modern did not open independently of Traditional');
             }
             for (const modernHand of ['treble','bass','both']) {
-                const hand = doc.getElementById('modernHands');
-                hand.value = modernHand;
-                hand.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
+                doc.getElementById('modernHome').click();
+                doc.getElementById('modernSettingsHand').value=modernHand;
+                await doc.getElementById('chooseModern').onclick();
                 const board = doc.getElementById('modernStage').getBoundingClientRect();
                 const footer = doc.getElementById('modernFeedback').getBoundingClientRect();
                 const screen = doc.getElementById('modernScreen').getBoundingClientRect();
@@ -207,14 +214,13 @@ function snapshot(doc) {
                     throw new Error('Falling notes must pass below the line without blocking touch keys');
                 }
                 const key = keys.values().next().value;
-                const stableIds = ['modernStage','modernFeedback','modernStatus','modernBpm','modernBpmOut'];
+                const stableIds = ['modernStage','modernFeedback','modernStatus','modernHome'];
                 const before = stableIds.map(id => {
                     const r=doc.getElementById(id).getBoundingClientRect();
                     return [r.x,r.y,r.width,r.height];
                 });
-                const speed=doc.getElementById('modernBpm');
-                speed.value='180';
-                speed.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+                frame.contentWindow.__pianoAdvance(100);
+                frame.contentWindow.__pianoAdvance(200);
                 if (!key.isConnected || !doc.getElementById('modernPiano').contains(key)) {
                     throw new Error('Animation replaced a live touch-key node');
                 }
@@ -230,11 +236,11 @@ function snapshot(doc) {
                     checks++;
                 }
             }
-            for (const [id,value] of [['modernHands','treble'],['modernDensity','2']]) {
-                const control=doc.getElementById(id);
-                control.value=value;
-                control.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
-            }
+            doc.getElementById('modernHome').click();
+            doc.getElementById('modernSettingsHand').value='treble';
+            doc.getElementById('modernSettingsDensity').value='2';
+            doc.getElementById('modernSettingsTempo').value='180';
+            await doc.getElementById('chooseModern').onclick();
             const piano=doc.getElementById('modernPiano');
             const first=piano.querySelector('[data-note-at="1.5"]');
             if (!first) throw new Error('Missing first Modern note for crossing test');
@@ -244,7 +250,7 @@ function snapshot(doc) {
             const length=rect.height.baseVal.value;
             const scale=(line-rect.y.baseVal.value-length)/1.5;
             const span=length/scale;
-            const tempo=Number(doc.getElementById('modernBpm').value);
+            const tempo=Number(doc.getElementById('modernSettingsTempo').value);
             let clock=100;
             frame.contentWindow.__pianoAdvance(clock);
             function advanceToBeat(beat) {
@@ -304,11 +310,8 @@ function snapshot(doc) {
             advanceToBeat(1.5+(length+keyboardHeight+1)/scale);
             if (piano.querySelector('[data-note-at="1.5"]')) throw new Error('A fully offscreen bar was retained');
             checks+=6;
-            doc.getElementById('modernModes').click();
-            if (!doc.getElementById('modernScreen').hidden || doc.getElementById('modeChooser').hidden) {
-                throw new Error('Modern did not return to the mode picker');
-            }
-            doc.getElementById('modeBack').click();
+            doc.getElementById('modernHome').click();
+            if (!doc.getElementById('modernScreen').hidden) throw new Error('Modern did not close');
             if (doc.getElementById('home').hidden) throw new Error('Mode Back did not return home');
             frame.remove();
         }

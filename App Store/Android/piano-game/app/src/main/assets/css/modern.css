@@ -117,19 +117,11 @@
 #modernScreen .modern-header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 #modernScreen .modern-eyebrow { color:#a6b0bd; font-size:11px; letter-spacing:.12em; font-weight:700; }
 #modernScreen h1 { margin:0; font-size:25px; line-height:1.1; letter-spacing:-.04em; }
-#modernScreen .modern-actions { display:flex; gap:8px; }
 #modernScreen button { min-height:42px; padding:8px 12px; border-radius:10px; font-size:14px; }
 #modernScreen .modern-stats { display:flex; justify-content:space-around; gap:8px; }
 #modernScreen .modern-stats>div { flex:1; min-width:0; text-align:center; }
 #modernScreen .modern-stats strong { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
 #modernScreen .modern-stats span { font-size:12px; color:#a6b0bd; }
-#modernScreen .modern-controls { display:grid; gap:6px; }
-#modernScreen .modern-speed { display:grid; grid-template-columns:auto 76px minmax(80px,1fr); align-items:center; gap:10px; font-size:14px; }
-#modernScreen output { font-variant-numeric:tabular-nums; color:#ffdd4a; white-space:nowrap; }
-#modernScreen input[type=range] { margin:0; min-height:30px; accent-color:#ffdd4a; }
-#modernScreen .modern-selects { display:flex; gap:8px; }
-#modernScreen .modern-selects label { display:flex; flex:1; min-width:0; flex-direction:column; gap:3px; color:#a6b0bd; font-size:12px; }
-#modernScreen select { width:100%; min-width:0; min-height:34px; padding:5px 8px; border-radius:8px; font-size:14px; color:#f7f8fa; }
 #modernScreen .modern-instruction { margin:0; font-size:12px; line-height:16px; min-height:16px; text-align:center; color:#b9c2cf; }
 #modernScreen .modern-board { position:relative; min-height:120px; flex:1 1 0; border:1px solid #30353d; border-radius:12px; overflow:hidden; }
 #modernScreen .modern-stage { height:100%; width:100%; overflow-x:auto; overflow-y:hidden; touch-action:pan-x; scrollbar-width:none; }
@@ -137,14 +129,9 @@
 #modernScreen #modernPiano { display:block; max-width:none; }
 #modernScreen [data-modern-key] { cursor:pointer; outline:none; }
 #modernScreen [data-modern-key]:focus-visible rect { stroke:#ffdd4a; stroke-width:3px; }
-#modernScreen .modern-pause-panel { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:8px; background:#101319ed; overflow:auto; }
-#modernScreen .modern-pause-panel h2 { margin:0 0 6px; font-size:20px; }
-#modernScreen .modern-pause-panel button { width:min(240px,90%); flex-shrink:0; }
 #modernScreen .modern-footer { display:flex; flex-direction:column; gap:3px; }
 #modernScreen .modern-feedback { height:28px; min-height:28px; line-height:28px; text-align:center; font-size:17px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#modernScreen .modern-mic-controls { display:flex; align-items:center; justify-content:center; gap:14px; height:34px; }
-#modernScreen .modern-mic-controls label { display:flex; gap:8px; align-items:center; font-size:12px; color:#a6b0bd; }
-#modernScreen .modern-mic-controls select { width:110px; }
+#modernScreen .modern-mic-controls { display:flex; align-items:center; justify-content:center; height:8px; }
 #modernScreen .modern-meter { width:60px; height:4px; flex:none; background:#303a48; border-radius:4px; overflow:hidden; }
 #modernScreen #modernLevel { width:0; height:100%; background:#9aebc8; }
 #modernScreen .modern-status { height:32px; min-height:32px; line-height:16px; overflow:hidden; text-align:center; overflow-wrap:anywhere; font-size:12px; color:#b0bccb; }
@@ -157,13 +144,9 @@
     #modernScreen button { min-height:32px; padding:5px 10px; }
     #modernScreen .modern-stats strong { font-size:18px; line-height:20px; }
     #modernScreen .modern-stats span { font-size:11px; line-height:14px; }
-    #modernScreen .modern-controls { grid-template-columns:minmax(180px,1fr) minmax(280px,1fr); align-items:center; gap:16px; }
     #modernScreen .modern-instruction { display:none; }
     #modernScreen .modern-footer { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,1fr); gap:2px 10px; }
     #modernScreen .modern-feedback { height:25px; min-height:25px; line-height:25px; }
     #modernScreen .modern-status { height:28px; min-height:28px; line-height:14px; }
     #modernScreen .modern-legend { align-self:center; }
-    #modernScreen .modern-pause-panel { flex-direction:row; flex-wrap:wrap; align-content:center; }
-    #modernScreen .modern-pause-panel h2 { flex-basis:100%; text-align:center; }
-    #modernScreen .modern-pause-panel button { width:auto; min-width:110px; }
 }

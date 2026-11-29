@@ -4,7 +4,6 @@ const ModernPractice = (() => {
     const microphone = new NativeMicrophone();
     const pianoInput = new PianoMicrophoneInput();
     let session = null;
-    let options = null;
     let generation = 0;
     let listening = false;
     let startingInput = false;
@@ -36,20 +35,8 @@ const ModernPractice = (() => {
 
     function sync() {
         if (!session) return;
-        $('modernBpm').value = String(session.tempo);
-        text('modernBpmOut', session.tempo+' BPM');
-        $('modernHands').value = session.hand;
-        $('modernDensity').value = String(session.density);
-        $('modernInput').value = session.input;
-        $('modernPausePanel').hidden = !session.paused;
-        $('modernResume').hidden = startingInput;
-        $('modernPause').disabled = startingInput;
-        text('modernPause', session.paused ? 'Resume' : 'Pause');
-        text('modernPauseTitle', startingInput ? 'Starting microphone…' : 'Paused');
         $('modernMicControls').style.visibility = session.input === 'touch' ? 'hidden' : 'visible';
         text('modernInstruction', session.mode === 'wait' ? 'Notes stop at the red line until you play correctly.' : 'Play while the red line touches the matching note.');
-        text('modernToggleNames', session.names ? 'Names: On' : 'Show names');
-        $('modernToggleNames').setAttribute('aria-pressed', String(session.names));
         text('modernLegend', session.hand === 'both' ? 'Yellow: right hand · Blue: left hand' : 'Endless practice');
         for (const [key,value] of Object.entries(session.score)) {
             text('modern'+key[0].toUpperCase()+key.slice(1), value);
@@ -154,12 +141,11 @@ const ModernPractice = (() => {
         try {
             frame = microphone.read(time);
         } catch (error) {
-            pause();
-            text('modernStatus', error.message);
+            goHome('Microphone: '+error.message);
             return;
         }
         if (!frame) return;
-        const minimum = microphoneThreshold($('modernSensitivity').value);
+        const minimum = microphoneThreshold($('modernSettingsSensitivity').value);
         const input = pianoInput.analyze(frame.samples, frame.sampleRate, minimum, time,
             (m,now,at) => press(m,now,'microphone',{scoreErrors:false,heardAt:at}),
             (m,now,at) => press(m,now,'microphone',{allowHit:false,heardAt:at}));
@@ -178,6 +164,7 @@ const ModernPractice = (() => {
         const missed = session.advance(time);
         if (missed.length) feedback('Missed · '+nameOf(missed[missed.length-1].m), 'bad');
         analyze(time);
+        if (!session) return;
         draw(time);
         animation = requestAnimationFrame(tick);
     }
@@ -209,25 +196,19 @@ const ModernPractice = (() => {
             text('modernStatus', 'Microphone listening · play your keyboard');
         } catch (error) {
             if (current !== generation || !session) return;
-            stopInput();
-            session.paused = true;
-            text('modernStatus', error.message);
-            feedback('Microphone unavailable · retry or use touch keys', 'bad');
+            goHome('Microphone: '+error.message+' Change input in Settings to use touch keys.');
         }
         draw();
     }
 
-    function pause() {
-        if (!session) return;
-        session.paused = true;
-        session.lastTime = null;
-        stopInput();
-        text('modernStatus', 'Paused · tap Resume to keep practicing');
-        draw();
+    function background() {
+        if (session) goHome('Practice stopped. Tap Play to start again.');
     }
 
-    function background() {
-        if (session) pause();
+    function goHome(message = '') {
+        stop();
+        showScreen('home');
+        text('homeStatus', message);
     }
 
     function stop() {
@@ -240,17 +221,19 @@ const ModernPractice = (() => {
         $('modernScreen').hidden = true;
     }
 
-    async function start(input = 'microphone') {
+    async function start(input = $('modernSettingsInput').value) {
         stop();
         closeMic();
-        options = {
-            tempo:bpm(), hand, density:Number($('density').value),
-            range:$('range').value, accidentals:$('acc').value, input,
-            mode:$('mode').value, names:$('hintToggle').checked
+        game = false;
+        paused = false;
+        const options = {
+            tempo:Number($('modernSettingsTempo').value), hand:$('modernSettingsHand').value,
+            density:Number($('modernSettingsDensity').value), range:$('modernSettingsRange').value,
+            accidentals:$('modernSettingsAcc').value, input, mode:$('modernSettingsMode').value,
+            names:$('modernSettingsNames').checked
         };
         session = new ModernSession(options);
         session.paused = true;
-        $('modernSensitivity').value = $('micSensitivity').value;
         showScreen('modernScreen');
         $('modernScreen').hidden = false;
         feedback('Get ready…');
@@ -259,122 +242,18 @@ const ModernPractice = (() => {
         await resume();
     }
 
-    function restart(preserveScore = false) {
-        if (!session) return;
-        const score = session.score;
-        const paused = session.paused;
-        options.tempo = session.tempo;
-        options.hand = session.hand;
-        options.density = session.density;
-        options.input = session.input;
-        options.range = session.range;
-        options.accidentals = session.accidentals;
-        options.mode = session.mode;
-        options.names = session.names;
-        session = new ModernSession(options);
-        session.paused = paused;
-        if (preserveScore) session.score = score;
-        pianoInput.reset();
-        flash = null;
-        feedback('Get ready…');
-        draw();
-    }
-
     function getSettings() {
         if (!session) return null;
         return {hand:session.hand, range:session.range, accidentals:session.accidentals};
     }
 
-    function openSettings() {
-        if (!session || startingInput) return;
-        pause();
-        $('modernSettingsHand').value = session.hand;
-        $('modernSettingsTempo').value = String(session.tempo);
-        text('modernSettingsTempoOut', session.tempo+' BPM');
-        $('modernSettingsDensity').value = String(session.density);
-        $('modernSettingsMode').value = session.mode;
-        $('modernSettingsRange').value = session.range;
-        $('modernSettingsAcc').value = session.accidentals;
-        $('modernSettingsMiddleC').value = $('middleCLabel').value;
-        $('modernSettingsNames').checked = session.names;
-        $('modernSettingsSensitivity').value = $('modernSensitivity').value;
-        $('modernSettingsInput').value = session.input;
-        showScreen('modernSettings');
-    }
-
-    function applySettings(useTouch = false) {
-        if (!session) return;
-        const next = {
-            hand:$('modernSettingsHand').value, density:Number($('modernSettingsDensity').value),
-            mode:$('modernSettingsMode').value, range:$('modernSettingsRange').value,
-            accidentals:$('modernSettingsAcc').value
-        };
-        const rebuild = Object.keys(next).some(key => next[key] !== session[key]);
-        Object.assign(session, next);
-        session.names = $('modernSettingsNames').checked;
-        session.input = useTouch ? 'touch' : $('modernSettingsInput').value;
-        session.setTempo($('modernSettingsTempo').value, performance.now());
-        $('modernSensitivity').value = $('modernSettingsSensitivity').value;
-        const middle = $('modernSettingsMiddleC').value;
-        if (middle !== $('middleCLabel').value) {
-            $('middleCLabel').value = middle;
-            $('middleCLabel').onchange();
-        }
-        showScreen('modernScreen');
-        if (rebuild) restart(true);
-        else draw();
-        if (useTouch) return resume();
-    }
-
-    $('modernOpenSettings').onclick = openSettings;
-    $('modernSettingsBack').onclick = () => applySettings();
-    $('modernSettingsDemo').onclick = () => applySettings(true);
     $('modernSettingsTempo').oninput = () => text('modernSettingsTempoOut', $('modernSettingsTempo').value+' BPM');
-    $('modernToggleNames').onclick = () => {
-        if (!session) return;
-        session.names = !session.names;
-        draw();
+    $('modernSettingsDemo').onclick = () => {
+        $('modernSettingsInput').value = 'touch';
+        return start();
     };
-    $('modernNoteGuide').onclick = () => {
-        if (!session || startingInput) return;
-        pause();
-        NoteStudy.openGuide('modernScreen');
-    };
-    $('modernQuit').onclick = () => {
-        stop();
-        showScreen('home');
-    };
+    $('modernHome').onclick = () => goHome();
 
-    $('modernPause').onclick = () => session && (session.paused ? resume() : pause());
-    $('modernResume').onclick = resume;
-    $('modernRestart').onclick = () => restart();
-    $('modernTouch').onclick = () => {
-        if (!session) return;
-        stopInput();
-        session.input = 'touch';
-        resume();
-    };
-    $('modernInput').onchange = () => {
-        if (!session) return;
-        stopInput();
-        session.input = $('modernInput').value;
-        resume();
-    };
-    $('modernBpm').oninput = () => {
-        if (!session) return;
-        session.setTempo($('modernBpm').value, performance.now());
-        draw();
-    };
-    $('modernHands').onchange = () => {
-        if (!session) return;
-        session.hand = $('modernHands').value;
-        restart(true);
-    };
-    $('modernDensity').onchange = () => {
-        if (!session) return;
-        session.density = Number($('modernDensity').value);
-        restart(true);
-    };
     function touchKey(event) {
         if (!session || session.input !== 'touch') return;
         const key = event.target.closest('[data-modern-key]');
@@ -396,5 +275,5 @@ const ModernPractice = (() => {
     document.addEventListener('visibilitychange', () => { if (document.hidden) background(); });
     window.addEventListener('pagehide', background);
 
-    return {start, stop, pause, resume, background, getSettings};
+    return {start, stop, background, getSettings};
 })();

@@ -173,11 +173,6 @@ const NoteStudy = (() => {
     }
 
     function enter(screen, from) {
-        if (['home', 'gameScreen', 'pauseScreen'].includes(from)) {
-            studyHand = from === 'home' ? 'both' : hand;
-            studyRange = $('range').value;
-            accidentals = $('acc').value;
-        }
         if (from === 'modernScreen') {
             const settings = ModernPractice.getSettings();
             if (settings) {
@@ -281,27 +276,7 @@ const NoteStudy = (() => {
             header.className = 'hand-board-header';
             const heading = document.createElement('h3');
             heading.textContent = name;
-            const control = document.createElement('label');
-            control.className = 'hand-start';
-            const caption = document.createElement('span');
-            caption.textContent = 'Starting C';
-            const select = document.createElement('select');
-            select.setAttribute('aria-label', `${name} starting C`);
-            select.replaceChildren(...[36, 48, 60, 72].map(m => {
-                const option = document.createElement('option');
-                option.value = String(m);
-                option.textContent = nameOf(m);
-                return option;
-            }));
-            select.value = String(root);
-            select.onchange = () => {
-                const value = Number(select.value);
-                if (![36, 48, 60, 72].includes(value)) return;
-                beginnerRoots[clef] = value;
-                renderOverview();
-            };
-            control.replaceChildren(caption, select);
-            header.replaceChildren(heading, control);
+            header.replaceChildren(heading);
 
             const names = document.createElement('div');
             names.className = 'hand-note-buttons';
@@ -393,11 +368,10 @@ const NoteStudy = (() => {
 
     $('openFlashcards').onclick = openFlashcards;
     $('openNoteGuide').onclick = () => openGuide('home');
-    $('gameNoteGuide').onclick = () => openGuide('gameScreen');
-    $('pauseNoteGuide').onclick = () => openGuide('pauseScreen');
     $('flashOverviewBack').onclick = back;
     $('flashBack').onclick = back;
     $('guideBack').onclick = back;
 
+    syncFilters();
     return {openFlashcards, openGuide, back, refreshLabels};
 })();

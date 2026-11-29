@@ -19,13 +19,18 @@ const PracticeModes = (() => {
     $('chooseTraditional').onclick = () => {
         close();
         showScreen('home');
+        if ($('practiceInput').value === 'touch') {
+            closeMic();
+            begin();
+            status('Touch keys · tap the keyboard below');
+            return;
+        }
         return startMic();
     };
     $('chooseModern').onclick = () => {
         close();
         return ModernPractice.start();
     };
-    $('modernModes').onclick = open;
 
     return {open};
 })();
