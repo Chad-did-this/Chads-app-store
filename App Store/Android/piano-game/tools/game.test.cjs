@@ -20,12 +20,8 @@ function loadGame(bridge) {
     }
     for (const [id, value] of Object.entries({
         bpm: '75', density: '1', mode: 'timed', range: 'beginner', acc: 'natural', middleCLabel: '3', micSensitivity: 'high', practiceInput: 'microphone', rightStartingC: '60', leftStartingC: '48',
-        modernSettingsTempo: '75', modernSettingsHand: 'treble', modernSettingsDensity: '1',
-        modernSettingsMode: 'timed', modernSettingsRange: 'beginner', modernSettingsAcc: 'natural',
-        modernSettingsSensitivity: 'high', modernSettingsInput: 'microphone'
     })) element(id).value = value;
     element('hintToggle').checked = true;
-    element('modernSettingsNames').checked = true;
     for (const id of ['rightStartingC','leftStartingC']) element(id).options = [36,48,60,72].map(value => ({value:String(value)}));
     function node() {
         return {dataset: {}, style: {}, children: [],
@@ -1070,18 +1066,14 @@ test('Play offers Traditional and Modern before requesting microphone access', a
     app.run('closeMic()');
 });
 
-test('Modern reads its Settings before Play and leaves Traditional preferences intact', async () => {
+test('Modern and Traditional read the same settings when switching modes', async () => {
     const app = loadGame(fakeBridge());
     app.run('correct=9;wrong=3;missed=2;streak=4;');
-    const settings = app.run('JSON.stringify([hand,bpm(),queue,correct,wrong,missed,streak])');
     app.element('openSettings').onclick();
-    app.element('settingsModern').onclick();
-    assert.equal(app.element('modernSettings').hidden, false);
-    assert.equal(app.element('traditionalSettings').hidden, true);
-    app.element('modernSettingsTempo').value = '150';
-    app.element('modernSettingsTempo').oninput();
-    app.element('modernSettingsHand').value = 'both';
-    app.element('modernSettingsDensity').value = '2';
+    app.element('bpm').value = '150';
+    app.element('bpm').oninput();
+    app.run("setPracticeHand('both');");
+    app.element('density').value = '2';
     app.element('settingsBack').onclick();
     app.element('start').onclick();
     await app.element('chooseModern').onclick();
@@ -1091,14 +1083,20 @@ test('Modern reads its Settings before Play and leaves Traditional preferences i
     assert.match(app.element('modernPiano').innerHTML, /data-modern-key="60"/);
     assert.match(app.element('modernFallingBars').innerHTML, /data-hand="treble"/);
     assert.match(app.element('modernFallingBars').innerHTML, /data-hand="bass"/);
-    assert.equal(app.element('modernSettingsTempoOut').textContent, '150 BPM');
-    assert.equal(app.run('JSON.stringify([hand,bpm(),queue,correct,wrong,missed,streak])'), settings);
+    assert.equal(app.element('bpmOut').textContent, '150 BPM');
+    assert.equal(app.run("hand==='both' && bpm()===150"),true);
     app.element('modernHome').onclick();
     assert.equal(app.element('home').hidden, false);
     await app.element('chooseModern').onclick();
-    assert.equal(app.element('modernSettingsHand').value, 'both');
-    assert.equal(app.element('modernSettingsTempo').value, '150');
-    app.run('ModernPractice.stop()');
+    assert.equal(app.run('hand'), 'both');
+    assert.equal(app.element('bpm').value, '150');
+    app.element('modernHome').onclick();
+    app.element('start').onclick();
+    await app.element('chooseTraditional').onclick();
+    assert.equal(app.run("hand==='both' && bpm()===150 && step()===.5"),true);
+    assert.equal(app.run('queue[0].at'),1.5);
+    assert.ok(app.run("queue.some(n=>n.clef==='bass') && queue.some(n=>n.clef==='treble')"));
+    app.element('gameHome').onclick();
 });
 
 test('Modern can switch back to Traditional without leaving a second microphone session', async () => {
@@ -1202,14 +1200,14 @@ test('Modern bars keep moving below the line instead of pinning their lower edge
 
 test('Modern gives green for a bar still crossing the line after its old timing window', async () => {
     const app=loadGame();
-    app.run("Math.random=()=>0;$('modernSettingsTempo').value='180';$('modernSettingsDensity').value='2';");
+    app.run("Math.random=()=>0;setPracticeTempo(180);$('density').value='2';");
     await app.run("ModernPractice.start('touch')");
     for (let time=100;time<=800;time+=100) app.frame(time);
     assert.equal(app.element('modernMissed').textContent, '0');
     app.element('modernPiano').onpointerdown({target:{closest:()=>({dataset:{modernKey:'60'}})}});
     assert.equal(app.element('modernCorrect').textContent, '1');
     assert.equal(app.element('modernWrong').textContent, '0');
-    assert.equal(app.element('modernKeyFace60').fill, '#8ce6b7');
+    assert.match(app.element('modernPiano').innerHTML, /id="modernKeyFace60"[^>]*fill="#fffdf3"/);
     app.frame(900);
     assert.match(app.element('modernFallingBars').innerHTML, /data-modern-note="60"[^>]*data-result="correct"/);
     app.frame(1000);
@@ -1389,8 +1387,7 @@ test('Modern microphone errors return home and touch input can be selected in Se
     assert.equal(app.element('modernScreen').hidden, true);
     assert.match(app.element('homeStatus').textContent, /Android app/);
     app.element('openSettings').onclick();
-    app.element('settingsModern').onclick();
-    app.element('modernSettingsInput').value = 'touch';
+    app.element('practiceInput').value = 'touch';
     app.element('settingsBack').onclick();
     app.element('start').onclick();
     await app.element('chooseModern').onclick();
@@ -1417,10 +1414,13 @@ function keyboardRecording(notes, {rate = 48000, amplitude = .00007, harmonic = 
             const age=time-note.time;
             const duration=note.duration ?? .14;
             if (age<0 || age>duration+.2) continue;
-            const envelope=(1-Math.exp(-age/.007))*Math.exp(-age/1.1)
+            const envelope=(1-Math.exp(-age/.007))
                 * (age>duration ? Math.exp(-(age-duration)/.035) : 1);
             const phase=2*Math.PI*440*2**((note.m-69)/12)*age;
-            sample+=amplitude*envelope*(Math.sin(phase)+harmonic*Math.sin(2*phase)+.15*Math.sin(3*phase));
+            const spectrum=note.partials ? note.partials.reduce((sum,partial)=>
+                sum+partial.level*Math.exp(-age/partial.decay)*Math.sin(partial.multiple*phase),0)
+                : Math.exp(-age/1.1)*(Math.sin(phase)+harmonic*Math.sin(2*phase)+.15*Math.sin(3*phase));
+            sample+=(note.amplitude ?? amplitude)*envelope*spectrum;
         }
         pcm[i]=Math.max(-32768,Math.min(32767,Math.round(sample*32767)));
     }
@@ -1534,8 +1534,8 @@ test('quiet short notes with real attacks, releases, overlapping tails and PCM q
             if (modern) {
                 notes=app.run("new ModernSession({tempo:125,density:2}).queue.slice(0,10).map(n=>({m:n.m,time:n.at*60/125}))");
                 app.run('randomIndex=0;');
-                app.element('modernSettingsTempo').value='125';
-                app.element('modernSettingsDensity').value='2';
+                app.element('bpm').value='125';
+                app.element('density').value='2';
                 await app.run('ModernPractice.start()');
             } else {
                 notes=[60,62,64,65,67,60,62,64,65,67].map((m,i)=>({m,time:.72+i*.24}));
@@ -1609,35 +1609,121 @@ test('Modern wait mode stops at the exact target until the correct key is played
     assert.equal(session.score.correct,1);
 });
 
-test('Settings configures Modern difficulty, wait mode, names and input from Home', async () => {
+test('one Settings page applies difficulty, wait mode, names, speed, hands and input to both games', async () => {
     const bridge = fakeBridge();
     const app = loadGame(bridge);
     app.element('openSettings').onclick();
-    app.element('settingsModern').onclick();
-    app.element('modernSettingsMode').value='wait';
-    app.element('modernSettingsRange').value='extended';
-    app.element('modernSettingsAcc').value='all';
-    app.element('modernSettingsHand').value='both';
-    app.element('modernSettingsTempo').value='120';
-    app.element('modernSettingsNames').checked=false;
-    app.element('modernSettingsSensitivity').value='max';
-    app.element('modernSettingsInput').value='touch';
+    app.element('mode').value='wait';
+    app.element('range').value='extended';
+    app.element('acc').value='all';
+    app.element('density').value='2';
+    app.run("setPracticeHand('both');");
+    app.run('setPracticeTempo(120);');
+    app.element('hintToggle').checked=false;
+    app.element('micSensitivity').value='max';
+    app.element('practiceInput').value='touch';
     app.element('settingsBack').onclick();
     app.element('start').onclick();
     await app.element('chooseModern').onclick();
     assert.equal(app.element('modernScreen').hidden,false);
     assert.equal(app.element('settings').hidden,true);
     assert.match(app.element('modernInstruction').textContent,/stop/);
-    assert.doesNotMatch(app.element('modernFallingBars').innerHTML,/>[A-G]♯?<\/text>/);
+    assert.doesNotMatch(app.element('modernFallingBars').innerHTML,/<tspan/);
     assert.equal(JSON.stringify(app.run('ModernPractice.getSettings()')), JSON.stringify({hand:'both',range:'extended',accidentals:'all'}));
     assert.equal(bridge.starts,0);
-    assert.equal(app.element('range').value,'beginner');
-    assert.equal(app.element('mode').value,'timed');
+    assert.equal(app.element('range').value,'extended');
+    assert.equal(app.element('mode').value,'wait');
     app.element('modernHome').onclick();
-    app.element('openSettings').onclick();
-    app.element('settingsTraditional').onclick();
-    assert.equal(app.element('traditionalSettings').hidden,false);
-    assert.equal(app.element('modernSettings').hidden,true);
-    app.element('settingsBack').onclick();
-    assert.equal(app.element('home').hidden,false);
+    app.element('start').onclick();
+    await app.element('chooseTraditional').onclick();
+    assert.equal(app.run("game && !mic && !hinting && waitMode() && hand==='both' && bpm()===120 && step()===.5"),true);
+    assert.equal(bridge.starts,0);
+    for(let time=100;time<=10000;time+=100)app.frame(time);
+    assert.equal(app.run('beat'),app.run('active().at'));
+    assert.equal(app.run('missed'),0);
+    app.element('gameHome').onclick();
+});
+
+function heldPartials(partial) {
+    return [{multiple:1,level:1,decay:.25},{multiple:partial,level:.22,decay:2},{multiple:3,level:.08,decay:.6}];
+}
+
+test('sustained notes keep their identity as different overtones outlast the fundamental', () => {
+    const app=loadGame();
+    for (const rate of [16000,22050,32000,44100,48000]) {
+        for (const midi of [48,60,67]) {
+            for (const partial of [2,3,4]) {
+                const recording=keyboardRecording([{m:midi,time:.3,duration:3.2,partials:heldPartials(partial)}],
+                    {rate,amplitude:.006,length:3.8});
+                const tracker=app.run('new PianoNoteTracker()');
+                const events=[];
+                for(let time=100;time<=3780;time+=40) {
+                    app.context.streamFrame=recording.samples(time/1000);
+                    const pitch=app.run(`detectPitch(streamFrame,${rate},microphoneThreshold('high'))`);
+                    const detected=tracker.accept(pitch,.00006,time);
+                    if(detected!==null)events.push(detected);
+                }
+                assert.deepEqual(events,[midi],`${rate} Hz, MIDI ${midi}, sustained partial ${partial}`);
+            }
+        }
+    }
+});
+
+test('brief uncertain pitch does not release a held key, while actual silence permits a new octave', () => {
+    const app=loadGame();
+    const tracker=app.run('new PianoNoteTracker()');
+    const result=(m,rms=.003)=>({frequency:m===null?null:440*2**((m-69)/12),rms,confidence:m===null?0:.99});
+    assert.equal(tracker.accept(result(60),.00006,100),null);
+    assert.equal(tracker.accept(result(60),.00006,140),60);
+    for(const time of [200,240,280])tracker.accept(result(null,.001),.00006,time);
+    for(const time of [320,360,400])assert.equal(tracker.accept(result(72,.0007),.00006,time),null);
+    for(const time of [440,480])tracker.accept(result(null,0),.00006,time);
+    assert.equal(tracker.accept(result(72),.00006,520),null);
+    assert.equal(tracker.accept(result(72),.00006,560),72);
+});
+
+test('a held C cannot auto-play an upcoming overtone target, and a real later strike scores in both modes', async () => {
+    for(const modern of [false,true]) {
+        const bridge=fakeBridge(),app=loadGame(bridge);
+        app.element('mode').value='wait';
+        app.element('range').value='extended';
+        app.run('let plannedNote=0;Math.random=()=>plannedNote++%2===0 ? .13 : .78;');
+        if(modern)await app.run('ModernPractice.start()');
+        else {
+            await app.run('startMic()');
+            app.run("queue=[{m:60,at:3,clef:'treble',spell:spelling(60),result:null},{m:79,at:4,clef:'treble',spell:spelling(79),result:null}];nextBeat=100;");
+        }
+        const recording=keyboardRecording([
+            {m:60,time:2.4,duration:3.2,partials:heldPartials(3)},
+            {m:79,time:6.6,duration:.25}
+        ],{amplitude:.006,length:7.2});
+        const score=()=>modern ? ['modernCorrect','modernWrong','modernMissed'].map(id=>Number(app.element(id).textContent)) : Array.from(app.run('[correct,wrong,missed]'));
+        for(let time=100;time<=7300;time+=20) {
+            bridge.packet=recording.packet(time,(time-100)/1000);
+            app.frame(time);
+            if(time===6400)assert.deepEqual(score(),[1,0,0],'A held key must not play the next note through an overtone');
+        }
+        assert.deepEqual(score(),[2,0,0],`${modern?'Modern':'Traditional'} must accept the later actual strike`);
+        app.run(modern?'ModernPractice.stop()':'closeMic()');
+    }
+});
+
+test('a quieter new key is recognized after a louder key, including genuine harmonic intervals', () => {
+    const app=loadGame();
+    for(const rate of [16000,22050,32000,44100,48000]) {
+        for(const [first,second] of [[48,60],[48,55],[60,65],[60,64],[67,72]]) {
+            const recording=keyboardRecording([
+                {m:first,time:.3,duration:.8,amplitude:.006},
+                {m:second,time:1.1,duration:.5,amplitude:.0018}
+            ],{rate,length:1.9});
+            const tracker=app.run('new PianoNoteTracker()'),events=[];
+            for(let time=100;time<=1860;time+=40) {
+                app.context.streamFrame=recording.samples(time/1000);
+                const pitch=app.run(`detectPitch(streamFrame,${rate},microphoneThreshold('high'))`);
+                const midi=tracker.accept(pitch,.00006,time);
+                if(midi!==null)events.push(midi);
+            }
+            assert.deepEqual(events,[first,second],`${rate} Hz, ${first} to quieter ${second}`);
+        }
+    }
 });

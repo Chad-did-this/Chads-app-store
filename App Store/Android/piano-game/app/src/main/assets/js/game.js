@@ -238,14 +238,13 @@ window.addEventListener('pagehide',()=>{
 });
 restart();requestAnimationFrame(tick);
 
-function selectSettingsTab(mode) {
- $('traditionalSettings').hidden=mode!=='traditional';
- $('modernSettings').hidden=mode!=='modern';
- $('settingsTraditional').setAttribute('aria-pressed',String(mode==='traditional'));
- $('settingsModern').setAttribute('aria-pressed',String(mode==='modern'));
+function practiceOptions(input=$('practiceInput').value) {
+ return {
+  tempo:bpm(), hand, density:Number($('density').value),
+  range:$('range').value, accidentals:$('acc').value,
+  mode:$('mode').value, names:$('hintToggle').checked, input
+ };
 }
-$('settingsTraditional').onclick=()=>selectSettingsTab('traditional');
-$('settingsModern').onclick=()=>selectSettingsTab('modern');
 
 function syncStartingCLabels() {
  for(const id of ['rightStartingC','leftStartingC']) {

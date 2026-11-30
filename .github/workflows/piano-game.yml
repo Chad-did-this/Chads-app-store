@@ -60,6 +60,6 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists."
           else
-            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Moved all practice controls to Settings. Traditional and Modern play screens now show only Back to Home alongside the game and input keys."
+            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Held-note recognition now rejects changing overtones as extra key presses. Both modes use one shared Settings page. The Modern reference keyboard stays black and white, with sharp and flat labels."
           fi
 

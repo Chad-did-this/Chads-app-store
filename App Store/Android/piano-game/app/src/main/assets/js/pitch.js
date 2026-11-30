@@ -4,6 +4,29 @@ const MIC_SENSITIVITY = {low: 0.004, normal: 0.001, high: 0.00006, max: 0.00002}
 const down = new Float32Array(8192);
 const diff = new Float32Array(4096);
 const rawDiff = new Float32Array(4096);
+const attackWindows = new Map();
+
+function pitchLevels(rate, count, rms) {
+    const size = Math.floor(rate*.032);
+    if (size < 16 || size > count) return null;
+    if (!attackWindows.has(size)) {
+        attackWindows.set(size,Float32Array.from({length:size},(_,i)=>(1-Math.cos(2*Math.PI*i/(size-1)))/2));
+    }
+    const window = attackWindows.get(size);
+    const levels = new Float32Array(109);
+    for (let midi=21;midi<=108;midi++) {
+        const frequency = 440*2**((midi-69)/12);
+        const coefficient = 2*Math.cos(2*Math.PI*frequency/rate);
+        let prior = 0, before = 0;
+        for (let i=0;i<size;i++) {
+            const value = down[count-size+i]*window[i]+coefficient*prior-before;
+            before=prior;prior=value;
+        }
+        levels[midi] = 4*rms*Math.sqrt(Math.max(0,prior*prior+before*before-coefficient*prior*before))/size;
+    }
+    return levels;
+}
+
 
 function microphoneThreshold(level = 'high') {
     return MIC_SENSITIVITY[level] || MIC_SENSITIVITY.high;
@@ -50,11 +73,12 @@ function detectPitch(input, sampleRate, minimumRms = microphoneThreshold()) {
         down[i]=sum/stride/rms;
     }
 
+    const levels = pitchLevels(rate,count,rms);
     const minLag = Math.max(2, Math.floor(rate / 2200));
     const maxLag = Math.min(diff.length - 2, Math.ceil(rate / 45), Math.floor(count / 2) - 2);
     const start = Math.ceil(rate*.004);
     const window = count - maxLag-start;
-    if (maxLag <= minLag + 2) return {rms, frequency: null, confidence: 0};
+    if (maxLag <= minLag + 2) return {rms, frequency: null, confidence: 0,levels};
 
     let sum = 0;
     diff[0] = 1;
@@ -85,16 +109,17 @@ function detectPitch(input, sampleRate, minimumRms = microphoneThreshold()) {
                 best = lag;
             }
         }
-        if (value > 0.2) return {rms, frequency: null, confidence: 0};
+        if (value > 0.2) return {rms, frequency: null, confidence: 0,levels};
     }
 
     const confidence = Math.max(0,Math.min(1,1-diff[best]));
-    if (rms < floor && confidence < .94) return {rms,frequency:null,confidence};
+    if (rms < floor && confidence < .94) return {rms,frequency:null,confidence,levels};
     const a = rawDiff[best - 1];
     const b = rawDiff[best];
     const c = rawDiff[best + 1];
     const denominator = a - 2 * b + c;
     const refined = best + (Math.abs(denominator) > 1e-9
         ? Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / denominator)) : 0);
-    return {rms, frequency: rate / refined, confidence};
+    const frequency = rate/refined;
+    return {rms,frequency,confidence,levels};
 }

@@ -97,6 +97,9 @@ function snapshot(doc) {
             document.body.append(frame);
             await loaded;
             const doc = frame.contentDocument;
+            if (doc.querySelector('#settingsModern,#settingsTraditional,#modernSettings,#traditionalSettings')) {
+                throw new Error('Settings must be a single shared page without mode-specific panels');
+            }
             for (const control of doc.querySelectorAll('input,select')) {
                 if (!control.closest('#settings')) throw new Error('Setting remains outside Settings: '+control.outerHTML);
             }
@@ -177,14 +180,18 @@ function snapshot(doc) {
             if (doc.getElementById('modeChooser').hidden || !doc.getElementById('home').hidden) {
                 throw new Error('Play did not open the mode picker');
             }
-            doc.getElementById('modernSettingsInput').value='touch';
+            doc.getElementById('practiceInput').value='touch';
+            doc.getElementById('mode').value='timed';
+            doc.getElementById('range').value='beginner';
+            doc.getElementById('acc').value='natural';
+            doc.getElementById('hintToggle').checked=true;
             await doc.getElementById('chooseModern').onclick();
             if (doc.getElementById('modernScreen').hidden || !doc.getElementById('gameScreen').hidden) {
                 throw new Error('Modern did not open independently of Traditional');
             }
             for (const modernHand of ['treble','bass','both']) {
                 doc.getElementById('modernHome').click();
-                doc.getElementById('modernSettingsHand').value=modernHand;
+                doc.querySelector(`[data-clef="${modernHand}"]`).click();
                 await doc.getElementById('chooseModern').onclick();
                 const board = doc.getElementById('modernStage').getBoundingClientRect();
                 const footer = doc.getElementById('modernFeedback').getBoundingClientRect();
@@ -237,11 +244,25 @@ function snapshot(doc) {
                 }
             }
             doc.getElementById('modernHome').click();
-            doc.getElementById('modernSettingsHand').value='treble';
-            doc.getElementById('modernSettingsDensity').value='2';
-            doc.getElementById('modernSettingsTempo').value='180';
+            doc.querySelector('[data-clef="treble"]').click();
+            doc.getElementById('density').value='2';
+            doc.getElementById('bpm').value='180';
+            doc.getElementById('bpm').dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
             await doc.getElementById('chooseModern').onclick();
             const piano=doc.getElementById('modernPiano');
+            const stationaryKeyboard=piano.querySelector('#modernKeyboardKeys').outerHTML;
+            for (const key of piano.querySelectorAll('[data-modern-key]')) {
+                const black=[1,3,6,8,10].includes(Number(key.dataset.modernKey)%12);
+                if (key.querySelector('rect').getAttribute('fill')!==(black ? '#15181e' : '#fffdf3')) {
+                    throw new Error('Piano keys must retain their black and white colors');
+                }
+                if (black) {
+                    const labels=key.querySelectorAll('tspan');
+                    if (labels.length!==2 || !labels[0].textContent.includes('♯') || !labels[1].textContent.includes('♭')) {
+                        throw new Error('Black keys must show both sharp and flat names');
+                    }
+                }
+            }
             const first=piano.querySelector('[data-note-at="1.5"]');
             if (!first) throw new Error('Missing first Modern note for crossing test');
             const midi=first.dataset.modernNote;
@@ -250,7 +271,7 @@ function snapshot(doc) {
             const length=rect.height.baseVal.value;
             const scale=(line-rect.y.baseVal.value-length)/1.5;
             const span=length/scale;
-            const tempo=Number(doc.getElementById('modernSettingsTempo').value);
+            const tempo=Number(doc.getElementById('bpm').value);
             let clock=100;
             frame.contentWindow.__pianoAdvance(clock);
             function advanceToBeat(beat) {
@@ -273,6 +294,14 @@ function snapshot(doc) {
             if (doc.getElementById('modernCorrect').textContent!=='1' || green?.dataset.result!=='correct'
                 || green.querySelector('rect').getAttribute('fill')!=='#8ce6b7') {
                 throw new Error('Line contact must score the matching bar green');
+            }
+            if (piano.querySelector('#modernKeyboardKeys').outerHTML!==stationaryKeyboard) {
+                throw new Error('Crossing notes or a correct press changed the piano keyboard');
+            }
+            piano.querySelector('[data-modern-key="61"] rect').dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{bubbles:true}));
+            if (doc.getElementById('modernWrong').textContent!=='1'
+                || piano.querySelector('#modernKeyboardKeys').outerHTML!==stationaryKeyboard) {
+                throw new Error('An incorrect press must leave piano keys black and white');
             }
             const keyboardHeight=piano.viewBox.baseVal.height-line;
             advanceToBeat(1.5+span+keyboardHeight*.35/scale);
@@ -309,7 +338,7 @@ function snapshot(doc) {
             }
             advanceToBeat(1.5+(length+keyboardHeight+1)/scale);
             if (piano.querySelector('[data-note-at="1.5"]')) throw new Error('A fully offscreen bar was retained');
-            checks+=6;
+            checks+=10;
             doc.getElementById('modernHome').click();
             if (!doc.getElementById('modernScreen').hidden) throw new Error('Modern did not close');
             if (doc.getElementById('home').hidden) throw new Error('Mode Back did not return home');
