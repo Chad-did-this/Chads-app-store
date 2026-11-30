@@ -1,0 +1,50 @@
+.settings {
+    max-width:560px;
+    margin:auto;
+}
+
+.settings h2 {
+    font-size:24px;
+}
+
+.control {
+    display:flex;
+    flex-direction:column;
+    gap:9px;
+    margin:18px 0 0;
+    font-size:14px;
+    color:var(--muted);
+}
+
+.control strong {
+    color:var(--ink);
+}
+
+.control select {
+    width:100%;
+    color:var(--ink);
+}
+
+input[type=range] {
+    width:100%;
+    accent-color:var(--accent);
+}
+
+.settings .wide {
+    width:100%;
+    margin-top:10px;
+}
+
+.study-check {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:14px;
+    margin-top:14px;
+}
+
+.study-check input {
+    width:19px;
+    height:19px;
+    accent-color:var(--accent);
+}

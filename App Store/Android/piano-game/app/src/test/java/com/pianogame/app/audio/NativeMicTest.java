@@ -1,4 +1,4 @@
-package com.pianogame.app;
+package com.pianogame.app.audio;
 
 import org.junit.After;
 import org.junit.Test;

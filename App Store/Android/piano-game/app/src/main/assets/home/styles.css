@@ -1,0 +1,57 @@
+.menu {
+    min-height:calc(100dvh - 72px);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    text-align:center;
+}
+
+.menu h1 {
+    font-size:clamp(38px,8vw,70px);
+    letter-spacing:-.06em;
+    margin:0;
+    line-height:1;
+}
+
+.menu p {
+    color:var(--muted);
+    margin:0 0 22px;
+}
+
+.menu button {
+    width:min(100%,320px);
+    min-height:56px;
+}
+
+.logo {
+    font-size:64px;
+    color:var(--accent);
+    line-height:1;
+    margin-bottom:12px;
+}
+
+@media(max-height:550px) and (orientation:landscape) {
+    .menu {
+            min-height:calc(100dvh - 20px);
+        }
+
+    .menu h1 {
+            font-size:36px;
+        }
+
+    .logo {
+            font-size:34px;
+            margin:0;
+        }
+
+    .menu p {
+            margin-bottom:0;
+        }
+
+    .menu button {
+            min-height:40px;
+            padding:8px;
+        }
+}

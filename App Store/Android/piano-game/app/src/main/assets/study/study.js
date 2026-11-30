@@ -1,0 +1,155 @@
+'use strict';
+
+const NoteStudy = (() => {
+    let studyHand = 'both';
+    let studyRange = 'beginner';
+    let accidentals = 'natural';
+    let current = null;
+    let history = [];
+
+    function deck() {
+        const clefs = studyHand === 'both' ? ['treble', 'bass'] : [studyHand];
+        return clefs.flatMap(clef => poolFor(clef, studyRange, accidentals).flatMap(m => {
+            const notes = [{m, clef, spell: spelling(m)}];
+            if (!(m % 12 in naturalSteps)) notes.push({m, clef, spell: spelling(m, true)});
+            return notes;
+        }));
+    }
+
+    function syncFilters() {
+        for (const button of document.querySelectorAll('[data-study-hand]')) {
+            button.setAttribute('aria-pressed', String(button.dataset.studyHand === studyHand));
+        }
+        for (const select of document.querySelectorAll('[data-study-range]')) select.value = studyRange;
+        for (const input of document.querySelectorAll('[data-study-acc]')) input.checked = accidentals === 'all';
+    }
+
+    function enter(screen, from) {
+        if (from === 'modernScreen') {
+            const settings = ModernPractice.getSettings();
+            if (settings) {
+                studyHand = settings.hand;
+                studyRange = settings.range;
+                accidentals = settings.accidentals;
+            }
+        }
+        if (from === 'home') {
+            history = [];
+            game = false;
+            paused = false;
+            closeMic();
+        }
+        history.push({screen: from, paused, current, studyHand, studyRange, accidentals});
+        if (game) {
+            paused = true;
+            lastTime = null;
+            resetTracking();
+        }
+        syncFilters();
+        showScreen(screen);
+    }
+
+    function back() {
+        const previous = history.pop() || {screen: 'home', paused: false};
+        paused = previous.paused;
+        if (previous.current) current = previous.current;
+        if (previous.studyHand) studyHand = previous.studyHand;
+        if (previous.studyRange) studyRange = previous.studyRange;
+        if (previous.accidentals) accidentals = previous.accidentals;
+        lastTime = null;
+        resetTracking();
+        syncFilters();
+        showScreen(previous.screen);
+        if (previous.screen === 'flashcardScreen') renderOverview();
+        if (previous.screen === 'noteCardScreen') renderCard();
+        if (previous.screen === 'noteGuideScreen') renderGuide();
+    }
+
+    function openCard(note, from) {
+        enter('noteCardScreen', from);
+        current = note;
+        renderCard();
+    }
+
+    function bindKeyboard(container, clef, from) {
+        function activate(event) {
+            if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+            const key = event.target.closest('[data-key-midi]');
+            if (!key) return;
+            const midi = Number(key.dataset.keyMidi);
+            if (!Number.isInteger(midi) || midi < 21 || midi > 108) return;
+            if (event.preventDefault) event.preventDefault();
+            const note = {m: midi, clef, spell: spelling(midi)};
+            if (from === 'noteCardScreen') {
+                current = note;
+                renderCard();
+            } else {
+                openCard(note, from);
+            }
+        }
+        container.onclick = activate;
+        container.onkeydown = activate;
+    }
+
+    function refreshLabels() {
+        if (current) current.spell = spelling(current.m, current.spell.acc === '♭');
+        if (!$('flashcardScreen').hidden) renderOverview();
+        if (!$('noteCardScreen').hidden) renderCard();
+        if (!$('noteGuideScreen').hidden) renderGuide();
+    }
+
+    function renderCard() {
+        renderNoteCard(current, bindKeyboard);
+    }
+
+    function renderOverview() {
+        renderFlashcards(openCard, bindKeyboard);
+    }
+
+    function renderGuide() {
+        renderNoteGuide(deck(), openCard, bindKeyboard);
+    }
+
+    function openFlashcards() {
+        enter('flashcardScreen', 'home');
+        renderOverview();
+    }
+
+    function openGuide(from) {
+        enter('noteGuideScreen', from);
+        renderGuide();
+    }
+
+    function filtersChanged() {
+        syncFilters();
+        if (!$('noteGuideScreen').hidden) renderGuide();
+    }
+
+    for (const button of document.querySelectorAll('[data-study-hand]')) {
+        button.onclick = () => {
+            studyHand = button.dataset.studyHand;
+            filtersChanged();
+        };
+    }
+    for (const select of document.querySelectorAll('[data-study-range]')) {
+        select.onchange = () => {
+            studyRange = select.value;
+            filtersChanged();
+        };
+    }
+    for (const input of document.querySelectorAll('[data-study-acc]')) {
+        input.onchange = () => {
+            accidentals = input.checked ? 'all' : 'natural';
+            filtersChanged();
+        };
+    }
+
+    $('openFlashcards').onclick = openFlashcards;
+    $('openNoteGuide').onclick = () => openGuide('home');
+    $('flashOverviewBack').onclick = back;
+    $('flashBack').onclick = back;
+    $('guideBack').onclick = back;
+
+    syncFilters();
+    return {openFlashcards, openGuide, back, refreshLabels};
+})();

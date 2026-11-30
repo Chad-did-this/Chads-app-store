@@ -14,19 +14,20 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import java.io.ByteArrayInputStream;
+import com.pianogame.app.audio.NativeMic;
+import com.pianogame.app.web.BundledAssets;
+
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends Activity {
-    private static final String ROOT = "https://appassets.androidplatform.net/game/";
-    private static final String URL = ROOT + "index.html";
+    private static final String URL = BundledAssets.HOME_URL;
     private static final int AUDIO_PERMISSION = 42;
 
     private final AtomicInteger audioRequest = new AtomicInteger();
     private WebView web;
     private NativeMic mic;
+    private BundledAssets bundledAssets;
     private boolean permissionPending;
     private boolean wantsMic;
     private int wantedRequest;
@@ -37,6 +38,11 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         mic = new NativeMic(this);
+        try {
+            bundledAssets = new BundledAssets(getAssets());
+        } catch (IOException error) {
+            throw new IllegalStateException("Cannot open bundled app assets", error);
+        }
         web = new WebView(this);
         setContentView(web);
 
@@ -59,7 +65,7 @@ public final class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(
                 WebView view, WebResourceRequest request
             ) {
-                return localAsset(request.getUrl().toString());
+                return bundledAssets.open(request.getUrl().toString());
             }
 
             @Override public boolean shouldOverrideUrlLoading(
@@ -76,66 +82,6 @@ public final class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new AudioBridge(), "AndroidMic");
         web.loadUrl(URL);
-    }
-
-    private WebResourceResponse localAsset(String url) {
-        String file;
-        String type;
-
-        switch (url) {
-            case URL:
-                file = "index.html";
-                type = "text/html";
-                break;
-            case ROOT + "css/game.css":
-                file = "css/game.css";
-                type = "text/css";
-                break;
-            case ROOT + "js/pitch.js":
-                file = "js/pitch.js";
-                type = "application/javascript";
-                break;
-            case ROOT + "js/native-microphone.js":
-                file = "js/native-microphone.js";
-                type = "application/javascript";
-                break;
-            case ROOT + "js/game.js":
-                file = "js/game.js";
-                type = "application/javascript";
-                break;
-            case ROOT + "js/piano-input.js":
-                file = "js/piano-input.js";
-                type = "application/javascript";
-                break;
-            case ROOT + "js/note-study.js":
-                file = "js/note-study.js";
-                type = "application/javascript";
-                break;
-            case ROOT + "css/modern.css":
-                file = "css/modern.css";
-                type = "text/css";
-                break;
-            case ROOT + "js/modern-session.js":
-                file = "js/modern-session.js";
-                type = "application/javascript";
-                break;
-            case ROOT + "js/modern-practice.js":
-                file = "js/modern-practice.js";
-                type = "application/javascript";
-                break;
-            case ROOT + "js/play-modes.js":
-                file = "js/play-modes.js";
-                type = "application/javascript";
-                break;
-            default:
-                return blocked();
-        }
-
-        try {
-            return new WebResourceResponse(type, "UTF-8", getAssets().open(file));
-        } catch (IOException error) {
-            return blocked();
-        }
     }
 
     private final class AudioBridge {
@@ -177,13 +123,6 @@ public final class MainActivity extends Activity {
                 if (request == audioRequest.get()) wantsMic = false;
             });
         }
-    }
-
-    private WebResourceResponse blocked() {
-        return new WebResourceResponse(
-            "text/plain", "UTF-8", 403, "Forbidden",
-            new HashMap<>(), new ByteArrayInputStream(new byte[0])
-        );
     }
 
     @Override public void onRequestPermissionsResult(

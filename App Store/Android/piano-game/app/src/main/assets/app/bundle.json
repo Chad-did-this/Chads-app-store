@@ -1,0 +1,48 @@
+{
+  "styles": [
+    "shared/ui/styles.css",
+    "home/styles.css",
+    "settings/styles.css",
+    "game-modes/traditional/styles.css",
+    "study/styles.css",
+    "study/flashcards/styles.css",
+    "study/note-guide/styles.css",
+    "game-modes/mode-picker.css",
+    "game-modes/modern/styles.css"
+  ],
+  "screens": [
+    "home/screen.html",
+    "settings/screen.html",
+    "game-modes/traditional/screen.html",
+    "study/flashcards/overview.html",
+    "study/flashcards/card.html",
+    "study/note-guide/screen.html",
+    "game-modes/mode-picker.html",
+    "game-modes/modern/screen.html"
+  ],
+  "scripts": [
+    "shared/ui/dom.js",
+    "shared/music/clefs.js",
+    "shared/music/notes.js",
+    "shared/audio/pitch.js",
+    "shared/audio/native-microphone.js",
+    "shared/audio/piano-input.js",
+    "settings/settings.js",
+    "game-modes/traditional/session.js",
+    "game-modes/traditional/render.js",
+    "game-modes/traditional/microphone.js",
+    "game-modes/traditional/game.js",
+    "app/navigation.js",
+    "study/shared/note-info.js",
+    "study/shared/staff.js",
+    "study/shared/keyboard.js",
+    "study/flashcards/card.js",
+    "study/flashcards/overview.js",
+    "study/note-guide/render.js",
+    "study/study.js",
+    "game-modes/modern/session.js",
+    "game-modes/modern/game.js",
+    "game-modes/mode-picker.js",
+    "app/start.js"
+  ]
+}

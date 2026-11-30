@@ -30,18 +30,16 @@ class LayoutResult(HTMLParser):
 
 
 def fixture_html():
-    assets = Path(__file__).resolve().parent.parent / "app/src/main/assets"
+    assets = Path(__file__).resolve().parents[2] / "app/src/main/assets"
+    bundle = json.loads((assets / "app/bundle.json").read_text())
     page = (assets / "index.html").read_text()
-    page = re.sub(
-        r'<link rel="stylesheet" href="([^"]+)">',
-        lambda match: "<style>" + (assets / match[1]).read_text() + "</style>",
-        page,
-    )
-    page = re.sub(
-        r'<script src="([^"]+)"></script>',
-        lambda match: "<script>" + (assets / match[1]).read_text() + "</script>",
-        page,
-    )
+    page = re.sub(r'<script src="app/bootstrap.js" defer></script>', "", page)
+    page = re.sub(r'<p id="bootStatus"[^>]*>.*?</p>', "", page)
+    screens = "\n".join((assets / path).read_text() for path in bundle["screens"])
+    page = page.replace('<main id="app" hidden></main>', '<main id="app">'+screens+'</main>')
+    styles = "\n".join('<style>'+ (assets / path).read_text() +'</style>' for path in bundle["styles"])
+    scripts = "\n".join('<script>'+ (assets / path).read_text() +'</script>' for path in bundle["scripts"])
+    page = page.replace("</head>",styles+"</head>").replace("</body>",scripts+"</body>")
     page = page.replace("</head>", """<script>
 window.__pianoFrames = new Map();
 window.__pianoFrameId = 0;

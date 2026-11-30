@@ -1,0 +1,153 @@
+.flash-paper {
+    background:#fffdf6;
+    color:#17202a;
+    border-radius:18px;
+    text-align:center;
+    padding:18px 16px;
+}
+
+.flash-clef {
+    font-size:13px;
+    font-weight:700;
+}
+
+.flash-paper svg {
+    display:block;
+    width:100%;
+}
+
+#flashStaff {
+    max-width:440px;
+    margin:auto;
+}
+
+#flashStaff svg {
+    max-height:255px;
+}
+
+.flash-answer h3 {
+    font-size:64px;
+    line-height:1;
+    margin:0 0 9px;
+    color:#126240;
+}
+
+.flash-answer p {
+    margin:8px 0;
+    line-height:1.5;
+}
+
+.flash-answer .small {
+    color:#51606b;
+}
+
+@media(max-width:480px) {
+    .flash-paper {
+            padding:16px 12px;
+        }
+
+    .flash-answer h3 {
+            font-size:54px;
+        }
+}
+
+.hand-study {
+    max-width:780px;
+}
+
+.hand-board {
+    margin:16px 0 24px;
+    border:2px solid #597fa2;
+    border-radius:18px;
+    overflow:hidden;
+    background:#fffdf6;
+    color:#17202a;
+}
+
+.hand-board.left-hand {
+    border-color:#a47a9c;
+}
+
+.hand-board-header {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:14px 14px 12px;
+    background:#deedf9;
+}
+
+.left-hand .hand-board-header {
+    background:#f2e3ee;
+}
+
+.hand-board h3 {
+    margin:0;
+    font-size:22px;
+}
+
+.hand-note-buttons {
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:7px;
+    padding:14px 12px 0;
+}
+
+.hand-note-buttons button {
+    padding:10px 2px;
+    border-color:#bdcbd6;
+    background:#f3f8fc;
+    color:#17202a;
+    min-width:0;
+}
+
+.hand-note-buttons strong {
+    display:block;
+    font-size:29px;
+    line-height:1.15;
+}
+
+.hand-note-buttons span {
+    display:block;
+    font-size:13px;
+    margin-top:4px;
+    color:#52616b;
+}
+
+.hand-note-row svg,.hand-lesson-keys svg {
+    display:block;
+    width:100%;
+}
+
+.hand-lesson-keys {
+    padding:0 14px 14px;
+    max-width:560px;
+    margin:0 auto;
+}
+
+.hand-note-row {
+    padding:0 8px;
+}
+
+@media(max-width:420px) {
+    .hand-board h3 {
+            font-size:20px;
+        }
+
+    .hand-board-header {
+            padding:12px 10px;
+        }
+
+    .hand-note-buttons {
+            gap:5px;
+            padding:12px 10px 0;
+        }
+
+    .hand-note-buttons strong {
+            font-size:27px;
+        }
+}
+
+.hand-lesson-keys svg {
+    min-height:190px;
+}

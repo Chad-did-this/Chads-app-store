@@ -1,4 +1,4 @@
-package com.pianogame.app;
+package com.pianogame.app.audio;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -18,7 +18,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.IntFunction;
 
-final class NativeMic {
+public final class NativeMic {
     private static final int WINDOW = 4096;
     private static final int[] RAW_SOURCES = {
         MediaRecorder.AudioSource.UNPROCESSED,
@@ -61,7 +61,7 @@ final class NativeMic {
         Recorder recorder;
     }
 
-    NativeMic(Context context) {
+    public NativeMic(Context context) {
         this(AndroidRecorder::create, supportsUnprocessed(context));
     }
 
@@ -85,20 +85,20 @@ final class NativeMic {
         }
     }
 
-    String status() {
+    public String status() {
         return state;
     }
 
-    String frame() {
+    public String frame() {
         return latest;
     }
 
-    synchronized void markStarting() {
+    public synchronized void markStarting() {
         stop();
         if (!destroyed) state = "starting";
     }
 
-    synchronized void start() {
+    public synchronized void start() {
         if (destroyed) return;
         stop();
         Session session = new Session();
@@ -107,12 +107,12 @@ final class NativeMic {
         worker.execute(() -> capture(session));
     }
 
-    synchronized void fail(String message) {
+    public synchronized void fail(String message) {
         stop();
         if (!destroyed) state = message;
     }
 
-    synchronized void stop() {
+    public synchronized void stop() {
         Session session = active;
         active = null;
         state = "stopped";
@@ -125,7 +125,7 @@ final class NativeMic {
         }
     }
 
-    synchronized void destroy() {
+    public synchronized void destroy() {
         destroyed = true;
         stop();
         worker.shutdownNow();
