@@ -12,7 +12,7 @@ Web feature paths below are relative to `app/src/main/assets/`.
 | `settings/` | The single shared Settings screen, state, controls and styles |
 | `shared/audio/` | Pitch detection, native PCM bridge and held-note/onset tracking for both games |
 | `shared/music/` | Note names, spelling, practice ranges, clef data and the common track checker with bounded input history |
-| `songs/` | TXT format, chart sequencing, note recording, saved-song UI and persistence |
+| `songs/` | Flat and sectioned TXT formats, shared hand-section selection, chart sequencing, note recording, saved-song UI and persistence |
 | `shared/ui/` | DOM helpers and common UI styles |
 | `study/flashcards/` | Flashcard overview, detail screen, renderers and styles |
 | `study/note-guide/` | Note-guide screen, renderer and styles |

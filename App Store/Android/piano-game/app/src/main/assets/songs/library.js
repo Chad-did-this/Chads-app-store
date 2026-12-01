@@ -21,9 +21,10 @@ const SongBook = (() => {
         for (const id of ['saveSong','practiceSong']) $(id).disabled = running || starting || !song;
         $('loadSong').disabled = running || starting;
         setTextIfChanged('songTitle',song ? song.title : 'No song loaded');
-        const count = recording && running ? recording.song.notes.length : song?.notes.length || 0;
-        setTextIfChanged('songSummary',count ? count+' notes · '+(song?.bpm || bpm())+' BPM · uses the hand and tempo in Settings' : '');
-        const notes = recording && running ? recording.song.notes : song?.notes || [];
+        const notes = recording && running ? recording.song.notes : SongText.notesFor(song,hand);
+        const count = notes.length;
+        const section = song?.sections && !running ? SongText.sectionName(hand)+' section · ' : '';
+        setTextIfChanged('songSummary',song || running ? section+count+' notes · '+(song?.bpm || bpm())+' BPM · uses the hand and tempo in Settings' : '');
         setTextIfChanged('songPreview',notes.slice(-40).map(note =>
             note.start.toFixed(3)+'s  '+nameOf(note.m)+'  '+note.duration.toFixed(3)+'s  '+(note.clef === 'bass' ? 'left' : 'right')).join('\n'));
     }
@@ -142,8 +143,8 @@ const SongBook = (() => {
 
     function canPractice() {
         if (!song) return false;
-        if (!song.notes.some(note => hand === 'both' || note.clef === hand)) {
-            message('This song has no notes for the selected hand. Choose Both hands in Settings.');
+        if (!SongText.notesFor(song,hand).length) {
+            message('This song has no notes for '+SongText.sectionName(hand)+'. Choose another hand in Settings.');
             return false;
         }
         return true;

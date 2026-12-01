@@ -59,7 +59,7 @@ middleC=C3
 1.600,C2,0.600,left
 ```
 
-Times and durations are seconds. Note names may use sharps or flats; numeric MIDI values are also accepted. middleC=C3 maps C3 to MIDI 60; middleC=C4 maps C4 to MIDI 60. Missing middleC defaults to standard C4 naming. The header is independent of display naming in Settings. Song tempo determines the conversion from seconds to musical beats; the shared practice tempo controls playback speed. A three-beat lead-in precedes the first song note. Practice hand filters the song in both views. Song bars show the stored duration; grading checks the note's onset with the normal early/late tolerance rather than accepting a late strike anywhere in a long sustain. Once every selected note is resolved and its last duration passes, the song finishes without generating random notes.
+Times and durations are seconds. Note names may use sharps or flats; numeric MIDI values are also accepted. middleC=C3 maps C3 to MIDI 60; middleC=C4 maps C4 to MIDI 60. Missing middleC defaults to standard C4 naming. The header is independent of display naming in Settings. Song tempo determines the conversion from seconds to musical beats; the shared practice tempo controls playback speed. A three-beat lead-in precedes the first song note. Practice hand selects the matching named section in a sectioned TXT, or filters hand-marked notes in an earlier flat TXT. Both views use the same selected arrangement. Song bars show the stored duration; grading checks the note's onset with the normal early/late tolerance rather than accepting a late strike anywhere in a long sustain. Once every selected note is resolved and its last duration passes, the song finishes without generating random notes.
 
 Imports are limited to 1 MB, 10,000 events and one hour, with durations up to 60 seconds. The file may represent chords, but microphone input remains monophonic. Touch input can enter simultaneous notes as individual presses. The note-density, range and accidental controls govern random generation; an imported song preserves its written pitches and rhythm.
 
@@ -68,3 +68,29 @@ Imports are limited to 1 MB, 10,000 events and one hour, with durations up to 60
 Both modes use shared/music/track.js to compare the heard MIDI key and first detection time with eligible scheduled notes. Each final recognized input keeps an in-memory history of its timestamp, track position, nearby unresolved notes and matching result. History is bounded to 500 entries and begins again with a new practice session. A sustained note emits one onset until a genuine repeat or pitch change is detected. Existing two-frame confirmation, a maximum 180 ms near-early retry and microphone timing compensation remain in use.
 
 The shared Rewind missed or skipped notes control defaults on. In timed practice, correct input colors its note green and the track continues. Passing a note's late deadline without a matching event counts a miss and replays from five seconds before that note, clamped to the start. Playing a later eligible pitch while an earlier note is unresolved counts the earlier note as skipped and triggers the same replay. Notes scheduled at the same time have no forced order. Replaying retains the original sequence, clears replayed result colors and removes their previous correct credits so replay cannot inflate the correct count. Mistake totals remain. The microphone stays open through a replay; a held note cannot automatically satisfy a replayed note. Turn retry off for uninterrupted practice with mistake counts. Wait mode retains its intentional stop-at-the-line behavior.
+
+
+## One TXT with hand sections
+
+A song can use `PIANO_SONG 2` with `[Right Hand]`, `[Left Hand]` and `[Both Hands]` sections inside the same file. Global title, tempo and middle-C naming stay above the sections. Every section has its own timeline starting at zero. Each section is an independent arrangement; choosing Both loads only the authored Both Hands section and never combines the other two sections. A missing hand section produces an explanatory message rather than silently choosing a different arrangement. Empty, unknown, duplicate, mixed flat/sectioned or incorrectly hand-marked sections are rejected. Duplicate timestamps in different arrangements are valid.
+
+The song preview, both game sessions and hand availability checks all resolve the shared hand selection through SongText.notesFor(). Saving to TXT and app-local persistence preserve every section regardless of the hand currently selected. Earlier PIANO_SONG 1 files and new microphone recordings retain their flat note-list format and remain compatible. The 1 MB and 10,000-note limits apply to the whole sectioned file. Loading is manual; no bundled or default songs are added.
+
+```text
+PIANO_SONG 2
+title=Example
+bpm=75
+middleC=C3
+
+[Right Hand]
+0.000,C3,0.400,right
+0.800,D3,0.400,right
+
+[Left Hand]
+0.000,C2,0.400,left
+0.800,D2,0.400,left
+
+[Both Hands]
+0.000,C3,0.400,right
+0.800,D2,0.400,left
+```

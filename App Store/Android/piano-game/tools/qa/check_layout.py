@@ -377,6 +377,33 @@ function snapshot(doc) {
             }
             doc.getElementById('gameHome').click();
             checks+=6;
+            doc.getElementById('openSongs').click();
+            const multiSong='PIANO_SONG 2\ntitle=Sectioned song\nbpm=75\nmiddleC=C3\n[Right Hand]\n0,C3,.4,right\n.8,D3,.4,right\n[Left Hand]\n0,C2,.4,left\n.8,D2,.4,left\n[Both Hands]\n0,C3,.4,right\n.8,D2,.4,left\n';
+            frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('piano-song-file',{detail:{text:multiSong}}));
+            doc.getElementById('songsHome').click();
+            for (const [chosenHand,label,midi] of [['treble','Right Hand',60],['bass','Left Hand',48],['both','Both Hands',60]]) {
+                doc.getElementById('openSettings').click();
+                doc.querySelector(`[data-clef="${chosenHand}"]`).click();
+                doc.getElementById('settingsBack').click();
+                doc.getElementById('openSongs').click();
+                if (!doc.getElementById('songSummary').textContent.includes(label+' section · 2 notes')) {
+                    throw new Error('Song preview did not select '+label+' from a single TXT');
+                }
+                doc.getElementById('practiceSong').click();
+                await doc.getElementById('chooseModern').onclick();
+                if (!doc.getElementById('modernPiano').querySelector(`[data-modern-note="${midi}"][data-note-at="3"]`)) {
+                    throw new Error('Modern did not use the chosen '+label+' section');
+                }
+                doc.getElementById('modernHome').click();
+                doc.getElementById('start').click();
+                await doc.getElementById('chooseTraditional').onclick();
+                const keyNames=[...doc.getElementById('testkeys').querySelectorAll('button')].map(button=>button.textContent);
+                if (!keyNames.includes(chosenHand==='bass'?'C2':'C3') || keyNames.length!==2) {
+                    throw new Error('Traditional did not use only the chosen '+label+' section');
+                }
+                doc.getElementById('gameHome').click();
+                checks+=2;
+            }
             frame.remove();
         }
         result.dataset.state = 'passed';
