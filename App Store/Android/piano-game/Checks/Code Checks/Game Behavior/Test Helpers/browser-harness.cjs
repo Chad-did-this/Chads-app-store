@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const assets = path.join(__dirname, '../../../Android App/Source Code/Game Screens and Logic');
+const assets = path.join(__dirname, '../../../../Android App/Source Code/Game Screens and Logic');
 
 function loadGame(bridge, options = {}) {
     const elements = new Map();

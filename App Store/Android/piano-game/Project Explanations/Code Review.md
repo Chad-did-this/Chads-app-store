@@ -13,7 +13,7 @@ The review reproduced and corrected these problems:
 | A note appended past the recording limit, or separate millisecond rounding of start and duration, could create a TXT that could not reload. | Stop before accepting an out-of-limit note, bound the final duration, and format timestamps so their sum remains within one hour. Enforce the documented one-millisecond minimum duration. Checked in `Song Recording/songs.test.cjs`. |
 | Input on the frame when a song completed could add a wrong-note score or overwrite completion feedback. | Recheck completion after advancing the timeline, and ignore input on a completed Modern session. Checked in `Play Modes/track.test.cjs`. |
 
-JavaScript test paths above are under `Code Checks/Game Behavior/`. Existing regression checks also cover two-note retry, silence during recovery, score rollback, settings persistence, held harmonics, quieter subsequent notes, repeated attacks, sectioned songs and page cleanup.
+JavaScript test paths above are under `Checks/Code Checks/Game Behavior/`. Existing regression checks also cover two-note retry, silence during recovery, score rollback, settings persistence, held harmonics, quieter subsequent notes, repeated attacks, sectioned songs and page cleanup.
 
 The first pass used 558 browser layout assertions across six viewports and three hand selections. The second pass below expands this to 570. Packaging checks verify all 52 registered runtime resources against the APK. The release workflow also runs Android unit tests, lint, compilation, signing and checksum verification.
 
@@ -34,7 +34,7 @@ This pass exercised damaged saved data, failed writes, delayed file replies, bro
 | A three-column note in a Left or Right section could be rejected because its register implied the other hand. | Use the section as the default hand. Continue rejecting an explicitly contradictory hand column. |
 | Floating-point subtraction could reject distinct one-millisecond onsets, including notes exported by the app. | Allow numerical tolerance in spacing checks and independently reject onsets that would collapse to the same exported millisecond. A 1,000-note round-trip case covers this. |
 
-New regressions are in `Saved Settings/persistence.test.cjs`, `Song Recording/songs.test.cjs`, `Song Recording/sections.test.cjs` and `Song Recording/file-actions.test.cjs`, under `Code Checks/Game Behavior/`. All 144 behavior tests and 570 browser layout assertions pass for this source.
+New regressions are in `Saved Settings/persistence.test.cjs`, `Song Recording/songs.test.cjs`, `Song Recording/sections.test.cjs` and `Song Recording/file-actions.test.cjs`, under `Checks/Code Checks/Game Behavior/`. All 144 behavior tests and 570 browser layout assertions pass for this source.
 
 The Android bridge accepts `load(requestId)` and `save(text, requestId)` and echoes the ID in every success, cancellation and error reply. The worker captures the request ID and text before another operation can change the pending fields. Leaving Record invalidates its pending reply; an Android save already in progress may still finish writing the file that the user selected.
 
@@ -49,6 +49,6 @@ This pass checked out-of-order timing callbacks, rejected microphone input, reco
 | Stopping a recording treated a valid last-clear timestamp of zero as missing and extended the note to the stop time. | Preserve zero as a valid timestamp and finish at the last clear sample, with the existing one-millisecond minimum duration. |
 | A title at the length boundary could be cut between UTF-16 surrogate halves, changing it when the TXT was encoded as UTF-8. | Limit import and export titles to 120 Unicode code points while retaining complete surrogate pairs. |
 
-New checks are in `Play Modes/clock.test.cjs`, `Audio Detection/recognition.test.cjs` and `Song Recording/songs.test.cjs`, under `Code Checks/Game Behavior/`. All 152 behavior tests and 570 browser layout assertions pass. Source packaging still verifies the same 52 runtime resources.
+New checks are in `Play Modes/clock.test.cjs`, `Audio Detection/recognition.test.cjs` and `Song Recording/songs.test.cjs`, under `Checks/Code Checks/Game Behavior/`. All 152 behavior tests and 570 browser layout assertions pass. Source packaging still verifies the same 52 runtime resources.
 
 A further test generates 3,000 valid single-note songs across flat and hand-sectioned files, the 88-key range, fractional timestamps, tempo and middle-C choices. UTF-8 export/reload preserves pitch, hand and metadata, with timestamp rounding within one millisecond. This is evidence for those generated cases, not a claim that every possible TXT or microphone signal is covered.

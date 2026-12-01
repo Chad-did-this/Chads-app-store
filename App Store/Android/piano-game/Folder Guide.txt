@@ -69,23 +69,26 @@ Android App/Source Code/Android Phone Features
 Android App/Source Code/App Icon
     Image displayed for the installed app.
 
-Code Checks/Game Behavior
+Checks
+    All automated verification, separated into Code Checks and Project Checks.
+
+Checks/Code Checks/Game Behavior
     Automated checks grouped by App Startup, Audio Detection, Play Modes,
     Song Recording, Saved Settings and Study Tools. Test Helpers contains
     the simulated browser and audio used by those checks.
 
-Code Checks/Android Phone Features
+Checks/Code Checks/Android Phone Features
     Automated microphone and local-page loading checks for Android.
 
-Project Tools/App Packaging
+Checks/Project Checks/App Packaging Checks
     Checks that the built app contains exactly the intended game files.
 
-Project Tools/Phone Layout Checks
+Checks/Project Checks/Phone Layout Checks
     Checks screen layout and controls at phone and tablet sizes.
 
 Project Explanations
     Blueprint, architecture, behavior reference and code review.
 
 Generated package folders and build output appear in Android App/build
-only when compiling. Edit the clearly named Source Code and Code Checks
+only when compiling. Edit the clearly named Source Code and Checks
 folders; the build prepares Android's internal folder layout automatically.

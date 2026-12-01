@@ -38,7 +38,7 @@ def preparePhoneFeatures = registerJavaFolderPreparation(
 
 def preparePhoneChecks = registerJavaFolderPreparation(
     'preparePhoneChecks',
-    '../Code Checks/Android Phone Features',
+    '../Checks/Code Checks/Android Phone Features',
     generatedPhoneChecks
 )
 

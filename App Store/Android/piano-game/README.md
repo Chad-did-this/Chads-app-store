@@ -15,11 +15,11 @@ Store releases include `piano-game-source.zip`, the complete project with its fe
 From this project directory, run:
 
 ```sh
-python3 "Project Tools/App Packaging/check_apk.py" --source
-node --test "Code Checks/Game Behavior"/*/*.test.cjs
-python3 "Project Tools/Phone Layout Checks/check_layout.py"
+python3 "Checks/Project Checks/App Packaging Checks/check_apk.py" --source
+node --test "Checks/Code Checks/Game Behavior"/*/*.test.cjs
+python3 "Checks/Project Checks/Phone Layout Checks/check_layout.py"
 gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
-python3 "Project Tools/App Packaging/check_apk.py" "Android App/build/outputs/apk/release/app-release-unsigned.apk"
+python3 "Checks/Project Checks/App Packaging Checks/check_apk.py" "Android App/build/outputs/apk/release/app-release-unsigned.apk"
 ```
 
 The layout check requires Chrome. Store builds use the existing signing key and increasing version codes. Packaging checks verify every registered feature file against its source and reject stale or missing files.

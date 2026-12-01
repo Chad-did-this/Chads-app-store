@@ -6,7 +6,7 @@ import sys
 from zipfile import ZipFile
 
 
-ASSETS = Path(__file__).resolve().parents[2] / "Android App/Source Code/Game Screens and Logic"
+ASSETS = Path(__file__).resolve().parents[3] / "Android App/Source Code/Game Screens and Logic"
 
 
 class ScreenIds(HTMLParser):

@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const assets = path.join(__dirname, '../../../Android App/Source Code/Game Screens and Logic');
+const assets = path.join(__dirname, '../../../../Android App/Source Code/Game Screens and Logic');
 const bundle = JSON.parse(fs.readFileSync(path.join(assets, 'App Startup and Navigation/bundle.json'), 'utf8'));
 
 async function boot(missing) {

@@ -36,16 +36,16 @@ jobs:
         with:
           node-version: '22'
       - name: Check feature bundle
-        run: python3 "App Store/Android/piano-game/Project Tools/App Packaging/check_apk.py" --source
+        run: python3 "App Store/Android/piano-game/Checks/Project Checks/App Packaging Checks/check_apk.py" --source
       - name: Check piano game behavior
         working-directory: "App Store/Android/piano-game"
-        run: node --test "Code Checks/Game Behavior"/*/*.test.cjs
+        run: node --test "Checks/Code Checks/Game Behavior"/*/*.test.cjs
       - name: Check stable practice layout
-        run: python3 "App Store/Android/piano-game/Project Tools/Phone Layout Checks/check_layout.py"
+        run: python3 "App Store/Android/piano-game/Checks/Project Checks/Phone Layout Checks/check_layout.py"
       - name: Build Piano Game
         run: gradle -p "App Store/Android/piano-game" :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
       - name: Check packaged game assets
-        run: python3 "App Store/Android/piano-game/Project Tools/App Packaging/check_apk.py" "App Store/Android/piano-game/Android App/build/outputs/apk/release/app-release-unsigned.apk"
+        run: python3 "App Store/Android/piano-game/Checks/Project Checks/App Packaging Checks/check_apk.py" "App Store/Android/piano-game/Android App/build/outputs/apk/release/app-release-unsigned.apk"
       - name: Sign with permanent developer key
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
@@ -65,6 +65,6 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists."
           else
-            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 dist/piano-game-source.zip --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Prevent older callback timestamps from advancing practice twice; reject out-of-range sound consistently during note confirmation and recording; preserve zero recording timestamps and complete Unicode title characters. Include readable source, regression checks and the updated code review."
+            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 dist/piano-game-source.zip --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Organize verification folders and update build and test references. Gameplay code is unchanged."
           fi
 

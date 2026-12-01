@@ -108,15 +108,15 @@ Right or Left in Settings assigns every newly recorded note to that hand. Both H
 
 | Concern | Evidence |
 | --- | --- |
-| Retry distance and loop prevention | `Code Checks/Game Behavior/Play Modes/recovery.test.cjs`: variable tempo, sparse notes, prolonged silence, wrong input, score rollback, touch and native audio recovery. |
-| Timing, stream bounds and both views | `Code Checks/Game Behavior/Play Modes/`: hit-window, bar-contact, held-key, endless generation and out-of-order clock checks. |
-| Persistent choices and page lifecycle | `Code Checks/Game Behavior/Saved Settings/persistence.test.cjs`: fresh Both Hands, restart, malformed storage, control availability, source guards and repeated page changes. |
-| Microphone pitch/onset behavior | `Code Checks/Game Behavior/Audio Detection/`: quantized synthetic PCM, overtones, noise, releases, repeat attacks, early/late boundaries and all fallback sample rates. |
-| Song format and selected sections | `Code Checks/Game Behavior/Song Recording/`: flat and sectioned TXT, independent arrangements, saving/restoring all sections and file actions. |
-| UI movement and real controls | `Project Tools/Phone Layout Checks/check_layout.py`: phone/tablet viewports, live controls, long silent retry, correct recovery, exact piano lanes and frame cleanup. |
+| Retry distance and loop prevention | `Checks/Code Checks/Game Behavior/Play Modes/recovery.test.cjs`: variable tempo, sparse notes, prolonged silence, wrong input, score rollback, touch and native audio recovery. |
+| Timing, stream bounds and both views | `Checks/Code Checks/Game Behavior/Play Modes/`: hit-window, bar-contact, held-key, endless generation and out-of-order clock checks. |
+| Persistent choices and page lifecycle | `Checks/Code Checks/Game Behavior/Saved Settings/persistence.test.cjs`: fresh Both Hands, restart, malformed storage, control availability, source guards and repeated page changes. |
+| Microphone pitch/onset behavior | `Checks/Code Checks/Game Behavior/Audio Detection/`: quantized synthetic PCM, overtones, noise, releases, repeat attacks, early/late boundaries and all fallback sample rates. |
+| Song format and selected sections | `Checks/Code Checks/Game Behavior/Song Recording/`: flat and sectioned TXT, independent arrangements, saving/restoring all sections and file actions. |
+| UI movement and real controls | `Checks/Project Checks/Phone Layout Checks/check_layout.py`: phone/tablet viewports, live controls, long silent retry, correct recovery, exact piano lanes and frame cleanup. |
 | Android artifact | Native unit tests, lint, build, permanent-key signing and exact-source APK verification in the publishing workflow. |
-| Readable folder paths | `Code Checks/Android Phone Features/Load App Screens/BundledAssetsTest.java`: spaces, parentheses, invalid paths and the local file allowlist. |
-| Delayed files and storage failure | `Code Checks/Game Behavior/Song Recording/file-actions.test.cjs` and `Saved Settings/persistence.test.cjs`: matching replies, page changes, cancellation, malformed results, failed writes and invalid stored objects. |
+| Readable folder paths | `Checks/Code Checks/Android Phone Features/Load App Screens/BundledAssetsTest.java`: spaces, parentheses, invalid paths and the local file allowlist. |
+| Delayed files and storage failure | `Checks/Code Checks/Game Behavior/Song Recording/file-actions.test.cjs` and `Saved Settings/persistence.test.cjs`: matching replies, page changes, cancellation, malformed results, failed writes and invalid stored objects. |
 
 Completed: note-based retry, automatic-loop prevention, shared mode semantics, Both Hands default, saved settings, page/feature folders and a single code blueprint.
 

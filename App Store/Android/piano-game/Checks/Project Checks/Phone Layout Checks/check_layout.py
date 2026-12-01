@@ -30,7 +30,7 @@ class LayoutResult(HTMLParser):
 
 
 def fixture_html():
-    assets = Path(__file__).resolve().parents[2] / "Android App/Source Code/Game Screens and Logic"
+    assets = Path(__file__).resolve().parents[3] / "Android App/Source Code/Game Screens and Logic"
     bundle = json.loads((assets / "App Startup and Navigation/bundle.json").read_text())
     page = (assets / "index.html").read_text()
     page = re.sub(r'<script src="App Startup and Navigation/bootstrap.js" defer></script>', "", page)
