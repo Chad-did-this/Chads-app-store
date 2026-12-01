@@ -4,17 +4,29 @@
     const app = document.getElementById('app');
     const status = document.getElementById('bootStatus');
 
+
+
+
+
     async function read(path) {
         const response = await fetch(path);
-        if (!response.ok) throw new Error('Missing bundled resource: '+path);
+        if (!response.ok) {
+            throw new Error('Missing bundled resource: ' + path);
+        }
         return response.text();
     }
 
+
+
+
+
     function load(path, kind) {
-        return new Promise((resolve,reject) => {
+        return new Promise((resolve, reject) => {
             const element = document.createElement(kind === 'style' ? 'link' : 'script');
             element.onload = resolve;
-            element.onerror = () => reject(new Error('Cannot load bundled resource: '+path));
+            element.onerror = () => {
+                return reject(new Error('Cannot load bundled resource: ' + path));
+            };
             if (kind === 'style') {
                 element.rel = 'stylesheet';
                 element.href = path;
@@ -24,13 +36,18 @@
             document.head.append(element);
         });
     }
-
     try {
         const bundle = JSON.parse(await read('app/bundle.json'));
         const screens = await Promise.all(bundle.screens.map(read));
         app.innerHTML = screens.join('\n');
-        await Promise.all(bundle.styles.map(path => load(path,'style')));
-        for (const path of bundle.scripts) await load(path,'script');
+        await Promise.all(
+            bundle.styles.map((path) => {
+                return load(path, 'style');
+            })
+        );
+        for (const path of bundle.scripts) {
+            await load(path, 'script');
+        }
         app.hidden = false;
         status.remove();
         document.documentElement.dataset.ready = 'true';

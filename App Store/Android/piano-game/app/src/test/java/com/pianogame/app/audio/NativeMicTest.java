@@ -1,7 +1,6 @@
 package com.pianogame.app.audio;
 
-import org.junit.After;
-import org.junit.Test;
+import static org.junit.Assert.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,17 +12,30 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
-
-import static org.junit.Assert.*;
+import org.junit.After;
+import org.junit.Test;
 
 public final class NativeMicTest {
+
     private NativeMic mic;
 
-    @After public void cleanup() {
-        if (mic != null) mic.destroy();
+
+
+
+
+    @After
+    public void cleanup() {
+        if (mic != null) {
+            mic.destroy();
+        }
     }
 
-    @Test public void fallsBackAcrossRatesAndReportsTheActualRate() throws Exception {
+
+
+
+
+    @Test
+    public void fallsBackAcrossRatesAndReportsTheActualRate() throws Exception {
         List<Integer> rates = Collections.synchronizedList(new ArrayList<>());
         FakeRecorder rejected = new FakeRecorder();
         rejected.initialized = false;
@@ -32,8 +44,12 @@ public final class NativeMicTest {
 
         mic = new NativeMic((source, rate) -> {
             rates.add(rate);
-            if (rate == 48000) return rejected;
-            if (rate == 44100) throw new IllegalArgumentException();
+            if (rate == 48000) {
+                return rejected;
+            }
+            if (rate == 44100) {
+                throw new IllegalArgumentException();
+            }
             return working;
         });
         mic.start();
@@ -52,14 +68,21 @@ public final class NativeMicTest {
         assertTrue(working.released.await(1, TimeUnit.SECONDS));
     }
 
-    @Test public void cancelsRecorderConstructionBeforeItCanStart() throws Exception {
+
+
+
+
+    @Test
+    public void cancelsRecorderConstructionBeforeItCanStart() throws Exception {
         CountDownLatch constructing = new CountDownLatch(1);
         CountDownLatch finishConstruction = new CountDownLatch(1);
         FakeRecorder recorder = new FakeRecorder();
         mic = new NativeMic((source, rate) -> {
             constructing.countDown();
             try {
-                if (!finishConstruction.await(1, TimeUnit.SECONDS)) throw new IllegalStateException();
+                if (!finishConstruction.await(1, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException();
+                }
             } catch (InterruptedException error) {
                 throw new IllegalStateException(error);
             }
@@ -76,7 +99,12 @@ public final class NativeMicTest {
         assertEquals("", mic.frame());
     }
 
-    @Test public void unsupportedSourceFallsBackToTheNextSource() throws Exception {
+
+
+
+
+    @Test
+    public void unsupportedSourceFallsBackToTheNextSource() throws Exception {
         List<Integer> sources = Collections.synchronizedList(new ArrayList<>());
         FakeRecorder working = new FakeRecorder();
         working.feed(4, 20);
@@ -91,7 +119,12 @@ public final class NativeMicTest {
         assertEquals(1, working.starts);
     }
 
-    @Test public void supportedRawInputIsPreferredBeforeProcessedSources() throws Exception {
+
+
+
+
+    @Test
+    public void supportedRawInputIsPreferredBeforeProcessedSources() throws Exception {
         List<Integer> sources = Collections.synchronizedList(new ArrayList<>());
         FakeRecorder working = new FakeRecorder();
         working.feed(4, 20);
@@ -106,7 +139,12 @@ public final class NativeMicTest {
         assertEquals(1, working.starts);
     }
 
-    @Test public void unsupportedRawInputStartsWithVoiceRecognition() throws Exception {
+
+
+
+
+    @Test
+    public void unsupportedRawInputStartsWithVoiceRecognition() throws Exception {
         List<Integer> sources = Collections.synchronizedList(new ArrayList<>());
         FakeRecorder working = new FakeRecorder();
         working.feed(4, 20);
@@ -121,7 +159,12 @@ public final class NativeMicTest {
         assertEquals(1, working.starts);
     }
 
-    @Test public void unavailableVoiceRecognitionFallsBackToTheMicrophone() throws Exception {
+
+
+
+
+    @Test
+    public void unavailableVoiceRecognitionFallsBackToTheMicrophone() throws Exception {
         List<Integer> sources = Collections.synchronizedList(new ArrayList<>());
         FakeRecorder working = new FakeRecorder();
         working.feed(4, 20);
@@ -136,7 +179,12 @@ public final class NativeMicTest {
         assertEquals(1, working.starts);
     }
 
-    @Test public void newSessionCannotReceiveOldSessionFrames() throws Exception {
+
+
+
+
+    @Test
+    public void newSessionCannotReceiveOldSessionFrames() throws Exception {
         FakeRecorder first = new FakeRecorder();
         first.feed(1, 20);
         FakeRecorder second = new FakeRecorder();
@@ -154,7 +202,12 @@ public final class NativeMicTest {
         assertEquals(0, pcm[1]);
     }
 
-    @Test public void frameworkSilencingFailsWithoutPublishingFakeReadyFrames() throws Exception {
+
+
+
+
+    @Test
+    public void frameworkSilencingFailsWithoutPublishingFakeReadyFrames() throws Exception {
         FakeRecorder recorder = new FakeRecorder();
         recorder.silenced = true;
         recorder.feed(0, 1);
@@ -166,7 +219,12 @@ public final class NativeMicTest {
         assertTrue(recorder.released.await(1, TimeUnit.SECONDS));
     }
 
-    @Test public void quietPausesKeepAHealthyMicrophoneListening() throws Exception {
+
+
+
+
+    @Test
+    public void quietPausesKeepAHealthyMicrophoneListening() throws Exception {
         FakeRecorder recorder = new FakeRecorder();
         recorder.feed(0, 100);
         mic = new NativeMic((source, rate) -> recorder);
@@ -179,7 +237,12 @@ public final class NativeMicTest {
         assertEquals(1, recorder.starts);
     }
 
-    @Test public void readFailureClearsTheLastFrameAndAllowsRetry() throws Exception {
+
+
+
+
+    @Test
+    public void readFailureClearsTheLastFrameAndAllowsRetry() throws Exception {
         FakeRecorder recorder = new FakeRecorder();
         recorder.feed(5, 20);
         mic = new NativeMic((source, rate) -> recorder);
@@ -193,7 +256,12 @@ public final class NativeMicTest {
         assertEquals("starting", mic.status());
     }
 
-    @Test public void deniedPermissionDoesNotContinueTryingAudioSources() throws Exception {
+
+
+
+
+    @Test
+    public void deniedPermissionDoesNotContinueTryingAudioSources() throws Exception {
         AtomicInteger attempts = new AtomicInteger();
         mic = new NativeMic((source, rate) -> {
             attempts.incrementAndGet();
@@ -205,7 +273,12 @@ public final class NativeMicTest {
         assertEquals("", mic.frame());
     }
 
-    @Test public void destroyedMicrophoneRejectsQueuedStarts() {
+
+
+
+
+    @Test
+    public void destroyedMicrophoneRejectsQueuedStarts() {
         AtomicInteger attempts = new AtomicInteger();
         mic = new NativeMic((source, rate) -> {
             attempts.incrementAndGet();
@@ -218,13 +291,20 @@ public final class NativeMicTest {
         assertEquals("stopped", mic.status());
     }
 
+
+
+
+
     private static void await(BooleanSupplier condition) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-        while (!condition.getAsBoolean() && System.nanoTime() < deadline) Thread.sleep(2);
+        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+            Thread.sleep(2);
+        }
         assertTrue("Recording worker did not reach the expected state", condition.getAsBoolean());
     }
 
     private static final class FakeRecorder implements NativeMic.Recorder {
+
         final LinkedBlockingQueue<Integer> blocks = new LinkedBlockingQueue<>();
         final CountDownLatch released = new CountDownLatch(1);
         boolean initialized = true;
@@ -232,21 +312,75 @@ public final class NativeMicTest {
         volatile boolean stopped;
         volatile int starts;
 
+
+
+
+
         void feed(int value, int count) {
-            for (int i = 0; i < count; i++) blocks.add(value);
+            for (int i = 0; i < count; i++) {
+                blocks.add(value);
+            }
         }
 
-        @Override public boolean initialized() { return initialized; }
-        @Override public void start() { starts++; }
-        @Override public boolean recording() { return true; }
-        @Override public int sampleRate() { return 16000; }
-        @Override public boolean silenced() { return silenced; }
 
-        @Override public int read(short[] block) {
+
+
+
+        @Override
+        public boolean initialized() {
+            return initialized;
+        }
+
+
+
+
+
+        @Override
+        public void start() {
+            starts++;
+        }
+
+
+
+
+
+        @Override
+        public boolean recording() {
+            return true;
+        }
+
+
+
+
+
+        @Override
+        public int sampleRate() {
+            return 16000;
+        }
+
+
+
+
+
+        @Override
+        public boolean silenced() {
+            return silenced;
+        }
+
+
+
+
+
+        @Override
+        public int read(short[] block) {
             try {
-                if (stopped) return -1;
+                if (stopped) {
+                    return -1;
+                }
                 int value = blocks.take();
-                if (value == -1) return -1;
+                if (value == -1) {
+                    return -1;
+                }
                 Arrays.fill(block, (short) value);
                 return block.length;
             } catch (InterruptedException error) {
@@ -255,11 +389,23 @@ public final class NativeMicTest {
             }
         }
 
-        @Override public void stop() {
+
+
+
+
+        @Override
+        public void stop() {
             stopped = true;
             blocks.add(-1);
         }
 
-        @Override public void release() { released.countDown(); }
+
+
+
+
+        @Override
+        public void release() {
+            released.countDown();
+        }
     }
 }

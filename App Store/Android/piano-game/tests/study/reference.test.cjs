@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {loadGame,keyboardKey} = require('../helpers/browser-harness.cjs');
-const {fakeBridge} = require('../helpers/audio-fixtures.cjs');
+const { loadGame, keyboardKey } = require('../helpers/browser-harness.cjs');
+const { fakeBridge } = require('../helpers/audio-fixtures.cjs');
 
 test('every supported piano note highlights exactly its own key', () => {
     const app = loadGame();
@@ -36,7 +36,13 @@ test('tapping a hand note opens its labeled detail and Back returns to both hand
     app.element('flashBack').onclick();
     app.element('flashOverviewBack').onclick();
     assert.equal(app.element('home').hidden, false);
-    for (const id of ['flashcardScreen', 'noteCardScreen', 'noteGuideScreen', 'gameScreen', 'pauseScreen']) {
+    for (const id of [
+        'flashcardScreen',
+        'noteCardScreen',
+        'noteGuideScreen',
+        'gameScreen',
+        'pauseScreen'
+    ]) {
         assert.equal(app.element(id).hidden, true);
     }
 });
@@ -45,7 +51,7 @@ test('guide filters include both clefs, sharps and flats without changing game s
     const app = loadGame();
     app.element('openNoteGuide').onclick();
     const studyHands = app.document.querySelectorAll('[data-study-hand]');
-    studyHands.find(button => button.dataset.studyHand === 'bass').onclick();
+    studyHands.find((button) => button.dataset.studyHand === 'bass').onclick();
     const bass = app.element('guideNotes').children;
     assert.equal(bass.length, 1);
     assert.match(bass[0].children[0].textContent, /Bass/);
@@ -53,13 +59,13 @@ test('guide filters include both clefs, sharps and flats without changing game s
     assert.equal(bassCards.length, 5);
     assert.match(bassCards[0].innerHTML, /<strong>C2<\/strong>/);
     assert.match(bassCards.at(-1).innerHTML, /<strong>G2<\/strong>/);
-    studyHands.find(button => button.dataset.studyHand === 'both').onclick();
+    studyHands.find((button) => button.dataset.studyHand === 'both').onclick();
     assert.equal(app.element('guideNotes').children.length, 2);
     const accidentalToggle = app.document.querySelectorAll('[data-study-acc]')[0];
     accidentalToggle.checked = true;
     accidentalToggle.onchange();
     const trebleCards = app.element('guideNotes').children[0].children[1].children;
-    const labels = trebleCards.map(card => card.innerHTML).join('');
+    const labels = trebleCards.map((card) => card.innerHTML).join('');
     assert.match(labels, /<strong>C♯3<\/strong>/);
     assert.match(labels, /<strong>D♭3<\/strong>/);
     assert.equal(app.run('hand'), 'treble');
@@ -71,14 +77,29 @@ test('Flashcards opens ordered right and left hand rows with names already visib
     app.element('openFlashcards').onclick();
     assert.equal(app.element('flashcardScreen').hidden, false);
     const hands = app.element('handCards').children;
-    assert.deepEqual(hands.map(hand => hand.dataset.hand), ['treble', 'bass']);
+    assert.deepEqual(
+        hands.map((hand) => hand.dataset.hand),
+        ['treble', 'bass']
+    );
     assert.equal(hands[0].children[0].children[0].textContent, 'Right hand');
     assert.equal(hands[1].children[0].children[0].textContent, 'Left hand');
-    assert.deepEqual(hands[0].children[1].children.map(button => Number(button.dataset.midi)), [60, 62, 64, 65, 67]);
-    assert.deepEqual(hands[1].children[1].children.map(button => Number(button.dataset.midi)), [48, 50, 52, 53, 55]);
+    assert.deepEqual(
+        hands[0].children[1].children.map((button) => Number(button.dataset.midi)),
+        [60, 62, 64, 65, 67]
+    );
+    assert.deepEqual(
+        hands[1].children[1].children.map((button) => Number(button.dataset.midi)),
+        [48, 50, 52, 53, 55]
+    );
     for (const [index, letter] of ['C', 'D', 'E', 'F', 'G'].entries()) {
-        assert.match(hands[0].children[1].children[index].innerHTML, new RegExp(`<strong>${letter}</strong>`));
-        assert.match(hands[1].children[1].children[index].innerHTML, new RegExp(`<strong>${letter}</strong>`));
+        assert.match(
+            hands[0].children[1].children[index].innerHTML,
+            new RegExp(`<strong>${letter}</strong>`)
+        );
+        assert.match(
+            hands[1].children[1].children[index].innerHTML,
+            new RegExp(`<strong>${letter}</strong>`)
+        );
     }
     assert.match(hands[0].children[1].children[0].innerHTML, /C3/);
     assert.match(hands[1].children[1].children[0].innerHTML, /C2/);
@@ -92,19 +113,34 @@ test('Flashcards opens ordered right and left hand rows with names already visib
 
 test('staff reference names all five lines and four spaces in both clefs correctly', () => {
     const app = loadGame();
-    const lines = {treble: [64, 67, 71, 74, 77], bass: [43, 47, 50, 53, 57]};
-    const spaces = {treble: [65, 69, 72, 76], bass: [45, 48, 52, 55]};
+    const lines = { treble: [64, 67, 71, 74, 77], bass: [43, 47, 50, 53, 57] };
+    const spaces = { treble: [65, 69, 72, 76], bass: [45, 48, 52, 55] };
     for (const clef of ['treble', 'bass']) {
         lines[clef].forEach((m, i) => {
-            assert.equal(app.run(`studyNoteInfo({m:${m},clef:'${clef}',spell:spelling(${m})}).position`), i * 2);
+            assert.equal(
+                app.run(`studyNoteInfo({m:${m},clef:'${clef}',spell:spelling(${m})}).position`),
+                i * 2
+            );
         });
         spaces[clef].forEach((m, i) => {
-            assert.equal(app.run(`studyNoteInfo({m:${m},clef:'${clef}',spell:spelling(${m})}).position`), i * 2 + 1);
+            assert.equal(
+                app.run(`studyNoteInfo({m:${m},clef:'${clef}',spell:spelling(${m})}).position`),
+                i * 2 + 1
+            );
         });
     }
-    assert.match(app.run("studyNoteInfo({m:60,clef:'treble',spell:spelling(60)}).location"), /ledger line below/);
-    assert.match(app.run("studyNoteInfo({m:60,clef:'bass',spell:spelling(60)}).location"), /ledger line above/);
-    assert.equal(app.run("studyNoteInfo({m:60,clef:'treble',spell:spelling(60)}).spoken"), 'Middle C · octave 3');
+    assert.match(
+        app.run("studyNoteInfo({m:60,clef:'treble',spell:spelling(60)}).location"),
+        /ledger line below/
+    );
+    assert.match(
+        app.run("studyNoteInfo({m:60,clef:'bass',spell:spelling(60)}).location"),
+        /ledger line above/
+    );
+    assert.equal(
+        app.run("studyNoteInfo({m:60,clef:'treble',spell:spelling(60)}).spoken"),
+        'Middle C · octave 3'
+    );
 });
 
 test('opening the note guide freezes practice and returns without changing notes or scores', () => {
@@ -139,14 +175,18 @@ test('low starting notes stay inside their staff image and away from their label
     }
     app.element('demo').onclick();
     const svg = app.element('staff').innerHTML;
-    const lowestHead = Math.max(...[...svg.matchAll(/<ellipse[^>]+cy="([0-9.]+)"/g)].map(match => Number(match[1])));
+    const lowestHead = Math.max(
+        ...[...svg.matchAll(/<ellipse[^>]+cy="([0-9.]+)"/g)].map((match) => Number(match[1]))
+    );
     const label = Number(svg.match(/<text[^>]+y="([0-9.]+)"/)[1]);
     assert.ok(label >= lowestHead + 28);
 });
 
 test('flashcards cancel a pending microphone request and ignore its late answer', async () => {
     const bridge = fakeBridge();
-    bridge.start = function () { this.state = 'starting'; };
+    bridge.start = function () {
+        this.state = 'starting';
+    };
     const app = loadGame(bridge);
     const request = app.run('startMic()');
     app.element('openFlashcards').onclick();
@@ -186,14 +226,18 @@ test('piano key tap and keyboard activation enlarge the exact note without addin
     const app = loadGame();
     app.element('openFlashcards').onclick();
     const rightKeyboard = app.element('handCards').children[0].children[3];
-    const target = {closest: () => ({dataset: {keyMidi: '60'}})};
-    rightKeyboard.onclick({type: 'click', target});
+    const target = { closest: () => ({ dataset: { keyMidi: '60' } }) };
+    rightKeyboard.onclick({ type: 'click', target });
     assert.equal(app.element('noteCardTitle').textContent, 'Right hand · C3');
     assert.equal(app.element('flashWords').textContent, 'Middle C · octave 3');
     assert.equal(app.run('mic || starting'), false);
     app.element('flashBack').onclick();
     const leftKeyboard = app.element('handCards').children[1].children[3];
-    leftKeyboard.onkeydown({type: 'keydown', key: 'Enter', target: {closest: () => ({dataset: {keyMidi: '48'}})}});
+    leftKeyboard.onkeydown({
+        type: 'keydown',
+        key: 'Enter',
+        target: { closest: () => ({ dataset: { keyMidi: '48' } }) }
+    });
     assert.equal(app.element('noteCardTitle').textContent, 'Left hand · C2');
     assert.match(app.element('flashKeyboard').innerHTML, /data-key-note="48" data-clef="bass"/);
 });

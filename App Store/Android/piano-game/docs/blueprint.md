@@ -2,6 +2,8 @@
 
 This document defines the current behavior and code ownership. Change this contract and its relevant checks together when a feature changes.
 
+Source formatting uses descriptive local names, four-space indentation, expanded statements and control blocks, and five blank lines between named functions or methods. Keep screen markup, styles and controller code in their existing feature folders. Keep the `m` (MIDI pitch) and `at` (scheduled beat) model fields stable across generation, judging and TXT conversion. The complete source is included beside each APK as `piano-game-source.zip`.
+
 ## Pages and ownership
 
 All web paths below are under `app/src/main/assets/`.

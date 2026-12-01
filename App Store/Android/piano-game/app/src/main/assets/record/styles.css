@@ -1,27 +1,29 @@
 .songs-screen {
-    max-width:720px;
-    margin:auto;
+    max-width: 720px;
+    margin: auto;
 }
 
 .song-actions {
-    display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
-    gap:10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
 }
 
 .song-status {
-    min-height:48px;
-    line-height:24px;
-    overflow-wrap:anywhere;
+    min-height: 48px;
+    line-height: 24px;
+    overflow-wrap: anywhere;
 }
 
 .song-preview {
-    white-space:pre-wrap;
-    overflow-wrap:anywhere;
-    background:var(--panel);
-    padding:16px;
-    border-radius:12px;
-    max-height:280px;
-    overflow:auto;
-    font:13px/1.7 ui-monospace,monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--panel);
+    padding: 16px;
+    border-radius: 12px;
+    max-height: 280px;
+    overflow: auto;
+    font:
+        13px/1.7 ui-monospace,
+        monospace;
 }

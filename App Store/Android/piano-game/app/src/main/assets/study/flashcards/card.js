@@ -1,7 +1,13 @@
 'use strict';
 
+
+
+
+
 function renderNoteCard(current, bindKeyboard) {
-    if (!current) return;
+    if (!current) {
+        return;
+    }
     const info = studyNoteInfo(current);
     const name = current.clef === 'treble' ? 'Right hand' : 'Left hand';
     $('noteCardTitle').textContent = `${name} · ${info.label}`;

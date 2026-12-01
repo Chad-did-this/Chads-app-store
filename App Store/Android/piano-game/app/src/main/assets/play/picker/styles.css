@@ -1,101 +1,108 @@
 #modeChooser {
-    max-width:520px;
-    min-height:calc(100dvh - 72px);
-    margin:auto;
-    display:flex;
-    flex-direction:column;
-    justify-content:center;
-    gap:18px;
+    max-width: 520px;
+    min-height: calc(100dvh - 72px);
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
 }
 
 #modeChooser .mode-heading {
-    text-align:center;
-    margin-bottom:10px;
+    text-align: center;
+    margin-bottom: 10px;
 }
 
-#modeChooser .mode-heading>span {
-    color:#9aebc8;
-    font-size:14px;
-    letter-spacing:.16em;
-    font-weight:750;
+#modeChooser .mode-heading > span {
+    color: #9aebc8;
+    font-size: 14px;
+    letter-spacing: 0.16em;
+    font-weight: 750;
 }
 
 #modeChooser h1 {
-    font-size:clamp(28px,7vw,40px);
-    margin:8px 0;
-    letter-spacing:-.04em;
+    font-size: clamp(28px, 7vw, 40px);
+    margin: 8px 0;
+    letter-spacing: -0.04em;
 }
 
 #modeChooser p {
-    margin:0;
-    color:#acb7c6;
+    margin: 0;
+    color: #acb7c6;
 }
 
 #modeChooser .mode-choice {
-    display:flex;
-    align-items:center;
-    gap:20px;
-    padding:20px;
-    text-align:left;
-    border-radius:18px;
-    min-height:110px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+    text-align: left;
+    border-radius: 18px;
+    min-height: 110px;
 }
 
 #modeChooser .mode-choice:hover,
 #modeChooser .mode-choice:focus-visible {
-    border-color:#ffdd4a;
-    background:#242b35;
+    border-color: #ffdd4a;
+    background: #242b35;
 }
 
 #modeChooser strong {
-    display:block;
-    font-size:23px;
-    margin-bottom:6px;
+    display: block;
+    font-size: 23px;
+    margin-bottom: 6px;
 }
 
 #modeChooser small {
-    display:block;
-    font-size:14px;
-    line-height:1.45;
-    color:#acb7c6;
+    display: block;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #acb7c6;
 }
 
 #modeChooser .mode-preview {
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    width:88px;
-    height:72px;
-    flex:none;
-    border-radius:10px;
-    overflow:hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 72px;
+    flex: none;
+    border-radius: 10px;
+    overflow: hidden;
 }
 
 #modeChooser .mode-preview-traditional {
-    background:#fffdf3;
-    color:#27313a;
-    font-size:27px;
-    letter-spacing:3px;
+    background: #fffdf3;
+    color: #27313a;
+    font-size: 27px;
+    letter-spacing: 3px;
 }
 
 #modeChooser .mode-preview-modern {
-    background:#11141a;
-    gap:5px;
+    background: #11141a;
+    gap: 5px;
 }
 
 #modeChooser .mode-preview-modern i {
-    font-size:13px;
-    font-style:normal;
-    color:#272413;
-    font-weight:750;
-    display:grid;
-    place-items:center;
-    width:20px;
-    height:32px;
-    background:#ffdd4a;
-    border-radius:5px;
+    font-size: 13px;
+    font-style: normal;
+    color: #272413;
+    font-weight: 750;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 32px;
+    background: #ffdd4a;
+    border-radius: 5px;
 }
 
-#modeChooser .mode-preview-modern i:first-child { transform:translateY(16px); }
-#modeChooser .mode-preview-modern i:last-child { transform:translateY(-16px); }
-#modeChooser .mode-back { align-self:center; min-width:120px; }
+#modeChooser .mode-preview-modern i:first-child {
+    transform: translateY(16px);
+}
+#modeChooser .mode-preview-modern i:last-child {
+    transform: translateY(-16px);
+}
+#modeChooser .mode-back {
+    align-self: center;
+    min-width: 120px;
+}

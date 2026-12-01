@@ -1,7 +1,21 @@
 'use strict';
 
-const $=id=>document.getElementById(id);
+
+
+
+
+const $ = (id) => {
+    return document.getElementById(id);
+};
+
+
+
+
+
 function setTextIfChanged(id, value) {
- const element=$(id), text=String(value);
- if(element.textContent!==text)element.textContent=text;
+    const element = $(id);
+    const text = String(value);
+    if (element.textContent !== text) {
+        element.textContent = text;
+    }
 }

@@ -1,10 +1,14 @@
 # Piano Game
 
-Offline Android piano practice with Traditional scrolling notes, Modern falling notes, one shared Settings page, flashcards a note guide, single-note recording and song TXT import/export. Both modes use the same native microphone and recognition pipeline.
+Offline Android piano practice with Traditional scrolling notes, Modern falling notes, one shared Settings page, flashcards, a note guide, single-note recording and song TXT import/export. Both modes use the same native microphone and recognition pipeline.
 
 The source is grouped by feature. Each screen’s markup, styles and controller live together. Shared music, audio and UI helpers have their own folders. The root index is only the app entry point; `app/bundle.json` lists screens, styles and scripts in startup order.
 
 See the [blueprint and roadmap](docs/blueprint.md), [architecture](docs/architecture.md), and [behavior reference](docs/behavior.md).
+
+Code uses descriptive local names, four-space indentation, braces around control blocks and five blank lines between named functions or methods. Each statement has its own line. SVG drawing markup is split into short string pieces without changing the generated image. Compact MIDI fields such as `m` (pitch) and `at` (scheduled beat) remain stable in the song and track models.
+
+Store releases include `piano-game-source.zip`, the complete project with its feature folders, documentation, build files and tests. It contains the same source used to build that release's APK.
 
 From this project directory, run:
 

@@ -1,48 +1,48 @@
 .study {
-    max-width:680px;
-    margin:auto;
-    padding-bottom:24px;
+    max-width: 680px;
+    margin: auto;
+    padding-bottom: 24px;
 }
 
 .study .top {
-    align-items:center;
+    align-items: center;
 }
 
 .study .top h2 {
-    font-size:24px;
+    font-size: 24px;
 }
 
 .study-intro {
-    color:var(--muted);
-    line-height:1.55;
-    margin:0 0 18px;
+    color: var(--muted);
+    line-height: 1.55;
+    margin: 0 0 18px;
 }
 
 .study-keyboard {
-    max-width:440px;
-    margin:18px auto 10px;
+    max-width: 440px;
+    margin: 18px auto 10px;
 }
 
 .study-keyboard svg {
-    width:100%;
-    display:block;
+    width: 100%;
+    display: block;
 }
 
 .key-hint {
-    font-size:15px;
-    color:#243e37;
+    font-size: 15px;
+    color: #243e37;
 }
 
 .study-piano-key {
-    cursor:pointer;
-    outline:none;
+    cursor: pointer;
+    outline: none;
 }
 
-.study-piano-key:focus-visible>rect {
-    stroke:#126240;
-    stroke-width:3;
+.study-piano-key:focus-visible > rect {
+    stroke: #126240;
+    stroke-width: 3;
 }
 
-.study-piano-key:active>rect {
-    fill:#b9efd8;
+.study-piano-key:active > rect {
+    fill: #b9efd8;
 }

@@ -1,60 +1,60 @@
 .guide-basics p {
-    line-height:1.6;
-    color:var(--muted);
-    font-size:14px;
+    line-height: 1.6;
+    color: var(--muted);
+    font-size: 14px;
 }
 
 .guide-basics strong {
-    color:var(--ink);
+    color: var(--ink);
 }
 
 .guide-clef {
-    margin:24px 0;
+    margin: 24px 0;
 }
 
 .guide-clef h3 {
-    font-size:18px;
+    font-size: 18px;
 }
 
 .note-grid {
-    display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
-    gap:10px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
 }
 
 .note-tile {
-    background:#fffdf6;
-    color:#17202a;
-    padding:8px 5px 14px;
-    border:0;
-    min-width:0;
+    background: #fffdf6;
+    color: #17202a;
+    padding: 8px 5px 14px;
+    border: 0;
+    min-width: 0;
 }
 
 .note-tile svg {
-    width:100%;
-    display:block;
+    width: 100%;
+    display: block;
 }
 
 .note-tile strong {
-    display:block;
-    color:#126240;
-    font-size:28px;
-    line-height:1.2;
+    display: block;
+    color: #126240;
+    font-size: 28px;
+    line-height: 1.2;
 }
 
 .note-tile span {
-    display:block;
-    font-size:11px;
-    color:#56616c;
-    margin-top:7px;
+    display: block;
+    font-size: 11px;
+    color: #56616c;
+    margin-top: 7px;
 }
 
 .note-tile:active {
-    background:#d4f6e5;
+    background: #d4f6e5;
 }
 
-@media(max-width:480px) {
+@media (max-width: 480px) {
     .note-grid {
-            grid-template-columns:repeat(2,minmax(0,1fr));
-        }
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }

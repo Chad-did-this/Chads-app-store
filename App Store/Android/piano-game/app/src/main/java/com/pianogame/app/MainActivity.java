@@ -2,8 +2,8 @@ package com.pianogame.app;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.pm.PackageManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -14,15 +14,14 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-
 import com.pianogame.app.audio.NativeMic;
-import com.pianogame.app.web.BundledAssets;
 import com.pianogame.app.recording.files.SongFiles;
-
+import com.pianogame.app.web.BundledAssets;
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends Activity {
+
     private static final String URL = BundledAssets.HOME_URL;
     private static final int AUDIO_PERMISSION = 42;
 
@@ -37,7 +36,12 @@ public final class MainActivity extends Activity {
     private boolean foreground;
     private boolean destroyed;
 
-    @Override public void onCreate(Bundle state) {
+
+
+
+
+    @Override
+    public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         mic = new NativeMic(this);
@@ -51,8 +55,10 @@ public final class MainActivity extends Activity {
 
         web.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(
-                insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom()
+                insets.getSystemWindowInsetLeft(),
+                insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(),
+                insets.getSystemWindowInsetBottom()
             );
             return insets;
         });
@@ -65,25 +71,35 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
-        web.setWebViewClient(new WebViewClient() {
-            @Override public WebResourceResponse shouldInterceptRequest(
-                WebView view, WebResourceRequest request
-            ) {
-                return bundledAssets.open(request.getUrl().toString());
-            }
+        web.setWebViewClient(
+            new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(
+                    WebView view,
+                    WebResourceRequest request
+                ) {
+                    return bundledAssets.open(request.getUrl().toString());
+                }
 
-            @Override public boolean shouldOverrideUrlLoading(
-                WebView view, WebResourceRequest request
-            ) {
-                return !URL.equals(request.getUrl().toString());
-            }
-        });
 
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override public void onPermissionRequest(PermissionRequest request) {
-                request.deny();
+
+
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    return !URL.equals(request.getUrl().toString());
+                }
             }
-        });
+        );
+
+        web.setWebChromeClient(
+            new WebChromeClient() {
+                @Override
+                public void onPermissionRequest(PermissionRequest request) {
+                    request.deny();
+                }
+            }
+        );
         web.addJavascriptInterface(new AudioBridge(), "AndroidMic");
         songs = new SongFiles(this, web);
         web.addJavascriptInterface(songs, "AndroidSongs");
@@ -91,12 +107,15 @@ public final class MainActivity extends Activity {
     }
 
     private final class AudioBridge {
-        @JavascriptInterface public void start() {
+        @JavascriptInterface
+        public void start() {
             int request = audioRequest.incrementAndGet();
             mic.markStarting();
 
             runOnUiThread(() -> {
-                if (request != audioRequest.get() || destroyed) return;
+                if (request != audioRequest.get() || destroyed) {
+                    return;
+                }
                 if (!foreground) {
                     mic.fail("Open Piano Game and tap Play to use the microphone.");
                     return;
@@ -104,40 +123,69 @@ public final class MainActivity extends Activity {
 
                 wantsMic = true;
                 wantedRequest = request;
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED) {
+                if (
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
                     mic.start();
                 } else if (!permissionPending) {
                     permissionPending = true;
-                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, AUDIO_PERMISSION);
+                    requestPermissions(
+                        new String[] { Manifest.permission.RECORD_AUDIO },
+                        AUDIO_PERMISSION
+                    );
                 }
             });
         }
 
-        @JavascriptInterface public String status() {
+
+
+
+
+        @JavascriptInterface
+        public String status() {
             return mic.status();
         }
 
-        @JavascriptInterface public String frame() {
+
+
+
+
+        @JavascriptInterface
+        public String frame() {
             return mic.frame();
         }
 
-        @JavascriptInterface public void stop() {
+
+
+
+
+        @JavascriptInterface
+        public void stop() {
             int request = audioRequest.incrementAndGet();
             mic.stop();
             runOnUiThread(() -> {
-                if (request == audioRequest.get()) wantsMic = false;
+                if (request == audioRequest.get()) {
+                    wantsMic = false;
+                }
             });
         }
     }
 
-    @Override public void onRequestPermissionsResult(
-        int code, String[] permissions, int[] results
-    ) {
+
+
+
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code != AUDIO_PERMISSION) return;
+        if (code != AUDIO_PERMISSION) {
+            return;
+        }
         permissionPending = false;
-        if (!wantsMic || !foreground || destroyed || wantedRequest != audioRequest.get()) return;
+        if (!wantsMic || !foreground || destroyed || wantedRequest != audioRequest.get()) {
+            return;
+        }
 
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             mic.start();
@@ -147,44 +195,78 @@ public final class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onActivityResult(int request, int result, Intent data) {
+
+
+
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         songs.onActivityResult(request, result, data);
     }
 
-    @Override protected void onStart() {
+
+
+
+
+    @Override
+    protected void onStart() {
         super.onStart();
         foreground = true;
     }
 
-    @Override protected void onStop() {
+
+
+
+
+    @Override
+    protected void onStop() {
         foreground = false;
         wantsMic = false;
         audioRequest.incrementAndGet();
         mic.stop();
         if (web != null) {
             web.evaluateJavascript(
-                "if (typeof starting !== 'undefined' && (starting || mic)) "
-                    + "audioInterrupted('Recording stopped. Tap Play to restart.');"
-                    + "if (typeof ModernPractice !== 'undefined') ModernPractice.background();"
-                    + "if (typeof SongBook !== 'undefined') SongBook.background();",
+                "if (typeof starting !== 'undefined' && (starting || mic)) " +
+                    "audioInterrupted('Recording stopped. Tap Play to restart.');" +
+                    "if (typeof ModernPractice !== 'undefined') ModernPractice.background();" +
+                    "if (typeof SongBook !== 'undefined') SongBook.background();",
                 null
             );
         }
         super.onStop();
     }
 
-    @Override protected void onPause() {
-        if (web != null) web.onPause();
+
+
+
+
+    @Override
+    protected void onPause() {
+        if (web != null) {
+            web.onPause();
+        }
         super.onPause();
     }
 
-    @Override protected void onResume() {
+
+
+
+
+    @Override
+    protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
+        if (web != null) {
+            web.onResume();
+        }
     }
 
-    @Override protected void onDestroy() {
+
+
+
+
+    @Override
+    protected void onDestroy() {
         destroyed = true;
         foreground = false;
         wantsMic = false;
@@ -200,4 +282,3 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 }
-

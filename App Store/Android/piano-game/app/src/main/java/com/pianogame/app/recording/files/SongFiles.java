@@ -5,10 +5,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,8 +12,11 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 public final class SongFiles {
+
     private static final int OPEN = 43;
     private static final int SAVE = 44;
     private static final int MAX_BYTES = 1000000;
@@ -29,16 +28,30 @@ public final class SongFiles {
     private boolean choosing;
     private volatile boolean destroyed;
 
+
+
+
+
     public SongFiles(Activity activity, WebView web) {
         this.activity = activity;
         this.web = web;
     }
 
-    @JavascriptInterface public void load() {
+
+
+
+
+    @JavascriptInterface
+    public void load() {
         activity.runOnUiThread(() -> choose(OPEN, null));
     }
 
-    @JavascriptInterface public void save(String text) {
+
+
+
+
+    @JavascriptInterface
+    public void save(String text) {
         if (text == null || text.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
             result("error", "Song TXT must be smaller than 1 MB.");
             return;
@@ -46,14 +59,24 @@ public final class SongFiles {
         activity.runOnUiThread(() -> choose(SAVE, text));
     }
 
+
+
+
+
     private void choose(int request, String text) {
-        if (destroyed || choosing) return;
+        if (destroyed || choosing) {
+            return;
+        }
         choosing = true;
         pendingText = text;
-        Intent intent = new Intent(request == OPEN ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT);
+        Intent intent = new Intent(
+            request == OPEN ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT
+        );
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("text/plain");
-        if (request == SAVE) intent.putExtra(Intent.EXTRA_TITLE, "piano-song.txt");
+        if (request == SAVE) {
+            intent.putExtra(Intent.EXTRA_TITLE, "piano-song.txt");
+        }
         try {
             activity.startActivityForResult(intent, request);
         } catch (RuntimeException error) {
@@ -63,9 +86,17 @@ public final class SongFiles {
         }
     }
 
+
+
+
+
     public boolean onActivityResult(int request, int code, Intent data) {
-        if (request != OPEN && request != SAVE) return false;
-        if (!choosing || destroyed) return true;
+        if (request != OPEN && request != SAVE) {
+            return false;
+        }
+        if (!choosing || destroyed) {
+            return true;
+        }
         choosing = false;
         String text = pendingText;
         pendingText = null;
@@ -79,8 +110,14 @@ public final class SongFiles {
                 if (request == OPEN) {
                     result("text", read(uri));
                 } else if (text != null) {
-                    try (OutputStream output = activity.getContentResolver().openOutputStream(uri, "wt")) {
-                        if (output == null) throw new IOException("Cannot open the selected file.");
+                    try (
+                        OutputStream output = activity
+                            .getContentResolver()
+                            .openOutputStream(uri, "wt")
+                    ) {
+                        if (output == null) {
+                            throw new IOException("Cannot open the selected file.");
+                        }
                         output.write(text.getBytes(StandardCharsets.UTF_8));
                     }
                     result("saved", true);
@@ -92,19 +129,33 @@ public final class SongFiles {
         return true;
     }
 
+
+
+
+
     private String read(Uri uri) throws IOException {
-        try (InputStream input = activity.getContentResolver().openInputStream(uri);
-             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
-            if (input == null) throw new IOException("Cannot open the selected file.");
+        try (
+            InputStream input = activity.getContentResolver().openInputStream(uri);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream()
+        ) {
+            if (input == null) {
+                throw new IOException("Cannot open the selected file.");
+            }
             byte[] buffer = new byte[8192];
             int count;
             while ((count = input.read(buffer)) != -1) {
-                if (bytes.size() + count > MAX_BYTES) throw new IOException("Song is too large.");
+                if (bytes.size() + count > MAX_BYTES) {
+                    throw new IOException("Song is too large.");
+                }
                 bytes.write(buffer, 0, count);
             }
             return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
         }
     }
+
+
+
+
 
     private void result(String key, Object value) {
         JSONObject result = new JSONObject();
@@ -114,11 +165,20 @@ public final class SongFiles {
             return;
         }
         activity.runOnUiThread(() -> {
-            if (!destroyed) web.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('piano-song-file',{detail:" + result + "}));", null
-            );
+            if (!destroyed) {
+                web.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('piano-song-file',{detail:" +
+                        result +
+                        "}));",
+                    null
+                );
+            }
         });
     }
+
+
+
+
 
     public void destroy() {
         destroyed = true;
