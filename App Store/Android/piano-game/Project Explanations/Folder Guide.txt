@@ -1,5 +1,10 @@
 PIANO GAME FOLDERS
 
+App Building Configuration
+    The main Gradle build script, project settings and build memory settings.
+    From the outer Piano Game folder, run Gradle with -p "App Building Configuration".
+    Settings point to the sibling Actual Android App folder.
+
 Actual Android App
     Android build settings and Source Code.
 
@@ -91,8 +96,9 @@ Code Formatting
     explicitly when using Prettier; it is not part of the app build.
 
 Project Explanations
-    Blueprint, architecture, behavior reference and code review.
+    README, folder guide, blueprint, architecture, behavior reference and code review.
 
 Generated package folders and build output appear in Actual Android App/build
-only when compiling. Edit the clearly named Source Code and Checks
+only when compiling. Gradle also creates local build/cache files in App Building Configuration.
+Edit the clearly named Source Code and Checks
 folders; the build prepares Android's internal folder layout automatically.

@@ -43,7 +43,7 @@ jobs:
       - name: Check stable practice layout
         run: python3 "App Store/Android/piano-game/Checks/Project Checks/Phone Layout Checks/check_layout.py"
       - name: Build Piano Game
-        run: gradle -p "App Store/Android/piano-game" :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+        run: gradle -p "App Store/Android/piano-game/App Building Configuration" :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
       - name: Check packaged game assets
         run: python3 "App Store/Android/piano-game/Checks/Project Checks/App Packaging Checks/check_apk.py" "App Store/Android/piano-game/Actual Android App/build/outputs/apk/release/app-release-unsigned.apk"
       - name: Sign with permanent developer key
@@ -65,6 +65,6 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists."
           else
-            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 dist/piano-game-source.zip --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Clarify project folder names and update build and verification paths. Gameplay code is unchanged."
+            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 dist/piano-game-source.zip --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Group app build configuration and project documentation. Gameplay code is unchanged."
           fi
 
