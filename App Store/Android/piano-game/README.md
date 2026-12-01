@@ -10,6 +10,8 @@ The [code review](<Project Explanations/Code Review.md>) records reproduced bugs
 
 Code uses descriptive local names, four-space indentation, braces around control blocks and five blank lines between named functions or methods. Each statement has its own line. SVG drawing markup is split into short string pieces without changing the generated image. Compact MIDI fields such as `m` (pitch) and `at` (scheduled beat) remain stable in the song and track models.
 
+The optional Prettier rules are in `Code Formatting/.prettierrc.json`. Because the rules are stored separately from the source, explicitly select them when running Prettier, for example: `prettier --config "Code Formatting/.prettierrc.json" --check "Actual Android App/Source Code/Game Screens and Logic/**/*.{js,html,css,json}"`. This is a formatting-only check; Prettier does not enforce the custom five-blank-line convention, so avoid automatically rewriting the source with it.
+
 Store releases include `piano-game-source.zip`, the complete project with its feature folders, documentation, build files and tests. It contains the same source used to build that release's APK.
 
 From this project directory, run:

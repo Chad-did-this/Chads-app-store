@@ -86,6 +86,10 @@ Checks/Project Checks/App Packaging Checks
 Checks/Project Checks/Phone Layout Checks
     Checks screen layout and controls at phone and tablet sizes.
 
+Code Formatting
+    Optional Prettier rules for source-code appearance. Select the configuration
+    explicitly when using Prettier; it is not part of the app build.
+
 Project Explanations
     Blueprint, architecture, behavior reference and code review.
 
