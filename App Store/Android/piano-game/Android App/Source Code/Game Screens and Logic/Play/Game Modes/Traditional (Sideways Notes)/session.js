@@ -219,6 +219,9 @@ function play(midiNote, time = performance.now(), source = 'test', options = {})
     }
     const epoch = traditionalJudge.epoch;
     advanceTo(time);
+    if (!game || paused) {
+        return false;
+    }
     if (epoch !== traditionalJudge.epoch) {
         return true;
     }

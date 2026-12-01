@@ -172,7 +172,7 @@ const SongText = (() => {
                     start < 0 ||
                     start > 3600 ||
                     !Number.isFinite(duration) ||
-                    duration <= 0 ||
+                    duration < 0.001 ||
                     duration > 60 ||
                     start + duration > 3600
                 ) {
@@ -209,17 +209,15 @@ const SongText = (() => {
             notes.sort((firstNote, secondNote) => {
                 return firstNote.start - secondNote.start || firstNote.m - secondNote.m;
             });
-            for (let i = 1; i < notes.length; i++) {
-                const previousNote = notes[i - 1];
-                const currentNote = notes[i];
-                if (
-                    previousNote.m === currentNote.m &&
-                    Math.abs(previousNote.start - currentNote.start) < 0.001
-                ) {
+            const lastStarts = new Map();
+            for (const note of notes) {
+                const previousStart = lastStarts.get(note.m);
+                if (previousStart !== undefined && Math.abs(note.start - previousStart) < 0.001) {
                     throw new Error(
                         'The same key is listed twice at the same time in one section.'
                     );
                 }
+                lastStarts.set(note.m, note.start);
             }
         }
         if (sectioned) {
@@ -258,11 +256,16 @@ const SongText = (() => {
             lines.push('# start_seconds,note,duration_seconds,hand');
             for (const note of notes) {
                 const label = names[note.m % 12] + (Math.floor(note.m / 12) - 5 + middleC);
+                const startMilliseconds = Math.min(3599999, Math.round(note.start * 1000));
+                const durationMilliseconds = Math.max(
+                    1,
+                    Math.min(60000, Math.round(note.duration * 1000), 3600000 - startMilliseconds)
+                );
                 lines.push(
                     [
-                        note.start.toFixed(3),
+                        (startMilliseconds / 1000).toFixed(3),
                         label,
-                        Math.max(0.001, note.duration).toFixed(3),
+                        (durationMilliseconds / 1000).toFixed(3),
                         note.clef === 'bass' ? 'left' : 'right'
                     ].join(',')
                 );

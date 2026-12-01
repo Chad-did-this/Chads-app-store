@@ -3,6 +3,30 @@ const test = require('node:test');
 const { loadGame } = require('../Test Helpers/browser-harness.cjs');
 const { fakeBridge } = require('../Test Helpers/audio-fixtures.cjs');
 
+test('disabled random-note density cannot change a loaded song in either view', () => {
+    const app = loadGame();
+    app.run('SongBook.load("middleC=C3\\n0,C3,.4,right\\n1,D3,.8,right");');
+    const snapshots = [];
+    for (const density of ['1', '2']) {
+        app.element('density').value = density;
+        app.run('restart();');
+        const modern = app.run('new ModernSession(practiceOptions("touch"))');
+        snapshots.push({
+            traditionalWindow: app.run('windowBeats()'),
+            staff: app.element('staff').innerHTML,
+            traditionalNotes: app.run('JSON.stringify(queue)'),
+            modernWindow: modern.window,
+            modernLayout: JSON.stringify(modern.fallLayout),
+            modernNotes: JSON.stringify(modern.queue)
+        });
+    }
+    assert.deepEqual(snapshots[0], snapshots[1]);
+    app.element('practiceSource').value = 'random';
+    app.element('practiceSource').onchange();
+    assert.equal(app.run('step()'), 0.5);
+    assert.equal(app.run('new ModernSession(practiceOptions()).interval'), 0.5);
+});
+
 test('starting C choices update only that hand and match the actual practice notes', () => {
     const app = loadGame();
     app.element('openFlashcards').onclick();

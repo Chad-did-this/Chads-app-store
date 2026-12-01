@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadGame } = require('../Test Helpers/browser-harness.cjs');
+const { fakeBridge } = require('../Test Helpers/audio-fixtures.cjs');
 
 function storage() {
     const values = new Map();
@@ -161,4 +162,38 @@ test('entering study from Modern cannot leave a hidden practice loop running', a
     assert.equal(app.element('noteGuideScreen').hidden, false);
     app.element('guideBack').onclick();
     assert.equal(app.element('home').hidden, false);
+});
+
+test('opening Settings cancels a microphone startup before its late result can open practice', async () => {
+    const bridge = fakeBridge();
+    bridge.start = function () {
+        this.state = 'starting';
+        this.starts++;
+    };
+    const app = loadGame(bridge);
+    const pending = app.element('chooseTraditional').onclick();
+    app.element('openSettings').onclick();
+    bridge.state = 'ready';
+    await pending;
+    assert.equal(app.element('settings').hidden, false);
+    assert.equal(app.element('gameScreen').hidden, true);
+    assert.equal(app.run('game || mic || starting'), false);
+    assert.equal(app.activeFrames(), 0);
+    assert.equal(app.element('start').disabled, false);
+    assert.ok(bridge.stops > 0);
+});
+
+test('entering Settings releases an active practice or recording session', async () => {
+    for (const start of ['startMic()', 'ModernPractice.start()', 'SongBook.record()']) {
+        const bridge = fakeBridge();
+        const app = loadGame(bridge);
+        await app.run(start);
+        assert.equal(app.activeFrames(), 1);
+        app.element('openSettings').onclick();
+        assert.equal(app.element('settings').hidden, false);
+        assert.equal(app.run('game || mic || starting'), false);
+        assert.equal(app.run('ModernPractice.getSettings()'), null);
+        assert.equal(app.activeFrames(), 0);
+        assert.equal(bridge.state, 'stopped');
+    }
 });

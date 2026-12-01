@@ -84,7 +84,7 @@ Project Tools/Phone Layout Checks
     Checks screen layout and controls at phone and tablet sizes.
 
 Project Explanations
-    Blueprint, architecture and behavior reference.
+    Blueprint, architecture, behavior reference and code review.
 
 Generated package folders and build output appear in Android App/build
 only when compiling. Edit the clearly named Source Code and Code Checks

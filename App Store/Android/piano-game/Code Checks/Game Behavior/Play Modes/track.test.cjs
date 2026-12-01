@@ -3,6 +3,30 @@ const test = require('node:test');
 const { loadGame } = require('../Test Helpers/browser-harness.cjs');
 const { fakeBridge, quietPianoPacket } = require('../Test Helpers/audio-fixtures.cjs');
 
+test('an input arriving on the song-completion frame cannot add an error or replace completion feedback', () => {
+    const app = loadGame();
+    app.run('SongBook.load("middleC=C3\\n0,C3,.2,right");');
+    const modern = app.run('new ModernSession({...practiceOptions(),input:"touch"})');
+    modern.beat = 3;
+    modern.lastTime = 100;
+    assert.equal(modern.press(60, 100).kind, 'correct');
+    modern.beat = modern.song.end + 1 - 0.01;
+    modern.lastTime = 200;
+    assert.equal(modern.press(62, 300), null);
+    assert.equal(modern.finished, true);
+    assert.equal(modern.press(64, 400), null);
+    assert.equal(modern.score.correct, 1);
+    assert.equal(modern.score.wrong, 0);
+
+    app.element('demo').onclick();
+    app.run('beat=3;lastTime=100;play(60,100);beat=traditionalSong.end+1-.01;lastTime=200;');
+    assert.equal(app.run('play(62,300)'), false);
+    assert.equal(app.run('game'), false);
+    assert.equal(app.run('correct'), 1);
+    assert.equal(app.run('wrong'), 0);
+    assert.equal(app.element('feedback').textContent, 'Song complete');
+});
+
 test('a later D before the expected C rewinds the same sequence in either view', () => {
     for (const modern of [false, true]) {
         const app = loadGame();

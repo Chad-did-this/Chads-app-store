@@ -81,6 +81,8 @@ Fresh practice defaults to Both Hands. All user-selected practice controls and g
 
 The selected random generator or TXT arrangement creates scheduled MIDI events. The session advances its track clock. Native PCM is decoded and analyzed, then the shared onset tracker records a new note and its first detection time. The shared track checker compares the exact MIDI pitch and compensated onset with eligible scheduled events. Both views use the same onset rules, 75 ms microphone compensation, two-frame confirmation and bounded 180 ms near-early retry. A held key does not continuously emit new presses.
 
+Pitch estimation preserves the established middle-range filter and adds an extended search for the ends of the 88-key piano. Short high-pitch periods use interpolated difference minima. Generated-audio checks cover MIDI 21–108 at 16000, 22050, 32000, 44100 and 48000 Hz; physical-device accuracy is not established by those checks.
+
 Record uses that same detector to store MIDI pitch, estimated start and estimated sound duration. It does not store raw microphone audio. Every hand section in one TXT remains intact when the song is saved or restored, regardless of which hand is currently selected.
 
 ## Lifecycle invariants
@@ -92,6 +94,8 @@ Record uses that same detector to store MIDI pitch, estimated start and estimate
 5. Scoring is gated by the selected timing mode and active recovery state, never by a second hidden mode control.
 6. Feedback, instruction and status slots reserve space so messages cannot move the staff or keyboard.
 7. The asset manifest is the only runtime resource list. Source and APK checks reject missing, extra or stale feature files.
+8. Opening Settings cancels active or pending Play and Record input and animation.
+9. A completed song cannot receive another score, including input on its completion frame.
 
 ## Verification and remaining work
 
@@ -109,3 +113,5 @@ Record uses that same detector to store MIDI pitch, estimated start and estimate
 Completed: note-based retry, automatic-loop prevention, shared mode semantics, Both Hands default, saved settings, page/feature folders and a single code blueprint.
 
 Next validation: a physical phone/keyboard test for pickup distance, real microphone latency and the user's specific stuck sequence. Synthetic audio and browser checks cannot establish a real-device accuracy percentage or prove that every possible bug is gone.
+
+See the [code review](<Code Review.md>) for the reproduced defects corrected after the folder rename.

@@ -6,6 +6,8 @@ Folders are named for their contents. Start with `Android App/Source Code/`: `Ga
 
 See [Folder Guide.txt](<Folder Guide.txt>), the [blueprint and roadmap](<Project Explanations/blueprint.md>), [architecture](<Project Explanations/architecture.md>), and [behavior reference](<Project Explanations/behavior.md>).
 
+The [code review](<Project Explanations/Code Review.md>) records reproduced bugs, their fixes, regression coverage and the remaining device-test limits.
+
 Code uses descriptive local names, four-space indentation, braces around control blocks and five blank lines between named functions or methods. Each statement has its own line. SVG drawing markup is split into short string pieces without changing the generated image. Compact MIDI fields such as `m` (pitch) and `at` (scheduled beat) remain stable in the song and track models.
 
 Store releases include `piano-game-source.zip`, the complete project with its feature folders, documentation, build files and tests. It contains the same source used to build that release's APK.

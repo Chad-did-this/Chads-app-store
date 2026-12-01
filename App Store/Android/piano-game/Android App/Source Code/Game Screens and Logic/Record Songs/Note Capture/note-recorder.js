@@ -18,6 +18,10 @@ class SongRecorder {
 
 
     observe(input, time, heardAt) {
+        if (this.startedAt !== null && time - this.startedAt >= 3600000) {
+            this.finishNote(Math.min(time, this.lastClear));
+            throw new Error('Recording reached one hour. Save this song before recording more.');
+        }
         if (input.midi !== null) {
             if (this.song.notes.length >= 10000) {
                 throw new Error(
@@ -43,9 +47,6 @@ class SongRecorder {
         if (this.current && !input.clear && time - this.lastClear >= 100) {
             this.finishNote(this.lastClear);
         }
-        if (this.startedAt !== null && time - this.startedAt >= 3600000) {
-            throw new Error('Recording reached one hour. Save this song before recording more.');
-        }
     }
 
 
@@ -57,7 +58,8 @@ class SongRecorder {
             return;
         }
         const start = this.startedAt + this.current.start * 1000;
-        this.current.duration = Math.max(0.001, Math.min(60, (time - start) / 1000));
+        const end = Math.min(time, this.startedAt + 3600000);
+        this.current.duration = Math.max(0.001, Math.min(60, (end - start) / 1000));
         this.current = null;
     }
 

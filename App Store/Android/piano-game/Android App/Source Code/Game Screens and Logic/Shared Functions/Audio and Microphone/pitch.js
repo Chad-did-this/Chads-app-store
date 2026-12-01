@@ -15,6 +15,24 @@ const attackWindows = new Map();
 
 
 
+function refinedPitchDifference(lag) {
+    const previous = diff[lag - 1];
+    const current = diff[lag];
+    const next = diff[lag + 1];
+    if (lag > 6 || previous < current || next < current) {
+        return current;
+    }
+    const curvature = previous - 2 * current + next;
+    if (curvature <= 1e-9) {
+        return current;
+    }
+    return Math.max(0, current - (previous - next) ** 2 / (8 * curvature));
+}
+
+
+
+
+
 function pitchLevels(rate, count, rms) {
     const size = Math.floor(rate * 0.032);
     if (size < 16 || size > count) {
@@ -84,10 +102,29 @@ function microphoneLevel(rms, minimumRms) {
 
 
 function detectPitch(input, sampleRate, minimumRms = microphoneThreshold()) {
+    const standard = estimatePianoPitch(input, sampleRate, minimumRms, false);
+    if (!standard || standard.rms < Math.max(0.00001, minimumRms * 0.25)) {
+        return standard;
+    }
+    const extended = estimatePianoPitch(input, sampleRate, minimumRms, true);
+    if (extended?.frequency) {
+        const midiNote = Math.round(69 + 12 * Math.log2(extended.frequency / 440));
+        if (midiNote < 30 || midiNote > 96) {
+            return extended;
+        }
+    }
+    return standard;
+}
+
+
+
+
+
+function estimatePianoPitch(input, sampleRate, minimumRms, extendedRange) {
     if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
         return null;
     }
-    const stride = Math.max(1, Math.floor(sampleRate / 11000));
+    const stride = Math.max(1, Math.floor(sampleRate / (extendedRange ? 22000 : 11000)));
     const rate = sampleRate / stride;
     const samples = Math.min(input.length, Math.ceil(sampleRate * 0.096));
     const offset = input.length - samples;
@@ -121,7 +158,9 @@ function detectPitch(input, sampleRate, minimumRms = microphoneThreshold()) {
             confidence: 0
         };
     }
-    const omega = (2 * Math.PI * Math.min(2400, sampleRate * 0.18)) / sampleRate;
+    const cutoff = extendedRange ? 5000 : 2400;
+    const cutoffFraction = extendedRange ? 0.4 : 0.18;
+    const omega = (2 * Math.PI * Math.min(cutoff, sampleRate * cutoffFraction)) / sampleRate;
     const cosine = Math.cos(omega);
     const alpha = Math.sin(omega) / Math.SQRT2;
     const edgeInputCoefficient = (1 - cosine) / 2 / (1 + alpha);
@@ -151,8 +190,12 @@ function detectPitch(input, sampleRate, minimumRms = microphoneThreshold()) {
         down[sampleIndex] = sum / stride / rms;
     }
     const levels = pitchLevels(rate, count, rms);
-    const minLag = Math.max(2, Math.floor(rate / 2200));
-    const maxLag = Math.min(diff.length - 2, Math.ceil(rate / 45), Math.floor(count / 2) - 2);
+    const minLag = Math.max(2, Math.floor(rate / (extendedRange ? 4500 : 2200)));
+    const maxLag = Math.min(
+        diff.length - 2,
+        Math.ceil(rate / (extendedRange ? 27.5 : 45)),
+        Math.floor(count / 2) - 2
+    );
     const start = Math.ceil(rate * 0.004);
     const window = count - maxLag - start;
     if (maxLag <= minLag + 2) {
@@ -177,7 +220,8 @@ function detectPitch(input, sampleRate, minimumRms = microphoneThreshold()) {
     }
     let best = -1;
     for (let lag = minLag; lag <= maxLag; lag++) {
-        if (diff[lag] < 0.16) {
+        const difference = extendedRange ? refinedPitchDifference(lag) : diff[lag];
+        if (difference < 0.16) {
             while (lag < maxLag && diff[lag + 1] < diff[lag]) {
                 lag++;
             }
@@ -202,7 +246,8 @@ function detectPitch(input, sampleRate, minimumRms = microphoneThreshold()) {
             };
         }
     }
-    const confidence = Math.max(0, Math.min(1, 1 - diff[best]));
+    const difference = extendedRange ? refinedPitchDifference(best) : diff[best];
+    const confidence = Math.max(0, Math.min(1, 1 - difference));
     if (rms < floor && confidence < 0.94) {
         return {
             rms,

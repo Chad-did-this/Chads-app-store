@@ -4,7 +4,7 @@ class ModernSession {
     constructor(options = {}) {
         this.tempo = options.tempo || 75;
         this.hand = options.hand || 'treble';
-        this.density = options.density === 2 ? 2 : 1;
+        this.density = !options.song && options.density === 2 ? 2 : 1;
         this.range = options.range || 'beginner';
         this.accidentals = options.accidentals || 'natural';
         this.input = options.input || 'microphone';
@@ -304,11 +304,14 @@ class ModernSession {
 
     press(midiNote, time, source = 'touch', options = {}) {
         const { scoreErrors = true, heardAt = time, allowHit = true } = options;
-        if (this.paused) {
+        if (this.paused || this.finished) {
             return null;
         }
         const epoch = this.judge.epoch;
         this.advance(time);
+        if (this.finished) {
+            return null;
+        }
         if (epoch !== this.judge.epoch) {
             return {
                 kind: 'rewind',

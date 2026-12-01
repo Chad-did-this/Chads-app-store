@@ -16,7 +16,7 @@ const bpm = () => {
 
 
 const step = () => {
-    return 1 / Number($('density').value);
+    return $('practiceSource').value === 'song' ? 1 : 1 / Number($('density').value);
 };
 
 
@@ -40,6 +40,9 @@ const minimumMicRms = () => {
 
 
 function openSettings() {
+    ModernPractice.stop();
+    SongBook.stop();
+    leaveTraditional();
     showScreen('settings');
 }
 $('settingsBack').onclick = () => {

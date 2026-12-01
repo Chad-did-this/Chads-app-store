@@ -181,3 +181,44 @@ test('the latest song survives a new app instance using local storage', () => {
     assert.equal(second.element('songTitle').textContent, 'My song');
     assert.equal(second.element('practiceSong').disabled, false);
 });
+
+test('another pitch between duplicate key onsets cannot bypass song validation', () => {
+    const app = loadGame();
+    assert.throws(
+        () => app.run('SongText.parse("0,C4,.1\\n0.0004,D4,.1\\n0.0005,C4,.1")'),
+        /same key is listed twice/
+    );
+    assert.equal(app.run('SongText.parse("0,C4,.1\\n0,D4,.1\\n0.002,C4,.1").notes.length'), 3);
+});
+
+test('recordings stopped at the one-hour limit still export and reload', () => {
+    for (const finalInput of [
+        { midi: 64, clear: true },
+        { midi: null, clear: true }
+    ]) {
+        const app = loadGame();
+        const recorder = app.run('new SongRecorder()');
+        recorder.observe({ midi: 60, clear: true }, 1000, 1000);
+        recorder.observe({ midi: 62, clear: true }, 3600950, 3600900);
+        assert.throws(() => recorder.observe(finalInput, 3601100, 3601050), /reached one hour/);
+        const song = recorder.stop(3601150);
+        app.context.boundarySong = song;
+        const restored = app.run('SongText.parse(SongText.stringify(boundarySong))');
+        assert.deepEqual(
+            Array.from(restored.notes, (note) => note.m),
+            [60, 62]
+        );
+        for (const note of restored.notes) {
+            assert.ok(note.start + note.duration <= 3600);
+        }
+    }
+});
+
+test('millisecond TXT formatting preserves valid notes at the end of an hour', () => {
+    const app = loadGame();
+    app.run('var edgeSong=SongText.parse("3599.9985,C4,0.0015");');
+    const restored = app.run('SongText.parse(SongText.stringify(edgeSong))');
+    assert.equal(restored.notes.length, 1);
+    assert.ok(restored.notes[0].start + restored.notes[0].duration <= 3600);
+    assert.throws(() => app.run('SongText.parse("0,C4,0.0001")'), /duration/);
+});

@@ -164,7 +164,7 @@ function drawPracticeRow(clef, svgId, paperId, labelId, instructionId) {
         }
         const stemPointsUp = staffPosition < 4;
         const stemX = noteX + (stemPointsUp ? 6 : -6);
-        const subdivision = Number($('density').value);
+        const subdivision = traditionalSong ? 1 / note.duration : Number($('density').value);
         const stemEndY = noteY + (stemPointsUp ? -35 : 35);
         svgMarkup +=
             `<ellipse cx="${noteX}" cy="${noteY}" rx="7.5" ry="4.9" transform="rotate(-20 ${noteX}` +
@@ -230,8 +230,8 @@ function renderKeys() {
                       return poolFor(clefName, $('range').value, $('acc').value);
                   })
         )
-    ].sort((firstMidiNote, keyButton) => {
-        return firstMidiNote - keyButton;
+    ].sort((firstMidiNote, secondMidiNote) => {
+        return firstMidiNote - secondMidiNote;
     });
     $('testkeys').replaceChildren(
         ...notes.map((midiNote) => {

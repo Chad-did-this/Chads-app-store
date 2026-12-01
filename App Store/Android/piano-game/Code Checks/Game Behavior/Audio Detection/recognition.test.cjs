@@ -30,6 +30,59 @@ test('pitch detection covers both hands at every fallback sample rate', () => {
     assert.equal(app.run('detectPitch(input, 48000).frequency'), null);
 });
 
+test('quantized audio for all 88 piano keys keeps its pitch at every fallback sample rate', () => {
+    const app = loadGame();
+    for (const sampleRate of [16000, 22050, 32000, 44100, 48000]) {
+        for (let midi = 21; midi <= 108; midi++) {
+            const frequency = 440 * 2 ** ((midi - 69) / 12);
+            app.context.input = Float32Array.from({ length: 4096 }, (_, sampleIndex) => {
+                const sample =
+                    0.01 * Math.sin((2 * Math.PI * frequency * sampleIndex) / sampleRate);
+                return Math.round(sample * 32767) / 32768;
+            });
+            const result = app.run(`detectPitch(input, ${sampleRate}, microphoneThreshold('max'))`);
+            const heard = result.frequency
+                ? Math.round(69 + 12 * Math.log2(result.frequency / 440))
+                : null;
+            assert.equal(heard, midi, `MIDI ${midi} at ${sampleRate} Hz`);
+            assert.ok(result.confidence >= 0.85, `Clear MIDI ${midi} at ${sampleRate} Hz`);
+        }
+    }
+});
+
+test('low and high piano attacks keep one exact note per strike through their releases', () => {
+    const notes = [21, 24, 28, 97, 105, 108].map((midi, index) => ({
+        m: midi,
+        time: 0.25 + index * 0.7,
+        duration: 0.3,
+        partials: [{ multiple: 1, level: 1, decay: 1.1 }]
+    }));
+    for (const sampleRate of [16000, 22050, 32000, 44100, 48000]) {
+        const app = loadGame();
+        const tracker = app.run('new PianoNoteTracker()');
+        const audio = keyboardRecording(notes, {
+            rate: sampleRate,
+            amplitude: 0.01,
+            hiss: 0.000001,
+            length: 4.8
+        });
+        const heard = [];
+        for (let time = 0; time <= 4.8; time += 0.04) {
+            app.context.input = audio.samples(time);
+            const pitch = app.run(`detectPitch(input, ${sampleRate}, microphoneThreshold('max'))`);
+            const midi = tracker.accept(pitch, 0.00002, time * 1000 + 100);
+            if (midi !== null) {
+                heard.push(midi);
+            }
+        }
+        assert.deepEqual(
+            heard,
+            notes.map((note) => note.m),
+            `${sampleRate} Hz`
+        );
+    }
+});
+
 test('native frames decode signed PCM and ignore duplicate or out-of-order packets', async () => {
     const bridge = fakeBridge();
     const app = loadGame(bridge);
