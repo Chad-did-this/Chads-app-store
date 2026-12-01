@@ -357,11 +357,22 @@ function snapshot(doc) {
                 throw new Error('Record / songs did not open its own screen');
             }
             const songText='PIANO_SONG 1\ntitle=Browser song\nbpm=75\nmiddleC=C3\n0,C3,0.5,right\n';
-            frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('piano-song-file',{detail:{text:songText}}));
+            function importSongText(text) {
+                let requestId;
+                frame.contentWindow.AndroidSongs = {
+                    load(value) { requestId = value; }
+                };
+                doc.getElementById('loadSong').click();
+                if (typeof requestId !== 'string') throw new Error('The file request has no ID');
+                frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent(
+                    'piano-song-file', {detail: {requestId, text}}
+                ));
+            }
+            importSongText(songText);
             if (doc.getElementById('songTitle').textContent!=='Browser song' || doc.getElementById('practiceSong').disabled) {
                 throw new Error('A valid song did not become available for practice');
             }
-            frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('piano-song-file',{detail:{text:'0,Q3,1'}}));
+            importSongText('0,Q3,1');
             if (doc.getElementById('songTitle').textContent!=='Browser song') throw new Error('An invalid import replaced the song');
             doc.getElementById('autoRetry').checked=true;
             doc.getElementById('bpm').value='75';
@@ -396,8 +407,23 @@ function snapshot(doc) {
             checks+=14;
             doc.getElementById('openSongs').click();
             const multiSong='PIANO_SONG 2\ntitle=Sectioned song\nbpm=75\nmiddleC=C3\n[Right Hand]\n0,C3,.4,right\n.8,D3,.4,right\n[Left Hand]\n0,C2,.4,left\n.8,D2,.4,left\n[Both Hands]\n0,C3,.4,right\n.8,D2,.4,left\n';
-            frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('piano-song-file',{detail:{text:multiSong}}));
+            importSongText(multiSong);
+            let staleRequest;
+            frame.contentWindow.AndroidSongs = {load(value) { staleRequest = value; }};
+            doc.getElementById('loadSong').click();
+            if (['loadSong','recordSong','saveSong','practiceSong'].some(id => !doc.getElementById(id).disabled)) {
+                throw new Error('A pending file request leaves conflicting controls active');
+            }
             doc.getElementById('songsHome').click();
+            frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent(
+                'piano-song-file', {detail: {requestId: staleRequest, text: 'title=Stale file\n0,C3,.4,right'}}
+            ));
+            doc.getElementById('openSongs').click();
+            if (doc.getElementById('songTitle').textContent !== 'Sectioned song') {
+                throw new Error('A file result replaced the song after leaving its page');
+            }
+            doc.getElementById('songsHome').click();
+            checks += 2;
             for (const [chosenHand,label,midi] of [['treble','Right Hand',60],['bass','Left Hand',48],['both','Both Hands',60]]) {
                 doc.getElementById('openSettings').click();
                 doc.querySelector(`[data-clef="${chosenHand}"]`).click();

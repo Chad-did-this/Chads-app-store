@@ -38,6 +38,17 @@ test('one TXT keeps three independent hand sections through export and reload', 
     );
 });
 
+test('a single-hand section supplies the optional hand column across keyboard registers', () => {
+    const app = loadGame();
+    const song = app.run('SongText.parse("[Left Hand]\\n0,C4,.2\\n[Right Hand]\\n0,C2,.2")');
+    assert.equal(song.sections.bass[0].clef, 'bass');
+    assert.equal(song.sections.treble[0].clef, 'treble');
+    assert.throws(
+        () => app.run('SongText.parse("[Left Hand]\\n0,C4,.2,right")'),
+        /does not match its section/
+    );
+});
+
 test('hand selection chooses a full section rather than merging the three arrangements', () => {
     const app = loadGame();
     app.context.sectionText = text;

@@ -15,8 +15,25 @@ The review reproduced and corrected these problems:
 
 JavaScript test paths above are under `Code Checks/Game Behavior/`. Existing regression checks also cover two-note retry, silence during recovery, score rollback, settings persistence, held harmonics, quieter subsequent notes, repeated attacks, sectioned songs and page cleanup.
 
-The browser layout check covers 558 assertions across six viewports and three hand selections. Packaging checks verify all 52 registered runtime resources against the APK. The release workflow also runs Android unit tests, lint, compilation, signing and checksum verification.
+The first pass used 558 browser layout assertions across six viewports and three hand selections. The second pass below expands this to 570. Packaging checks verify all 52 registered runtime resources against the APK. The release workflow also runs Android unit tests, lint, compilation, signing and checksum verification.
 
 Audio checks use generated waveforms and PCM quantization. They do not establish pickup distance, a real-device accuracy percentage or performance on a particular phone. The detector still estimates one pitch at a time; simultaneous chord transcription is not implemented. Traditional notation uses basic noteheads and flags rather than complete sheet-music engraving. A physical phone and keyboard test remains necessary.
 
 The high-pitch minimum refinement follows the interpolation approach in step 5 of [the original YIN paper](https://www.ee.columbia.edu/~dpwe/e6820/papers/deChevK02-yin.pdf). The quiet-note profile and onset tracker retain their existing behavior.
+
+## Second pass — baseline 1.0.37
+
+This pass exercised damaged saved data, failed writes, delayed file replies, browser cancellation, hand selection across registers and millisecond TXT round trips.
+
+| Reproduced problem | Correction |
+| --- | --- |
+| A saved control or tempo containing an object with invalid conversion methods could interrupt startup. | Accept stored strings and numbers before converting them; ignore invalid objects and retain valid defaults. |
+| Failed song writes were followed by a success message, and failed settings writes were silent. | Keep current data usable in memory, show a persistent failure message, and request a TXT copy for an unsaved song. The Settings page reports when choices cannot be kept after closing. |
+| A delayed import could replace the song after leaving Record or after starting a newer import. | Tag every Android and browser load/save request and reply with its own ID. Apply only the current reply while Record is open. Disable conflicting actions while a file operation is pending, and release controls after cancellation or failure. |
+| A new recording displayed the previous song's title/tempo and assigned hands by register even when a single hand was selected. | Display the active recording's metadata. Capture the selected hand at recording start; Right or Left applies to all notes in that recording. Both Hands retains register-based estimation. |
+| A three-column note in a Left or Right section could be rejected because its register implied the other hand. | Use the section as the default hand. Continue rejecting an explicitly contradictory hand column. |
+| Floating-point subtraction could reject distinct one-millisecond onsets, including notes exported by the app. | Allow numerical tolerance in spacing checks and independently reject onsets that would collapse to the same exported millisecond. A 1,000-note round-trip case covers this. |
+
+New regressions are in `Saved Settings/persistence.test.cjs`, `Song Recording/songs.test.cjs`, `Song Recording/sections.test.cjs` and `Song Recording/file-actions.test.cjs`, under `Code Checks/Game Behavior/`. All 144 behavior tests and 570 browser layout assertions pass for this source.
+
+The Android bridge accepts `load(requestId)` and `save(text, requestId)` and echoes the ID in every success, cancellation and error reply. The worker captures the request ID and text before another operation can change the pending fields. Leaving Record invalidates its pending reply; an Android save already in progress may still finish writing the file that the user selected.

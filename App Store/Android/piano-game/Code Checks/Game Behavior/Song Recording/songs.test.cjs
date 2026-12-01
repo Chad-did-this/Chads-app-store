@@ -152,17 +152,32 @@ test('backgrounding stops recording and cancelled permission cannot reopen it', 
 
 test('file actions use the Android song bridge and surface import and save results', () => {
     const app = loadGame();
-    let loads = 0,
-        saved = '';
-    app.context.AndroidSongs = { load: () => loads++, save: (text) => (saved = text) };
+    let loads = 0;
+    let saved = '';
+    let loadRequest;
+    let saveRequest;
+    app.context.AndroidSongs = {
+        load(requestId) {
+            loads++;
+            loadRequest = requestId;
+        },
+        save(text, requestId) {
+            saved = text;
+            saveRequest = requestId;
+        }
+    };
+    app.element('openSongs').onclick();
     app.element('loadSong').onclick();
     assert.equal(loads, 1);
-    app.events['piano-song-file']({ detail: { text: sample } });
+    assert.equal(typeof loadRequest, 'string');
+    app.events['piano-song-file']({ detail: { text: sample, requestId: loadRequest } });
     app.element('saveSong').onclick();
     assert.match(saved, /middleC=C3/);
-    app.events['piano-song-file']({ detail: { saved: true } });
+    assert.equal(typeof saveRequest, 'string');
+    app.events['piano-song-file']({ detail: { saved: true, requestId: saveRequest } });
     assert.equal(app.element('songStatus').textContent, 'Song TXT saved.');
-    app.events['piano-song-file']({ detail: { cancelled: true } });
+    app.element('loadSong').onclick();
+    app.events['piano-song-file']({ detail: { cancelled: true, requestId: loadRequest } });
     assert.match(app.element('songStatus').textContent, /still in the app/);
 });
 
@@ -221,4 +236,78 @@ test('millisecond TXT formatting preserves valid notes at the end of an hour', (
     assert.equal(restored.notes.length, 1);
     assert.ok(restored.notes[0].start + restored.notes[0].duration <= 3600);
     assert.throws(() => app.run('SongText.parse("0,C4,0.0001")'), /duration/);
+});
+
+test('a failed local song save cannot be replaced by a success message', () => {
+    const storage = {
+        getItem: () => null,
+        setItem() {
+            throw new Error('Storage full');
+        }
+    };
+    const app = loadGame(undefined, { storage });
+    app.run('SongBook.load("0,C4,.2,right");');
+    assert.equal(app.run('SongBook.current().notes.length'), 1);
+    assert.match(app.element('songStatus').textContent, /could not.*save/i);
+    assert.match(app.element('songStatus').textContent, /TXT/);
+});
+
+test('recording uses the chosen hand and its own title and tempo', async () => {
+    const bridge = fakeBridge();
+    const storage = {
+        getItem: () => null,
+        setItem() {
+            throw new Error('Storage full');
+        }
+    };
+    const app = loadGame(bridge, { storage });
+    app.run(
+        'SongBook.load("title=Previous song\\nbpm=120\\n0,C4,.2,right");setPracticeHand("bass");setPracticeTempo(90);'
+    );
+    await app.element('recordSong').onclick();
+    assert.equal(app.element('songTitle').textContent, 'My recording');
+    assert.match(app.element('songSummary').textContent, /90 BPM/);
+    const audio = keyboardRecording([{ m: 72, time: 0.15, duration: 0.2 }], {
+        amplitude: 0.01,
+        hiss: 0.000001,
+        length: 0.8
+    });
+    for (let time = 100; time <= 850; time += 20) {
+        bridge.packet = audio.packet(time, (time - 100) / 1000);
+        app.frame(time);
+    }
+    app.element('stopSongRecording').onclick();
+    assert.equal(app.run('SongBook.current().notes.length'), 1);
+    assert.equal(app.run('SongBook.current().notes[0].clef'), 'bass');
+    assert.equal(app.run('SongBook.canPractice()'), true);
+    assert.match(app.element('songStatus').textContent, /could not.*save/i);
+});
+
+test('a right-hand recording can contain low keys and Both Hands keeps its pitch estimate', () => {
+    const app = loadGame();
+    const right = app.run('new SongRecorder({hand:"treble"})');
+    right.observe({ midi: 48, clear: true }, 1000, 950);
+    assert.equal(right.stop(1100).notes[0].clef, 'treble');
+    const both = app.run('new SongRecorder({hand:"both"})');
+    both.observe({ midi: 48, clear: true }, 1000, 950);
+    both.observe({ midi: 72, clear: true }, 1300, 1250);
+    assert.deepEqual(
+        Array.from(both.stop(1400).notes, (note) => note.clef),
+        ['bass', 'treble']
+    );
+});
+
+test('distinct one-millisecond onsets remain valid after TXT export and reload', () => {
+    const app = loadGame();
+    app.context.millisecondSong = Array.from({ length: 1000 }, (_, index) =>
+        [(index / 1000).toFixed(3), 'C4', '0.001', 'right'].join(',')
+    ).join('\n');
+    assert.equal(
+        app.run('SongText.parse(SongText.stringify(SongText.parse(millisecondSong))).notes.length'),
+        1000
+    );
+    assert.throws(
+        () => app.run('SongText.parse("0.0005000000001,C4,.1\\n0.0014999999999,C4,.1")'),
+        /same key is listed twice/
+    );
 });

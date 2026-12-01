@@ -19,15 +19,17 @@
     <p class="small"
         >Recording listens for one piano note at a time. Note lengths are estimates from the sound,
         including its decay. Chords and full songs with other instruments need a different
-        transcription engine.</p
+        transcription engine. Right or Left in Settings assigns every recorded note to that hand.
+        Both Hands estimates the hand from the note's register.</p
     >
     <details
         ><summary>Song TXT format</summary
         ><p class="small"
             >One file can contain separate Right Hand, Left Hand and Both Hands sections. Your hand
             choice in Settings selects the matching section. Each section has its own timeline
-            starting at zero. Each row is: start time in seconds, key, length in seconds, hand.
-            middleC tells the app how your file names middle C.</p
+            starting at zero. Each row is: start time in seconds, key, length in seconds, hand. The
+            hand column is optional in a Right Hand or Left Hand section. middleC tells the app how
+            your file names middle C.</p
         ><pre class="song-preview">
 PIANO_SONG 2
 title=My song

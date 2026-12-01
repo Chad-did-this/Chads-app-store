@@ -197,3 +197,45 @@ test('entering Settings releases an active practice or recording session', async
         assert.equal(bridge.state, 'stopped');
     }
 });
+
+test('objects in saved controls and tempo cannot interrupt startup', () => {
+    for (const id of ['density', 'range', 'practiceSource', 'rightStartingC', 'bpm']) {
+        const saved = storage();
+        saved.setItem(
+            'piano-settings-v1',
+            JSON.stringify({
+                [id]: { toString: null, valueOf: null },
+                hand: 'both'
+            })
+        );
+        const app = loadGame(undefined, { storage: saved, hand: null });
+        assert.equal(app.run('hand'), 'both');
+        assert.equal(app.run('bpm()'), 75);
+        assert.ok(app.run('queue.length') > 0);
+        assert.equal(app.element('practiceSource').value, 'random');
+        assert.equal(app.run('step()'), 1);
+    }
+});
+
+test('failed settings writes stay visible and do not discard the current choices', () => {
+    let value = '';
+    const saved = {
+        getItem: () => null,
+        setItem() {
+            throw new Error('Storage full');
+        }
+    };
+    const app = loadGame(undefined, { storage: saved });
+    app.element('bpm').value = '110';
+    app.element('bpm').oninput();
+    assert.equal(app.run('bpm()'), 110);
+    assert.equal(app.element('settingsSaveStatus').hidden, false);
+    assert.match(app.element('settingsSaveStatus').textContent, /could not save/i);
+    saved.setItem = (key, text) => {
+        value = text;
+    };
+    app.element('bpm').value = '115';
+    app.element('bpm').oninput();
+    assert.equal(JSON.parse(value).bpm, '115');
+    assert.equal(app.element('settingsSaveStatus').hidden, true);
+});

@@ -25,6 +25,7 @@ public final class SongFiles {
     private final WebView web;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private String pendingText;
+    private String pendingRequestId;
     private boolean choosing;
     private volatile boolean destroyed;
 
@@ -42,8 +43,8 @@ public final class SongFiles {
 
 
     @JavascriptInterface
-    public void load() {
-        activity.runOnUiThread(() -> choose(OPEN, null));
+    public void load(String requestId) {
+        activity.runOnUiThread(() -> choose(OPEN, null, requestId));
     }
 
 
@@ -51,24 +52,29 @@ public final class SongFiles {
 
 
     @JavascriptInterface
-    public void save(String text) {
+    public void save(String text, String requestId) {
         if (text == null || text.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
-            result("error", "Song TXT must be smaller than 1 MB.");
+            result(requestId, "error", "Song TXT must be smaller than 1 MB.");
             return;
         }
-        activity.runOnUiThread(() -> choose(SAVE, text));
+        activity.runOnUiThread(() -> choose(SAVE, text, requestId));
     }
 
 
 
 
 
-    private void choose(int request, String text) {
-        if (destroyed || choosing) {
+    private void choose(int request, String text, String requestId) {
+        if (destroyed) {
+            return;
+        }
+        if (choosing) {
+            result(requestId, "error", "A file picker is already open. Finish it first.");
             return;
         }
         choosing = true;
         pendingText = text;
+        pendingRequestId = requestId;
         Intent intent = new Intent(
             request == OPEN ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_CREATE_DOCUMENT
         );
@@ -82,7 +88,8 @@ public final class SongFiles {
         } catch (RuntimeException error) {
             choosing = false;
             pendingText = null;
-            result("error", "Unable to open the Android file picker.");
+            pendingRequestId = null;
+            result(requestId, "error", "Unable to open the Android file picker.");
         }
     }
 
@@ -99,16 +106,18 @@ public final class SongFiles {
         }
         choosing = false;
         String text = pendingText;
+        String requestId = pendingRequestId;
         pendingText = null;
+        pendingRequestId = null;
         Uri uri = data == null ? null : data.getData();
         if (code != Activity.RESULT_OK || uri == null) {
-            result("cancelled", true);
+            result(requestId, "cancelled", true);
             return true;
         }
         worker.execute(() -> {
             try {
                 if (request == OPEN) {
-                    result("text", read(uri));
+                    result(requestId, "text", read(uri));
                 } else if (text != null) {
                     try (
                         OutputStream output = activity
@@ -120,10 +129,14 @@ public final class SongFiles {
                         }
                         output.write(text.getBytes(StandardCharsets.UTF_8));
                     }
-                    result("saved", true);
+                    result(requestId, "saved", true);
                 }
             } catch (IOException | RuntimeException error) {
-                result("error", "Could not read or save this song TXT. Choose another file.");
+                result(
+                    requestId,
+                    "error",
+                    "Could not read or save this song TXT. Choose another file."
+                );
             }
         });
         return true;
@@ -157,10 +170,11 @@ public final class SongFiles {
 
 
 
-    private void result(String key, Object value) {
+    private void result(String requestId, String key, Object value) {
         JSONObject result = new JSONObject();
         try {
             result.put(key, value);
+            result.put("requestId", requestId);
         } catch (JSONException error) {
             return;
         }
@@ -183,6 +197,7 @@ public final class SongFiles {
     public void destroy() {
         destroyed = true;
         pendingText = null;
+        pendingRequestId = null;
         worker.shutdownNow();
     }
 }

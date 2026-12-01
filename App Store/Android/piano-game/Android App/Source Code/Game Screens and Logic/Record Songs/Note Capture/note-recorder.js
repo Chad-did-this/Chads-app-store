@@ -1,7 +1,8 @@
 'use strict';
 
 class SongRecorder {
-    constructor({ bpm = 75, middleC = 3 } = {}) {
+    constructor({ bpm = 75, middleC = 3, hand = 'both' } = {}) {
+        this.hand = ['treble', 'bass'].includes(hand) ? hand : 'both';
         this.song = {
             title: 'My recording',
             bpm,
@@ -36,7 +37,7 @@ class SongRecorder {
                 m: input.midi,
                 start: Math.max(0, (heardAt - this.startedAt) / 1000),
                 duration: 0.001,
-                clef: input.midi < 60 ? 'bass' : 'treble'
+                clef: this.hand === 'both' ? (input.midi < 60 ? 'bass' : 'treble') : this.hand
             };
             this.song.notes.push(this.current);
             this.lastClear = time;

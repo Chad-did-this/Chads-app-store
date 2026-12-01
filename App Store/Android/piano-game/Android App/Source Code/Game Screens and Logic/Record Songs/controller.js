@@ -10,6 +10,9 @@ const SongBook = (() => {
     let generation = 0;
     let animation = null;
     let lastAnalysis = 0;
+    let savedLocally = false;
+    let pendingFileAction = null;
+    let fileActionSequence = 0;
 
 
 
@@ -24,24 +27,26 @@ const SongBook = (() => {
 
 
     function render() {
-        $('recordSong').disabled = running || starting;
+        const busy = running || starting || pendingFileAction !== null;
+        const displayedSong = recording && running ? recording.song : song;
+        $('recordSong').disabled = busy;
         $('stopSongRecording').disabled = !running && !starting;
         for (const id of ['saveSong', 'practiceSong']) {
-            $(id).disabled = running || starting || !song;
+            $(id).disabled = busy || !song;
         }
-        $('loadSong').disabled = running || starting;
-        setTextIfChanged('songTitle', song ? song.title : 'No song loaded');
+        $('loadSong').disabled = busy;
+        setTextIfChanged('songTitle', displayedSong ? displayedSong.title : 'No song loaded');
         const notes = recording && running ? recording.song.notes : SongText.notesFor(song, hand);
         const count = notes.length;
         const section =
             song?.sections && !running ? SongText.sectionName(hand) + ' section · ' : '';
         setTextIfChanged(
             'songSummary',
-            song || running
+            displayedSong || running
                 ? section +
                       count +
                       ' notes · ' +
-                      (song?.bpm || bpm()) +
+                      (displayedSong?.bpm || bpm()) +
                       ' BPM · uses the hand and tempo in Settings'
                 : ''
         );
@@ -70,12 +75,16 @@ const SongBook = (() => {
 
     function persist() {
         if (!song) {
-            return;
+            return false;
         }
         try {
-            window.localStorage?.setItem('piano-song-v1', SongText.stringify(song));
+            if (!window.localStorage) {
+                return false;
+            }
+            window.localStorage.setItem('piano-song-v1', SongText.stringify(song));
+            return true;
         } catch {
-            message('Song is ready. Save its TXT to keep a copy.');
+            return false;
         }
     }
 
@@ -88,13 +97,21 @@ const SongBook = (() => {
         if (running || starting) {
             stop();
         }
+        pendingFileAction = null;
         song = parsed;
         $('practiceSource').value = 'song';
         PracticeSettings.availability();
         PracticeSettings.save();
-        persist();
+        savedLocally = persist();
         render();
-        message('Loaded ' + song.title + '. Choose Practice this song.');
+        message(
+            'Loaded ' +
+                song.title +
+                '. ' +
+                (savedLocally
+                    ? 'Choose Practice this song.'
+                    : 'Could not save this song in the app. Save its TXT before closing.')
+        );
         return song;
     }
 
@@ -125,6 +142,7 @@ const SongBook = (() => {
 
     function stop(reason = '') {
         generation++;
+        pendingFileAction = null;
         if (running || starting) {
             microphone.stop();
         }
@@ -142,18 +160,26 @@ const SongBook = (() => {
                 $('practiceSource').value = 'song';
                 PracticeSettings.availability();
                 PracticeSettings.save();
-                persist();
+                savedLocally = persist();
             }
         }
         input.reset();
         $('songLevel').style.width = '0%';
         render();
         if (reason) {
-            message(reason);
+            const capturedNotes = hadRecording && recording?.song.notes.length;
+            const saving = capturedNotes
+                ? savedLocally
+                    ? ' Your detected notes were saved in the app.'
+                    : ' Could not save this song in the app. Save its TXT before closing.'
+                : '';
+            message(reason + saving);
         } else if (hadRecording) {
             message(
                 recording.song.notes.length
-                    ? 'Recording saved in the app. Save its TXT for a separate copy.'
+                    ? savedLocally
+                        ? 'Recording saved in the app. Save its TXT for a separate copy.'
+                        : 'Could not save this recording in the app. Save its TXT before closing.'
                     : 'No clear notes heard. Try recording again.'
             );
         }
@@ -210,7 +236,7 @@ const SongBook = (() => {
 
 
     async function record() {
-        if (running || starting) {
+        if (running || starting || pendingFileAction) {
             return;
         }
         open();
@@ -229,7 +255,8 @@ const SongBook = (() => {
             lastAnalysis = 0;
             recording = new SongRecorder({
                 bpm: bpm(),
-                middleC: Number($('middleCLabel').value)
+                middleC: Number($('middleCLabel').value),
+                hand
             });
             starting = false;
             running = true;
@@ -247,28 +274,92 @@ const SongBook = (() => {
 
 
 
-    function importFile() {
-        if (window.AndroidSongs?.load) {
-            window.AndroidSongs.load();
+    function beginFileAction(kind) {
+        const action = { requestId: String(++fileActionSequence), kind };
+        pendingFileAction = action;
+        render();
+        message(kind === 'load' ? 'Loading song TXT…' : 'Saving song TXT…');
+        return action;
+    }
+
+
+
+
+
+    function finishFileAction(result) {
+        if (
+            !result ||
+            typeof result !== 'object' ||
+            !pendingFileAction ||
+            result.requestId !== pendingFileAction.requestId
+        ) {
             return;
         }
-        const picker = document.createElement('input');
-        picker.type = 'file';
-        picker.accept = '.txt,text/plain';
-        picker.onchange = async () => {
+        const action = pendingFileAction;
+        pendingFileAction = null;
+        render();
+        if ($('songsScreen').hidden) {
+            return;
+        }
+        if (typeof result.error === 'string') {
+            message(result.error);
+        } else if (result.cancelled === true) {
+            message('File selection cancelled. Your song is still in the app.');
+        } else if (action.kind === 'load' && typeof result.text === 'string') {
             try {
-                const file = picker.files[0];
-                if (file && file.size > 1000000) {
-                    throw new Error('Song TXT must be smaller than 1 MB.');
-                }
-                if (file) {
-                    load(await file.text());
-                }
+                load(result.text);
             } catch (error) {
                 message(error.message);
             }
-        };
-        picker.click();
+        } else if (action.kind === 'save' && result.saved === true) {
+            message('Song TXT saved.');
+        } else if (action.kind === 'save' && result.downloadStarted === true) {
+            message('Song TXT download started.');
+        } else {
+            message('The file picker returned an invalid result. Try again.');
+        }
+    }
+
+
+
+
+
+    function importFile() {
+        if (running || starting || pendingFileAction) {
+            return;
+        }
+        const action = beginFileAction('load');
+        try {
+            if (window.AndroidSongs?.load) {
+                window.AndroidSongs.load(action.requestId);
+                return;
+            }
+            const picker = document.createElement('input');
+            picker.type = 'file';
+            picker.accept = '.txt,text/plain';
+            picker.oncancel = () => {
+                finishFileAction({ requestId: action.requestId, cancelled: true });
+            };
+            picker.onchange = async () => {
+                try {
+                    const file = picker.files?.[0];
+                    if (!file) {
+                        picker.oncancel();
+                        return;
+                    }
+                    if (file.size > 1000000) {
+                        throw new Error('Song TXT must be smaller than 1 MB.');
+                    }
+                    const text = await file.text();
+                    finishFileAction({ requestId: action.requestId, text });
+                } catch (error) {
+                    finishFileAction({ requestId: action.requestId, error: error.message });
+                }
+            };
+            picker.click();
+        } catch (error) {
+            finishFileAction({ requestId: action.requestId, error: error.message });
+        }
     }
 
 
@@ -276,26 +367,31 @@ const SongBook = (() => {
 
 
     function saveFile() {
-        if (!song) {
+        if (!song || running || starting || pendingFileAction) {
             return;
         }
-        const text = SongText.stringify(song);
-        if (window.AndroidSongs?.save) {
-            window.AndroidSongs.save(text);
-            return;
+        const action = beginFileAction('save');
+        try {
+            const text = SongText.stringify(song);
+            if (window.AndroidSongs?.save) {
+                window.AndroidSongs.save(text, action.requestId);
+                return;
+            }
+            const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'piano-song.txt';
+            try {
+                link.click();
+            } finally {
+                setTimeout(() => {
+                    URL.revokeObjectURL(url);
+                }, 1000);
+            }
+            finishFileAction({ requestId: action.requestId, downloadStarted: true });
+        } catch (error) {
+            finishFileAction({ requestId: action.requestId, error: error.message });
         }
-        const url = URL.createObjectURL(
-            new Blob([text], {
-                type: 'text/plain;charset=utf-8'
-            })
-        );
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'piano-song.txt';
-        link.click();
-        setTimeout(() => {
-            return URL.revokeObjectURL(url);
-        }, 1000);
     }
 
 
@@ -324,7 +420,7 @@ const SongBook = (() => {
     $('loadSong').onclick = importFile;
     $('saveSong').onclick = saveFile;
     $('practiceSong').onclick = () => {
-        if (!canPractice()) {
+        if (running || starting || pendingFileAction || !canPractice()) {
             return;
         }
         $('practiceSource').value = 'song';
@@ -336,24 +432,7 @@ const SongBook = (() => {
         showScreen('home');
     };
     window.addEventListener('piano-song-file', (event) => {
-        const result = event.detail;
-        if (result.error) {
-            message(result.error);
-            return;
-        }
-        if (result.cancelled) {
-            message('File selection cancelled. Your song is still in the app.');
-            return;
-        }
-        if (typeof result.text === 'string') {
-            try {
-                load(result.text);
-            } catch (error) {
-                message(error.message);
-            }
-        } else if (result.saved) {
-            message('Song TXT saved.');
-        }
+        finishFileAction(event.detail);
     });
 
 
@@ -362,7 +441,7 @@ const SongBook = (() => {
 
     function background() {
         if (running || starting) {
-            stop('Recording stopped when the app left the screen. Your detected notes were kept.');
+            stop('Recording stopped when the app left the screen.');
         }
     }
     document.addEventListener('visibilitychange', () => {
@@ -375,6 +454,7 @@ const SongBook = (() => {
         const saved = window.localStorage?.getItem('piano-song-v1');
         if (saved) {
             song = SongText.parse(saved);
+            savedLocally = true;
         }
     } catch {}
     return {

@@ -179,7 +179,15 @@ const SongText = (() => {
                     throw new Error('Use seconds from 0 to 3600 and a duration from 0.001 to 60.');
                 }
                 const midiNote = pitch(cells[1], song.middleC);
-                const label = cells[3] || (midiNote < 60 ? 'left' : 'right');
+                const defaultHand =
+                    section === 'bass'
+                        ? 'left'
+                        : section === 'treble'
+                          ? 'right'
+                          : midiNote < 60
+                            ? 'left'
+                            : 'right';
+                const label = cells[3] || defaultHand;
                 if (!['left', 'right'].includes(label)) {
                     throw new Error('Hand must be left or right.');
                 }
@@ -212,10 +220,15 @@ const SongText = (() => {
             const lastStarts = new Map();
             for (const note of notes) {
                 const previousStart = lastStarts.get(note.m);
-                if (previousStart !== undefined && Math.abs(note.start - previousStart) < 0.001) {
-                    throw new Error(
-                        'The same key is listed twice at the same time in one section.'
-                    );
+                if (previousStart !== undefined) {
+                    const tooClose = note.start - previousStart < 0.001 - 1e-9;
+                    const sameSavedTime =
+                        Math.round(note.start * 1000) === Math.round(previousStart * 1000);
+                    if (tooClose || sameSavedTime) {
+                        throw new Error(
+                            'The same key is listed twice at the same time in one section.'
+                        );
+                    }
                 }
                 lastStarts.set(note.m, note.start);
             }

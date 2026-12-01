@@ -33,8 +33,21 @@ const PracticeSettings = (() => {
             values[id] = $(id).checked;
         }
         try {
-            window.localStorage?.setItem(key, JSON.stringify(values));
-        } catch {}
+            if (!window.localStorage) {
+                throw new Error('Saving is unavailable');
+            }
+            window.localStorage.setItem(key, JSON.stringify(values));
+            setTextIfChanged('settingsSaveStatus', '');
+            $('settingsSaveStatus').hidden = true;
+            return true;
+        } catch {
+            setTextIfChanged(
+                'settingsSaveStatus',
+                'Could not save settings. Your choices apply now, but may reset when the app closes.'
+            );
+            $('settingsSaveStatus').hidden = false;
+            return false;
+        }
     }
 
 
@@ -76,8 +89,10 @@ const PracticeSettings = (() => {
             }
         } catch {}
         for (const [id, allowed] of Object.entries(choices)) {
-            if (allowed.includes(String(saved[id]))) {
-                $(id).value = String(saved[id]);
+            const value = saved[id];
+            const primitive = typeof value === 'string' || typeof value === 'number';
+            if (primitive && allowed.includes(String(value))) {
+                $(id).value = String(value);
             } else if (!allowed.includes($(id).value)) {
                 $(id).value = allowed[0];
             }
@@ -87,7 +102,8 @@ const PracticeSettings = (() => {
                 $(id).checked = saved[id];
             }
         }
-        const speed = Number(saved.bpm ?? $('bpm').value);
+        const savedTempo = typeof saved.bpm === 'string' || typeof saved.bpm === 'number';
+        const speed = Number(savedTempo ? saved.bpm : $('bpm').value);
         currentTempo =
             Number.isFinite(speed) && speed >= 30 && speed <= 180 ? Math.round(speed / 5) * 5 : 75;
         $('bpm').value = String(currentTempo);

@@ -30,7 +30,7 @@ Native Android paths are under `Android App/Source Code/Android Phone Features/`
 | --- | --- |
 | `MainActivity.java` | Window, keep-screen-on, permission bridge and lifecycle. |
 | `Microphone Input/` | AudioRecord, raw-source capability checks, fallback sources/rates and PCM frames. |
-| `Song File Picker/` | Android system document picker and bounded TXT reads/writes. |
+| `Song File Picker/` | Android system document picker, bounded TXT reads/writes and replies scoped to their load/save request. |
 | `Load App Screens/` | Offline asset allowlist built from the same manifest used by the page, including decoding spaces and parentheses in folder names. |
 
 ## Page flow
@@ -85,6 +85,8 @@ Pitch estimation preserves the established middle-range filter and adds an exten
 
 Record uses that same detector to store MIDI pitch, estimated start and estimated sound duration. It does not store raw microphone audio. Every hand section in one TXT remains intact when the song is saved or restored, regardless of which hand is currently selected.
 
+Right or Left in Settings assigns every newly recorded note to that hand. Both Hands estimates assignment from register. The active recording supplies its own preview title and tempo. Failed local writes leave the current song usable and request a TXT copy; failed settings writes are visible on the Settings page. Invalid stored control objects cannot interrupt startup.
+
 ## Lifecycle invariants
 
 1. Only the active Play or Record controller schedules its animation loop.
@@ -96,6 +98,7 @@ Record uses that same detector to store MIDI pitch, estimated start and estimate
 7. The asset manifest is the only runtime resource list. Source and APK checks reject missing, extra or stale feature files.
 8. Opening Settings cancels active or pending Play and Record input and animation.
 9. A completed song cannot receive another score, including input on its completion frame.
+10. File replies apply only to the current load/save request while Record is open. Leaving the page invalidates its reply; cancellation and failure release busy controls without replacing the existing song.
 
 ## Verification and remaining work
 
@@ -109,6 +112,7 @@ Record uses that same detector to store MIDI pitch, estimated start and estimate
 | UI movement and real controls | `Project Tools/Phone Layout Checks/check_layout.py`: phone/tablet viewports, live controls, long silent retry, correct recovery, exact piano lanes and frame cleanup. |
 | Android artifact | Native unit tests, lint, build, permanent-key signing and exact-source APK verification in the publishing workflow. |
 | Readable folder paths | `Code Checks/Android Phone Features/Load App Screens/BundledAssetsTest.java`: spaces, parentheses, invalid paths and the local file allowlist. |
+| Delayed files and storage failure | `Code Checks/Game Behavior/Song Recording/file-actions.test.cjs` and `Saved Settings/persistence.test.cjs`: matching replies, page changes, cancellation, malformed results, failed writes and invalid stored objects. |
 
 Completed: note-based retry, automatic-loop prevention, shared mode semantics, Both Hands default, saved settings, page/feature folders and a single code blueprint.
 
