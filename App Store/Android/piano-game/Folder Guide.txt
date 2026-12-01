@@ -86,4 +86,6 @@ Project Tools/Phone Layout Checks
 Project Explanations
     Blueprint, architecture and behavior reference.
 
-Generated build output appears in Android App/build only when compiling.
+Generated package folders and build output appear in Android App/build
+only when compiling. Edit the clearly named Source Code and Code Checks
+folders; the build prepares Android's internal folder layout automatically.

@@ -4,6 +4,43 @@ plugins {
 
 def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger() + 6
 def generatedIconResources = layout.buildDirectory.dir('generated/app-icon-resources')
+def generatedPhoneSources = layout.buildDirectory.dir('generated/phone-features')
+def generatedPhoneChecks = layout.buildDirectory.dir('generated/phone-feature-checks')
+
+
+
+
+
+def registerJavaFolderPreparation = { taskName, sourceDirectory, destinationDirectory ->
+    tasks.register(taskName, Sync) {
+        from(sourceDirectory) {
+            include '**/*.java'
+            includeEmptyDirs = false
+
+            eachFile { sourceFile ->
+                def packageDeclaration = sourceFile.file.getText('UTF-8') =~ /(?m)^\s*package\s+([\w.]+)\s*;/
+                if (!packageDeclaration.find()) {
+                    throw new GradleException('Missing Java package in ' + sourceFile.name)
+                }
+                def packagePath = packageDeclaration.group(1).replace('.', '/')
+                sourceFile.path = packagePath + '/' + sourceFile.name
+            }
+        }
+        into destinationDirectory
+    }
+}
+
+def preparePhoneFeatures = registerJavaFolderPreparation(
+    'preparePhoneFeatures',
+    'Source Code/Android Phone Features',
+    generatedPhoneSources
+)
+
+def preparePhoneChecks = registerJavaFolderPreparation(
+    'preparePhoneChecks',
+    '../Code Checks/Android Phone Features',
+    generatedPhoneChecks
+)
 
 def prepareAppIcon = tasks.register('prepareAppIcon', Sync) {
     from('Source Code/App Icon') {
@@ -32,19 +69,19 @@ android {
     sourceSets {
         main {
             manifest.srcFile 'Source Code/AndroidManifest.xml'
-            java.srcDirs = ['Source Code/Android Phone Features']
+            java.srcDirs = [generatedPhoneSources]
             assets.srcDirs = ['Source Code/Game Screens and Logic']
             res.srcDirs = [generatedIconResources]
         }
 
         test {
-            java.srcDirs = ['../Code Checks/Android Phone Features']
+            java.srcDirs = [generatedPhoneChecks]
         }
     }
 }
 
 tasks.named('preBuild').configure {
-    dependsOn prepareAppIcon
+    dependsOn prepareAppIcon, preparePhoneFeatures, preparePhoneChecks
 }
 
 dependencies {
