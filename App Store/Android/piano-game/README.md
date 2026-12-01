@@ -2,7 +2,7 @@
 
 Offline Android piano practice with Traditional scrolling notes, Modern falling notes, one shared Settings page, flashcards, a note guide, single-note recording and song TXT import/export. Both modes use the same native microphone and recognition pipeline.
 
-Folders are named for their contents. Start with `Android App/Source Code/`: `Game Screens and Logic` contains the pages and game rules, `Android Phone Features` contains microphone and file-picker code, and `App Icon` contains the icon image. Each screen’s markup, styles and controller live together.
+Folders are named for their contents. Start with `Actual Android App/Source Code/`: `Game Screens and Logic` contains the pages and game rules, `Android Phone Features` contains microphone and file-picker code, and `App Icon` contains the icon image. Each screen’s markup, styles and controller live together.
 
 See [Folder Guide.txt](<Folder Guide.txt>), the [blueprint and roadmap](<Project Explanations/blueprint.md>), [architecture](<Project Explanations/architecture.md>), and [behavior reference](<Project Explanations/behavior.md>).
 
@@ -19,7 +19,7 @@ python3 "Checks/Project Checks/App Packaging Checks/check_apk.py" --source
 node --test "Checks/Code Checks/Game Behavior"/*/*.test.cjs
 python3 "Checks/Project Checks/Phone Layout Checks/check_layout.py"
 gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
-python3 "Checks/Project Checks/App Packaging Checks/check_apk.py" "Android App/build/outputs/apk/release/app-release-unsigned.apk"
+python3 "Checks/Project Checks/App Packaging Checks/check_apk.py" "Actual Android App/build/outputs/apk/release/app-release-unsigned.apk"
 ```
 
 The layout check requires Chrome. Store builds use the existing signing key and increasing version codes. Packaging checks verify every registered feature file against its source and reject stale or missing files.

@@ -8,7 +8,7 @@ Name maintained folders with full words that describe their contents. Use parent
 
 ## Pages and ownership
 
-All web paths below are under `Android App/Source Code/Game Screens and Logic/`.
+All web paths below are under `Actual Android App/Source Code/Game Screens and Logic/`.
 
 | Area | Files and responsibility |
 | --- | --- |
@@ -24,7 +24,7 @@ All web paths below are under `Android App/Source Code/Game Screens and Logic/`.
 | Study | `Study Tools/Flashcards/`, `Study Tools/Note Guide/`, `Study Tools/Shared Study Drawing/`. Card and notation tools with their own views and saved guide filters. |
 | App shell | `App Startup and Navigation/`. Manifest, bootstrap, screen navigation and initialization. It contains no second copy of feature logic. |
 
-Native Android paths are under `Android App/Source Code/Android Phone Features/`.
+Native Android paths are under `Actual Android App/Source Code/Android Phone Features/`.
 
 | Area | Responsibility |
 | --- | --- |

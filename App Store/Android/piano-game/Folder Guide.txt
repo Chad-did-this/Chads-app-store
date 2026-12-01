@@ -1,9 +1,9 @@
 PIANO GAME FOLDERS
 
-Android App
+Actual Android App
     Android build settings and Source Code.
 
-Android App/Source Code/Game Screens and Logic
+Actual Android App/Source Code/Game Screens and Logic
     Everything displayed on screen and the rules for practice.
 
     App Startup and Navigation
@@ -51,7 +51,7 @@ Android App/Source Code/Game Screens and Logic
     Study Tools/Shared Study Drawing
         Reusable piano, staff and note drawings for learning pages.
 
-Android App/Source Code/Android Phone Features
+Actual Android App/Source Code/Android Phone Features
     Android features used by the screens.
 
     MainActivity.java
@@ -66,7 +66,7 @@ Android App/Source Code/Android Phone Features
     Load App Screens
         Loads the app's local pages, styles and scripts.
 
-Android App/Source Code/App Icon
+Actual Android App/Source Code/App Icon
     Image displayed for the installed app.
 
 Checks
@@ -89,6 +89,6 @@ Checks/Project Checks/Phone Layout Checks
 Project Explanations
     Blueprint, architecture, behavior reference and code review.
 
-Generated package folders and build output appear in Android App/build
+Generated package folders and build output appear in Actual Android App/build
 only when compiling. Edit the clearly named Source Code and Checks
 folders; the build prepares Android's internal folder layout automatically.
