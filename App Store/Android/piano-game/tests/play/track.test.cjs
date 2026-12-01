@@ -11,7 +11,7 @@ test('a later D before the expected C rewinds the same sequence in either view',
             session.queue=[{m:60,at:10,result:null},{m:62,at:10.5,result:null}];
             session.nextBeat=100;session.beat=10.4;session.lastTime=100;
             assert.equal(session.press(62,100).kind,'rewind');
-            assert.equal(session.beat,3.75);
+            assert.equal(session.beat,9.375);
             assert.equal(session.score.missed,1);
             assert.equal(session.queue[0].m,60);
             assert.equal(session.queue[1].result,null);
@@ -20,7 +20,7 @@ test('a later D before the expected C rewinds the same sequence in either view',
         } else {
             app.element('autoRetry').checked=true;
             app.run('game=true;lastTime=100;beat=10.4;nextBeat=100;queue=[{m:60,clef:"treble",spell:spelling(60),at:10,result:null},{m:62,clef:"treble",spell:spelling(62),at:10.5,result:null}];play(62,100);');
-            assert.equal(app.run('beat'),3.75);
+            assert.equal(app.run('beat'),9.375);
             assert.equal(app.run('missed'),1);
             assert.equal(app.run('queue[0].m'),60);
             assert.equal(app.run('queue[1].result'),null);
@@ -36,7 +36,7 @@ test('silence triggers one retry at the late deadline, while correct notes keep 
     session.beat=10+session.lateWindow+.01;
     session.advance(100);
     assert.equal(session.score.missed,1);
-    assert.equal(session.beat,3.75);
+    assert.equal(session.beat,9.375);
     assert.equal(session.queue[0].result,null);
     session.beat=10;session.lastTime=200;
     assert.equal(session.press(60,200).kind,'correct');
@@ -52,11 +52,12 @@ test('rewinding resets replayed results without inflating correct scores or losi
     session.queue=[{m:60,at:1,result:'correct'},{m:62,at:7,result:'correct'},{m:64,at:10,result:null}];
     session.nextBeat=100;session.score.correct=2;session.beat=11;session.lastTime=100;
     session.advance(100);
-    assert.equal(session.beat,5);
-    assert.equal(session.score.correct,1);
-    assert.equal(session.queue[0].result,'correct');
+    assert.equal(session.beat,.5);
+    assert.equal(session.score.correct,0);
+    assert.equal(session.queue[0].result,null);
     assert.equal(session.queue[1].result,null);
     assert.equal(session.queue[2].result,null);
+    session.beat=1;session.press(60,100);
     session.beat=7;session.press(62,100);
     assert.equal(session.score.correct,2);
 });

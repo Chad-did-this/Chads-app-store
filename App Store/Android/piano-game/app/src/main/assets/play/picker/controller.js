@@ -2,8 +2,11 @@
 
 const PracticeModes = (() => {
     function open() {
-        if ($('practiceSource').value === 'song' && !SongBook.canPractice()) {SongBook.open();return;}
+        if (!practiceSelectionReady()) return;
         ModernPractice.stop();
+        const track=$('practiceSource').value==='song'?SongBook.current().title:'Endless random notes';
+        const timing=waitMode()?'Wait for correct note':$('autoRetry').checked?'Timed with note retry':'Timed, keep scrolling';
+        setTextIfChanged('modeSummary',track+' · '+SongText.sectionName(hand)+' · '+timing);
         showScreen('modeChooser');
         $('modeChooser').hidden = false;
     }
@@ -12,12 +15,12 @@ const PracticeModes = (() => {
         $('modeChooser').hidden = true;
     }
 
-    $('start').onclick = open;
     $('modeBack').onclick = () => {
         close();
         showScreen('home');
     };
     $('chooseTraditional').onclick = () => {
+        if (!practiceSelectionReady()) return;
         close();
         showScreen('home');
         if ($('practiceInput').value === 'touch') {

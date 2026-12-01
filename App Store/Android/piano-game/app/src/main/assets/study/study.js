@@ -32,6 +32,8 @@ const NoteStudy = (() => {
                 studyRange = settings.range;
                 accidentals = settings.accidentals;
             }
+            ModernPractice.stop();
+            from = 'home';
         }
         if (from === 'home') {
             history = [];
@@ -42,6 +44,7 @@ const NoteStudy = (() => {
         history.push({screen: from, paused, current, studyHand, studyRange, accidentals});
         if (game) {
             paused = true;
+            stopTraditionalFrames();
             lastTime = null;
             resetTracking();
         }
@@ -60,6 +63,7 @@ const NoteStudy = (() => {
         resetTracking();
         syncFilters();
         showScreen(previous.screen);
+        if(previous.screen==='gameScreen')resumeTraditionalFrames();
         if (previous.screen === 'flashcardScreen') renderOverview();
         if (previous.screen === 'noteCardScreen') renderCard();
         if (previous.screen === 'noteGuideScreen') renderGuide();
@@ -144,12 +148,19 @@ const NoteStudy = (() => {
         };
     }
 
-    $('openFlashcards').onclick = openFlashcards;
-    $('openNoteGuide').onclick = () => openGuide('home');
     $('flashOverviewBack').onclick = back;
     $('flashBack').onclick = back;
     $('guideBack').onclick = back;
 
     syncFilters();
-    return {openFlashcards, openGuide, back, refreshLabels};
+    function getFilters() {return {hand:studyHand,range:studyRange,accidentals};}
+
+    function restoreFilters(value) {
+        if (['treble','bass','both'].includes(value.hand)) studyHand=value.hand;
+        if (['beginner','staff','extended'].includes(value.range)) studyRange=value.range;
+        if (['natural','all'].includes(value.accidentals)) accidentals=value.accidentals;
+        syncFilters();
+    }
+
+    return {openFlashcards, openGuide, back, refreshLabels,getFilters,restoreFilters};
 })();

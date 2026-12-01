@@ -47,7 +47,7 @@ function drawPracticeRow(clef, svgId, paperId, labelId, instructionId) {
  }
  svg.innerHTML=s+'</g>';
  setTextIfChanged(labelId,clef==='treble'?'Right hand · Treble clef':'Left hand · Bass clef');
- setTextIfChanged(instructionId,waitMode()?'Notes stop at the line until you play correctly.':'Play each note while it is in the green area.');
+ setTextIfChanged(instructionId,traditionalJudge.recovery?'Retry · play each note at the line.':waitMode()?'Notes stop at the line until you play correctly.':'Play each note while it is in the green area.');
  svg.setAttribute('aria-label',(clef==='treble'?'Right hand':'Left hand')+' scrolling notes and a green hit area');
 }
 function draw() {

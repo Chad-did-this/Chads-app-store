@@ -41,6 +41,7 @@ def fixture_html():
     scripts = "\n".join('<script>'+ (assets / path).read_text() +'</script>' for path in bundle["scripts"])
     page = page.replace("</head>",styles+"</head>").replace("</body>",scripts+"</body>")
     page = page.replace("</head>", """<script>
+try {localStorage.clear();} catch {}
 window.__pianoFrames = new Map();
 window.__pianoFrameId = 0;
 window.__pianoTime = 100;
@@ -98,6 +99,13 @@ function snapshot(doc) {
             if (!doc.getElementById('autoRetry').checked || doc.getElementById('micSensitivity').value !== 'max') {
                 throw new Error('Retry and maximum sensitivity must be the defaults');
             }
+            if (doc.querySelector('[data-clef="both"]').getAttribute('aria-pressed') !== 'true') throw new Error('Both Hands must be the fresh default');
+            doc.getElementById('mode').value='wait';
+            doc.getElementById('mode').dispatchEvent(new frame.contentWindow.Event('change'));
+            if (!doc.getElementById('autoRetry').disabled) throw new Error('Timed retry must be inactive in Wait mode');
+            doc.getElementById('mode').value='timed';
+            doc.getElementById('mode').dispatchEvent(new frame.contentWindow.Event('change'));
+            if (doc.getElementById('autoRetry').disabled) throw new Error('Timed retry must return in Timed mode');
             doc.getElementById('autoRetry').checked = false;
             if (doc.querySelector('#settingsModern,#settingsTraditional,#modernSettings,#traditionalSettings')) {
                 throw new Error('Settings must be a single shared page without mode-specific panels');
@@ -363,20 +371,29 @@ function snapshot(doc) {
             const songClock=frame.contentWindow.__pianoTime;
             for (let offset=0;offset<=3400;offset+=20) frame.contentWindow.__pianoAdvance(songClock+offset);
             if (doc.getElementById('modernMissed').textContent!=='1'
-                || !doc.getElementById('modernFeedback').textContent.includes('replaying')
+                || !doc.getElementById('modernFeedback').textContent.includes('Retry')
                 || !doc.getElementById('modernPiano').querySelector('[data-modern-note="60"][data-note-at="3"]')) {
                 throw new Error('Missing a song note did not replay the same Modern track');
             }
+            for (let offset=3500;offset<=14000;offset+=100) frame.contentWindow.__pianoAdvance(songClock+offset);
+            if (doc.getElementById('modernMissed').textContent!=='1') throw new Error('Silent retry entered another rewind loop');
+            doc.querySelector('[data-modern-key="60"] rect').dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{bubbles:true}));
+            if (doc.getElementById('modernCorrect').textContent!=='1' || doc.getElementById('modernInstruction').textContent.includes('Retry')) throw new Error('Modern retry did not resume after the correct note');
             doc.getElementById('modernHome').click();
             doc.getElementById('start').click();
             await doc.getElementById('chooseTraditional').onclick();
             const traditionalClock=frame.contentWindow.__pianoTime;
             for (let offset=0;offset<=3400;offset+=20) frame.contentWindow.__pianoAdvance(traditionalClock+offset);
-            if (doc.getElementById('missed').textContent!=='1' || !doc.getElementById('feedback').textContent.includes('replaying')) {
+            if (doc.getElementById('missed').textContent!=='1' || !doc.getElementById('feedback').textContent.includes('Retry')) {
                 throw new Error('Missing a song note did not replay the Traditional track');
             }
+            for (let offset=3500;offset<=14000;offset+=100) frame.contentWindow.__pianoAdvance(traditionalClock+offset);
+            if (doc.getElementById('missed').textContent!=='1') throw new Error('Traditional entered a repeated rewind loop');
+            [...doc.querySelectorAll('#testkeys button')].find(button=>button.textContent==='C3').click();
+            if (doc.getElementById('correct').textContent!=='1' || doc.getElementById('instruction').textContent.includes('Retry')) throw new Error('Traditional retry did not resume after the correct note');
             doc.getElementById('gameHome').click();
-            checks+=6;
+            if (frame.contentWindow.__pianoFrames.size!==0) throw new Error('A play animation loop remains on Home');
+            checks+=14;
             doc.getElementById('openSongs').click();
             const multiSong='PIANO_SONG 2\ntitle=Sectioned song\nbpm=75\nmiddleC=C3\n[Right Hand]\n0,C3,.4,right\n.8,D3,.4,right\n[Left Hand]\n0,C2,.4,left\n.8,D2,.4,left\n[Both Hands]\n0,C3,.4,right\n.8,D2,.4,left\n';
             frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('piano-song-file',{detail:{text:multiSong}}));

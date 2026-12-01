@@ -38,6 +38,7 @@ function closeMic() {
 }
 
 async function startMic() {
+ if(!practiceSelectionReady())return;
  if(starting)return;
  if(mic){begin();return;}
  starting=true;
@@ -56,4 +57,4 @@ async function startMic() {
   if(id===token){starting=false;$('start').disabled=false;}
  }
 }
-function audioInterrupted(reason){game=false;paused=false;lastTime=null;closeMic();showScreen('home');status('Microphone: '+reason);}
+function audioInterrupted(reason){game=false;paused=false;lastTime=null;stopTraditionalFrames();closeMic();showScreen('home');status('Microphone: '+reason);}

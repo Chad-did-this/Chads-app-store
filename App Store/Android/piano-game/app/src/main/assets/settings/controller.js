@@ -1,12 +1,11 @@
 'use strict';
 
-let hand='treble';
+let hand='both';
 let currentTempo=Number($('bpm').value)||75;
 const bpm=()=>currentTempo, step=()=>1/Number($('density').value), waitMode=()=>$('mode').value==='wait';
 const minimumMicRms=()=>microphoneThreshold($('micSensitivity').value||'max');
 
 function openSettings(){showScreen('settings');}
-$('openSettings').onclick=openSettings;
 $('settingsBack').onclick=()=>showScreen('home');
 $('hintToggle').onchange=()=>{hinting=$('hintToggle').checked;updateHint();draw();};
 function setMicrophoneSensitivity(level) {
@@ -60,3 +59,11 @@ function setStartingC(clef, value) {
 }
 $('rightStartingC').onchange=()=>setStartingC('treble',$('rightStartingC').value);
 $('leftStartingC').onchange=()=>setStartingC('bass',$('leftStartingC').value);
+
+function practiceSelectionReady() {
+ if($('practiceSource').value!=='song'||SongBook.canPractice())return true;
+ SongBook.open();
+ return false;
+}
+
+$('demo').onclick=()=>{$('practiceInput').value='touch';closeMic();begin();status('Touch keys · tap the keyboard below');};

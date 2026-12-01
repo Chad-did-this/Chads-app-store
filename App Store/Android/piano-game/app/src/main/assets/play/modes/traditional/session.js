@@ -2,11 +2,12 @@
 
 let queue=[], nextBeat=0, beat=0, lastTime=null, game=false, paused=false, correct=0, wrong=0, missed=0, streak=0;
 let lastNote=null, hinting=false, nextHand='treble';
-let traditionalSong=null, traditionalJudge=new TrackJudge(), traditionalRetry=null;
+let traditionalSong=null, traditionalJudge=new TrackJudge();
 const windowBeats=()=>Math.min(step()*.8,bpm()/60*.6);
 const inputDelayBeats=()=>mic&&!waitMode()?bpm()/60000*MICROPHONE_TIMING.delay:0;
 const active=()=>queue.find(n=>n.result===null);
-const retryEnabled=()=>$('autoRetry').checked;
+const retryEnabled=()=>!waitMode()&&$('autoRetry').checked;
+const traditionalWaiting=()=>waitMode()||Boolean(traditionalJudge.recovery);
 
 
 function makeNote(at) {
@@ -29,7 +30,7 @@ function fill() {
 function restart(clearScore=true) {
     if(clearScore) {correct=wrong=missed=streak=0;stats();}
     beat=0;lastTime=null;lastNote=null;nextHand='treble';queue=[];nextBeat=step()*3;
-    traditionalJudge=new TrackJudge();traditionalRetry=null;
+    traditionalJudge=new TrackJudge();
     const song=typeof SongBook==='undefined'?null:SongBook.selected();
     traditionalSong=song?new SongSequence(song,hand):null;
     hinting=$('hintToggle').checked;
@@ -38,13 +39,12 @@ function restart(clearScore=true) {
 
 
 function rewindTraditional(note,time) {
-    const retry=traditionalJudge.rewind(queue,beat,bpm(),5,note);
+    const retry=traditionalJudge.rewind(queue,beat,note,Math.min(step(),bpm()/120));
     beat=retry.beat;
     correct=Math.max(0,correct-retry.correct);
     streak=0;lastTime=time;
-    traditionalRetry={m:note.m,time,epoch:traditionalJudge.epoch};
     pianoInput.pending=null;
-    feedback('Missed '+nameOf(note.m)+' · replaying last 5 seconds','bad');
+    feedback('Retry · '+(retry.previous?'replay '+retry.previous+' notes':'play '+nameOf(note.m)),'bad');
     stats();updateHint();draw();
 }
 
@@ -54,7 +54,7 @@ function advanceTo(time) {
     if(lastTime===null) {lastTime=time;return;}
     const dt=Math.max(0,Math.min(100,time-lastTime));lastTime=time;
     beat+=dt*bpm()/60000;
-    if(waitMode()) {
+    if(traditionalWaiting()) {
         const note=active();
         if(note&&beat>note.at) beat=note.at;
     } else {
@@ -66,8 +66,8 @@ function advanceTo(time) {
             feedback('Missed note','bad');stats();
         }
     }
-    const retention=retryEnabled()?Math.max(step()*2.3,bpm()/60*7):step()*2.3;
-    queue=queue.filter(note=>note.result===null||note.at>beat-retention);
+    const visible=note=>note.at>beat-step()*2.3;
+    queue=retryEnabled()?traditionalJudge.retain(queue,beat,visible):queue.filter(note=>note.result===null||visible(note));
     fill();updateHint();
     if(traditionalSong&&traditionalSong.done&&!active()&&beat>traditionalSong.end+1) {
         game=false;closeMic();feedback('Song complete','good');draw();
@@ -84,7 +84,7 @@ function play(m,time=performance.now(),source='test',options={}) {
     const playedAt=beat-(source==='mic'?inputDelayBeats():0);
     const firstHeardAt=playedAt-(source==='mic'?Math.max(0,time-heardAt)*bpm()/60000:0);
     const result=traditionalJudge.inspect(queue,m,playedAt,firstHeardAt,{
-        window:windowBeats(),wait:waitMode(),beat,strictOrder:retryEnabled()
+        window:windowBeats(),wait:traditionalWaiting(),beat,strictOrder:retryEnabled()
     });
     const note=result.kind==='correct'&&allowHit?result.note:null;
     if(note||scoreErrors||result.kind==='skipped') traditionalJudge.remember(result,m,time,heardAt,firstHeardAt,queue);
@@ -94,6 +94,7 @@ function play(m,time=performance.now(),source='test',options={}) {
     if(!note&&!scoreErrors) return false;
     if(note) {
         note.result='correct';correct++;streak++;feedback('Correct · '+nameOf(m),'good');
+        traditionalJudge.resolve(queue);
     } else {
         wrong++;streak=0;
         const message=result.reason==='early'?'Too early':result.reason==='late'?'Too late':result.kind==='timing'?'Too early or late':'Wrong';

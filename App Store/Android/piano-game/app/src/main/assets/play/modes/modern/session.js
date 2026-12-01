@@ -31,6 +31,10 @@ class ModernSession {
         return 1 / this.density;
     }
 
+    get waiting() {
+        return this.mode === 'wait' || Boolean(this.judge.recovery);
+    }
+
     get window() {
         return Math.min(this.interval * .8, this.tempo / 60 * .6);
     }
@@ -118,14 +122,14 @@ class ModernSession {
         this.lastTime = time;
         this.beat += elapsed * this.tempo / 60000;
         const missed = [];
-        if (this.mode === 'wait') {
+        if (this.waiting) {
             const target = this.activeNote();
             if (target) this.beat = Math.min(this.beat, target.at);
         }
         const confirmation = this.input === 'microphone' ? this.tempo/60000*MICROPHONE_TIMING.confirmation : 0;
         const deadline = (this.song ? this.window : this.lateWindow)+this.delay+confirmation;
         for (const note of this.queue) {
-            if (this.mode !== 'wait' && note.result === null && this.beat > note.at+deadline+1e-9) {
+            if (!this.waiting && note.result === null && this.beat > note.at+deadline+1e-9) {
                 note.result = 'missed';
                 this.score.missed++;
                 this.score.streak = 0;
@@ -135,23 +139,24 @@ class ModernSession {
         }
         const {length,keyboardHeight,scale} = this.fallLayout;
         const offscreen = (length+keyboardHeight)/scale;
-        this.queue = this.queue.filter(note => {
+        const visible = note => {
             const visible = note.duration ? (this.barBounds(note).length+keyboardHeight)/scale : offscreen;
-            const retention = this.retry ? Math.max(visible,this.tempo/60*7) : visible;
-            return note.result === null || this.beat <= note.at+retention+1e-9;
-        });
+            return this.beat <= note.at+visible+1e-9;
+        };
+        this.queue = this.retry ? this.judge.retain(this.queue,this.beat,visible)
+            : this.queue.filter(note => note.result === null || visible(note));
         this.fill();
         this.finished = Boolean(this.song && this.song.done && !this.activeNote() && this.beat > this.song.end+1);
         return missed;
     }
 
     rewind(note, time) {
-        const retry = this.judge.rewind(this.queue,this.beat,this.tempo,5,note);
+        const retry = this.judge.rewind(this.queue,this.beat,note,Math.min(this.interval,this.tempo/120));
         this.beat = retry.beat;
         this.score.correct = Math.max(0,this.score.correct-retry.correct);
         this.score.streak = 0;
         this.lastTime = time;
-        this.lastRetry = {m:note.m,time,epoch:this.judge.epoch};
+        this.lastRetry = {m:note.m,time,epoch:this.judge.epoch,previous:retry.previous};
     }
 
     press(midi, time, source = 'touch', options = {}) {
@@ -164,7 +169,7 @@ class ModernSession {
         const firstHeardAt = playedAt-(source === 'microphone' ? Math.max(0,time-heardAt)*this.tempo/60000 : 0);
         const result = this.judge.inspect(this.queue,midi,playedAt,firstHeardAt,{
             window:this.window,lateWindow:this.song ? this.window : this.lateWindow,touches:note => this.lineTouches(note),
-            wait:this.mode === 'wait',beat:this.beat,strictOrder:this.retry
+            wait:this.waiting,beat:this.beat,strictOrder:this.retry && this.mode !== 'wait'
         });
         const matching = result.kind === 'correct' ? result.note : null;
         if ((matching && allowHit) || scoreErrors || result.kind === 'skipped') this.judge.remember(result,midi,time,heardAt,firstHeardAt,this.queue);
@@ -177,6 +182,7 @@ class ModernSession {
             matching.result = 'correct';
             this.score.correct++;
             this.score.streak++;
+            this.judge.resolve(this.queue);
             return {kind:'correct', note:matching};
         }
         if (scoreErrors) {this.score.wrong++;this.score.streak = 0;}

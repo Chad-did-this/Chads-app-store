@@ -1,4 +1,4 @@
 'use strict';
 
+PracticeSettings.initialize();
 restart();
-requestAnimationFrame(tick);

@@ -59,6 +59,10 @@
 }
 
 .paperfoot {
+    height:44px;
+    min-height:44px;
+    line-height:16px;
+    overflow:hidden;
     padding:0 12px 12px;
     text-align:center;
     font-size:12px;

@@ -40,6 +40,8 @@ const SongBook = (() => {
         if (running || starting) stop();
         song = parsed;
         $('practiceSource').value = 'song';
+        PracticeSettings.availability();
+        PracticeSettings.save();
         persist();render();
         message('Loaded '+song.title+'. Choose Practice this song.');
         return song;
@@ -53,6 +55,7 @@ const SongBook = (() => {
         ModernPractice.stop();
         closeMic();
         game = false;
+        stopTraditionalFrames();
         showScreen('songsScreen');
         render();
     }
@@ -69,6 +72,8 @@ const SongBook = (() => {
             if (captured.notes.length) {
                 song = captured;
                 $('practiceSource').value = 'song';
+                PracticeSettings.availability();
+                PracticeSettings.save();
                 persist();
             }
         }
@@ -142,7 +147,7 @@ const SongBook = (() => {
     }
 
     function canPractice() {
-        if (!song) return false;
+        if (!song) {message('Load a song TXT or record a song first.');return false;}
         if (!SongText.notesFor(song,hand).length) {
             message('This song has no notes for '+SongText.sectionName(hand)+'. Choose another hand in Settings.');
             return false;
@@ -150,7 +155,6 @@ const SongBook = (() => {
         return true;
     }
 
-    $('openSongs').onclick = open;
     $('recordSong').onclick = record;
     $('stopSongRecording').onclick = () => stop();
     $('loadSong').onclick = importFile;
@@ -158,6 +162,7 @@ const SongBook = (() => {
     $('practiceSong').onclick = () => {
         if (!canPractice()) return;
         $('practiceSource').value = 'song';
+        PracticeSettings.save();
         PracticeModes.open();
     };
     $('songsHome').onclick = () => {stop();showScreen('home');};

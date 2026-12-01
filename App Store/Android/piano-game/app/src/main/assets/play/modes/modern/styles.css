@@ -20,7 +20,7 @@
 #modernScreen .modern-stats>div { flex:1; min-width:0; text-align:center; }
 #modernScreen .modern-stats strong { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
 #modernScreen .modern-stats span { font-size:12px; color:#a6b0bd; }
-#modernScreen .modern-instruction { margin:0; font-size:12px; line-height:16px; min-height:16px; text-align:center; color:#b9c2cf; }
+#modernScreen .modern-instruction { margin:0; font-size:12px; line-height:16px; height:32px; min-height:32px; overflow:hidden; text-align:center; color:#b9c2cf; }
 #modernScreen .modern-board { position:relative; min-height:120px; flex:1 1 0; border:1px solid #30353d; border-radius:12px; overflow:hidden; }
 #modernScreen .modern-stage { height:100%; width:100%; overflow-x:auto; overflow-y:hidden; touch-action:pan-x; scrollbar-width:none; }
 #modernScreen .modern-stage::-webkit-scrollbar { display:none; }

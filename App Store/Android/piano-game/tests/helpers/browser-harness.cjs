@@ -68,12 +68,13 @@ function loadGame(bridge, options = {}) {
     for (const file of bundle.scripts) {
         vm.runInContext(fs.readFileSync(path.join(assets,file),'utf8'),context,{filename:file});
     }
+    if (options.hand !== null) vm.runInContext("setPracticeHand('treble');",context);
     function frame(time) {
         clock = time;
         const current = [...animations.entries()];
         for (const [id,callback] of current) { animations.delete(id); callback(time); }
     }
-    return {context, element, events, document, frame, run: code => vm.runInContext(code, context)};
+    return {context, element, events, document, frame,activeFrames:()=>animations.size, run: code => vm.runInContext(code, context)};
 }
 
 function keyboardKey(svg, midi) {

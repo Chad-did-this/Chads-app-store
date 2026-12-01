@@ -4,7 +4,7 @@ Offline Android piano practice with Traditional scrolling notes, Modern falling 
 
 The source is grouped by feature. Each screen’s markup, styles and controller live together. Shared music, audio and UI helpers have their own folders. The root index is only the app entry point; `app/bundle.json` lists screens, styles and scripts in startup order.
 
-See the [folder map and loading flow](docs/architecture.md) and [behavior reference](docs/behavior.md).
+See the [blueprint and roadmap](docs/blueprint.md), [architecture](docs/architecture.md), and [behavior reference](docs/behavior.md).
 
 From this project directory, run:
 

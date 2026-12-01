@@ -17,7 +17,7 @@ import android.webkit.WebViewClient;
 
 import com.pianogame.app.audio.NativeMic;
 import com.pianogame.app.web.BundledAssets;
-import com.pianogame.app.songs.SongFiles;
+import com.pianogame.app.recording.files.SongFiles;
 
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
