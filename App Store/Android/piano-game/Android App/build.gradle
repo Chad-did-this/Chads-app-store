@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger() + 6
+def generatedIconResources = layout.buildDirectory.dir('generated/app-icon-resources')
+
+def prepareAppIcon = tasks.register('prepareAppIcon', Sync) {
+    from('Source Code/App Icon') {
+        into 'drawable'
+    }
+    into generatedIconResources
+}
+
+android {
+    namespace 'com.pianogame.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.pianogame.app'
+        minSdk 26
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'Source Code/AndroidManifest.xml'
+            java.srcDirs = ['Source Code/Android Phone Features']
+            assets.srcDirs = ['Source Code/Game Screens and Logic']
+            res.srcDirs = [generatedIconResources]
+        }
+
+        test {
+            java.srcDirs = ['../Code Checks/Android Phone Features']
+        }
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn prepareAppIcon
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

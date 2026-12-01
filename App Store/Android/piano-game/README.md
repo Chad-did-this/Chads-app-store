@@ -2,9 +2,9 @@
 
 Offline Android piano practice with Traditional scrolling notes, Modern falling notes, one shared Settings page, flashcards, a note guide, single-note recording and song TXT import/export. Both modes use the same native microphone and recognition pipeline.
 
-The source is grouped by feature. Each screen’s markup, styles and controller live together. Shared music, audio and UI helpers have their own folders. The root index is only the app entry point; `app/bundle.json` lists screens, styles and scripts in startup order.
+Folders are named for their contents. Start with `Android App/Source Code/`: `Game Screens and Logic` contains the pages and game rules, `Android Phone Features` contains microphone and file-picker code, and `App Icon` contains the icon image. Each screen’s markup, styles and controller live together.
 
-See the [blueprint and roadmap](docs/blueprint.md), [architecture](docs/architecture.md), and [behavior reference](docs/behavior.md).
+See [Folder Guide.txt](<Folder Guide.txt>), the [blueprint and roadmap](<Project Explanations/blueprint.md>), [architecture](<Project Explanations/architecture.md>), and [behavior reference](<Project Explanations/behavior.md>).
 
 Code uses descriptive local names, four-space indentation, braces around control blocks and five blank lines between named functions or methods. Each statement has its own line. SVG drawing markup is split into short string pieces without changing the generated image. Compact MIDI fields such as `m` (pitch) and `at` (scheduled beat) remain stable in the song and track models.
 
@@ -13,11 +13,11 @@ Store releases include `piano-game-source.zip`, the complete project with its fe
 From this project directory, run:
 
 ```sh
-python3 tools/packaging/check_apk.py --source
-node --test tests/*/*.test.cjs
-python3 tools/qa/check_layout.py
+python3 "Project Tools/App Packaging/check_apk.py" --source
+node --test "Code Checks/Game Behavior"/*/*.test.cjs
+python3 "Project Tools/Phone Layout Checks/check_layout.py"
 gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
-python3 tools/packaging/check_apk.py app/build/outputs/apk/release/app-release-unsigned.apk
+python3 "Project Tools/App Packaging/check_apk.py" "Android App/build/outputs/apk/release/app-release-unsigned.apk"
 ```
 
 The layout check requires Chrome. Store builds use the existing signing key and increasing version codes. Packaging checks verify every registered feature file against its source and reject stale or missing files.

@@ -1,0 +1,89 @@
+PIANO GAME FOLDERS
+
+Android App
+    Android build settings and Source Code.
+
+Android App/Source Code/Game Screens and Logic
+    Everything displayed on screen and the rules for practice.
+
+    App Startup and Navigation
+        Loads the app files and switches between pages.
+
+    Home Screen
+        Main menu.
+
+    Play/Choose a Game Mode
+        Opens Traditional or Modern practice.
+
+    Play/Game Modes/Traditional (Sideways Notes)
+        Scrolling musical staff, practice timing, score and input.
+
+    Play/Game Modes/Modern (Falling Notes)
+        Falling piano notes, practice timing, score and input.
+
+    Play/Shared Note Checking
+        Checks played notes, records results and handles missed-note retries.
+
+    Settings
+        Shared controls and saved preferences for every game mode.
+
+    Record Songs/Note Capture
+        Turns detected notes into a timed song that can be saved as TXT.
+
+    Record Songs
+        Record page, song loading, previews and saving.
+
+    Shared Functions/Audio and Microphone
+        Audio samples, pitch detection and recognizing new key presses.
+
+    Shared Functions/Music Notes and Song Files
+        Note names, staff symbols, ranges and song TXT reading and writing.
+
+    Shared Functions/Screen Helpers and Styles
+        Functions and appearance rules used across screens.
+
+    Study Tools/Flashcards
+        Piano flashcards and their detail pages.
+
+    Study Tools/Note Guide
+        Searchable reference for piano notes.
+
+    Study Tools/Shared Study Drawing
+        Reusable piano, staff and note drawings for learning pages.
+
+Android App/Source Code/Android Phone Features
+    Android features used by the screens.
+
+    MainActivity.java
+        Opens the app window, keeps the screen awake and handles permissions.
+
+    Microphone Input
+        Captures microphone audio directly from Android.
+
+    Song File Picker
+        Opens Android's file picker to load and save song TXT files.
+
+    Load App Screens
+        Loads the app's local pages, styles and scripts.
+
+Android App/Source Code/App Icon
+    Image displayed for the installed app.
+
+Code Checks/Game Behavior
+    Automated checks grouped by App Startup, Audio Detection, Play Modes,
+    Song Recording, Saved Settings and Study Tools. Test Helpers contains
+    the simulated browser and audio used by those checks.
+
+Code Checks/Android Phone Features
+    Automated microphone and local-page loading checks for Android.
+
+Project Tools/App Packaging
+    Checks that the built app contains exactly the intended game files.
+
+Project Tools/Phone Layout Checks
+    Checks screen layout and controls at phone and tablet sizes.
+
+Project Explanations
+    Blueprint, architecture and behavior reference.
+
+Generated build output appears in Android App/build only when compiling.
