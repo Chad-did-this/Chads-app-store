@@ -95,6 +95,10 @@ function snapshot(doc) {
             document.body.append(frame);
             await loaded;
             const doc = frame.contentDocument;
+            if (!doc.getElementById('autoRetry').checked || doc.getElementById('micSensitivity').value !== 'max') {
+                throw new Error('Retry and maximum sensitivity must be the defaults');
+            }
+            doc.getElementById('autoRetry').checked = false;
             if (doc.querySelector('#settingsModern,#settingsTraditional,#modernSettings,#traditionalSettings')) {
                 throw new Error('Settings must be a single shared page without mode-specific panels');
             }
@@ -340,6 +344,39 @@ function snapshot(doc) {
             doc.getElementById('modernHome').click();
             if (!doc.getElementById('modernScreen').hidden) throw new Error('Modern did not close');
             if (doc.getElementById('home').hidden) throw new Error('Mode Back did not return home');
+            doc.getElementById('openSongs').click();
+            if (doc.getElementById('songsScreen').hidden || !doc.getElementById('home').hidden) {
+                throw new Error('Record / songs did not open its own screen');
+            }
+            const songText='PIANO_SONG 1\ntitle=Browser song\nbpm=75\nmiddleC=C3\n0,C3,0.5,right\n';
+            frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('piano-song-file',{detail:{text:songText}}));
+            if (doc.getElementById('songTitle').textContent!=='Browser song' || doc.getElementById('practiceSong').disabled) {
+                throw new Error('A valid song did not become available for practice');
+            }
+            frame.contentWindow.dispatchEvent(new frame.contentWindow.CustomEvent('piano-song-file',{detail:{text:'0,Q3,1'}}));
+            if (doc.getElementById('songTitle').textContent!=='Browser song') throw new Error('An invalid import replaced the song');
+            doc.getElementById('autoRetry').checked=true;
+            doc.getElementById('bpm').value='75';
+            doc.getElementById('bpm').dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+            doc.getElementById('practiceSong').click();
+            await doc.getElementById('chooseModern').onclick();
+            const songClock=frame.contentWindow.__pianoTime;
+            for (let offset=0;offset<=3400;offset+=20) frame.contentWindow.__pianoAdvance(songClock+offset);
+            if (doc.getElementById('modernMissed').textContent!=='1'
+                || !doc.getElementById('modernFeedback').textContent.includes('replaying')
+                || !doc.getElementById('modernPiano').querySelector('[data-modern-note="60"][data-note-at="3"]')) {
+                throw new Error('Missing a song note did not replay the same Modern track');
+            }
+            doc.getElementById('modernHome').click();
+            doc.getElementById('start').click();
+            await doc.getElementById('chooseTraditional').onclick();
+            const traditionalClock=frame.contentWindow.__pianoTime;
+            for (let offset=0;offset<=3400;offset+=20) frame.contentWindow.__pianoAdvance(traditionalClock+offset);
+            if (doc.getElementById('missed').textContent!=='1' || !doc.getElementById('feedback').textContent.includes('replaying')) {
+                throw new Error('Missing a song note did not replay the Traditional track');
+            }
+            doc.getElementById('gameHome').click();
+            checks+=6;
             frame.remove();
         }
         result.dataset.state = 'passed';

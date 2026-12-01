@@ -3,7 +3,7 @@
 let hand='treble';
 let currentTempo=Number($('bpm').value)||75;
 const bpm=()=>currentTempo, step=()=>1/Number($('density').value), waitMode=()=>$('mode').value==='wait';
-const minimumMicRms=()=>microphoneThreshold($('micSensitivity').value||'high');
+const minimumMicRms=()=>microphoneThreshold($('micSensitivity').value||'max');
 
 function openSettings(){showScreen('settings');}
 $('openSettings').onclick=openSettings;
@@ -42,7 +42,8 @@ function practiceOptions(input=$('practiceInput').value) {
  return {
   tempo:bpm(), hand, density:Number($('density').value),
   range:$('range').value, accidentals:$('acc').value,
-  mode:$('mode').value, names:$('hintToggle').checked, input
+  mode:$('mode').value, names:$('hintToggle').checked, input,
+  retry:$('autoRetry').checked, song:SongBook.selected()
  };
 }
 

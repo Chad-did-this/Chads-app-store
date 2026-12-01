@@ -63,6 +63,6 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists."
           else
-            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Reorganized Piano Game into feature folders for Traditional, Modern, Settings, study screens and shared audio. Gameplay, shared preferences and microphone recognition are preserved."
+            gh release create "$tag" dist/piano-game.apk dist/piano-game.apk.sha256 --target "$GITHUB_SHA" --title "Piano Game $version" --notes "Added single-note recording, song TXT import/export, shared track checking and five-second replay for missed or skipped notes. Maximum sensitivity is the default."
           fi
 

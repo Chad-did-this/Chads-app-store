@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 const assets = path.join(__dirname,'../../app/src/main/assets');
 
-function loadGame(bridge) {
+function loadGame(bridge, options = {}) {
     const elements = new Map();
     function element(id) {
         if (!elements.has(id)) elements.set(id, {
@@ -52,7 +52,7 @@ function loadGame(bridge) {
         addEventListener: listen
     };
     const context = vm.createContext({
-        document, AndroidMic: bridge, Float32Array, console,
+        document, AndroidMic: bridge, localStorage:options.storage, Float32Array, console,
         performance: {now: () => clock},
         setTimeout, clearTimeout,
         requestAnimationFrame(callback) { const id=nextAnimation++; animations.set(id,callback); return id; },

@@ -3,6 +3,7 @@ package com.pianogame.app;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -16,6 +17,7 @@ import android.webkit.WebViewClient;
 
 import com.pianogame.app.audio.NativeMic;
 import com.pianogame.app.web.BundledAssets;
+import com.pianogame.app.songs.SongFiles;
 
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,6 +29,7 @@ public final class MainActivity extends Activity {
     private final AtomicInteger audioRequest = new AtomicInteger();
     private WebView web;
     private NativeMic mic;
+    private SongFiles songs;
     private BundledAssets bundledAssets;
     private boolean permissionPending;
     private boolean wantsMic;
@@ -57,6 +60,7 @@ public final class MainActivity extends Activity {
 
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -81,6 +85,8 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new AudioBridge(), "AndroidMic");
+        songs = new SongFiles(this, web);
+        web.addJavascriptInterface(songs, "AndroidSongs");
         web.loadUrl(URL);
     }
 
@@ -141,6 +147,11 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        songs.onActivityResult(request, result, data);
+    }
+
     @Override protected void onStart() {
         super.onStart();
         foreground = true;
@@ -155,7 +166,8 @@ public final class MainActivity extends Activity {
             web.evaluateJavascript(
                 "if (typeof starting !== 'undefined' && (starting || mic)) "
                     + "audioInterrupted('Recording stopped. Tap Play to restart.');"
-                    + "if (typeof ModernPractice !== 'undefined') ModernPractice.background();",
+                    + "if (typeof ModernPractice !== 'undefined') ModernPractice.background();"
+                    + "if (typeof SongBook !== 'undefined') SongBook.background();",
                 null
             );
         }
@@ -178,8 +190,10 @@ public final class MainActivity extends Activity {
         wantsMic = false;
         audioRequest.incrementAndGet();
         mic.destroy();
+        songs.destroy();
         if (web != null) {
             web.removeJavascriptInterface("AndroidMic");
+            web.removeJavascriptInterface("AndroidSongs");
             web.destroy();
             web = null;
         }

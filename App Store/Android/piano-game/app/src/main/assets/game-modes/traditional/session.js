@@ -2,53 +2,103 @@
 
 let queue=[], nextBeat=0, beat=0, lastTime=null, game=false, paused=false, correct=0, wrong=0, missed=0, streak=0;
 let lastNote=null, hinting=false, nextHand='treble';
+let traditionalSong=null, traditionalJudge=new TrackJudge(), traditionalRetry=null;
 const windowBeats=()=>Math.min(step()*.8,bpm()/60*.6);
 const inputDelayBeats=()=>mic&&!waitMode()?bpm()/60000*MICROPHONE_TIMING.delay:0;
 const active=()=>queue.find(n=>n.result===null);
+const retryEnabled=()=>$('autoRetry').checked;
 
-function makeNote(at){
- const clef=hand==='both'?nextHand:hand;
- if(hand==='both')nextHand=nextHand==='treble'?'bass':'treble';
- const pool=poolFor(clef,$('range').value,$('acc').value).filter(m=>m!==lastNote);
- const m=pool[Math.floor(Math.random()*pool.length)];lastNote=m;
- return {m,clef,spell:spelling(m,Math.random()<.5),at,result:null};
+
+function makeNote(at) {
+    const clef=hand==='both'?nextHand:hand;
+    if(hand==='both') nextHand=nextHand==='treble'?'bass':'treble';
+    const pool=poolFor(clef,$('range').value,$('acc').value).filter(m=>m!==lastNote);
+    const m=pool[Math.floor(Math.random()*pool.length)];
+    lastNote=m;
+    return {m,clef,spell:spelling(m,Math.random()<.5),at,result:null};
 }
-function fill(){const limit=beat+step()*(lookahead()+2);while(nextBeat<=limit){queue.push(makeNote(nextBeat));nextBeat+=step();}}
-function restart(clearScore=true){
- if(clearScore){correct=wrong=missed=streak=0;stats();}
- beat=0;lastTime=null;lastNote=null;nextHand='treble';queue=[];nextBeat=step()*3;hinting=$('hintToggle').checked;fill();draw();updateHint();feedback(game?'Get ready…':'Ready to play');renderKeys();
+
+
+function fill() {
+    const limit=beat+step()*(lookahead()+2);
+    if(traditionalSong) {traditionalSong.fill(queue,limit);return;}
+    while(nextBeat<=limit) {queue.push(makeNote(nextBeat));nextBeat+=step();}
 }
-function advanceTo(time){
- if(!game||paused){lastTime=null;return;}
- if(lastTime===null){lastTime=time;return;}
- const dt=Math.max(0,Math.min(100,time-lastTime));lastTime=time;
- beat+=dt*bpm()/60000;
- if(waitMode()){const n=active();if(n&&beat>n.at)beat=n.at;}
- else {for(const n of queue){if(n.result===null&&beat-inputDelayBeats()-(mic?bpm()/60000*MICROPHONE_TIMING.confirmation:0)>n.at+windowBeats()){n.result='missed';missed++;streak=0;feedback('Missed note','bad');stats();}}}
- queue=queue.filter(n=>n.result===null||n.at>beat-step()*2.3);fill();updateHint();
+
+
+function restart(clearScore=true) {
+    if(clearScore) {correct=wrong=missed=streak=0;stats();}
+    beat=0;lastTime=null;lastNote=null;nextHand='treble';queue=[];nextBeat=step()*3;
+    traditionalJudge=new TrackJudge();traditionalRetry=null;
+    const song=typeof SongBook==='undefined'?null:SongBook.selected();
+    traditionalSong=song?new SongSequence(song,hand):null;
+    hinting=$('hintToggle').checked;
+    fill();draw();updateHint();feedback(game?'Get ready…':'Ready to play');renderKeys();
 }
-function play(m,time=performance.now(),source='test',options={}){
- const {scoreErrors=true,heardAt=time,allowHit=true}=options;
- if(!game||paused)return false;
- advanceTo(time);
- const playedAt=beat-(source==='mic'?inputDelayBeats():0);
- const firstHeardAt=playedAt-(source==='mic'?Math.max(0,time-heardAt)*bpm()/60000:0);
- let n=null,inHitArea=false;
- if(waitMode()){
-  const a=active();
-  inHitArea=Boolean(a&&Math.abs(a.at-beat)<=windowBeats());
-  if(inHitArea&&a.m===m)n=a;
- }
- else {
-  const candidates=queue.filter(x=>x.result===null&&(Math.abs(x.at-playedAt)<=windowBeats()||Math.abs(x.at-firstHeardAt)<=windowBeats()));
-  inHitArea=candidates.length>0;
-  candidates.sort((a,b)=>Math.abs(a.at-playedAt)-Math.abs(b.at-playedAt));
-  n=candidates.find(x=>x.m===m)||null;
- }
- if(!allowHit)n=null;
- if(!n&&!scoreErrors)return false;
- if(n){n.result='correct';correct++;streak++;feedback('Correct · '+nameOf(m),'good');}
- else {wrong++;streak=0;feedback((inHitArea?'Wrong · ':'Too early or late · ')+nameOf(m),'bad');}
- stats();updateHint();draw();
- return Boolean(n);
+
+
+function rewindTraditional(note,time) {
+    const retry=traditionalJudge.rewind(queue,beat,bpm(),5,note);
+    beat=retry.beat;
+    correct=Math.max(0,correct-retry.correct);
+    streak=0;lastTime=time;
+    traditionalRetry={m:note.m,time,epoch:traditionalJudge.epoch};
+    pianoInput.pending=null;
+    feedback('Missed '+nameOf(note.m)+' · replaying last 5 seconds','bad');
+    stats();updateHint();draw();
+}
+
+
+function advanceTo(time) {
+    if(!game||paused) {lastTime=null;return;}
+    if(lastTime===null) {lastTime=time;return;}
+    const dt=Math.max(0,Math.min(100,time-lastTime));lastTime=time;
+    beat+=dt*bpm()/60000;
+    if(waitMode()) {
+        const note=active();
+        if(note&&beat>note.at) beat=note.at;
+    } else {
+        const confirmation=mic?bpm()/60000*MICROPHONE_TIMING.confirmation:0;
+        for(const note of queue) {
+            if(note.result!==null||beat-inputDelayBeats()-confirmation<=note.at+windowBeats()) continue;
+            note.result='missed';missed++;streak=0;
+            if(retryEnabled()) {rewindTraditional(note,time);return;}
+            feedback('Missed note','bad');stats();
+        }
+    }
+    const retention=retryEnabled()?Math.max(step()*2.3,bpm()/60*7):step()*2.3;
+    queue=queue.filter(note=>note.result===null||note.at>beat-retention);
+    fill();updateHint();
+    if(traditionalSong&&traditionalSong.done&&!active()&&beat>traditionalSong.end+1) {
+        game=false;closeMic();feedback('Song complete','good');draw();
+    }
+}
+
+
+function play(m,time=performance.now(),source='test',options={}) {
+    const {scoreErrors=true,heardAt=time,allowHit=true}=options;
+    if(!game||paused) return false;
+    const epoch=traditionalJudge.epoch;
+    advanceTo(time);
+    if(epoch!==traditionalJudge.epoch) return true;
+    const playedAt=beat-(source==='mic'?inputDelayBeats():0);
+    const firstHeardAt=playedAt-(source==='mic'?Math.max(0,time-heardAt)*bpm()/60000:0);
+    const result=traditionalJudge.inspect(queue,m,playedAt,firstHeardAt,{
+        window:windowBeats(),wait:waitMode(),beat,strictOrder:retryEnabled()
+    });
+    const note=result.kind==='correct'&&allowHit?result.note:null;
+    if(note||scoreErrors||result.kind==='skipped') traditionalJudge.remember(result,m,time,heardAt,firstHeardAt,queue);
+    if(result.kind==='skipped'&&allowHit) {
+        missed++;rewindTraditional(result.note,time);return true;
+    }
+    if(!note&&!scoreErrors) return false;
+    if(note) {
+        note.result='correct';correct++;streak++;feedback('Correct · '+nameOf(m),'good');
+    } else {
+        wrong++;streak=0;
+        const message=result.reason==='early'?'Too early':result.reason==='late'?'Too late':result.kind==='timing'?'Too early or late':'Wrong';
+        feedback(message+' · '+nameOf(m),'bad');
+    }
+    stats();updateHint();draw();
+    return Boolean(note);
 }

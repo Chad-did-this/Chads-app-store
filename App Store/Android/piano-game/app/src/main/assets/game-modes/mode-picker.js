@@ -2,6 +2,7 @@
 
 const PracticeModes = (() => {
     function open() {
+        if ($('practiceSource').value === 'song' && !SongBook.canPractice()) {SongBook.open();return;}
         ModernPractice.stop();
         showScreen('modeChooser');
         $('modeChooser').hidden = false;

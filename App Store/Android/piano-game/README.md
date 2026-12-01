@@ -1,6 +1,6 @@
 # Piano Game
 
-Offline Android piano practice with Traditional scrolling notes, Modern falling notes, one shared Settings page, flashcards and a note guide. Both modes use the same native microphone and recognition pipeline.
+Offline Android piano practice with Traditional scrolling notes, Modern falling notes, one shared Settings page, flashcards a note guide, single-note recording and song TXT import/export. Both modes use the same native microphone and recognition pipeline.
 
 The source is grouped by feature. Each screen’s markup, styles and controller live together. Shared music, audio and UI helpers have their own folders. The root index is only the app entry point; `app/bundle.json` lists screens, styles and scripts in startup order.
 

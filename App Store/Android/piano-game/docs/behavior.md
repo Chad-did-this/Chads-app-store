@@ -19,7 +19,7 @@ Run `node --test tests/*/*.test.cjs` for pitch, microphone bridge, and scoring c
 
 Pitch and octave naming are separate. By default, middle C (MIDI 60) is labeled C3; Settings can switch to C4 naming without transposing notes or moving their staff positions. Beginner right-hand notes use MIDI 60/62/64/65/67, and left-hand notes use MIDI 48/50/52/53/55. Staff placement always uses the actual MIDI pitch. The previous lower-C mapping must not be restored just to change octave labels.
 
-Microphone sensitivity defaults to High, with Low, Normal, High and Very high available in the shared Settings page. High uses an RMS reference of 0.00006 and Very high uses 0.00002. The detector measures raw RMS before filtering and normalization. Below the selected reference it accepts only strongly periodic signals, down to a hard floor of one quarter of the reference or 0.00001, whichever is larger. A two-pole low-pass filter reduces high-frequency hiss before downsampling. The most recent audio window is capped at 96 ms at every supported recording rate, avoiding the previous 256 ms window at 16 kHz. YIN uses normalized differences for periodicity and raw differences for period interpolation; both modes require confident pitch and two-frame confirmation. The level meter reflects the chosen sensitivity. These changes accept weaker recorded signals; they do not alter hardware microphone gain or establish a tested physical pickup distance, keyboard volume or real-device accuracy rate.
+Microphone sensitivity defaults to Maximum, with Low, Normal, High and Maximum available in the shared Settings page. High uses an RMS reference of 0.00006 and Maximum uses 0.00002. The detector measures raw RMS before filtering and normalization. Below the selected reference it accepts only strongly periodic signals, down to a hard floor of one quarter of the reference or 0.00001, whichever is larger. A two-pole low-pass filter reduces high-frequency hiss before downsampling. The most recent audio window is capped at 96 ms at every supported recording rate, avoiding the previous 256 ms window at 16 kHz. YIN uses normalized differences for periodicity and raw differences for period interpolation; both modes require confident pitch and two-frame confirmation. The level meter reflects the chosen sensitivity. These changes accept weaker recorded signals; they do not alter hardware microphone gain or establish a tested physical pickup distance, keyboard volume or real-device accuracy rate.
 
 Native capture checks the device's unprocessed-audio capability before choosing UNPROCESSED. VOICE_RECOGNITION is preferred when raw input is unsupported or fails, with MIC and DEFAULT as later fallbacks. Each recording session requests that noise suppression, automatic gain control and echo cancellation be disabled where the device allows it. Missing effects or refused controls do not prevent recording; effect handles are released with their recorder. Device-specific processing and the actual phone-to-keyboard signal still require a physical test.
 
@@ -38,3 +38,33 @@ Audio regression tests use continuous quantized PCM with attacks, releases, over
 Sustained-note tracking keeps its note identity through uncertain pitch frames. Harmonic changes without a fresh attack do not create new input events. A fresh attack can come from renewed level growth after a trough or a rise in the detected pitch component, measured with windowed Goertzel analysis; per-pitch component history supplements the overall RMS envelope for quieter transitions. Actual silence releases the identity. Tests cover held tones with independently decaying partials at all five recording rates, true quieter note changes, and full game loops where a held C must not auto-play an overtone target. Synthetic audio tests do not establish physical device accuracy.
 
 Modern uses a stationary black-and-white reference keyboard. Incoming notes and score results do not light its keys. Result colors remain on falling bars and feedback; black keys and accidental bars show paired sharp/flat labels, such as C♯ and D♭, when note names are enabled.
+
+
+## Recording and song TXT
+
+Home has Record / songs alongside Play. Record captures confirmed single-note onsets from the existing native microphone and estimates note duration from subsequent pitch frames. It stores note events, not raw audio. Recording starts its timeline at the first recognized note, compensates onsets using the existing 75 ms delay, and estimates release from the last clear sound. Piano decay and sustain can extend that estimate. This is monophonic transcription; chords, simultaneous hand recordings, vocals and mixed-instrument songs require a separate polyphonic transcription model. No physical-device accuracy percentage is established by synthetic tests.
+
+Stop recording keeps the latest song in app-local storage. Save song TXT uses Android's system document picker; Load song TXT reads a selected file without broad storage permission. Picker cancellation and invalid files preserve the existing song. File content is displayed as text. A saved song remains available after restarting the app; a TXT export provides an independent copy. Starting another recording replaces the latest app-local song only once it contains notes and is stopped.
+
+The TXT format is UTF-8 text:
+
+```text
+PIANO_SONG 1
+title=Example
+bpm=75
+middleC=C3
+# start_seconds,note,duration_seconds,hand
+0.000,C3,0.400,right
+0.800,D3,0.400,right
+1.600,C2,0.600,left
+```
+
+Times and durations are seconds. Note names may use sharps or flats; numeric MIDI values are also accepted. middleC=C3 maps C3 to MIDI 60; middleC=C4 maps C4 to MIDI 60. Missing middleC defaults to standard C4 naming. The header is independent of display naming in Settings. Song tempo determines the conversion from seconds to musical beats; the shared practice tempo controls playback speed. A three-beat lead-in precedes the first song note. Practice hand filters the song in both views. Song bars show the stored duration; grading checks the note's onset with the normal early/late tolerance rather than accepting a late strike anywhere in a long sustain. Once every selected note is resolved and its last duration passes, the song finishes without generating random notes.
+
+Imports are limited to 1 MB, 10,000 events and one hour, with durations up to 60 seconds. The file may represent chords, but microphone input remains monophonic. Touch input can enter simultaneous notes as individual presses. The note-density, range and accidental controls govern random generation; an imported song preserves its written pitches and rhythm.
+
+## Shared track checking and retry
+
+Both modes use shared/music/track.js to compare the heard MIDI key and first detection time with eligible scheduled notes. Each final recognized input keeps an in-memory history of its timestamp, track position, nearby unresolved notes and matching result. History is bounded to 500 entries and begins again with a new practice session. A sustained note emits one onset until a genuine repeat or pitch change is detected. Existing two-frame confirmation, a maximum 180 ms near-early retry and microphone timing compensation remain in use.
+
+The shared Rewind missed or skipped notes control defaults on. In timed practice, correct input colors its note green and the track continues. Passing a note's late deadline without a matching event counts a miss and replays from five seconds before that note, clamped to the start. Playing a later eligible pitch while an earlier note is unresolved counts the earlier note as skipped and triggers the same replay. Notes scheduled at the same time have no forced order. Replaying retains the original sequence, clears replayed result colors and removes their previous correct credits so replay cannot inflate the correct count. Mistake totals remain. The microphone stays open through a replay; a held note cannot automatically satisfy a replayed note. Turn retry off for uninterrupted practice with mistake counts. Wait mode retains its intentional stop-at-the-line behavior.

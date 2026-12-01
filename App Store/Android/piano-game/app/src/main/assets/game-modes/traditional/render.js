@@ -21,7 +21,8 @@ function drawPracticeRow(clef, svgId, paperId, labelId, instructionId) {
  const space=(right-hit)/lookahead(), zone=windowBeats()/step()*space;
  const zoneStart=hit-inputDelayBeats()/step()*space-zone, clipLeft=Math.max(left,zoneStart-16);
  const bottom=spelling(clef==='treble'?64:43).step;
- const positions=poolFor(clef,$('range').value,$('acc').value).flatMap(m=>[spelling(m).step-bottom,spelling(m,true).step-bottom]);
+ const rowNotes=traditionalSong?traditionalSong.notes.filter(note=>note.clef===clef).map(note=>note.m):poolFor(clef,$('range').value,$('acc').value);
+ const positions=(rowNotes.length?rowNotes:[clef==='treble'?60:48]).flatMap(m=>[spelling(m).step-bottom,spelling(m,true).step-bottom]);
  const base=111+Math.max(0,Math.max(...positions)-12)*gap/2;
  const labelY=Math.max(base+65,base-Math.min(0,...positions)*gap/2+28);
  const h=labelY+16;
@@ -56,4 +57,4 @@ function draw() {
  drawPracticeRow(both?'treble':hand,'staff','paper','handLabel','instruction');
  if(both)drawPracticeRow('bass','leftStaff','leftPaper','leftHandLabel','leftInstruction');
 }
-function renderKeys(){const cs=hand==='both'?['treble','bass']:[hand],notes=[...new Set(cs.flatMap(c=>poolFor(c,$('range').value,$('acc').value)))].sort((a,b)=>a-b);$('testkeys').replaceChildren(...notes.map(m=>{const b=document.createElement('button');b.textContent=nameOf(m);if(!(m%12 in naturalSteps))b.className='black';b.onclick=()=>play(m);return b;}));}
+function renderKeys(){const cs=hand==='both'?['treble','bass']:[hand],notes=[...new Set(traditionalSong?traditionalSong.pitches:cs.flatMap(c=>poolFor(c,$('range').value,$('acc').value)))].sort((a,b)=>a-b);$('testkeys').replaceChildren(...notes.map(m=>{const b=document.createElement('button');b.textContent=nameOf(m);if(!(m%12 in naturalSteps))b.className='black';b.onclick=()=>play(m);return b;}));}

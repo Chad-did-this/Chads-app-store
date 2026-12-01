@@ -8,7 +8,8 @@
     "study/flashcards/styles.css",
     "study/note-guide/styles.css",
     "game-modes/mode-picker.css",
-    "game-modes/modern/styles.css"
+    "game-modes/modern/styles.css",
+    "songs/styles.css"
   ],
   "screens": [
     "home/screen.html",
@@ -18,7 +19,8 @@
     "study/flashcards/card.html",
     "study/note-guide/screen.html",
     "game-modes/mode-picker.html",
-    "game-modes/modern/screen.html"
+    "game-modes/modern/screen.html",
+    "songs/screen.html"
   ],
   "scripts": [
     "shared/ui/dom.js",
@@ -27,6 +29,9 @@
     "shared/audio/pitch.js",
     "shared/audio/native-microphone.js",
     "shared/audio/piano-input.js",
+    "shared/music/track.js",
+    "songs/format.js",
+    "songs/recorder.js",
     "settings/settings.js",
     "game-modes/traditional/session.js",
     "game-modes/traditional/render.js",
@@ -43,6 +48,7 @@
     "game-modes/modern/session.js",
     "game-modes/modern/game.js",
     "game-modes/mode-picker.js",
+    "songs/library.js",
     "app/start.js"
   ]
 }

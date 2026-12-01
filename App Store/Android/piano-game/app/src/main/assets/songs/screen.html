@@ -1,0 +1,25 @@
+<section id="songsScreen" class="songs-screen" hidden>
+    <div class="top"><h2>Record / songs</h2><button id="songsHome">Back to Home</button></div>
+    <p>Record piano notes, save a song TXT, then follow your song in either practice mode.</p>
+    <div class="song-actions">
+        <button id="recordSong" class="primary">Record</button>
+        <button id="stopSongRecording" disabled>Stop recording</button>
+        <button id="loadSong">Load song TXT</button>
+        <button id="saveSong" disabled>Save song TXT</button>
+        <button id="practiceSong" disabled>Practice this song</button>
+    </div>
+    <p id="songStatus" class="song-status" role="status">Ready to record or load a song.</p>
+    <div class="meter"><div id="songLevel"></div></div>
+    <h3 id="songTitle">No song loaded</h3>
+    <p id="songSummary" class="small"></p>
+    <pre id="songPreview" class="song-preview"></pre>
+    <p class="small">Recording listens for one piano note at a time. Note lengths are estimates from the sound, including its decay. Chords and full songs with other instruments need a different transcription engine.</p>
+    <details><summary>Song TXT format</summary><p class="small">Each row is: start time in seconds, key, length in seconds, hand. Times start from the first note. middleC tells the app how your file names middle C, so C3 and C4 labels point to the correct physical key.</p><pre class="song-preview">PIANO_SONG 1
+title=My song
+bpm=75
+middleC=C3
+# start_seconds,note,duration_seconds,hand
+0.000,C3,0.400,right
+0.800,D3,0.400,right
+1.600,E3,0.600,right</pre></details>
+</section>

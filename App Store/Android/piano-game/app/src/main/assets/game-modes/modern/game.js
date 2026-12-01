@@ -36,7 +36,7 @@ const ModernPractice = (() => {
         if (!session) return;
         $('modernMicControls').style.visibility = session.input === 'touch' ? 'hidden' : 'visible';
         text('modernInstruction', session.mode === 'wait' ? 'Notes stop at the red line until you play correctly.' : 'Play while the red line touches the matching note.');
-        text('modernLegend', session.hand === 'both' ? 'Yellow: right hand · Blue: left hand' : 'Endless practice');
+        text('modernLegend', session.song ? session.song.song.title : session.hand === 'both' ? 'Yellow: right hand · Blue: left hand' : 'Endless practice');
         for (const [key,value] of Object.entries(session.score)) {
             text('modern'+key[0].toUpperCase()+key.slice(1), value);
         }
@@ -136,8 +136,10 @@ const ModernPractice = (() => {
         if (!session) return false;
         session.setViewport($('modernStage').clientHeight || 360);
         const result = session.press(midi, time, source, options);
-        if (!result || (result.kind !== 'correct' && options.scoreErrors === false)) return false;
-        const message = result.kind === 'correct' ? 'Correct' : result.kind === 'timing' ? 'Too early or late' : 'Wrong key';
+        if (!result) return false;
+        if (result.kind === 'rewind') {retryFeedback();draw();return true;}
+        if (result.kind !== 'correct' && options.scoreErrors === false) return false;
+        const message = result.kind === 'correct' ? 'Correct' : result.reason === 'early' ? 'Too early' : result.reason === 'late' ? 'Too late' : result.kind === 'timing' ? 'Too early or late' : 'Wrong key';
         feedback(message+' · '+nameOf(midi), result.kind === 'correct' ? 'good' : 'bad');
         draw();
         return result.kind === 'correct';
@@ -171,11 +173,26 @@ const ModernPractice = (() => {
         if (!session) return;
         session.setViewport($('modernStage').clientHeight || 360);
         const missed = session.advance(time);
-        if (missed.length) feedback('Missed · '+nameOf(missed[missed.length-1].m), 'bad');
+        if (missed.length) {
+            if (session.retry) {pianoInput.pending = null;retryFeedback();}
+            else feedback('Missed · '+nameOf(missed[missed.length-1].m), 'bad');
+        }
         analyze(time);
         if (!session) return;
+        if (session.finished) {
+            session.paused = true;
+            stopInput();
+            feedback('Song complete','good');
+        }
         draw();
+        if (session.finished) {animation = null;return;}
         animation = requestAnimationFrame(tick);
+    }
+
+    function retryFeedback() {
+        if (!session?.lastRetry) return;
+        pianoInput.pending = null;
+        feedback('Missed '+nameOf(session.lastRetry.m)+' · replaying last 5 seconds','bad');
     }
 
     async function resume() {
