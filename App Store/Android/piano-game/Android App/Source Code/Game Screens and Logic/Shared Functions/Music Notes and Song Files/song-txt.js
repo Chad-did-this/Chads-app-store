@@ -56,6 +56,14 @@ const SongText = (() => {
 
 
 
+    function limitSongTitle(title) {
+        return Array.from(title).slice(0, 120).join('');
+    }
+
+
+
+
+
     function parse(text) {
         if (typeof text !== 'string' || text.length > 1000000) {
             throw new Error('Song TXT must be smaller than 1 MB.');
@@ -108,7 +116,7 @@ const SongText = (() => {
                 throw new Error('Put song headers before the hand sections.');
             }
             if (/^title=/.test(line)) {
-                song.title = line.slice(6).trim().slice(0, 120) || song.title;
+                song.title = limitSongTitle(line.slice(6).trim()) || song.title;
                 continue;
             }
             if (/^bpm=/.test(line)) {
@@ -249,7 +257,7 @@ const SongText = (() => {
         const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
         const lines = [
             'PIANO_SONG ' + (song.sections ? '2' : '1'),
-            'title=' + song.title.replace(/[\r\n]/g, ' ').slice(0, 120),
+            'title=' + limitSongTitle(song.title.replace(/[\r\n]/g, ' ')),
             'bpm=' + song.bpm,
             'middleC=C' + middleC
         ];

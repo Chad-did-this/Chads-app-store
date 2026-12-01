@@ -12,6 +12,8 @@ Middle C is MIDI 60. Its default display label is C3; choosing C4 changes labels
 
 Native AudioRecord supplies monophonic PCM. Source and sample-rate fallbacks remain available. The shared pitch pipeline confirms new onsets across two frames, preserves first-detection timing, applies 75 ms compensation and permits a bounded 180 ms near-early retry. Sustained harmonics do not automatically become new keys; genuine repeat attacks can. Maximum sensitivity is the existing factory selection. Room noise, microphone overload and real keyboard acoustics still affect recognition; automated checks do not measure physical-device accuracy.
 
+Older callback timestamps cannot move either practice clock backwards or make the next frame count time twice. Sounds outside the 88-key piano range and invalid confidence values do not count as clear notes; repeated rejected frames clear unconfirmed candidates.
+
 Record / songs captures recognized single notes and estimates start and sound duration. Right or Left in Settings assigns all recorded notes to that hand, including keys in the other hand's usual register. Both Hands estimates assignment from register. The preview shows the current recording's title and tempo. It keeps the latest song locally when stopped or backgrounded if storage is available; a failed write leaves the song usable in memory and asks for a TXT copy. Android's document picker imports and exports UTF-8 TXT without broad storage permission. Cancellation and invalid files preserve the current song. Delayed replies from abandoned or earlier requests cannot replace newer work. Saving a sectioned song preserves all sections even while only one hand is selected. Recording is monophonic, and durations can include piano decay. No starter song is preloaded.
 
 Earlier flat files remain supported:
@@ -50,6 +52,8 @@ middleC=C3
 Times and durations are seconds; each section starts from its own zero. Note names support sharps/flats or numeric MIDI values. Missing middleC uses standard C4 naming. Song tempo maps seconds into beats; the shared practice tempo changes playback pace. A three-beat approach precedes the song. Imports are limited to 1 MB, 10,000 events and one hour, with durations from 0.001 to 60 seconds. Exported millisecond start times and durations stay within the one-hour limit. Invalid, duplicated, empty or incorrectly hand-marked sections are rejected. The file may describe simultaneous notes, but the microphone still estimates one pitch at a time.
 
 The hand column is optional. A Right Hand or Left Hand section supplies the omitted hand; a Both Hands section or flat file estimates it from register. An explicitly contradictory hand remains invalid. Distinct millisecond onsets are accepted despite floating-point rounding, while onsets that would export to the same key and millisecond are rejected.
+
+Song titles keep up to 120 Unicode code points, preserving complete surrogate pairs when the TXT is saved and reloaded.
 
 Modern bars continue through the timing line behind a stationary black-and-white keyboard. Correct and missed colors apply to bars, not unrelated reference keys. Black keys show paired sharp/flat labels when names are enabled. Random bars remain hittable through their visible line contact; song grading checks onset timing rather than accepting a late strike anywhere during a long sustain. Both views finish a song after its selected notes and final duration are resolved, and endless mode continues generating bounded note queues.
 

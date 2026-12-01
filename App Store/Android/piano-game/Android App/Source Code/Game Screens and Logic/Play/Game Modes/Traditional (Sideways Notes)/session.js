@@ -132,7 +132,7 @@ function rewindTraditional(note, time) {
     beat = retry.beat;
     correct = Math.max(0, correct - retry.correct);
     streak = 0;
-    lastTime = time;
+    lastTime = Math.max(lastTime ?? time, time);
     pianoInput.pending = null;
     feedback(
         'Retry · ' +
@@ -158,7 +158,7 @@ function advanceTo(time) {
         return;
     }
     const elapsedMilliseconds = Math.max(0, Math.min(100, time - lastTime));
-    lastTime = time;
+    lastTime = Math.max(lastTime, time);
     beat += (elapsedMilliseconds * bpm()) / 60000;
     if (traditionalWaiting()) {
         const note = active();

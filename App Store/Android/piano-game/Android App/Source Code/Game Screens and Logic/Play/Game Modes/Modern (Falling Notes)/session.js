@@ -226,7 +226,7 @@ class ModernSession {
             return [];
         }
         const elapsed = Math.max(0, Math.min(100, time - this.lastTime));
-        this.lastTime = time;
+        this.lastTime = Math.max(this.lastTime, time);
         this.beat += (elapsed * this.tempo) / 60000;
         const missed = [];
         if (this.waiting) {
@@ -289,7 +289,7 @@ class ModernSession {
         this.beat = retry.beat;
         this.score.correct = Math.max(0, this.score.correct - retry.correct);
         this.score.streak = 0;
-        this.lastTime = time;
+        this.lastTime = Math.max(this.lastTime ?? time, time);
         this.lastRetry = {
             m: note.m,
             time,

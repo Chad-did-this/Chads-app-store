@@ -5,6 +5,19 @@ const MICROPHONE_TIMING = Object.freeze({
     confirmation: 50,
     retry: 180
 });
+
+
+
+
+
+function pianoMidiFromFrequency(frequency) {
+    if (!Number.isFinite(frequency) || frequency <= 0) {
+        return null;
+    }
+    const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
+    return midi >= 21 && midi <= 108 ? midi : null;
+}
+
 class PianoNoteTracker {
     constructor() {
         this.reset();
@@ -39,9 +52,7 @@ class PianoNoteTracker {
             return null;
         }
         const rms = result.rms;
-        const pitch = result.frequency
-            ? Math.round(69 + 12 * Math.log2(result.frequency / 440))
-            : null;
+        const pitch = pianoMidiFromFrequency(result.frequency);
         let risingPitch = false;
         if (pitch !== null && result.levels && this.floorLevels) {
             const rises = (midi, relative, growth) => {
@@ -75,7 +86,7 @@ class PianoNoteTracker {
         ) {
             this.attack = time;
         }
-        if (!result.frequency || result.confidence < 0.85) {
+        if (pitch === null || !Number.isFinite(result.confidence) || result.confidence < 0.85) {
             if (++this.quietFrames >= 2) {
                 this.candidate = null;
                 this.count = 0;
@@ -93,10 +104,6 @@ class PianoNoteTracker {
         }
         this.quietFrames = 0;
         const midiNote = pitch;
-        if (midiNote < 21 || midiNote > 108) {
-            this.priorRms = rms;
-            return null;
-        }
         if (midiNote === this.sounding) {
             this.peak = Math.max(this.peak, rms);
             if (rms < this.peak * 0.6) {
@@ -188,7 +195,9 @@ class PianoMicrophoneInput {
             };
         }
         const pending = this.pending;
-        const clear = Boolean(pitch.frequency && pitch.confidence >= 0.85);
+        const currentMidi = pianoMidiFromFrequency(pitch.frequency);
+        const clear =
+            currentMidi !== null && Number.isFinite(pitch.confidence) && pitch.confidence >= 0.85;
         if (pending && time > pending.expires) {
             reject(pending.m, time, pending.at);
             this.pending = null;
@@ -196,7 +205,7 @@ class PianoMicrophoneInput {
             pending &&
             clear &&
             this.tracker.sounding === pending.m &&
-            Math.round(69 + 12 * Math.log2(pitch.frequency / 440)) === pending.m &&
+            currentMidi === pending.m &&
             tryHit(pending.m, time, pending.at)
         ) {
             this.pending = null;

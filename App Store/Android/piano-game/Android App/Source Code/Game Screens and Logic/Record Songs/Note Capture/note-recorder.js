@@ -69,7 +69,7 @@ class SongRecorder {
 
 
     stop(time) {
-        this.finishNote(Math.min(time, this.lastClear || time));
+        this.finishNote(Math.min(time, this.lastClear));
         return this.song;
     }
 }

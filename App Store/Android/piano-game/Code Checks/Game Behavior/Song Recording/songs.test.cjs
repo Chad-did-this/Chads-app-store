@@ -311,3 +311,63 @@ test('distinct one-millisecond onsets remain valid after TXT export and reload',
         /same key is listed twice/
     );
 });
+
+test('a last-clear timestamp of zero remains valid when recording stops', () => {
+    const app = loadGame();
+    const recorder = app.run('new SongRecorder()');
+    recorder.observe({ midi: 60, clear: true }, 0, 0);
+    recorder.observe({ midi: null, clear: false }, 40, 0);
+    assert.equal(recorder.stop(60).notes[0].duration, 0.001);
+});
+
+test('Unicode title limits preserve whole characters through UTF-8 saving and reloading', () => {
+    const app = loadGame();
+    for (const title of ['A'.repeat(119) + '🎹', '🎹'.repeat(120)]) {
+        app.context.titleSong = 'title=' + title + '\n0,C4,.2,right';
+        app.run('var unicodeSong=SongText.parse(titleSong);');
+        assert.equal(app.run('unicodeSong.title'), title);
+        const saved = app.run('SongText.stringify(unicodeSong)');
+        app.context.utf8Song = Buffer.from(saved, 'utf8').toString('utf8');
+        assert.equal(app.run('SongText.parse(utf8Song).title'), title);
+    }
+});
+
+test('3000 generated valid songs preserve pitch, hand and metadata through UTF-8 round trips', () => {
+    const app = loadGame();
+    for (let index = 0; index < 3000; index++) {
+        const section = ['', '[Right Hand]', '[Left Hand]', '[Both Hands]'][index % 4];
+        const hand =
+            section === '[Right Hand]'
+                ? 'right'
+                : section === '[Left Hand]'
+                  ? 'left'
+                  : index % 2
+                    ? 'left'
+                    : 'right';
+        const midi = 21 + (index % 88);
+        const start = (index * 1.200000000000001) % 3599;
+        const duration = 0.001 + (index % 100) / 1000;
+        const bpm = 30 + (index % 151);
+        const middleC = index % 2 ? 3 : 4;
+        app.context.generatedSong = [
+            'title=Generated ' + index + ' 🎹',
+            'bpm=' + bpm,
+            'middleC=C' + middleC,
+            section,
+            [start, midi, duration, hand].join(',')
+        ].join('\n');
+        const original = app.run('SongText.parse(generatedSong)');
+        app.context.originalSong = original;
+        const saved = app.run('SongText.stringify(originalSong)');
+        app.context.utf8Song = Buffer.from(saved, 'utf8').toString('utf8');
+        const restored = app.run('SongText.parse(utf8Song)');
+        assert.equal(restored.title, original.title);
+        assert.equal(restored.bpm, bpm);
+        assert.equal(restored.middleC, middleC);
+        assert.equal(restored.notes.length, 1);
+        assert.equal(restored.notes[0].m, midi);
+        assert.equal(restored.notes[0].clef, hand === 'left' ? 'bass' : 'treble');
+        assert.ok(Math.abs(restored.notes[0].start - start) <= 0.001);
+        assert.ok(Math.abs(restored.notes[0].duration - duration) <= 0.001);
+    }
+});

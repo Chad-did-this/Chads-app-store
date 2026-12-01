@@ -37,3 +37,18 @@ This pass exercised damaged saved data, failed writes, delayed file replies, bro
 New regressions are in `Saved Settings/persistence.test.cjs`, `Song Recording/songs.test.cjs`, `Song Recording/sections.test.cjs` and `Song Recording/file-actions.test.cjs`, under `Code Checks/Game Behavior/`. All 144 behavior tests and 570 browser layout assertions pass for this source.
 
 The Android bridge accepts `load(requestId)` and `save(text, requestId)` and echoes the ID in every success, cancellation and error reply. The worker captures the request ID and text before another operation can change the pending fields. Leaving Record invalidates its pending reply; an Android save already in progress may still finish writing the file that the user selected.
+
+## Third pass — baseline 1.0.38
+
+This pass checked out-of-order timing callbacks, rejected microphone input, recording stop boundaries and generated TXT save/reload cases. Seven targeted regression cases failed against the baseline and passed after these corrections:
+
+| Reproduced problem | Correction |
+| --- | --- |
+| Both practice clocks clamped negative elapsed time but stored the older callback timestamp. The next frame could count the same interval again, including after tempo changes or retry. | Keep the observed clock monotonic in both views. Retry changes the track beat without moving the last observed timestamp backwards. |
+| A frequency outside the piano range bypassed the normal rejected-frame reset, preserving an old unconfirmed candidate. The same sound was also marked as clear input and could extend a recorded note. | Share a finite, piano-range MIDI conversion between confirmation and clear-input checks. Invalid confidence and out-of-range frequencies follow the existing rejected-frame reset rules and cannot extend the last clear recording time. |
+| Stopping a recording treated a valid last-clear timestamp of zero as missing and extended the note to the stop time. | Preserve zero as a valid timestamp and finish at the last clear sample, with the existing one-millisecond minimum duration. |
+| A title at the length boundary could be cut between UTF-16 surrogate halves, changing it when the TXT was encoded as UTF-8. | Limit import and export titles to 120 Unicode code points while retaining complete surrogate pairs. |
+
+New checks are in `Play Modes/clock.test.cjs`, `Audio Detection/recognition.test.cjs` and `Song Recording/songs.test.cjs`, under `Code Checks/Game Behavior/`. All 152 behavior tests and 570 browser layout assertions pass. Source packaging still verifies the same 52 runtime resources.
+
+A further test generates 3,000 valid single-note songs across flat and hand-sectioned files, the 88-key range, fractional timestamps, tempo and middle-C choices. UTF-8 export/reload preserves pitch, hand and metadata, with timestamp rounding within one millisecond. This is evidence for those generated cases, not a claim that every possible TXT or microphone signal is covered.

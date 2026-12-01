@@ -81,9 +81,13 @@ Fresh practice defaults to Both Hands. All user-selected practice controls and g
 
 The selected random generator or TXT arrangement creates scheduled MIDI events. The session advances its track clock. Native PCM is decoded and analyzed, then the shared onset tracker records a new note and its first detection time. The shared track checker compares the exact MIDI pitch and compensated onset with eligible scheduled events. Both views use the same onset rules, 75 ms microphone compensation, two-frame confirmation and bounded 180 ms near-early retry. A held key does not continuously emit new presses.
 
+The observed clock never moves backwards when callbacks carry older timestamps, including during tempo changes and retry. Rewinding changes the scheduled beat without rewinding that observed clock, so a later frame cannot count elapsed time twice.
+
 Pitch estimation preserves the established middle-range filter and adds an extended search for the ends of the 88-key piano. Short high-pitch periods use interpolated difference minima. Generated-audio checks cover MIDI 21–108 at 16000, 22050, 32000, 44100 and 48000 Hz; physical-device accuracy is not established by those checks.
 
 Record uses that same detector to store MIDI pitch, estimated start and estimated sound duration. It does not store raw microphone audio. Every hand section in one TXT remains intact when the song is saved or restored, regardless of which hand is currently selected.
+
+Only a finite pitch inside the 88-key piano range with sufficient finite confidence counts as clear input. Repeated rejected frames reset an unconfirmed note candidate and cannot extend a recording's last clear sound. A last-clear timestamp of zero remains valid. Song titles are limited to 120 Unicode code points without splitting UTF-16 surrogate pairs during import or export.
 
 Right or Left in Settings assigns every newly recorded note to that hand. Both Hands estimates assignment from register. The active recording supplies its own preview title and tempo. Failed local writes leave the current song usable and request a TXT copy; failed settings writes are visible on the Settings page. Invalid stored control objects cannot interrupt startup.
 
@@ -105,7 +109,7 @@ Right or Left in Settings assigns every newly recorded note to that hand. Both H
 | Concern | Evidence |
 | --- | --- |
 | Retry distance and loop prevention | `Code Checks/Game Behavior/Play Modes/recovery.test.cjs`: variable tempo, sparse notes, prolonged silence, wrong input, score rollback, touch and native audio recovery. |
-| Timing, stream bounds and both views | `Code Checks/Game Behavior/Play Modes/`: previous hit-window, bar-contact, held-key and endless generation checks. |
+| Timing, stream bounds and both views | `Code Checks/Game Behavior/Play Modes/`: hit-window, bar-contact, held-key, endless generation and out-of-order clock checks. |
 | Persistent choices and page lifecycle | `Code Checks/Game Behavior/Saved Settings/persistence.test.cjs`: fresh Both Hands, restart, malformed storage, control availability, source guards and repeated page changes. |
 | Microphone pitch/onset behavior | `Code Checks/Game Behavior/Audio Detection/`: quantized synthetic PCM, overtones, noise, releases, repeat attacks, early/late boundaries and all fallback sample rates. |
 | Song format and selected sections | `Code Checks/Game Behavior/Song Recording/`: flat and sectioned TXT, independent arrangements, saving/restoring all sections and file actions. |

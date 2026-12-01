@@ -10,6 +10,43 @@ const {
     heldPartials
 } = require('../Test Helpers/audio-fixtures.cjs');
 
+test('rejected frequencies and invalid confidence cannot preserve an old note candidate', () => {
+    const app = loadGame();
+    const clear = { frequency: 261.625565, confidence: 0.99, rms: 0.01 };
+    for (const rejected of [
+        { frequency: 5000, confidence: 0.99, rms: 0.01 },
+        { frequency: 10, confidence: 0.99, rms: 0.01 },
+        { frequency: Infinity, confidence: 0.99, rms: 0.01 },
+        { frequency: 261.625565, confidence: NaN, rms: 0.01 }
+    ]) {
+        const tracker = app.run('new PianoNoteTracker()');
+        assert.equal(tracker.accept(clear, 0.00002, 100), null);
+        for (let time = 140; time <= 500; time += 40) {
+            assert.equal(tracker.accept(rejected, 0.00002, time), null);
+        }
+        assert.equal(tracker.accept(clear, 0.00002, 540), null);
+        assert.equal(tracker.accept(clear, 0.00002, 580), 60);
+    }
+});
+
+test('a sound above the piano range is not clear input and cannot lengthen a recorded note', () => {
+    const app = loadGame();
+    app.context.samples = Float32Array.from(
+        { length: 4096 },
+        (_, index) => 0.01 * Math.sin((2 * Math.PI * 5000 * index) / 48000)
+    );
+    const result = app.run(
+        'new PianoMicrophoneInput().analyze(samples,48000,.00002,300,()=>false,()=>{})'
+    );
+    assert.ok(result.pitch.frequency > 4500);
+    assert.equal(result.midi, null);
+    assert.equal(result.clear, false);
+    const recorder = app.run('new SongRecorder()');
+    recorder.observe({ midi: 60, clear: true }, 100, 50);
+    recorder.observe(result, 300, 0);
+    assert.equal(recorder.stop(400).notes[0].duration, 0.05);
+});
+
 test('pitch detection covers both hands at every fallback sample rate', () => {
     const app = loadGame();
     for (const sampleRate of [16000, 22050, 32000, 44100, 48000]) {
