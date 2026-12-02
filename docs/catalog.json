@@ -72,7 +72,7 @@
   {
     "id": "ram-manager",
     "platform": "android",
-    "name": "RAM Manager",
+    "name": "RAM Manager \"Failed Idea\"",
     "description": "Live RAM, low-memory status, local history, battery and thermal diagnostics, and manual app retention settings. No Shizuku, root, debugging or additional permissions. Android 11+.",
     "category": "Hardware",
     "releasePrefix": "ram-manager-v",

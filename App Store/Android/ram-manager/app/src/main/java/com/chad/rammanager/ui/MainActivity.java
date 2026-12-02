@@ -92,7 +92,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(scroll);
-        text("RAM Manager", 32, Color.WHITE);
+        text("RAM Manager \"Failed Idea\"", 32, Color.WHITE);
         text("V2 • No root, debugging, extra permissions or other apps.", 15, MUTED);
         memory = text("Reading RAM…", 27, ACCENT);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
