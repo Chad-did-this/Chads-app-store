@@ -1,0 +1,2 @@
+# RAM Manager V1
+Standalone Android 15 app. Uses Shizuku for reversible cached-process-limit adjustments. Does not disable low-memory protections. The monitor works without Shizuku; system controls require Shizuku started via Wireless debugging. Read diagnostics first; try 128 only if the effective limit is lower. Restore original settings before uninstall. Vendor restrictions may override this setting. No automatic process killing. APK built with Gradle 8.9 and SDK 35. Device testing required.

@@ -68,5 +68,15 @@
     "releasePrefix": "bluetooth-mouse-v",
     "asset": "bluetooth-mouse.apk",
     "packageId": "com.chad.bluetoothmouse"
+  },
+  {
+    "id": "ram-manager",
+    "platform": "android",
+    "name": "RAM Manager",
+    "description": "Live RAM and low-memory monitoring, cached-process retention settings with Shizuku, app exit diagnostics and restore controls. Android 11+; firmware support varies.",
+    "category": "Hardware",
+    "releasePrefix": "ram-manager-v",
+    "asset": "ram-manager.apk",
+    "packageId": "com.chad.rammanager"
   }
 ]
