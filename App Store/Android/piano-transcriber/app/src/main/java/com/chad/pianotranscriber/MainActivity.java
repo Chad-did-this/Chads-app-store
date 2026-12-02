@@ -26,7 +26,11 @@ public final class MainActivity extends Activity {
     private ProgressBar micLevel;
     private Button record,stop,analyze,play,export,saveAudio;
     private SeekBar seek;
-    private Spinner difficulty,micMode,recognitionMode;
+    private Spinner difficulty,micMode,recognitionMode,zoomMode,speedMode;
+    private LinearLayout setupPanel;
+    private Button expandPreview;
+    private boolean expanded;
+    private float playbackSpeed=1f;
     private FallingNotes preview;
     private File wav,rawWav,analysisWav,exportWav;
     private MediaPlayer player;
@@ -59,22 +63,43 @@ public final class MainActivity extends Activity {
         root.addView(text("Piano Transcriber",24));
         status=text("Record audio from any nearby source.",14);root.addView(status);
         clock=text("0:00",16);root.addView(clock);
+        setupPanel=new LinearLayout(this);setupPanel.setOrientation(1);root.addView(setupPanel);
         micMode=new Spinner(this);
         micMode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Standard mic (automatic gain)","Raw music mic", "Camcorder mic"}));
-        root.addView(micMode);
-        micInfo=text("Microphone level",12);root.addView(micInfo);
-        micLevel=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);micLevel.setMax(100);root.addView(micLevel,new LinearLayout.LayoutParams(-1,dp(8)));
-        LinearLayout actions=row(root);
+        setupPanel.addView(micMode);
+        micInfo=text("Microphone level",12);setupPanel.addView(micInfo);
+        micLevel=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);micLevel.setMax(100);setupPanel.addView(micLevel,new LinearLayout.LayoutParams(-1,dp(8)));
+        LinearLayout actions=row(setupPanel);
         record=button(actions,"Record",v->requestRecording());
         stop=button(actions,"Stop",v->{capture.stop();status.setText("Finishing recording…");controls();});
         analyze=button(actions,"Analyze",v->analyze());
         difficulty=new Spinner(this);
         difficulty.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Original • full range","Easy • C2 and C3","Easy • white keys only"}));
-        root.addView(difficulty);
+        setupPanel.addView(difficulty);
         recognitionMode=new Spinner(this);
         recognitionMode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Attack focus (less false notes)","Broad detection (soft or sustained notes)"}));
-        root.addView(recognitionMode);
+        setupPanel.addView(recognitionMode);
         preview=new FallingNotes(this);root.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout viewControls=row(root);
+        zoomMode=new Spinner(this);
+        zoomMode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Auto zoom","Close · 0.35s","Detail · 0.6s","Normal · 1.2s","Wide · 3s"}));
+        viewControls.addView(zoomMode,new LinearLayout.LayoutParams(0,dp(44),1));
+        zoomMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> p){}
+            public void onItemSelected(AdapterView<?> p,View v,int i,long id){preview.zoom(new double[]{0,.35,.6,1.2,3}[i]);}
+        });
+        speedMode=new Spinner(this);
+        speedMode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"1× speed","0.75× speed","0.5× speed"}));
+        viewControls.addView(speedMode,new LinearLayout.LayoutParams(0,dp(44),1));
+        speedMode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> p){}
+            public void onItemSelected(AdapterView<?> p,View v,int i,long id){playbackSpeed=new float[]{1f,.75f,.5f}[i];if(player!=null&&player.isPlaying())applyPlaybackSpeed();}
+        });
+        expandPreview=button(viewControls,"Expand",v->{
+            expanded=!expanded;
+            setupPanel.setVisibility(expanded?View.GONE:View.VISIBLE);
+            expandPreview.setText(expanded?"Controls":"Expand");
+        });
         seek=new SeekBar(this);root.addView(seek);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onStartTrackingTouch(SeekBar b){seeking=true;}
@@ -110,7 +135,7 @@ public final class MainActivity extends Activity {
     private void controls(){
         boolean recording=capture.running(),blocked=busy||finalizing||recording;
         record.setEnabled(!blocked);stop.setEnabled(recording);analyze.setEnabled(!blocked&&analysisWav!=null);micMode.setEnabled(!blocked);recognitionMode.setEnabled(!blocked);
-        play.setEnabled(!blocked&&player!=null);export.setEnabled(!blocked&&!visible.isEmpty());
+        expandPreview.setEnabled(!blocked);speedMode.setEnabled(!blocked&&player!=null);play.setEnabled(!blocked&&player!=null);export.setEnabled(!blocked&&!visible.isEmpty());
         saveAudio.setEnabled(!blocked&&wav!=null);difficulty.setEnabled(!blocked);seek.setEnabled(player!=null&&!blocked);
     }
 
@@ -185,7 +210,12 @@ public final class MainActivity extends Activity {
     private void togglePlayback(){
         if(player==null)return;
         if(player.isPlaying()){player.pause();play.setText("Play audio");}
-        else{if(player.getCurrentPosition()>=player.getDuration()-100)player.seekTo(0);player.start();play.setText("Pause");}
+        else{if(player.getCurrentPosition()>=player.getDuration()-100)player.seekTo(0);player.start();applyPlaybackSpeed();play.setText("Pause");}
+    }
+
+    private void applyPlaybackSpeed(){
+        try{player.setPlaybackParams(player.getPlaybackParams().setSpeed(playbackSpeed).setPitch(1f));}
+        catch(RuntimeException e){status.setText("Playback speed unavailable on this device.");}
     }
 
     private void export(){

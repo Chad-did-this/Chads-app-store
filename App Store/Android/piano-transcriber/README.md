@@ -12,3 +12,6 @@ Standard microphone with automatic gain control when supported is the default; r
 
 ## Fast-note decoding
 Attack-focused decoding is default. Short supported events down to about 35 ms are allowed; onset peaks and rising note activation can split repeated strikes separated by about 40 ms. Two weak frames end a note. Broad detection remains selectable for soft sustained sounds. The attack-focused mode rejects weak steady activations and isolated transients; it is not instrument separation or a piano classifier. Reanalyze the same recording to compare modes. Synthetic decoder tests cover C/D alternation at 48 ms intervals, reattacks on a ringing pitch, and weak noise; actual audio performance depends on model output and needs device testing.
+
+## Preview readability
+Automatic time zoom adapts to shorter detected durations; manual zoom offers 0.35–3 seconds. The keyboard uses the detected pitch span plus a small margin, rather than whole extra octaves. Expand hides setup controls; 0.75x and 0.5x audio playback keep the note timeline synchronized. Visual zoom never changes exported notes or timing.

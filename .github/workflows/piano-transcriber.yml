@@ -38,6 +38,8 @@ jobs:
           java -cp /tmp/transcriber-checks DecoderCheck
           javac -d /tmp/transcriber-checks "$base"/audio/WavProcessing.java Checks/AudioCheck.java
           java -cp /tmp/transcriber-checks AudioCheck
+          javac -cp /tmp/transcriber-checks -d /tmp/transcriber-checks "$base"/preview/PreviewScale.java Checks/PreviewCheck.java
+          java -cp /tmp/transcriber-checks PreviewCheck
       - name: Build Android app
         run: gradle -p "App Store/Android/piano-transcriber" --no-daemon :app:assembleRelease
       - name: Verify bundled model

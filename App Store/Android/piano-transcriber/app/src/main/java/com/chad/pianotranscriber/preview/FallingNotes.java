@@ -10,28 +10,41 @@ public final class FallingNotes extends View {
     private final Paint p=new Paint(3);
     private List<Note> notes=Collections.emptyList();
     private double time;
+    private double autoSeconds=1.5,manualSeconds=0;
     private int low=48,high=71;
 
     public FallingNotes(Context c){super(c);}
 
     public void setNotes(List<Note> list){
         notes=new ArrayList<>(list);
+        notes.sort(Comparator.comparingDouble(n->n.start));
+        autoSeconds=PreviewScale.autoSeconds(notes);
         if(!list.isEmpty()){
             int min=108,max=21;
             for(Note n:list){min=Math.min(min,n.midi);max=Math.max(max,n.midi);}
-            low=Math.max(21,min/12*12);high=Math.min(108,(max/12+1)*12-1);
-            if(high-low<11)high=Math.min(108,low+11);
+            low=Math.max(21,min-2);high=Math.min(108,max+2);
+            while(high-low<6){if(low>21)low--;if(high<108)high++;}
+            if(black(low)&&low>21)low--;
+            if(black(high)&&high<108)high++;
         }
         invalidate();
     }
 
     public void time(double t){time=t;invalidate();}
 
+    public void zoom(double seconds){manualSeconds=seconds;invalidate();}
+
+    public double visibleSeconds(){return manualSeconds>0?manualSeconds:autoSeconds;}
+
     private boolean black(int midi){int pc=midi%12;return pc==1||pc==3||pc==6||pc==8||pc==10;}
 
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
-        float w=getWidth(),h=getHeight(),hit=h*.8f,kh=h-hit,scale=Math.max(1,hit/3f);
+        float w=getWidth(),h=getHeight();
+        if(w<=0||h<=0)return;
+        float density=getResources().getDisplayMetrics().density;
+        float kh=Math.min(h*.33f,Math.max(35*density,h*.20f)),hit=h-kh;
+        float scale=(float)PreviewScale.pixelsPerSecond(hit,visibleSeconds());
         c.drawColor(0xff111722);
         int whites=0;for(int m=low;m<=high;m++)if(!black(m))whites++;
         float kw=w/Math.max(1,whites);float[] x=new float[109],width=new float[109];int index=0;
@@ -43,12 +56,20 @@ public final class FallingNotes extends View {
         int[] colors=new int[109];
         for(Note n:notes){
             if(n.start<=time&&n.end>time)colors[n.midi]=n.left?0xff48b9f0:0xffffcc64;
-            if(n.end<time-.1)continue;
-            if(n.start>time+3.2)break;
+            if(n.end<=time)continue;
+            if(n.start>time+visibleSeconds()+.02)break;
             float bottom=hit-(float)(n.start-time)*scale,top=hit-(float)(n.end-time)*scale;
             if(top>hit||bottom<0)continue;
             p.setColor(n.left?0xff48b9f0:0xffffcc64);
-            c.drawRoundRect(x[n.midi]+1,Math.max(0,top),x[n.midi]+width[n.midi]-1,Math.min(hit,Math.max(top+4,bottom)),3,3,p);
+            float left=x[n.midi]+Math.min(1.5f,width[n.midi]*.08f),right=x[n.midi]+width[n.midi]-Math.min(1.5f,width[n.midi]*.08f);
+            float bottomClipped=Math.min(hit,bottom),topClipped=Math.max(0,top);
+            if(bottomClipped<=topClipped)continue;
+            float gap=Math.min(2*density,(bottomClipped-topClipped)*.22f);
+            c.drawRoundRect(left,topClipped+gap/2,right,bottomClipped-gap/2,3,3,p);
+            if(right-left>=24*density&&bottomClipped-topClipped>=14*density){
+                p.setColor(0xff142033);p.setTextSize(11*density);p.setTextAlign(Paint.Align.CENTER);
+                c.drawText(n.name(),(left+right)/2,Math.min(bottomClipped-2*density,(topClipped+bottomClipped)/2+4*density),p);
+            }
         }
         for(int pass=0;pass<2;pass++)for(int m=low;m<=high;m++)if(black(m)==(pass==1)){
             p.setColor(colors[m]!=0?colors[m]:black(m)?0xff232b38:0xffeeeeee);
