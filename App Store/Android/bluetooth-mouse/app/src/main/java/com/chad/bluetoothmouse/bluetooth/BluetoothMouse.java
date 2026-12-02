@@ -19,6 +19,7 @@ public final class BluetoothMouse {
 
     private final Context context;
     private final BluetoothAdapter adapter;
+    private final BluetoothName bluetoothName;
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private BluetoothHidDevice hid;
@@ -31,6 +32,7 @@ public final class BluetoothMouse {
     public BluetoothMouse(Context context, BluetoothAdapter adapter, Listener listener) {
         this.context = context;
         this.adapter = adapter;
+        this.bluetoothName = new BluetoothName(context, adapter);
         this.listener = listener;
     }
 
@@ -72,6 +74,7 @@ public final class BluetoothMouse {
                     host = null;
                     buttons = 0;
                     running = false;
+                    bluetoothName.restore();
                     listener.changed("Bluetooth profile disconnected. Press Start to retry.");
                 }
             }, BluetoothProfile.HID_DEVICE);
@@ -97,7 +100,7 @@ public final class BluetoothMouse {
         registering = true;
         final long attempt = generation;
         BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
-            "Chad's Bluetooth Mouse", "Touchpad and mouse", "Chad",
+            BluetoothName.MOUSE_NAME, "Touchpad and mouse", "Chad",
             BluetoothHidDevice.SUBCLASS1_MOUSE, MouseReport.DESCRIPTOR);
         try {
             boolean requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new BluetoothHidDevice.Callback() {
@@ -110,9 +113,13 @@ public final class BluetoothMouse {
                         selected = null;
                         buttons = 0;
                         discoverable = false;
+                        bluetoothName.restore();
                         listener.changed("Mouse mode stopped by Android. Press Start to register again.");
                     } else {
-                        listener.changed("Mouse ready. Make discoverable or connect a paired device.");
+                        boolean named = bluetoothName.apply();
+                        listener.changed(named
+                            ? "Mouse ready as " + BluetoothName.MOUSE_NAME + ". Make discoverable or connect a paired device."
+                            : "Mouse ready, but Android rejected the name change. Look for your phone\u0027s Bluetooth name.");
                     }
                 }
 
@@ -217,6 +224,7 @@ public final class BluetoothMouse {
         registered = false;
         registering = false;
         buttons = 0;
+        bluetoothName.restore();
     }
 
     public void setButton(int mask, boolean pressed) {
