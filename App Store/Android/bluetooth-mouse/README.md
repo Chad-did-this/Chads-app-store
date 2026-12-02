@@ -1,0 +1,13 @@
+# Chad's Bluetooth Mouse
+Standalone native Android 9+ Bluetooth Classic HID mouse. No root, internet, server or receiving app. Android's actual Bluetooth device name may appear instead of the HID name. Supported phones only: the manufacturer must enable HID Device profile.
+
+Start mouse mode, grant Nearby devices, turn on Bluetooth, and tap Make discoverable. Pair from the receiving phone/computer's Bluetooth settings and accept the OS pairing prompts. If pairing does not immediately connect the mouse profile, choose Paired devices in this app and select the receiver. Slide on the touchpad, tap to left-click, hold then slide to drag, or scroll with two fingers. Dedicated mouse and scroll buttons are also provided. Keep this app visible while using the mouse; Android may unregister HID when backgrounded. Stop ends the HID session. Only pair with devices whose owners consent.
+
+## Source folders
+- bluetooth: native HID registration, pairing/connection and report transport
+- mouse: mouse report encoding and touchpad gestures
+- MainActivity: screen, permission and system pairing controls
+- Checks: pure Java report tests
+
+## Validation
+CI compiles, signs and checks the APK. Real device testing is required for HID support, discoverability and pointer behavior on different receivers. Test with two Android phones, then a PC if available. If registration times out, the sending phone may lack HID Device support. If it pairs but no cursor appears, the receiver may not support Classic Bluetooth HID mice. No custom receiver is provided.

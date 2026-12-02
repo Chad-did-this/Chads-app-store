@@ -1,0 +1,256 @@
+package com.chad.bluetoothmouse.bluetooth;
+
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHidDevice;
+import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
+import android.bluetooth.BluetoothProfile;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import com.chad.bluetoothmouse.mouse.MouseReport;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class BluetoothMouse {
+    public interface Listener {
+        void changed(String status);
+    }
+
+    private final Context context;
+    private final BluetoothAdapter adapter;
+    private final Listener listener;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private BluetoothHidDevice hid;
+    private BluetoothDevice host;
+    private BluetoothDevice selected;
+    private boolean running, registered, registering, discoverable, boot;
+    private int buttons;
+    private long generation;
+
+    public BluetoothMouse(Context context, BluetoothAdapter adapter, Listener listener) {
+        this.context = context;
+        this.adapter = adapter;
+        this.listener = listener;
+    }
+
+    public boolean ready() { return registered; }
+    public boolean connected() { return host != null; }
+    public void allowPairing(boolean allow) { discoverable = allow; }
+
+    public String hostName() {
+        if (host == null) return "";
+        try {
+            String name = host.getName();
+            return name == null ? host.getAddress() : name;
+        } catch (SecurityException e) { return "paired device"; }
+    }
+
+    public void start() {
+        if (running) { if (hid != null && !registered && !registering) register(); return; }
+        running = true;
+        long attempt = ++generation;
+        listener.changed("Starting Bluetooth mouse...");
+        try {
+            boolean requested = adapter.getProfileProxy(context, new BluetoothProfile.ServiceListener() {
+                public void onServiceConnected(int profile, BluetoothProfile proxy) {
+                    if (profile != BluetoothProfile.HID_DEVICE) return;
+                    BluetoothHidDevice device = (BluetoothHidDevice)proxy;
+                    if (!running || generation != attempt) {
+                        adapter.closeProfileProxy(profile, proxy);
+                        return;
+                    }
+                    hid = device;
+                    register();
+                }
+
+                public void onServiceDisconnected(int profile) {
+                    if (generation != attempt) return;
+                    hid = null;
+                    registered = false;
+                    registering = false;
+                    host = null;
+                    buttons = 0;
+                    running = false;
+                    listener.changed("Bluetooth profile disconnected. Press Start to retry.");
+                }
+            }, BluetoothProfile.HID_DEVICE);
+            if (!requested) {
+                running = false;
+                listener.changed("This phone did not provide the Bluetooth HID Device profile.");
+            } else {
+                handler.postDelayed(() -> {
+                    if (running && generation == attempt && !registered) {
+                        stop();
+                        listener.changed("HID registration timed out. This phone may not support mouse mode. Retry with Bluetooth on.");
+                    }
+                }, 12000);
+            }
+        } catch (RuntimeException e) {
+            running = false;
+            listener.changed("Bluetooth unavailable: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private void register() {
+        if (hid == null || registering || registered) return;
+        registering = true;
+        final long attempt = generation;
+        BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
+            "Chad's Bluetooth Mouse", "Touchpad and mouse", "Chad",
+            BluetoothHidDevice.SUBCLASS1_MOUSE, MouseReport.DESCRIPTOR);
+        try {
+            boolean requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new BluetoothHidDevice.Callback() {
+                @Override public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean active) {
+                    if (!running || generation != attempt) return;
+                    registering = false;
+                    registered = active;
+                    if (!active) {
+                        host = null;
+                        selected = null;
+                        buttons = 0;
+                        discoverable = false;
+                        listener.changed("Mouse mode stopped by Android. Press Start to register again.");
+                    } else {
+                        listener.changed("Mouse ready. Make discoverable or connect a paired device.");
+                    }
+                }
+
+                @Override public void onConnectionStateChanged(BluetoothDevice device, int state) {
+                    if (!running || generation != attempt) return;
+                    if (state == BluetoothProfile.STATE_CONNECTED) {
+                        if (device.getBondState() != BluetoothDevice.BOND_BONDED ||
+                            (host != null && !host.equals(device)) ||
+                            (!discoverable && !device.equals(selected))) {
+                            hid.disconnect(device);
+                            return;
+                        }
+                        host = device;
+                        selected = device;
+                        discoverable = false;
+                        buttons = 0;
+                        boot = false;
+                        listener.changed("Connected to " + hostName());
+                    } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
+                        if (device.equals(host)) {
+                            host = null;
+                            buttons = 0;
+                            boot = false;
+                            listener.changed("Disconnected. Choose a paired device to reconnect.");
+                        } else if (host == null && device.equals(selected)) {
+                            listener.changed("Connection ended. Select the paired device again.");
+                        }
+                    }
+                }
+
+                @Override public void onSetProtocol(BluetoothDevice device, byte protocol) {
+                    if (device.equals(host)) boot = protocol == BluetoothHidDevice.PROTOCOL_BOOT_MODE;
+                }
+
+                @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
+                    if (hid == null || !device.equals(host)) return;
+                    if (type != BluetoothHidDevice.REPORT_TYPE_INPUT || id != 0) {
+                        hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
+                        return;
+                    }
+                    byte[] report = MouseReport.encode(buttons, 0, 0, 0, boot);
+                    if (bufferSize > 0 && bufferSize < report.length) report = java.util.Arrays.copyOf(report, bufferSize);
+                    hid.replyReport(device, type, id, report);
+                }
+
+                @Override public void onVirtualCableUnplug(BluetoothDevice device) {
+                    if (device.equals(host)) {
+                        host = null;
+                        selected = null;
+                        buttons = 0;
+                        listener.changed("Mouse unplugged by the receiving device.");
+                    }
+                }
+            });
+            if (!requested) {
+                registering = false;
+                listener.changed("Android rejected HID registration. Close other Bluetooth mouse apps and retry.");
+            }
+        } catch (RuntimeException e) {
+            registering = false;
+            listener.changed("HID registration failed: " + e.getClass().getSimpleName());
+        }
+    }
+
+    public List<BluetoothDevice> paired() {
+        return new ArrayList<>(adapter.getBondedDevices());
+    }
+
+    public void connect(BluetoothDevice device) {
+        if (!registered || hid == null) { listener.changed("Start mouse mode first."); return; }
+        if (host != null) { listener.changed("Disconnect the current device first."); return; }
+        selected = device;
+        discoverable = false;
+        if (hid.connect(device)) listener.changed("Connecting... Accept any prompt on the receiving device.");
+        else listener.changed("Connection could not start. Pair from the receiving device first.");
+    }
+
+    public void disconnect() {
+        discoverable = false;
+        selected = null;
+        if (host != null && hid != null) {
+            release();
+            hid.disconnect(host);
+        } else listener.changed("No connected device.");
+    }
+
+    public void stop() {
+        ++generation;
+        running = false;
+        discoverable = false;
+        selected = null;
+        try {
+            if (hid != null) {
+                release();
+                if (host != null) hid.disconnect(host);
+                hid.unregisterApp();
+                adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid);
+            }
+        } catch (RuntimeException ignored) {}
+        hid = null;
+        host = null;
+        registered = false;
+        registering = false;
+        buttons = 0;
+    }
+
+    public void setButton(int mask, boolean pressed) {
+        if (host == null) return;
+        if (pressed) buttons |= mask; else buttons &= ~mask;
+        send(0, 0, 0);
+    }
+
+    public void release() {
+        buttons = 0;
+        send(0, 0, 0);
+    }
+
+    public void move(int x, int y) {
+        while (x != 0 || y != 0) {
+            int dx = MouseReport.clamp(x), dy = MouseReport.clamp(y);
+            if (!send(dx, dy, 0)) return;
+            x -= dx;
+            y -= dy;
+        }
+    }
+
+    public void scroll(int ticks) {
+        if (boot) return;
+        while (ticks != 0) {
+            int amount = MouseReport.clamp(ticks);
+            if (!send(0, 0, amount)) return;
+            ticks -= amount;
+        }
+    }
+
+    private boolean send(int x, int y, int wheel) {
+        if (!registered || host == null || hid == null) return false;
+        try { return hid.sendReport(host, 0, MouseReport.encode(buttons, x, y, wheel, boot)); }
+        catch (RuntimeException e) { return false; }
+    }
+}

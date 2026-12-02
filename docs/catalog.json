@@ -58,5 +58,15 @@
     "releasePrefix": "piano-transcriber-v",
     "asset": "piano-transcriber.apk",
     "packageId": "com.chad.pianotranscriber"
+  },
+  {
+    "id": "bluetooth-mouse",
+    "platform": "android",
+    "name": "Chad's Bluetooth Mouse",
+    "description": "Turn a supported Android phone into a native Bluetooth mouse. Touchpad, left/right/middle click, drag, scrolling and sensitivity. No receiver app or internet required. Android 9+; hardware support varies.",
+    "category": "Hardware",
+    "releasePrefix": "bluetooth-mouse-v",
+    "asset": "bluetooth-mouse.apk",
+    "packageId": "com.chad.bluetoothmouse"
   }
 ]
