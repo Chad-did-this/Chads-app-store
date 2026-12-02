@@ -54,7 +54,7 @@ if fallback_path.exists():
         if tag in known_tags or fallback.get("draft") or fallback.get("prerelease"):
             continue
         allowed = {name for prefix, name in prefixes if tag.startswith(prefix)
-                   and re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", tag[len(prefix):])}
+                   and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", tag[len(prefix):])}
         assets = [a for a in fallback["assets"]
                   if (a["name"] in allowed or any(a["name"] == n + ".sha256" for n in allowed))
                   and a["size"] > 0
