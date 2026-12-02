@@ -44,6 +44,27 @@ while True:
     page += 1
     if page>100:
         raise RuntimeError("Release list too large")
+# Verified release metadata recorded when the GitHub list omits a published build.
+# The live API takes priority; the snapshot only fills gaps in the public feed.
+fallback_path = pathlib.Path("distribution/published_release_fallbacks.json")
+if fallback_path.exists():
+    known_tags = {r["tag_name"] for r in releases}
+    for fallback in json.loads(fallback_path.read_text()):
+        tag = fallback["tag_name"]
+        if tag in known_tags or fallback.get("draft") or fallback.get("prerelease"):
+            continue
+        allowed = {name for prefix, name in prefixes if tag.startswith(prefix)
+                   and re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", tag[len(prefix):])}
+        assets = [a for a in fallback["assets"]
+                  if (a["name"] in allowed or any(a["name"] == n + ".sha256" for n in allowed))
+                  and a["size"] > 0
+                  and a["browser_download_url"] == f"https://github.com/{repo}/releases/download/{tag}/{a['name']}"
+                  and re.fullmatch(r"sha256:[a-fA-F0-9]{64}", a.get("digest", ""))]
+        if any(a["name"] in allowed for a in assets):
+            releases.append({"tag_name": tag, "draft": False, "assets": assets})
+            known_tags.add(tag)
+            print("Included verified release fallback:", tag)
+
 pathlib.Path("website/release-feed.json").write_text(json.dumps(
     {"generated":int(time.time()),"catalog":catalog,"releases":releases},indent=2)+"\n")
 print(f"Generated public feed: {len(catalog)} catalog entries, {len(releases)} releases")

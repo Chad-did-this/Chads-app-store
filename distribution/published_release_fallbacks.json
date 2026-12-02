@@ -1,0 +1,20 @@
+[
+  {
+    "tag_name": "bluetooth-mouse-v1.0.5",
+    "draft": false,
+    "assets": [
+      {
+        "name": "bluetooth-mouse.apk",
+        "size": 37455,
+        "browser_download_url": "https://github.com/Chad-did-this/Chads-app-store/releases/download/bluetooth-mouse-v1.0.5/bluetooth-mouse.apk",
+        "digest": "sha256:2cc9f6c376460e1578df341757bebe5e4b5110ae342f5b17131d8d0f58795c55"
+      },
+      {
+        "name": "bluetooth-mouse.apk.sha256",
+        "size": 86,
+        "browser_download_url": "https://github.com/Chad-did-this/Chads-app-store/releases/download/bluetooth-mouse-v1.0.5/bluetooth-mouse.apk.sha256",
+        "digest": "sha256:11eec14cb638e41ff1f87aea38a8c510cf32c18b7a556bb37e04bccfae4ecde1"
+      }
+    ]
+  }
+]
