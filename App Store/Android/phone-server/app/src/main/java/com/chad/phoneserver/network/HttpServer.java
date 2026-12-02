@@ -16,6 +16,9 @@ public final class HttpServer implements AutoCloseable {
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(4,4,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(16));
     private final Set<Socket> sockets=ConcurrentHashMap.newKeySet();
     private final String auth;
+    private final String expectedHost;
+    private final boolean loopback;
+    private final int port;
     private volatile boolean closed;
     private Thread acceptor;
     public final AtomicLong requests=new AtomicLong();
@@ -25,7 +28,10 @@ public final class HttpServer implements AutoCloseable {
         this.site=site;
         InetAddress address=InetAddress.getByName(host);
         if (!address.isLoopbackAddress() && (!Addresses.privateAddress(address) || !Addresses.choices().contains(host) || password.length()<12)) throw new IOException("Invalid local address or password");
-        auth=address.isLoopbackAddress()?null:"Basic "+Base64.getEncoder().encodeToString(("phone:"+password).getBytes(StandardCharsets.UTF_8));
+        this.loopback=address.isLoopbackAddress();
+        this.port=port;
+        this.expectedHost=address.getHostAddress()+":"+port;
+        auth=loopback?null:"Basic "+Base64.getEncoder().encodeToString(("phone:"+password).getBytes(StandardCharsets.UTF_8));
         listener=new ServerSocket();
         try {
             listener.setReuseAddress(true);
@@ -98,6 +104,10 @@ public final class HttpServer implements AutoCloseable {
                 if(colon<=0) throw new IOException("Invalid header");
                 String key=h.substring(0,colon).toLowerCase(Locale.ROOT);
                 if(headers.put(key,h.substring(colon+1).trim())!=null && (key.equals("authorization")||key.equals("host"))) throw new IOException("Duplicate header");
+            }
+            String host=headers.getOrDefault("host", "");
+            if (!(host.equalsIgnoreCase(expectedHost) || (loopback && host.equalsIgnoreCase("localhost:"+port)))) {
+                simple(out,400,"Bad Request",head,"Unexpected Host header",null); return;
             }
             requests.incrementAndGet();
             if(auth!=null && !MessageDigest.isEqual(auth.getBytes(StandardCharsets.UTF_8),headers.getOrDefault("authorization","").getBytes(StandardCharsets.UTF_8))) {
