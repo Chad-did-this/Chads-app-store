@@ -11,7 +11,7 @@ import java.util.function.IntConsumer;
 public final class BasicPitch {
     private static final int RATE=22050,WINDOW=43844,HOP=36164,PAD=3840,FRAME_HOP=256;
 
-    public static List<Note> transcribe(Context context,File wav,IntConsumer progress)throws Exception{
+    public static List<Note> transcribe(Context context,File wav,boolean focused,IntConsumer progress)throws Exception{
         File model=new File(context.getFilesDir(),"nmp.onnx");
         if(!model.exists()){
             File tmp=new File(model.getParentFile(),"model.part");
@@ -21,7 +21,7 @@ public final class BasicPitch {
             if(!tmp.renameTo(model))throw new IOException("Cannot prepare model");
         }
         OrtEnvironment env=OrtEnvironment.getEnvironment();
-        NoteDecoder decoder=new NoteDecoder();
+        NoteDecoder decoder=new NoteDecoder(focused);
         try(RandomAccessFile audio=new RandomAccessFile(wav,"r");OrtSession.SessionOptions options=new OrtSession.SessionOptions()){
             options.setIntraOpNumThreads(2);
             try(OrtSession session=env.createSession(model.getAbsolutePath(),options)){

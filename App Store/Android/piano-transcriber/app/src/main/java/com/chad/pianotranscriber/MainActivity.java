@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
     private ProgressBar micLevel;
     private Button record,stop,analyze,play,export,saveAudio;
     private SeekBar seek;
-    private Spinner difficulty,micMode;
+    private Spinner difficulty,micMode,recognitionMode;
     private FallingNotes preview;
     private File wav,rawWav,analysisWav,exportWav;
     private MediaPlayer player;
@@ -71,6 +71,9 @@ public final class MainActivity extends Activity {
         difficulty=new Spinner(this);
         difficulty.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Original • full range","Easy • C2 and C3","Easy • white keys only"}));
         root.addView(difficulty);
+        recognitionMode=new Spinner(this);
+        recognitionMode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Attack focus (less false notes)","Broad detection (soft or sustained notes)"}));
+        root.addView(recognitionMode);
         preview=new FallingNotes(this);root.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
         seek=new SeekBar(this);root.addView(seek);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
@@ -106,7 +109,7 @@ public final class MainActivity extends Activity {
 
     private void controls(){
         boolean recording=capture.running(),blocked=busy||finalizing||recording;
-        record.setEnabled(!blocked);stop.setEnabled(recording);analyze.setEnabled(!blocked&&analysisWav!=null);micMode.setEnabled(!blocked);
+        record.setEnabled(!blocked);stop.setEnabled(recording);analyze.setEnabled(!blocked&&analysisWav!=null);micMode.setEnabled(!blocked);recognitionMode.setEnabled(!blocked);
         play.setEnabled(!blocked&&player!=null);export.setEnabled(!blocked&&!visible.isEmpty());
         saveAudio.setEnabled(!blocked&&wav!=null);difficulty.setEnabled(!blocked);seek.setEnabled(player!=null&&!blocked);
     }
@@ -161,10 +164,10 @@ public final class MainActivity extends Activity {
     private void analyze(){
         if(analysisWav==null||busy||finalizing||capture.running())return;
         if(player!=null&&player.isPlaying()){player.pause();play.setText("Play audio");}
-        busy=true;status.setText("Analyzing locally… 0%");controls();File file=analysisWav;
+        busy=true;status.setText("Analyzing locally… 0%");controls();File file=analysisWav;boolean focused=recognitionMode.getSelectedItemPosition()==0;
         new Thread(()->{
             try{
-                List<Note> result=BasicPitch.transcribe(this,file,p->runOnUiThread(()->{if(!closed)status.setText("Analyzing locally… "+p+"%");}));
+                List<Note> result=BasicPitch.transcribe(this,file,focused,p->runOnUiThread(()->{if(!closed)status.setText("Analyzing locally… "+p+"%");}));
                 runOnUiThread(()->{
                     if(closed)return;original=result;busy=false;updateNotes();
                     status.setText(result.isEmpty()?"No confident notes found. Try a clearer recording.":result.size()+" detected notes. Play to compare with the audio.");

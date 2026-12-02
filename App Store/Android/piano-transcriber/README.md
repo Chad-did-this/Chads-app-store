@@ -9,3 +9,6 @@ Source: audio (capture), recognition (model and note decoding), songs (conversio
 
 ## Recorder quality update
 Standard microphone with automatic gain control when supported is the default; raw and camcorder sources are selectable. Capture prefers 48 kHz mono PCM and preserves the original WAV. A separate peak-limited gain-adjusted WAV is used for playback, with a 22.05 kHz derivative for inference. The live dBFS meter shows actual captured levels; playback is available before analysis. Both original and adjusted WAV can be exported. Gain cannot recover a muted microphone or remove noise. Device testing remains required.
+
+## Fast-note decoding
+Attack-focused decoding is default. Short supported events down to about 35 ms are allowed; onset peaks and rising note activation can split repeated strikes separated by about 40 ms. Two weak frames end a note. Broad detection remains selectable for soft sustained sounds. The attack-focused mode rejects weak steady activations and isolated transients; it is not instrument separation or a piano classifier. Reanalyze the same recording to compare modes. Synthetic decoder tests cover C/D alternation at 48 ms intervals, reattacks on a ringing pitch, and weak noise; actual audio performance depends on model output and needs device testing.

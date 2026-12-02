@@ -18,6 +18,41 @@ public class DecoderCheck {
         if(white.get(0).midi!=48||white.get(1).midi!=60)throw new AssertionError("White key conversion failed");
         String txt=SongConverter.txt(white,"Test",120);
         if(!txt.contains("[Both Hands]")||txt.contains("C#"))throw new AssertionError("Export failed");
-        System.out.println("PASS: overlap, octave mapping, white keys, TXT export");
+        rapidAlternating();
+        repeatedHeldPitch();
+        rejectNoise();
+        System.out.println("PASS: overlap, octave mapping, white keys, TXT export, rapid alternation, repeated attacks, weak noise rejection");
+    }
+    private static void rapidAlternating(){
+        NoteDecoder d=new NoteDecoder(true);
+        for(int i=0;i<40;i++){
+            float[] f=new float[88],o=new float[88];
+            if(i<32){int key=(i/4)%2==0?39:41;f[key]=.85f;if(i%4==0)o[key]=.90f;}
+            d.frame(i*.012,f,o);
+        }
+        List<Note> notes=d.complete(.48);
+        if(notes.size()!=8)throw new AssertionError("Rapid C/D count "+notes.size());
+        for(int i=0;i<8;i++)if(notes.get(i).midi!=(i%2==0?60:62)||notes.get(i).end-notes.get(i).start>.065)throw new AssertionError("Rapid C/D sequence");
+    }
+
+    private static void repeatedHeldPitch(){
+        NoteDecoder d=new NoteDecoder(true);
+        for(int i=0;i<28;i++){
+            float[] f=new float[88],o=new float[88];
+            if(i<24){f[39]=.78f;if(i%4==0)o[39]=.90f;}
+            d.frame(i*.012,f,o);
+        }
+        if(d.complete(.336).size()!=6)throw new AssertionError("Repeated strike on ringing key");
+    }
+
+    private static void rejectNoise(){
+        NoteDecoder d=new NoteDecoder(true);
+        for(int i=0;i<30;i++){
+            float[] f=new float[88],o=new float[88];
+            f[25]=.46f;f[50]=i%3==0?.28f:.08f;
+            if(i==9){o[50]=.9f;f[50]=.8f;}
+            d.frame(i*.012,f,o);
+        }
+        if(!d.complete(.36).isEmpty())throw new AssertionError("Weak steady noise or one-frame transient accepted");
     }
 }
