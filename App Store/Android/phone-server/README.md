@@ -1,0 +1,5 @@
+# Phone Server V1
+
+Standalone Android HTTP static-file server. No root, ADB or external server required. Select a folder using Android's document picker (read-only), choose an address and port, and start the server. An index.html is served automatically; otherwise a read-only directory listing appears. No upload, shell, remote administration, dynamic backend, PHP, or public tunnel. Dotfiles and traversal paths are rejected. Default address 127.0.0.1:8080; local-network mode requires explicit confirmation and a randomly generated HTTP Basic password. HTTP is not encrypted: trusted networks only. Only selected private IPv4 Wi-Fi/hotspot/Ethernet interfaces are offered; some vendor interfaces may not appear. Four workers and a bounded queue, limited HTTP headers. No wake lock, no boot startup, no automatic restart after force stop. Foreground service may be interrupted by Android, sleep or network changes. Optional notifications permission. No device testing yet.
+
+Feature folders: network, files, background, ui. GitHub Actions builds and signs with the existing store key.

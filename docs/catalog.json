@@ -78,5 +78,15 @@
     "releasePrefix": "ram-manager-v",
     "asset": "ram-manager.apk",
     "packageId": "com.chad.rammanager"
+  },
+  {
+    "id": "phone-server",
+    "platform": "android",
+    "name": "Phone Server",
+    "description": "Host static websites and selected files directly from Android. Local HTTP server, optional password-protected trusted LAN access, background service, request counters and read-only folder hosting. Android 11+.",
+    "category": "Networking",
+    "releasePrefix": "phone-server-v",
+    "asset": "phone-server.apk",
+    "packageId": "com.chad.phoneserver"
   }
 ]

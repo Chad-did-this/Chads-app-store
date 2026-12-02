@@ -1,0 +1,48 @@
+name: Phone Server APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/phone-server/**'
+      - '.github/workflows/phone-server.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phone-server
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build Phone Server
+        run: gradle -p "App Store/Android/phone-server" --no-daemon :app:assembleRelease
+      - name: Sign with store developer key
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/phone-server/app/build/outputs/apk/release/app-release-unsigned.apk" dist/phone-server.apk
+      - name: Verify and checksum
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/phone-server.apk
+          (cd dist && sha256sum phone-server.apk > phone-server.apk.sha256)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="phone-server-v1.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/phone-server.apk dist/phone-server.apk.sha256 --target "$GITHUB_SHA" --title "Phone Server 1.0.$GITHUB_RUN_NUMBER" --notes "Local static HTTP server for Android. Read-only hosting, optional trusted LAN access, user-started background service."
