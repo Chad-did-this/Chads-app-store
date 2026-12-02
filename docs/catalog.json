@@ -48,5 +48,15 @@
     "releasePrefix": "piano-game-v",
     "asset": "piano-game.apk",
     "packageId": "com.pianogame.app"
+  },
+  {
+    "id": "piano-transcriber",
+    "platform": "android",
+    "name": "Piano Transcriber",
+    "description": "Offline microphone recording, polyphonic note transcription, synchronized falling-note preview, beginner conversion and piano song TXT export. Experimental.",
+    "category": "Music",
+    "releasePrefix": "piano-transcriber-v",
+    "asset": "piano-transcriber.apk",
+    "packageId": "com.chad.pianotranscriber"
   }
 ]

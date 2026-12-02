@@ -1,0 +1,59 @@
+name: Piano Transcriber APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/piano-transcriber/**'
+      - '.github/workflows/piano-transcriber.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: piano-transcriber
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check note conversion and decoding
+        working-directory: "App Store/Android/piano-transcriber"
+        run: |
+          mkdir -p /tmp/transcriber-checks
+          base=app/src/main/java/com/chad/pianotranscriber
+          javac -d /tmp/transcriber-checks "$base"/songs/*.java "$base"/recognition/NoteDecoder.java Checks/DecoderCheck.java
+          java -cp /tmp/transcriber-checks DecoderCheck
+      - name: Build Android app
+        run: gradle -p "App Store/Android/piano-transcriber" --no-daemon :app:assembleRelease
+      - name: Verify bundled model
+        run: |
+          unzip -l "App Store/Android/piano-transcriber/app/build/outputs/apk/release/app-release-unsigned.apk" | grep assets/nmp.onnx
+      - name: Sign with developer key
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/piano-transcriber/app/build/outputs/apk/release/app-release-unsigned.apk" dist/piano-transcriber.apk
+      - name: Verify and checksum
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/piano-transcriber.apk
+          (cd dist && sha256sum piano-transcriber.apk > piano-transcriber.apk.sha256)
+      - name: Package source
+        run: git archive --format=zip --prefix="Piano Transcriber/" --output=dist/piano-transcriber-source.zip "$GITHUB_SHA:App Store/Android/piano-transcriber"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="piano-transcriber-v1.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/piano-transcriber.apk dist/piano-transcriber.apk.sha256 dist/piano-transcriber-source.zip --target "$GITHUB_SHA" --title "Piano Transcriber 1.0.$GITHUB_RUN_NUMBER" --notes "Standalone experimental offline transcription app."

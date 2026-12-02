@@ -1,0 +1,8 @@
+# Piano Transcriber
+Independent offline Android prototype. Package ID com.chad.pianotranscriber. Existing Piano Game is separate.
+
+Record microphone audio, stop to analyze with Spotify Basic Pitch (ONNX Runtime), replay original audio with synchronized falling notes, select a simplified arrangement and save WAV or game TXT. Hand assignment uses pitch range rather than actual physical hand. TXT tempo metadata defaults to 120, not estimated BPM. White-key conversion maps accidentals down. No internet permission. Build fetches pinned Basic Pitch v0.4.0 and Apache 2.0 license; APK bundles both.
+
+Build using JDK 17, Gradle 8.9, Android SDK 35. The GitHub Actions workflow checks the decoder, builds, signs and publishes the APK using the existing store signing process. Native inference and real-device microphone accuracy must be tested; the decoder smoke test is not an accuracy benchmark. Mixed music may contain other instruments and incorrect detections. The preview plays recorded audio, not a synthesized arrangement.
+
+Source: audio (capture), recognition (model and note decoding), songs (conversion and export), preview (falling notes), MainActivity (interface).

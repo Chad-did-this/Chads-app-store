@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.chad.pianotranscriber'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.chad.pianotranscriber'
+        minSdk 26
+        targetSdk 35
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0' }
+def modelFile = file('src/main/assets/nmp.onnx')
+def licenseFile = file('src/main/assets/BasicPitch-LICENSE.txt')
+tasks.register('prepareModel') {
+    outputs.files(modelFile, licenseFile)
+    doLast {
+        modelFile.parentFile.mkdirs()
+        if (!modelFile.exists()) {
+            def temp = new File(modelFile.parentFile, 'nmp.onnx.part')
+            new URL('https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx').withInputStream { input -> temp.withOutputStream { output -> output << input } }
+            if (temp.length() < 10000) throw new GradleException('Incomplete Basic Pitch model')
+            java.nio.file.Files.move(temp.toPath(), modelFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+        if (!licenseFile.exists()) new URL('https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/LICENSE').withInputStream { input -> licenseFile.withOutputStream { output -> output << input } }
+    }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('prepareModel') }
