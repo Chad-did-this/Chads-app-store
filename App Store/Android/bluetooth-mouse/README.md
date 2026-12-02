@@ -11,3 +11,6 @@ Start mouse mode, grant Nearby devices, turn on Bluetooth, and tap Make discover
 
 ## Validation
 CI compiles, signs and checks the APK. Real device testing is required for HID support, discoverability and pointer behavior on different receivers. Test with two Android phones, then a PC if available. If registration times out, the sending phone may lack HID Device support. If it pairs but no cursor appears, the receiver may not support Classic Bluetooth HID mice. No custom receiver is provided.
+
+## Build and installation
+The Bluetooth Mouse APK workflow runs on changes to this project on main. It compiles the app, checks the HID report encoding, signs the release APK using the existing store signing configuration, verifies the signature, and publishes the APK for the App Store catalog. Installation requires a published release; a source commit alone is not an installable app.
