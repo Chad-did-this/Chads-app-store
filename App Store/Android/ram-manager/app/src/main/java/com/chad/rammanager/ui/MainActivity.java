@@ -4,16 +4,16 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.*;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
+import android.view.WindowInsets;
 import android.widget.*;
-import com.chad.rammanager.control.*;
+import com.chad.rammanager.apps.AppSettings;
 import com.chad.rammanager.memory.MemoryMonitor;
-import rikka.shizuku.Shizuku;
+import com.chad.rammanager.diagnostics.DeviceConditions;
+import com.chad.rammanager.history.HistoryStore;
+import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -22,49 +22,43 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private MemoryMonitor monitor;
-    private RetentionPolicy policy;
-    private TextView memory, pressure, connection, result;
+    private DeviceConditions conditions;
+    private HistoryStore history;
+    private AppSettings appSettings;
+    private TextView memory, pressure, device, logging, recent;
     private ProgressBar bar;
-    private Button apply, restore, inspect;
-    private Spinner preset;
     private LinearLayout content;
-    private volatile IRamControl service;
-    private boolean binding, busy, closed;
-    private Shizuku.UserServiceArgs args;
-    private final int[] limits = {64, 128, 256};
-    private final Shizuku.OnRequestPermissionResultListener permission = (requestCode, grantResult) -> {
-        if (requestCode == 7) handler.post(() -> { if (grantResult == PackageManager.PERMISSION_GRANTED) connect(); else connection.setText("Permission denied"); });
-    };
-    private final Shizuku.OnBinderDeadListener dead = () -> handler.post(() -> { service = null; binding = false; updateConnection("Shizuku disconnected"); });
-    private final ServiceConnection link = new ServiceConnection() {
-        public void onServiceConnected(ComponentName name, IBinder binder) {
-            if (closed) return;
-            service = IRamControl.Stub.asInterface(binder);
-            updateConnection("Connected — system controls available");
-            execute(s -> "Stored cached-process override: " + s.readLimit() + " (null = system default). Verify effective policy using diagnostics.");
-        }
-        public void onServiceDisconnected(ComponentName name) {
-            service = null;
-            binding = false;
-            updateConnection("Service disconnected");
-        }
-    };
+    private boolean active, closed, saving;
+    private String session;
+    private long lastSample;
+    private boolean lastLow;
+    private static final int SAMPLE_MS = 30000;
+    private static final int ACCENT = 0xff69e0b0;
+    private static final int MUTED = 0xffa9bcc6;
+
     private final Runnable tick = new Runnable() {
-        public void run() { refreshMemory(); handler.postDelayed(this, 1500); }
+        @Override public void run() {
+            if (!active) return;
+            refresh();
+            handler.postDelayed(this, 2000);
+        }
     };
+
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         monitor = new MemoryMonitor(this);
-        policy = new RetentionPolicy(getSharedPreferences("retention", MODE_PRIVATE));
-        args = new Shizuku.UserServiceArgs(new ComponentName(this, RamControlService.class)).daemon(false).processNameSuffix("ram_control").version(1);
+        conditions = new DeviceConditions(this);
+        history = new HistoryStore(this);
+        appSettings = new AppSettings(this);
         buildUi();
-        Shizuku.addRequestPermissionResultListener(permission);
-        Shizuku.addBinderDeadListener(dead);
-        updateConnection("Not connected — monitor still works");
     }
 
-    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+
+    private int dp(int n) {
+        return Math.round(n * getResources().getDisplayMetrics().density);
+    }
+
 
     private TextView text(String value, int size, int color) {
         TextView view = new TextView(this);
@@ -76,14 +70,15 @@ public final class MainActivity extends Activity {
         return view;
     }
 
-    private Button button(String label, Runnable action) {
+
+    private void button(String label, Runnable action) {
         Button view = new Button(this);
         view.setText(label);
         view.setAllCaps(false);
         view.setOnClickListener(v -> action.run());
         content.addView(view, new LinearLayout.LayoutParams(-1, -2));
-        return view;
     }
+
 
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
@@ -92,116 +87,190 @@ public final class MainActivity extends Activity {
         content.setPadding(dp(22), dp(18), dp(22), dp(30));
         scroll.addView(content);
         scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets i = insets.getInsets(android.view.WindowInsets.Type.systemBars());
+            android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars());
             v.setPadding(i.left, i.top, i.right, i.bottom);
             return insets;
         });
         setContentView(scroll);
         text("RAM Manager", 32, Color.WHITE);
-        text("Keep apps ready. Do not clear memory unnecessarily.", 16, 0xffa9bcc6);
-        memory = text("Reading memory…", 27, 0xff69e0b0);
+        text("V2 • No root, debugging, extra permissions or other apps.", 15, MUTED);
+        memory = text("Reading RAM…", 27, ACCENT);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         content.addView(bar, new LinearLayout.LayoutParams(-1, dp(12)));
-        pressure = text("", 15, 0xffa9bcc6);
-        text("App retention", 23, Color.WHITE);
-        connection = text("", 15, 0xffa9bcc6);
-        button("Connect Shizuku", this::connect);
-        preset = new Spinner(this);
-        preset.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"64 cached processes", "128 cached processes (recommended trial)", "256 cached processes (experimental)"}));
-        preset.setSelection(1);
-        content.addView(preset);
-        apply = button("Apply selected limit", () -> new AlertDialog.Builder(this).setTitle("Change cached-process limit?").setMessage("Android can still terminate apps under memory pressure. Higher limits may use more memory. Your original setting will be backed up.").setNegativeButton("Cancel", null).setPositiveButton("Apply", (d,w) -> { int selected = limits[preset.getSelectedItemPosition()]; execute(s -> policy.apply(s, selected)); }).show());
-        restore = button("Restore original setting", () -> execute(policy::restore));
-        inspect = button("Read system settings and recent app exits", () -> execute(s -> { String report = s.diagnostics(); handler.post(() -> showReport(report)); return "Diagnostic report read. Reason reporting depends on firmware."; }));
-        result = text("No system changes made.", 15, 0xff69e0b0);
-        text("Background restrictions", 23, Color.WHITE);
-        button("Open battery settings", () -> open(new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)));
-        button("Choose an app to review its settings", this::chooseApp);
-        button("Open developer options", () -> open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
-        text("Check DuraSpeed if present and Background process limit (Standard limit). No RAM cleaning, no automatic killing, no low-memory safety bypass.", 14, 0xffa9bcc6);
+        pressure = text("", 16, Color.WHITE);
+
+        text("Device conditions", 23, Color.WHITE);
+        device = text("", 15, MUTED);
+
+        text("Memory history", 23, Color.WHITE);
+        logging = text("Records every 30 seconds while this screen is visible. No background recording.", 14, MUTED);
+        recent = text("Loading saved history…", 15, Color.WHITE);
+        button("Mark an unexpected app closure", () -> recordNow("User reported app closure"));
+        button("View recorded history", this::showHistory);
+        button("Copy history report", this::copyHistory);
+        button("Clear recorded history", () -> new AlertDialog.Builder(this).setTitle("Clear local history?").setMessage("This only removes RAM Manager's recorded samples. It does not clear system RAM.").setNegativeButton("Cancel", null).setPositiveButton("Clear", (d,w) -> worker.execute(() -> {
+            try { history.clear(); handler.post(() -> { if (!closed) recent.setText("History cleared."); }); }
+            catch (Exception e) { handler.post(() -> showError(e)); }
+        })).show());
+
+        text("App retention settings", 23, Color.WHITE);
+        button("Choose an app to review", this::chooseApp);
+        button("Battery saver settings", () -> open(new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)));
+        button("Battery optimization settings", () -> open(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
+        button("Developer options", () -> open(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
+        text("Check your app's battery usage setting, DuraSpeed if present, and Background process limit (Standard limit). These are manual Android controls; RAM Manager cannot change them itself.", 15, MUTED);
+        text("What we can know", 23, Color.WHITE);
+        text("Android's low-memory flag and available RAM are system-reported estimates. A user-marked closure is not an operating-system exit record. RAM Manager cannot inspect other apps' exact memory, automatically detect their termination, or stop Android from killing them. Missing history means no sample was recorded.", 14, MUTED);
+        if (getSharedPreferences("retention", MODE_PRIVATE).contains("original")) {
+            text("Previous version warning: a saved original cached-process setting exists. V2 cannot restore that setting without privileged access. Updating does not reverse a previous system change.", 15, 0xffffcd77);
+        }
     }
 
-    private void refreshMemory() {
+
+    private void refresh() {
         ActivityManager.MemoryInfo info = monitor.read();
-        int used = info.totalMem > 0 ? (int)Math.max(0, Math.min(100, Math.round(100.0 * (info.totalMem - info.availMem) / info.totalMem))) : 0;
+        DeviceConditions.Snapshot snapshot = conditions.read();
+        int used = MemoryMonitor.usedPercent(info.totalMem, info.availMem);
         memory.setText(MemoryMonitor.gib(info.availMem) + " available");
         bar.setProgress(used);
-        pressure.setText(used + "% not available • " + MemoryMonitor.gib(info.totalMem) + " total usable RAM\nAndroid low memory: " + (info.lowMemory ? "YES" : "No") + " • reported threshold " + MemoryMonitor.gib(info.threshold));
+        pressure.setText(used + "% not available • " + MemoryMonitor.gib(info.totalMem) + " total usable RAM\nNot available: " + MemoryMonitor.gib(Math.max(0, info.totalMem - info.availMem)) + "\nLow memory: " + (info.lowMemory ? "YES" : "No") + "\nReported low-memory threshold: " + MemoryMonitor.gib(info.threshold));
+        pressure.setTextColor(info.lowMemory ? 0xffffb580 : Color.WHITE);
+        device.setText("Battery saver: " + (snapshot.saver ? "On" : "Off") + "\nBattery: " + (snapshot.battery < 0 ? "Unavailable" : snapshot.battery + "%") + "\nBattery temperature: " + snapshot.temperatureText() + "\nSystem thermal status: " + DeviceConditions.thermalName(snapshot.thermal) + "\nRAM Manager background restricted: " + (snapshot.ownRestricted ? "Yes" : "No"));
+        long now = SystemClock.elapsedRealtime();
+        if (!saving && (lastSample == 0 || now - lastSample >= SAMPLE_MS || lastLow != info.lowMemory)) {
+            String event = lastSample == 0 ? "Screen session started" : (lastLow != info.lowMemory ? "Low-memory flag changed" : "Sample");
+            save(info, snapshot, event);
+        }
     }
 
-    private void connect() {
-        if (closed || binding || service != null) return;
-        try {
-            if (!Shizuku.pingBinder()) { updateConnection("Start Shizuku using wireless debugging, then reconnect."); return; }
-            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) { Shizuku.requestPermission(7); return; }
-            binding = true;
-            updateConnection("Connecting…");
-            Shizuku.bindUserService(args, link);
-        } catch (Exception error) { binding = false; updateConnection("Connection failed: " + error.getMessage()); }
+
+    private void recordNow(String event) {
+        save(monitor.read(), conditions.read(), event);
+        Toast.makeText(this, "Recording current conditions, not the earlier moment of closure.", Toast.LENGTH_LONG).show();
     }
 
-    private void updateConnection(String value) {
-        if (closed) return;
-        connection.setText(value);
-        setButtons();
-    }
 
-    private void setButtons() {
-        boolean enabled = service != null && !busy;
-        apply.setEnabled(enabled);
-        restore.setEnabled(enabled);
-        inspect.setEnabled(enabled);
-        preset.setEnabled(!busy);
-    }
-
-    private interface Action { String run(IRamControl service) throws Exception; }
-
-    private void execute(Action action) {
-        IRamControl current = service;
-        if (closed || current == null || busy) return;
-        busy = true;
-        setButtons();
-        result.setText("Reading or applying…");
+    private void save(ActivityManager.MemoryInfo info, DeviceConditions.Snapshot snapshot, String event) {
+        lastSample = SystemClock.elapsedRealtime();
+        lastLow = info.lowMemory;
+        saving = true;
+        String currentSession = session;
         worker.execute(() -> {
-            String message;
-            try { message = action.run(current); } catch (Exception error) { message = "Error: " + error.getMessage(); }
-            final String output = message;
-            handler.post(() -> { if (closed) return; busy = false; result.setText(output); setButtons(); });
+            try {
+                history.add(currentSession, info, snapshot, event);
+                List<HistoryStore.Row> rows = history.recent(120);
+                handler.post(() -> {
+                    if (closed) return;
+                    saving = false;
+                    int low = 0;
+                    long min = Long.MAX_VALUE;
+                    for (HistoryStore.Row row : rows) {
+                        if (row.low) low++;
+                        min = Math.min(min, row.available);
+                    }
+                    recent.setText("Last " + rows.size() + " saved samples\nLowest available: " + (rows.isEmpty() ? "—" : MemoryMonitor.gib(min)) + "\nLow-memory samples: " + low + "\nLast record: " + formatTime(rows.get(0).time));
+                });
+            } catch (Exception error) {
+                handler.post(() -> { saving = false; showError(error); });
+            }
         });
     }
 
-    private void showReport(String report) {
-        if (closed) return;
-        TextView body = new TextView(this);
-        body.setText(report);
-        body.setTextIsSelectable(true);
-        body.setPadding(dp(16), dp(10), dp(16), dp(10));
-        ScrollView area = new ScrollView(this);
-        area.addView(body);
-        new AlertDialog.Builder(this).setTitle("System diagnostics").setView(area).setPositiveButton("Close", null).setNeutralButton("Copy", (d,w) -> getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("RAM diagnostics", report))).show();
+
+    private String formatTime(long time) {
+        return new SimpleDateFormat("MMM d HH:mm:ss", Locale.getDefault()).format(new Date(time));
     }
+
+
+    private String report(List<HistoryStore.Row> rows) {
+        StringBuilder out = new StringBuilder("RAM Manager V2 — local observations\nSamples are only recorded while visible. User reports are not verified exit reasons.\nNewest first. Gaps between sessions are unobserved.\n");
+        HistoryStore.Row previous = null;
+        for (HistoryStore.Row row : rows) {
+            if (previous != null && (!previous.session.equals(row.session) || Math.abs(previous.time - row.time) > 45000)) out.append("\n--- observation gap ---\n");
+            out.append(formatTime(row.time)).append(" | ").append(row.event).append("\nAvailable ").append(MemoryMonitor.gib(row.available)).append(" / ").append(MemoryMonitor.gib(row.total)).append(" | Low memory ").append(row.low ? "YES" : "No").append(" | Threshold ").append(MemoryMonitor.gib(row.threshold)).append("\nBattery saver ").append(row.saver ? "On" : "Off").append(" | Thermal ").append(DeviceConditions.thermalName(row.thermal)).append(" | Battery ").append(row.battery < 0 ? "Unknown" : row.battery + "%").append(" | Battery temp ").append(row.temperature == Integer.MIN_VALUE ? "Unknown" : String.format(Locale.US, "%.1f C", row.temperature / 10.0)).append("\n\n");
+            previous = row;
+        }
+        return out.toString();
+    }
+
+
+    private void showHistory() {
+        worker.execute(() -> {
+            try {
+                String value = report(history.recent(120));
+                handler.post(() -> {
+                    if (closed) return;
+                    TextView body = new TextView(this);
+                    body.setText(value);
+                    body.setTextIsSelectable(true);
+                    body.setPadding(dp(16), dp(10), dp(16), dp(10));
+                    ScrollView area = new ScrollView(this);
+                    area.addView(body);
+                    new AlertDialog.Builder(this).setTitle("Recent history (up to 120 records)").setView(area).setPositiveButton("Close", null).show();
+                });
+            } catch (Exception error) { handler.post(() -> showError(error)); }
+        });
+    }
+
+
+    private void copyHistory() {
+        worker.execute(() -> {
+            try {
+                String value = report(history.recent(500));
+                handler.post(() -> {
+                    if (closed) return;
+                    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("RAM history", value));
+                    Toast.makeText(this, "Copied up to 500 records", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception error) { handler.post(() -> showError(error)); }
+        });
+    }
+
 
     private void chooseApp() {
-        List<ResolveInfo> apps = getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
-        TreeMap<String,String> labels = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (ResolveInfo app : apps) labels.put(app.loadLabel(getPackageManager()) + " — " + app.activityInfo.packageName, app.activityInfo.packageName);
-        String[] names = labels.keySet().toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle("App settings").setItems(names, (d,w) -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + labels.get(names[w]))))).show();
+        TreeMap<String,String> apps = appSettings.launchable();
+        String[] names = apps.keySet().toArray(new String[0]);
+        new AlertDialog.Builder(this).setTitle("Choose an installed app").setItems(names, (d,w) -> {
+            String packageName = apps.get(names[w]);
+            String exemption = conditions.batteryExempt(packageName) ? "Exempt from standard battery optimizations." : "Not exempt from standard battery optimizations.";
+            new AlertDialog.Builder(this).setTitle(names[w]).setMessage(exemption + "\nThis does not reveal every vendor restriction. Open app settings to check background battery usage.").setNegativeButton("Cancel", null).setPositiveButton("Open app settings", (dialog,which) -> open(appSettings.details(packageName))).show();
+        }).show();
     }
+
 
     private void open(Intent intent) {
-        try { startActivity(intent); } catch (ActivityNotFoundException error) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+        try { startActivity(intent); }
+        catch (ActivityNotFoundException | SecurityException error) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
     }
 
-    @Override protected void onResume() { super.onResume(); handler.removeCallbacks(tick); handler.post(tick); }
-    @Override protected void onPause() { handler.removeCallbacks(tick); super.onPause(); }
+
+    private void showError(Exception error) {
+        if (!closed) logging.setText("History error: " + error.getClass().getSimpleName());
+    }
+
+
+    @Override protected void onResume() {
+        super.onResume();
+        active = true;
+        session = UUID.randomUUID().toString();
+        lastSample = 0;
+        handler.removeCallbacks(tick);
+        handler.post(tick);
+    }
+
+
+    @Override protected void onPause() {
+        active = false;
+        handler.removeCallbacks(tick);
+        super.onPause();
+    }
+
+
     @Override protected void onDestroy() {
         closed = true;
         handler.removeCallbacks(tick);
-        Shizuku.removeRequestPermissionResultListener(permission);
-        Shizuku.removeBinderDeadListener(dead);
-        if (binding) try { Shizuku.unbindUserService(args, link, true); } catch (Exception ignored) {}
+        worker.execute(history::close);
         worker.shutdown();
         super.onDestroy();
     }

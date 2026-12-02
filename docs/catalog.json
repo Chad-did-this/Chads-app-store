@@ -73,7 +73,7 @@
     "id": "ram-manager",
     "platform": "android",
     "name": "RAM Manager",
-    "description": "Live RAM and low-memory monitoring, cached-process retention settings with Shizuku, app exit diagnostics and restore controls. Android 11+; firmware support varies.",
+    "description": "Live RAM, low-memory status, local history, battery and thermal diagnostics, and manual app retention settings. No Shizuku, root, debugging or additional permissions. Android 11+.",
     "category": "Hardware",
     "releasePrefix": "ram-manager-v",
     "asset": "ram-manager.apk",

@@ -44,5 +44,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="ram-manager-v1.0.$GITHUB_RUN_NUMBER"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/ram-manager.apk dist/ram-manager.apk.sha256 --target "$GITHUB_SHA" --title "RAM Manager 1.0.$GITHUB_RUN_NUMBER" --notes "RAM monitoring and reversible cached-process controls. Shizuku required for advanced controls."
+          tag="ram-manager-v2.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/ram-manager.apk dist/ram-manager.apk.sha256 --target "$GITHUB_SHA" --title "RAM Manager 2.0.$GITHUB_RUN_NUMBER" --notes "RAM history and diagnostics using ordinary Android access only. No privileged dependencies."
