@@ -36,6 +36,8 @@ jobs:
           base=app/src/main/java/com/chad/pianotranscriber
           javac -d /tmp/transcriber-checks "$base"/songs/*.java "$base"/recognition/NoteDecoder.java Checks/DecoderCheck.java
           java -cp /tmp/transcriber-checks DecoderCheck
+          javac -d /tmp/transcriber-checks "$base"/audio/WavProcessing.java Checks/AudioCheck.java
+          java -cp /tmp/transcriber-checks AudioCheck
       - name: Build Android app
         run: gradle -p "App Store/Android/piano-transcriber" --no-daemon :app:assembleRelease
       - name: Verify bundled model

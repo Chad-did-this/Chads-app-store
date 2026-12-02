@@ -6,3 +6,6 @@ Record microphone audio, stop to analyze with Spotify Basic Pitch (ONNX Runtime)
 Build using JDK 17, Gradle 8.9, Android SDK 35. The GitHub Actions workflow checks the decoder, builds, signs and publishes the APK using the existing store signing process. Native inference and real-device microphone accuracy must be tested; the decoder smoke test is not an accuracy benchmark. Mixed music may contain other instruments and incorrect detections. The preview plays recorded audio, not a synthesized arrangement.
 
 Source: audio (capture), recognition (model and note decoding), songs (conversion and export), preview (falling notes), MainActivity (interface).
+
+## Recorder quality update
+Standard microphone with automatic gain control when supported is the default; raw and camcorder sources are selectable. Capture prefers 48 kHz mono PCM and preserves the original WAV. A separate peak-limited gain-adjusted WAV is used for playback, with a 22.05 kHz derivative for inference. The live dBFS meter shows actual captured levels; playback is available before analysis. Both original and adjusted WAV can be exported. Gain cannot recover a muted microphone or remove noise. Device testing remains required.

@@ -5,6 +5,9 @@ import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.media.MediaPlayer;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import com.chad.pianotranscriber.audio.WavProcessing;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -19,12 +22,13 @@ import java.util.*;
 public final class MainActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final AudioCapture capture=new AudioCapture();
-    private TextView status,clock;
+    private TextView status,clock,micInfo;
+    private ProgressBar micLevel;
     private Button record,stop,analyze,play,export,saveAudio;
     private SeekBar seek;
-    private Spinner difficulty;
+    private Spinner difficulty,micMode;
     private FallingNotes preview;
-    private File wav;
+    private File wav,rawWav,analysisWav,exportWav;
     private MediaPlayer player;
     private List<Note> original=Collections.emptyList(),visible=Collections.emptyList();
     private boolean busy,seeking,closed,finalizing;
@@ -33,7 +37,12 @@ public final class MainActivity extends Activity {
     private final Runnable refresh=new Runnable(){
         public void run(){
             if(closed)return;
-            if(capture.running())clock.setText(format((SystemClock.elapsedRealtime()-started)/1000.0));
+            if(capture.running()){
+                clock.setText(format((SystemClock.elapsedRealtime()-started)/1000.0));
+                double db=capture.levelDb();
+                micLevel.setProgress((int)Math.max(0,Math.min(100,(db+60)*100/60)));
+                micInfo.setText(String.format(Locale.US,"%s • %.0f dBFS%s",capture.sourceName(),db,db<-45?" • quiet":""));
+            }
             else if(player!=null&&!seeking){
                 try{int position=player.getCurrentPosition();preview.time(position/1000.0);seek.setProgress(position);clock.setText(format(position/1000.0)+" / "+format(player.getDuration()/1000.0));}catch(IllegalStateException ignored){}
             }
@@ -44,11 +53,17 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff111722);
         root.setPadding(dp(14),dp(12),dp(14),dp(12));root.setFitsSystemWindows(true);
         root.addView(text("Piano Transcriber",24));
         status=text("Record audio from any nearby source.",14);root.addView(status);
         clock=text("0:00",16);root.addView(clock);
+        micMode=new Spinner(this);
+        micMode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Standard mic (automatic gain)","Raw music mic", "Camcorder mic"}));
+        root.addView(micMode);
+        micInfo=text("Microphone level",12);root.addView(micInfo);
+        micLevel=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);micLevel.setMax(100);root.addView(micLevel,new LinearLayout.LayoutParams(-1,dp(8)));
         LinearLayout actions=row(root);
         record=button(actions,"Record",v->requestRecording());
         stop=button(actions,"Stop",v->{capture.stop();status.setText("Finishing recording…");controls();});
@@ -91,7 +106,7 @@ public final class MainActivity extends Activity {
 
     private void controls(){
         boolean recording=capture.running(),blocked=busy||finalizing||recording;
-        record.setEnabled(!blocked);stop.setEnabled(recording);analyze.setEnabled(!blocked&&wav!=null);
+        record.setEnabled(!blocked);stop.setEnabled(recording);analyze.setEnabled(!blocked&&analysisWav!=null);micMode.setEnabled(!blocked);
         play.setEnabled(!blocked&&player!=null);export.setEnabled(!blocked&&!visible.isEmpty());
         saveAudio.setEnabled(!blocked&&wav!=null);difficulty.setEnabled(!blocked);seek.setEnabled(player!=null&&!blocked);
     }
@@ -110,29 +125,43 @@ public final class MainActivity extends Activity {
     private void startRecording(){
         if(busy||finalizing||capture.finishing())return;
         releasePlayer();original=Collections.emptyList();visible=Collections.emptyList();preview.setNotes(visible);preview.time(0);
-        File dir=new File(getFilesDir(),"Recordings");dir.mkdirs();wav=null;
+        File dir=new File(getFilesDir(),"Recordings");dir.mkdirs();wav=null;rawWav=null;analysisWav=null;
         File target=new File(dir,"recording-"+System.currentTimeMillis()+".wav");
         started=SystemClock.elapsedRealtime();finalizing=true;status.setText("Recording… play the music, then tap Stop.");
-        capture.start(target,(file,error)->runOnUiThread(()->{
-            if(closed)return;finalizing=false;
-            if(error!=null){status.setText(error.getMessage());controls();return;}
-            wav=file;
-            try{preparePlayer();}catch(Exception e){releasePlayer();status.setText("Playback error: "+e.getMessage());}
-            analyze();
-        }));
+        capture.start(target,micMode.getSelectedItemPosition(),(file,error)->{
+            if(error!=null){runOnUiThread(()->{if(closed)return;finalizing=false;status.setText(error.getMessage());controls();});return;}
+            File listen=new File(dir,target.getName().replace(".wav","-listen.wav"));
+            File model=new File(getCacheDir(),target.getName().replace(".wav","-model.wav"));
+            try{
+                WavProcessing.Result levels=WavProcessing.prepare(file,listen,model);
+                runOnUiThread(()->{
+                    if(closed)return;
+                    finalizing=false;rawWav=file;wav=listen;analysisWav=model;
+                    try{preparePlayer();}catch(Exception e){releasePlayer();status.setText("Playback error: "+e.getMessage());controls();return;}
+                    micInfo.setText(String.format(Locale.US,"Captured %.0f dBFS • playback boost %+.1f dB",levels.inputDb,levels.gainDb));
+                    status.setText("Recording ready. Play audio to check quality, or tap Analyze.");
+                    controls();
+                });
+            }catch(Exception e){runOnUiThread(()->{
+                if(closed)return;finalizing=false;rawWav=file;wav=file;analysisWav=null;
+                try{preparePlayer();}catch(Exception ignored){releasePlayer();}
+                status.setText("Original retained. Audio processing failed: "+e.getMessage());controls();
+            });}
+        });
+
         controls();
     }
 
     private void preparePlayer()throws IOException{
-        releasePlayer();player=new MediaPlayer();player.setDataSource(wav.getAbsolutePath());player.prepare();
+        releasePlayer();player=new MediaPlayer();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());player.setDataSource(wav.getAbsolutePath());player.prepare();
         seek.setMax(player.getDuration());seek.setProgress(0);
         player.setOnCompletionListener(p->{play.setText("Play audio");preview.time(p.getDuration()/1000.0);});
     }
 
     private void analyze(){
-        if(wav==null||busy||finalizing||capture.running())return;
+        if(analysisWav==null||busy||finalizing||capture.running())return;
         if(player!=null&&player.isPlaying()){player.pause();play.setText("Play audio");}
-        busy=true;status.setText("Analyzing locally… 0%");controls();File file=wav;
+        busy=true;status.setText("Analyzing locally… 0%");controls();File file=analysisWav;
         new Thread(()->{
             try{
                 List<Note> result=BasicPitch.transcribe(this,file,p->runOnUiThread(()->{if(!closed)status.setText("Analyzing locally… "+p+"%");}));
@@ -164,7 +193,11 @@ public final class MainActivity extends Activity {
 
     private void saveWav(){
         if(wav==null)return;
-        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("audio/wav");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"Original_Recording.wav");startActivityForResult(i,3);
+        new android.app.AlertDialog.Builder(this).setTitle("Save recording").setItems(new String[]{"Volume-adjusted WAV","Original capture WAV"},(dialog,which)->{
+            exportWav=which==0?wav:rawWav;
+            if(exportWav==null)return;
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("audio/wav");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,which==0?"Recording_Adjusted.wav":"Original_Recording.wav");startActivityForResult(i,3);
+        }).show();
     }
 
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -173,8 +206,8 @@ public final class MainActivity extends Activity {
         try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
             if(out==null)throw new IOException("No output stream");
             if(request==2)out.write(exportText.getBytes(StandardCharsets.UTF_8));
-            else try(InputStream in=new FileInputStream(wav)){byte[] b=new byte[16384];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
-            status.setText(request==2?"Song TXT saved.":"Original WAV saved.");
+            else try(InputStream in=new FileInputStream(exportWav)){byte[] b=new byte[16384];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
+            status.setText(request==2?"Song TXT saved.":"WAV saved.");
         }catch(Exception e){status.setText("Save failed: "+e.getMessage());}
     }
 
