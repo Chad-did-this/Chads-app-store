@@ -44,5 +44,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="phone-server-v1.0.$GITHUB_RUN_NUMBER"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/phone-server.apk dist/phone-server.apk.sha256 --target "$GITHUB_SHA" --title "Phone Server 1.0.$GITHUB_RUN_NUMBER" --notes "Local static HTTP server for Android. Read-only hosting, optional trusted LAN access, user-started background service."
+          tag="phone-server-v2.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/phone-server.apk dist/phone-server.apk.sha256 --target "$GITHUB_SHA" --title "Phone Server 2.0.$GITHUB_RUN_NUMBER" --notes "Four independently controlled local HTTP services: web, files, API and persistent data."

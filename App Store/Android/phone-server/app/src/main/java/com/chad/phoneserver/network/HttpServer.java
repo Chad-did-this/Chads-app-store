@@ -12,6 +12,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public final class HttpServer implements AutoCloseable {
     private final SiteFolder site;
+    private final String mode;
+    private final ApiRoutes routes;
+    private final long startedAt=System.currentTimeMillis();
     private final ServerSocket listener;
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(4,4,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(16));
     private final Set<Socket> sockets=ConcurrentHashMap.newKeySet();
@@ -24,14 +27,16 @@ public final class HttpServer implements AutoCloseable {
     public final AtomicLong requests=new AtomicLong();
     public final AtomicLong bytes=new AtomicLong();
 
-    public HttpServer(SiteFolder site, String host, int port, String password) throws IOException {
+    public HttpServer(SiteFolder site, String host, int port, String password, String mode, ApiRoutes routes) throws IOException {
         this.site=site;
+        this.mode=mode;
+        this.routes=routes;
         InetAddress address=InetAddress.getByName(host);
         if (!address.isLoopbackAddress() && (!Addresses.privateAddress(address) || !Addresses.choices().contains(host) || password.length()<12)) throw new IOException("Invalid local address or password");
         this.loopback=address.isLoopbackAddress();
         this.port=port;
         this.expectedHost=address.getHostAddress()+":"+port;
-        auth=loopback?null:"Basic "+Base64.getEncoder().encodeToString(("phone:"+password).getBytes(StandardCharsets.UTF_8));
+        auth=routes!=null?"Bearer "+password:loopback?null:"Basic "+Base64.getEncoder().encodeToString(("phone:"+password).getBytes(StandardCharsets.UTF_8));
         listener=new ServerSocket();
         try {
             listener.setReuseAddress(true);
@@ -103,7 +108,7 @@ public final class HttpServer implements AutoCloseable {
                 int colon=h.indexOf(':');
                 if(colon<=0) throw new IOException("Invalid header");
                 String key=h.substring(0,colon).toLowerCase(Locale.ROOT);
-                if(headers.put(key,h.substring(colon+1).trim())!=null && (key.equals("authorization")||key.equals("host"))) throw new IOException("Duplicate header");
+                if(headers.put(key,h.substring(colon+1).trim())!=null && (key.equals("authorization")||key.equals("host")||key.equals("content-length")||key.equals("transfer-encoding"))) throw new IOException("Duplicate header");
             }
             String host=headers.getOrDefault("host", "");
             if (!(host.equalsIgnoreCase(expectedHost) || (loopback && host.equalsIgnoreCase("localhost:"+port)))) {
@@ -111,7 +116,14 @@ public final class HttpServer implements AutoCloseable {
             }
             requests.incrementAndGet();
             if(auth!=null && !MessageDigest.isEqual(auth.getBytes(StandardCharsets.UTF_8),headers.getOrDefault("authorization","").getBytes(StandardCharsets.UTF_8))) {
-                simple(out,401,"Unauthorized",head,"Authentication required","WWW-Authenticate: Basic realm=\"Phone Server\", charset=\"UTF-8\"\r\n"); return;
+                simple(out,401,"Unauthorized",head,"Authentication required",routes!=null?"WWW-Authenticate: Bearer\r\n":"WWW-Authenticate: Basic realm=\"Phone Server\", charset=\"UTF-8\"\r\n"); return;
+            }
+            if(routes!=null) {
+                ApiRoutes.Reply reply=routes.handle(first[0],first[1],headers,in,requests.get(),System.currentTimeMillis()-startedAt);
+                byte[] value=reply.body.getBytes(StandardCharsets.UTF_8);
+                header(out,reply.code,reply.reason,"application/json; charset=utf-8",value.length,null);
+                if(!head) { out.write(value); bytes.addAndGet(value.length); }
+                out.flush(); return;
             }
             if(!head && !first[0].equals("GET")) { simple(out,405,"Method Not Allowed",false,"Read-only server","Allow: GET, HEAD\r\n"); return; }
             String target=first[1];
@@ -134,12 +146,12 @@ public final class HttpServer implements AutoCloseable {
                     simple(out,301,"Moved Permanently",head,"Redirect","Location: "+canonical+"\r\n"); return;
                 }
                 DocumentFile index=item.findFile("index.html");
-                if(index!=null && index.isFile() && index.canRead()) item=index;
+                if(mode.equals("web") && index!=null && index.isFile() && index.canRead()) item=index;
                 else { html(out,head,site.listing(item,parts)); return; }
             }
             if(!item.isFile()) { simple(out,404,"Not Found",head,"Not found",null); return; }
             try(InputStream file=site.open(item)) {
-                header(out,200,"OK",SiteFolder.mime(item.getName()),-1,null);
+                header(out,200,"OK",mode.equals("files")?"application/octet-stream":SiteFolder.mime(item.getName()),-1,mode.equals("files")?"Content-Disposition: attachment\r\n":null);
                 if(!head) {
                     byte[] buffer=new byte[16384];
                     int n;
