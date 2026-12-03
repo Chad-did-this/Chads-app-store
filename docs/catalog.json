@@ -88,5 +88,15 @@
     "releasePrefix": "phone-server-v",
     "asset": "phone-server.apk",
     "packageId": "com.chad.phoneserver"
+  },
+  {
+    "id": "network-intelligence",
+    "platform": "android",
+    "name": "Network Intelligence",
+    "description": "Local Wi-Fi diagnostics, responding devices, common local services, network map, Wi-Fi security and optional internet diagnostics. No server. Android 8+.",
+    "category": "Networking",
+    "releasePrefix": "network-intelligence-v",
+    "asset": "network-intelligence.apk",
+    "packageId": "com.networkintelligence.app"
   }
 ]
