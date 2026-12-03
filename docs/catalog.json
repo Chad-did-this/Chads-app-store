@@ -98,5 +98,15 @@
     "releasePrefix": "network-intelligence-v",
     "asset": "network-intelligence.apk",
     "packageId": "com.networkintelligence.app"
+  },
+  {
+    "id": "security-camera",
+    "platform": "android",
+    "name": "Security Camera",
+    "description": "Low-resolution rear camera recording, screen-off operation, rolling local storage, automatic thermal pause, playback and export. No microphone or internet. Android 10+.",
+    "category": "Security",
+    "releasePrefix": "security-camera-v",
+    "asset": "security-camera.apk",
+    "packageId": "com.chad.securitycamera"
   }
 ]
