@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'com.chad.codeviewer'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.chad.codeviewer'
+        minSdk 26
+        targetSdk 34
+        versionCode = buildNumber
+        versionName = "1.0.${buildNumber}"
+    }
+    sourceSets {
+        main {
+            manifest.srcFile '../../Android App/Manifest/AndroidManifest.xml'
+            java.srcDirs = ['../../Android App/Code (Java Classes)']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
