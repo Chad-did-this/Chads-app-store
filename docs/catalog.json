@@ -92,7 +92,7 @@
   {
     "id": "network-intelligence",
     "platform": "android",
-    "name": "Network Intelligence",
+    "name": "Network Intelligence (Failed Idea)",
     "description": "Local Wi-Fi diagnostics, responding devices, common local services, network map, Wi-Fi security and optional internet diagnostics. No server. Android 8+.",
     "category": "Networking",
     "releasePrefix": "network-intelligence-v",
