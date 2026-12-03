@@ -108,5 +108,15 @@
     "releasePrefix": "security-camera-v",
     "asset": "security-camera.apk",
     "packageId": "com.chad.securitycamera"
+  },
+  {
+    "id": "code-viewer",
+    "platform": "android",
+    "name": "Code Viewer",
+    "description": "Read-only C/C++ source and header viewer. Expand folders, switch files, preserve spacing, syntax colors, optional function backgrounds and light/dark mode. Open local folders or select files and ZIPs from supported cloud providers. Android 8+.",
+    "category": "File Tools",
+    "releasePrefix": "code-viewer-v",
+    "asset": "code-viewer.apk",
+    "packageId": "com.chad.codeviewer"
   }
 ]
