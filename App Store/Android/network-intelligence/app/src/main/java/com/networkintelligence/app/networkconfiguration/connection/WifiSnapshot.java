@@ -1,25 +1,32 @@
-package com.networkintelligence.app;
+package com.networkintelligence.app.networkconfiguration.connection;
 
 import android.content.Context;
-import android.net.*;
-import android.net.wifi.*;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.LinkProperties;
+import android.net.LinkAddress;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
-import java.net.*;
-import java.util.*;
+import java.net.Inet4Address;
+import com.networkintelligence.app.networkconfiguration.subnet.NetworkScope;
+import com.networkintelligence.app.router.gateway.GatewayDetails;
+import com.networkintelligence.app.wifi.connection.WifiDetails;
 
-final class WifiSnapshot {
-    final Network network;
-    final ConnectivityManager manager;
-    final WifiManager wifi;
-    final LinkProperties links;
-    final WifiInfo info;
-    final NetworkCapabilities capabilities;
-    final long own;
-    final int prefix;
-    final String gateway;
-    final String security;
+public final class WifiSnapshot {
+    public final Network network;
+    public final ConnectivityManager manager;
+    public final WifiManager wifi;
+    public final LinkProperties links;
+    public final WifiInfo info;
+    public final NetworkCapabilities capabilities;
+    public final long own;
+    public final int prefix;
+    public final String gateway;
+    public final String security;
 
-    WifiSnapshot(Context context) {
+    public WifiSnapshot(Context context) {
         manager = context.getSystemService(ConnectivityManager.class);
         wifi = context.getApplicationContext().getSystemService(WifiManager.class);
         Network active = manager.getActiveNetwork();
@@ -37,36 +44,12 @@ final class WifiSnapshot {
         }
         own = address;
         prefix = length;
-        String g = "Unavailable";
-        for (RouteInfo route : links.getRoutes()) {
-            if (route.isDefaultRoute() && route.getGateway() instanceof Inet4Address) { g = route.getGateway().getHostAddress(); break; }
-        }
-        gateway = g;
-        String s = "Unavailable (location permission or scan data needed)";
-        try {
-            if (Build.VERSION.SDK_INT >= 31 && info != null) {
-                switch (info.getCurrentSecurityType()) {
-                    case 0: s = "Open"; break;
-                    case 1: s = "WEP"; break;
-                    case 2: s = "WPA/WPA2 personal (PSK)"; break;
-                    case 3: s = "Enterprise (EAP)"; break;
-                    case 4: s = "WPA3 personal (SAE)"; break;
-                    case 5: s = "WPA3 enterprise 192-bit"; break;
-                    case 6: s = "Enhanced Open (OWE)"; break;
-                    default: break;
-                }
-            }
-            if (s.startsWith("Unavailable") && info != null) {
-                for (ScanResult ap : wifi.getScanResults()) {
-                    if (ap.BSSID != null && ap.BSSID.equals(info.getBSSID())) { s = ap.capabilities; break; }
-                }
-            }
-        } catch (SecurityException ignored) { }
-        security = s;
+        gateway = GatewayDetails.address(links);
+        security = WifiDetails.security(info, wifi);
     }
 
 
-    boolean current() {
+    public boolean current() {
         Network active = manager.getActiveNetwork();
         NetworkCapabilities caps = manager.getNetworkCapabilities(network);
         if (!network.equals(active) || caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return false;
@@ -75,15 +58,9 @@ final class WifiSnapshot {
     }
 
 
-    String details() {
+    public String details() {
         StringBuilder out = new StringBuilder();
-        if (info != null) {
-            out.append("SSID: ").append(info.getSSID()).append("\nBSSID: ").append(info.getBSSID()).append("\nSignal: ").append(info.getRssi()).append(" dBm\nFrequency: ").append(info.getFrequency()).append(" MHz\nLink speed: ").append(info.getLinkSpeed()).append(" Mbps (not internet speed)\n");
-            int f = info.getFrequency();
-            int channel = f == 2484 ? 14 : f >= 2412 && f <= 2472 ? (f - 2407) / 5 : f >= 5955 && f <= 7115 ? (f - 5950) / 5 : f >= 5000 && f <= 5900 ? (f - 5000) / 5 : -1;
-            out.append("Channel: ").append(channel < 0 ? "Unavailable" : channel).append('\n');
-            if (Build.VERSION.SDK_INT >= 30) out.append("Wi-Fi standard code: ").append(info.getWifiStandard()).append('\n');
-        }
+        out.append(WifiDetails.describe(info));
         out.append("Security: ").append(security).append("\n\nIPv4: ").append(own < 0 ? "Unavailable" : NetworkScope.format(own) + "/" + prefix).append("\nGateway: ").append(gateway).append("\nInterface: ").append(links.getInterfaceName()).append("\nMTU: ").append(links.getMtu()).append("\nDNS: ").append(links.getDnsServers()).append("\nAddresses: ").append(links.getLinkAddresses()).append("\nRoutes: ").append(links.getRoutes()).append("\nPrivate DNS: ").append(Build.VERSION.SDK_INT >= 28 && links.isPrivateDnsActive() ? "Active" : "Not reported active").append("\nInternet validated by Android: ").append(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? "Yes" : "No").append("\nCaptive portal detected: ").append(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) ? "Yes" : "No");
         return out.toString();
     }

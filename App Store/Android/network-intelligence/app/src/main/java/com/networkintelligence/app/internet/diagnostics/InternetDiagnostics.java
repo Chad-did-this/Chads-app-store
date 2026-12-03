@@ -1,12 +1,13 @@
-package com.networkintelligence.app;
+package com.networkintelligence.app.internet.diagnostics;
 
 import java.io.*;
+import com.networkintelligence.app.networkconfiguration.connection.WifiSnapshot;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
-final class InternetDiagnostics {
+public final class InternetDiagnostics {
     private static HttpsURLConnection connect(WifiSnapshot wifi, String url) throws IOException {
         if (!wifi.current()) throw new IOException("Wi-Fi changed");
         HttpsURLConnection connection = (HttpsURLConnection) wifi.network.openConnection(new URL(url));
@@ -18,7 +19,7 @@ final class InternetDiagnostics {
     }
 
 
-    static String inspect(WifiSnapshot wifi) throws Exception {
+    public static String inspect(WifiSnapshot wifi) throws Exception {
         StringBuilder result = new StringBuilder();
         HttpsURLConnection ip = connect(wifi, "https://ipinfo.io/json");
         try {
