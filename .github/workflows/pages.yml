@@ -9,7 +9,7 @@ on:
       - 'distribution/release_feed.py'
   workflow_dispatch:
   workflow_run:
-    workflows: ['Android APK', 'iPhone IPA', 'Android Command Center PRO APK', 'TXT and HTML Converter APK', 'Piano Game APK', 'Piano Transcriber APK', 'Bluetooth Mouse APK', 'RAM Manager APK', 'Phone Server APK', 'Network Intelligence APK', 'Security Camera APK']
+    workflows: ['Android APK', 'iPhone IPA', 'Android Command Center PRO APK', 'TXT and HTML Converter APK', 'Piano Game APK', 'Piano Transcriber APK', 'Bluetooth Mouse APK', 'RAM Manager APK', 'Phone Server APK', 'Network Intelligence APK', 'Security Camera APK', 'Code Viewer APK']
     types: [completed]
     branches: [main]
   schedule:
