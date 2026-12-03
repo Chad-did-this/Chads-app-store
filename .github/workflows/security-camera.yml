@@ -25,12 +25,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Run thermal and storage policy checks
+      - name: Run thermal, storage and resolution policy checks
         run: |
           root="App Store/Android/security-camera"
           src="$root/Android App/Code (Java Classes)/com/chad/securitycamera"
           out="$(mktemp -d)"
-          javac -d "$out" "$src/health/ThermalPolicy.java" "$src/storage/StoragePolicy.java" "$root/Checks/Code Checks/PolicyChecks.java"
+          javac -d "$out" "$src/health/ThermalPolicy.java" "$src/storage/StoragePolicy.java" "$src/camera/ResolutionOptions.java" "$root/Checks/Code Checks/PolicyChecks.java"
           java -cp "$out" PolicyChecks
       - uses: gradle/actions/setup-gradle@v4
         with:

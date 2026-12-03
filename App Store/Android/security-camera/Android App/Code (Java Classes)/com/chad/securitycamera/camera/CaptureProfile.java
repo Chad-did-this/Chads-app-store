@@ -75,8 +75,7 @@ public final class CaptureProfile {
         }
 
         profiles.sort(Comparator
-                .comparingInt((CaptureProfile p) -> p.size.getHeight() <= requestedHeight ? 0 : 1)
-                .thenComparingInt(p -> Math.abs(p.size.getHeight() - requestedHeight))
+                .comparingInt((CaptureProfile p) -> ResolutionOptions.preference(p.size.getHeight(), requestedHeight))
                 .thenComparingInt(p -> Math.abs(p.fps.getUpper() - 5))
                 .thenComparingInt(p -> p.fps.getLower())
                 .thenComparingDouble(p -> Math.abs(p.size.getWidth() / (double)p.size.getHeight() - 16.0/9)));

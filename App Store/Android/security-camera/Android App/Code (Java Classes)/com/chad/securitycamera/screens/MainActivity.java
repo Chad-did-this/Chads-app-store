@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.*;
 import com.chad.securitycamera.health.DeviceHealth;
+import com.chad.securitycamera.camera.ResolutionOptions;
 import com.chad.securitycamera.recording.RecordingService;
 import com.chad.securitycamera.recording.RecordingStatus;
 import com.chad.securitycamera.storage.ClipStore;
@@ -72,14 +73,16 @@ public final class MainActivity extends Activity {
         add(usage);
 
         add(label("Target capture resolution", 16, INK));
-        resolution = choices(new String[]{"320p target", "240p target"});
-        resolution.setSelection(getPreferences(MODE_PRIVATE).getInt("resolution", 0) == 1 ? 1 : 0);
+        resolution = choices(ResolutionOptions.labels());
+        int oldHeight = getPreferences(MODE_PRIVATE).getInt("resolution", 0) == 1 ? 240 : 320;
+        int savedHeight = getPreferences(MODE_PRIVATE).getInt("resolutionHeight", oldHeight);
+        resolution.setSelection(ResolutionOptions.indexOf(savedHeight));
         add(resolution);
         add(label("Rolling storage limit", 16, INK));
         limit = choices(new String[]{"250 MiB", "1 GiB", "4 GiB"});
         limit.setSelection(Math.max(0, Math.min(2, getPreferences(MODE_PRIVATE).getInt("limit", 1))));
         add(limit);
-        add(label("Targets 5 FPS; uses the closest supported low-resolution mode (480p maximum). Actual requested settings appear above.", 13, MUTED));
+        add(label("Targets 5 FPS and the selected resolution. Uses a supported native camera mode (480p maximum). If 100p or 144p is unavailable, the selected hardware resolution may be higher. The actual capture profile appears above.", 13, MUTED));
         add(label("No microphone, network access or cloud. Keep the phone ventilated. Record only where you have permission. Oldest clips are automatically deleted when space is needed.", 13, MUTED));
         start = button("Start recording", this::requestStart);
         stop = button("Stop recording", this::requestStop);
@@ -145,14 +148,14 @@ public final class MainActivity extends Activity {
     }
 
     private void launchRecording() {
-        int selected = resolution.getSelectedItemPosition();
+        int selected = ResolutionOptions.heightAt(resolution.getSelectedItemPosition());
         int storage = limit.getSelectedItemPosition();
-        getPreferences(MODE_PRIVATE).edit().putInt("resolution", selected).putInt("limit", storage).apply();
+        getPreferences(MODE_PRIVATE).edit().putInt("resolutionHeight", selected).putInt("limit", storage).apply();
 
         try {
             startForegroundService(new Intent(this, RecordingService.class)
                     .setAction(RecordingService.START)
-                    .putExtra(RecordingService.HEIGHT, selected == 1 ? 240 : 320)
+                    .putExtra(RecordingService.HEIGHT, selected)
                     .putExtra(RecordingService.LIMIT, new int[]{250, 1024, 4096}[storage]));
         } catch (RuntimeException e) {
             toast("Unable to start camera: " + e.getClass().getSimpleName());

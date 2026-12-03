@@ -1,4 +1,5 @@
 import com.chad.securitycamera.health.ThermalPolicy;
+import com.chad.securitycamera.camera.ResolutionOptions;
 import com.chad.securitycamera.storage.StoragePolicy;
 
 public final class PolicyChecks {
@@ -34,6 +35,22 @@ public final class PolicyChecks {
         check(StoragePolicy.limitBytes(4096) == 4294967296L);
         try { StoragePolicy.limitBytes(-1); throw new AssertionError("Accepted invalid limit"); }
         catch (IllegalArgumentException expected) { checks++; }
+        check(ResolutionOptions.labels().length == 4);
+        check(ResolutionOptions.heightAt(0) == 100);
+        check(ResolutionOptions.heightAt(1) == 144);
+        check(ResolutionOptions.heightAt(2) == 240);
+        check(ResolutionOptions.heightAt(3) == 320);
+        check(ResolutionOptions.heightAt(-1) == 320);
+        check(ResolutionOptions.heightAt(4) == 320);
+        for (int height : new int[]{100, 144, 240, 320}) {
+            check(ResolutionOptions.normalize(height) == height);
+            check(ResolutionOptions.heightAt(ResolutionOptions.indexOf(height)) == height);
+            check(ResolutionOptions.preference(height, height) == 0);
+        }
+        check(ResolutionOptions.normalize(999) == 320);
+        check(ResolutionOptions.preference(120, 100) < ResolutionOptions.preference(144, 100));
+        check(ResolutionOptions.preference(120, 144) < ResolutionOptions.preference(160, 144));
+        check(ResolutionOptions.preference(240, 320) < ResolutionOptions.preference(480, 320));
         System.out.println(checks + " policy checks passed");
     }
 }

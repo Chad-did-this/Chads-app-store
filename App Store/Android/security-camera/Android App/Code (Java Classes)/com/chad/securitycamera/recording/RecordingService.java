@@ -15,6 +15,7 @@ import android.os.PowerManager;
 import com.chad.securitycamera.R;
 import com.chad.securitycamera.camera.CameraSegment;
 import com.chad.securitycamera.camera.CaptureProfile;
+import com.chad.securitycamera.camera.ResolutionOptions;
 import com.chad.securitycamera.health.DeviceHealth;
 import com.chad.securitycamera.health.ThermalPolicy;
 import com.chad.securitycamera.screens.MainActivity;
@@ -126,7 +127,7 @@ public final class RecordingService extends Service implements CameraSegment.Lis
         active = true;
         paused = false;
         profile = null;
-        height = selected == 240 ? 240 : 320;
+        height = ResolutionOptions.normalize(selected);
 
         try {
             budget = StoragePolicy.limitBytes(limit);
@@ -206,7 +207,7 @@ public final class RecordingService extends Service implements CameraSegment.Lis
     }
 
     private void publish(boolean running, String message) {
-        status = new RecordingStatus(running, message, profile == null ? "" : profile.description());
+        status = new RecordingStatus(running, message, profile == null ? "" : "Target: " + height + "p\nSelected native mode: " + profile.description());
         if (running) {
             getSystemService(NotificationManager.class).notify(NOTICE, notification(message));
         }
