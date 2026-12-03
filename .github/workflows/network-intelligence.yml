@@ -29,13 +29,17 @@ jobs:
         with:
           gradle-version: '8.9'
       - uses: android-actions/setup-android@v4
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: sdkmanager "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
+      - name: Check project structure
+        run: python3 "App Store/Android/network-intelligence/Checks/Project Checks/check-project.py"
+      - name: Check diagnostic logic
+        run: python3 "App Store/Android/network-intelligence/Checks/Code Checks/run-code-checks.py"
       - name: Build
-        run: gradle -p "App Store/Android/network-intelligence" --no-daemon :app:assembleRelease
+        run: sh "App Store/Android/network-intelligence/Build Configuration/gradlew" -p "App Store/Android/network-intelligence/Build Configuration" --no-daemon :app:assembleRelease :app:lintRelease
       - name: Sign
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
-        run: python3 distribution/sign_android_apk.py "App Store/Android/network-intelligence/app/build/outputs/apk/release/app-release-unsigned.apk" dist/network-intelligence.apk
+        run: python3 distribution/sign_android_apk.py "App Store/Android/network-intelligence/Build Configuration/Android App/build/outputs/apk/release/app-release-unsigned.apk" dist/network-intelligence.apk
       - name: Verify
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/network-intelligence.apk
@@ -46,3 +50,4 @@ jobs:
         run: |
           tag="network-intelligence-v1.0.$GITHUB_RUN_NUMBER"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/network-intelligence.apk dist/network-intelligence.apk.sha256 --target "$GITHUB_SHA" --title "Network Intelligence 1.0.$GITHUB_RUN_NUMBER" --notes "Local Wi-Fi diagnostics and device discovery."
+

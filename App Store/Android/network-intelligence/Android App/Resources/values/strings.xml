@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Network Intelligence</string>
+    <string name="status_local_diagnostics">Local diagnostics • no server</string>
+    <string name="status_nearby_updated">Nearby Wi-Fi results updated</string>
+    <string name="status_nearby_cached">Showing cached Wi-Fi results</string>
+    <string name="status_stopped_background">Diagnostics stopped in background</string>
+    <string name="status_location_denied">Precise location not granted. Basic connection diagnostics remain available.</string>
+    <string name="status_wifi_ready">Connected Wi-Fi • diagnostics ready</string>
+    <string name="status_wifi_changed">Wi-Fi changed • refresh to continue</string>
+    <string name="status_no_scan_range">No supported private IPv4 scan range</string>
+    <string name="status_scanning">Scanning local Wi-Fi…</string>
+    <string name="status_scan_progress">Scanning… %1$d%%</string>
+    <plurals name="status_scan_complete">
+        <item quantity="one">%1$d responding endpoint found</item>
+        <item quantity="other">%1$d responding endpoints found</item>
+    </plurals>
+    <string name="status_testing_internet">Testing internet connection…</string>
+    <string name="status_test_complete">Internet diagnostics finished</string>
+    <string name="status_cancelled">Diagnostics cancelled</string>
+    <string name="status_nearby_requested">Wi-Fi refresh requested. Results update when Android finishes.</string>
+    <string name="status_nearby_unavailable">Wi-Fi refresh throttled or unavailable. Showing cached results.</string>
+    <string name="status_wifi_scan_permission">Wi-Fi scan unavailable. Check precise location and Android location services.</string>
+</resources>

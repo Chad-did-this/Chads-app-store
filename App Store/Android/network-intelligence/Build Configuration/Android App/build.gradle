@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+def releaseNumber = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+
+android {
+    namespace 'com.networkintelligence.app'
+    compileSdk 35
+    buildToolsVersion '34.0.0'
+
+    defaultConfig {
+        applicationId 'com.networkintelligence.app'
+        minSdk 26
+        targetSdk 35
+        versionCode releaseNumber
+        versionName "1.0.${releaseNumber}"
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile '../../Android App/Application Setup/AndroidManifest.xml'
+            java.srcDirs = ['../../Android App/Code (Java Classes)']
+            res.srcDirs = ['../../Android App/Resources']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError true
+    }
+}
