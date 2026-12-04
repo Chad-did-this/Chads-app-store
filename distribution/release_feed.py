@@ -38,7 +38,7 @@ while True:
                 continue
             assets.append({k:a.get(k) for k in ("name","size","browser_download_url","digest")})
         if assets:
-            releases.append({"tag_name":tag,"draft":False,"assets":assets})
+            releases.append({"tag_name":tag,"draft":False,"published_at":r.get("published_at"),"assets":assets})
     if len(batch)<100:
         break
     page += 1
@@ -61,7 +61,7 @@ if fallback_path.exists():
                   and a["browser_download_url"] == f"https://github.com/{repo}/releases/download/{tag}/{a['name']}"
                   and re.fullmatch(r"sha256:[a-fA-F0-9]{64}", a.get("digest", ""))]
         if any(a["name"] in allowed for a in assets):
-            releases.append({"tag_name": tag, "draft": False, "assets": assets})
+            releases.append({"tag_name": tag, "draft": False, "published_at": fallback.get("published_at"), "assets": assets})
             known_tags.add(tag)
             print("Included verified release fallback:", tag)
 

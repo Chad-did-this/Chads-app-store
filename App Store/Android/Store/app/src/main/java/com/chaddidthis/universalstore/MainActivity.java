@@ -23,7 +23,8 @@ public class MainActivity extends Activity {
     private LinearLayout root, list;
     private TextView status, androidTab, iosTab;
     private EditText search;
-    private String platform="android";
+    private String platform="android", viewMode="updates";
+    private TextView updatesTab, newTab, categoriesTab;
     private boolean loading=false, installing=false;
     private long lastSuccess=0;
     private final android.os.Handler refreshHandler=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -74,6 +75,18 @@ public class MainActivity extends Activity {
             public void onTextChanged(CharSequence s,int a,int b,int c){render();}
             public void afterTextChanged(android.text.Editable e){}
         });
+        LinearLayout views=new LinearLayout(this);
+        updatesTab=button("Updates",Color.WHITE,()->chooseView("updates"));
+        newTab=button("New",Color.WHITE,()->chooseView("new"));
+        categoriesTab=button("Categories",Color.WHITE,()->chooseView("categories"));
+        for(TextView tab:new TextView[]{updatesTab,newTab,categoriesTab}) {
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
+            if(tab!=updatesTab) params.leftMargin=dp(6);
+            tab.setPadding(dp(4),dp(10),dp(4),dp(10));
+            views.addView(tab,params);
+        }
+        add(root,views,8);
+        chooseView("updates");
         add(root,button("Refresh / Check for updates",0xffe7edf7,this::refresh),10);
         status=label("",13,MUTED,false);
         add(root,status,10);
@@ -111,6 +124,17 @@ public class MainActivity extends Activity {
         render();
     }
 
+    private void chooseView(String value) {
+        viewMode=value;
+        updatesTab.setBackground(shape(value.equals("updates")?0xff405166:0xff283342));
+        newTab.setBackground(shape(value.equals("new")?0xff405166:0xff283342));
+        categoriesTab.setBackground(shape(value.equals("categories")?0xff405166:0xff283342));
+        updatesTab.setSelected(value.equals("updates"));
+        newTab.setSelected(value.equals("new"));
+        categoriesTab.setSelected(value.equals("categories"));
+        render();
+    }
+
     private void refresh() {
         if(loading || isDestroyed()) return;
         loading=true;
@@ -133,10 +157,27 @@ public class MainActivity extends Activity {
         String query=search.getText().toString().trim().toLowerCase(Locale.US);
         String previous="";
         List<ReleaseCatalog.App> sorted=new ArrayList<>(apps);
-        sorted.sort(Comparator.comparing(a->a.category+" "+a.name));
+        if(viewMode.equals("categories")) {
+            sorted.sort(Comparator.comparing(a->a.category+" "+a.name));
+        } else if(viewMode.equals("new")) {
+            sorted.sort(Comparator.comparing((ReleaseCatalog.App a)->a.firstPublished).reversed().thenComparing(a->a.name));
+        } else {
+            sorted.sort(Comparator.comparing((ReleaseCatalog.App a)->a.latestPublished).reversed().thenComparing(a->a.name));
+        }
+        int shown=0;
+        boolean android=platform.equals("android");
         for(ReleaseCatalog.App app:sorted) {
             if(!app.platform.equals(platform) || !(app.name+" "+app.category+" "+app.description).toLowerCase(Locale.US).contains(query)) continue;
-            if(!previous.equals(app.category)) {
+            if(viewMode.equals("new") && app.url==null) continue;
+            PackageInfo existing=android?installed(app.packageId):null;
+            long current=existing==null?0:version(existing);
+            if(viewMode.equals("updates")) {
+                if(app.url==null) continue;
+                if(android && (existing==null || current>=app.versionCode)) continue;
+                if(!android && app.releaseCount<2) continue;
+            }
+            shown++;
+            if(viewMode.equals("categories") && !previous.equals(app.category)) {
                 list.addView(label(app.category,16,MUTED,true));
                 previous=app.category;
             }
@@ -151,9 +192,7 @@ public class MainActivity extends Activity {
                 if(platform.equals("ios")) {
                     card.addView(button("Download IPA",accent,()->browse(app.url)));
                 } else {
-                    PackageInfo installed=installed(app.packageId);
-                    long current=installed==null?0:version(installed);
-                    if(current>=app.versionCode) {
+                    if(existing!=null && current>=app.versionCode) {
                         card.addView(button("Open / Installed",accent,()->openApp(app.packageId)));
                     } else {
                         card.addView(button(current>0?"Update":"Install",accent,()->install(app)));
@@ -161,6 +200,10 @@ public class MainActivity extends Activity {
                 }
             }
             add(list,card,8);
+        }
+        if(shown==0 && lastSuccess>0) {
+            String empty=viewMode.equals("updates")?(android?"No installed apps need updates.":"No published Apple app updates."):"No matching apps.";
+            add(list,label(empty,14,MUTED,false),8);
         }
         if(platform.equals("ios")) {
             add(list,label("iPhone apps require signing and a compatible installation method. Downloading an IPA alone does not install it.",14,MUTED,false),16);

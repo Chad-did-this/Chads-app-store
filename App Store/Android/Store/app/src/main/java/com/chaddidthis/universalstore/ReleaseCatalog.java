@@ -17,6 +17,8 @@ final class ReleaseCatalog {
     static final class App {
         String name, description, category, platform, packageId, version, url, checksumUrl, sha256;
         long size, versionCode;
+        String firstPublished="", latestPublished="";
+        int releaseCount;
     }
 
     private static HttpURLConnection connect(String address) throws Exception {
@@ -85,15 +87,16 @@ final class ReleaseCatalog {
             app.packageId = item.optString("packageId");
             String prefix = item.getString("releasePrefix");
             String filename = item.getString("asset");
+            Set<String> validVersions=new HashSet<>();
             for (int j=0;j<releases.length();j++) {
                 JSONObject release = releases.getJSONObject(j);
                 String tag = release.getString("tag_name");
-                if (release.optBoolean("draft") || !tag.startsWith(prefix)) continue;
+                if (release.optBoolean("draft") || release.optBoolean("prerelease") || !tag.startsWith(prefix)) continue;
                 String version = tag.substring(prefix.length());
+                if (!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")) continue;
                 String last = version.substring(version.lastIndexOf('.')+1);
                 long code;
                 try { code = Long.parseLong(last); } catch (NumberFormatException ex) { continue; }
-                if (code <= app.versionCode) continue;
                 JSONArray assets = release.getJSONArray("assets");
                 JSONObject apk = null;
                 String checksum = null;
@@ -104,7 +107,14 @@ final class ReleaseCatalog {
                 }
                 if (apk==null) continue;
                 String url=apk.getString("browser_download_url");
-                if (!url.startsWith(WEB+"/releases/download/")) continue;
+                if (!url.startsWith(WEB+"/releases/download/") || apk.optLong("size",0)<=0) continue;
+                validVersions.add(version);
+                String published=release.optString("published_at","");
+                if(published.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T.*Z")) {
+                    if(app.firstPublished.isEmpty() || published.compareTo(app.firstPublished)<0) app.firstPublished=published;
+                }
+                if(code<=app.versionCode) continue;
+                app.latestPublished=published.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T.*Z")?published:"";
                 app.version=version;
                 app.versionCode=code;
                 app.url=url;
@@ -113,6 +123,7 @@ final class ReleaseCatalog {
                 String digest=apk.optString("digest","");
                 app.sha256=digest.startsWith("sha256:")?digest.substring(7):null;
             }
+            app.releaseCount=validVersions.size();
             apps.add(app);
         }
         return apps;
