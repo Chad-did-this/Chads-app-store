@@ -14,6 +14,8 @@ public final class MouseOutputCheck {
     public static void main(String[] args) throws Exception {
         checkOrdering();
         checkOverload();
+        checkRate();
+        checkRejectedRelease();
     }
 
     private static void checkOrdering() throws Exception {
@@ -51,7 +53,7 @@ public final class MouseOutputCheck {
         List<String> reports = Collections.synchronizedList(new ArrayList<>());
         CountDownLatch firstSend = new CountDownLatch(1);
         CountDownLatch resume = new CountDownLatch(1);
-        CountDownLatch delivered = new CountDownLatch(8);
+        CountDownLatch delivered = new CountDownLatch(6);
         try {
             output.setTarget((buttons,x,y,wheel) -> {
                 if (firstSend.getCount() != 0) {
@@ -76,11 +78,68 @@ public final class MouseOutputCheck {
             resume.countDown();
             require(delivered.await(5,TimeUnit.SECONDS),"Overload reports did not arrive");
             require(reports.equals(Arrays.asList("0:1:0:0",
-                    "0:127:-127:0","0:127:-127:0","0:127:-127:0","0:127:-127:0",
+                    "0:127:-127:0","0:127:-127:0",
                     "1:0:0:0","0:0:0:0","0:7:0:0")), "Bounded backlog or click order");
             System.out.println("PASS: bounded overload, ordered clicks and fresh motion");
         } finally {
             resume.countDown();
+            output.close();
+        }
+    }
+
+    private static void checkRate() throws Exception {
+        MouseOutput output = new MouseOutput();
+        List<Long> timestamps = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch delivered = new CountDownLatch(6);
+
+        try {
+            output.setReportRate(30);
+            output.setTarget((buttons,x,y,wheel) -> {
+                timestamps.add(System.nanoTime());
+                delivered.countDown();
+                return true;
+            });
+
+            for (int i = 0; i < 6; i++) output.enqueue(i % 2,0,0,0,true);
+
+            require(delivered.await(5,TimeUnit.SECONDS),"Paced reports did not arrive");
+
+            for (int i = 1; i < timestamps.size(); i++) {
+                long spacing = timestamps.get(i) - timestamps.get(i - 1);
+                require(spacing >= TimeUnit.MILLISECONDS.toNanos(32), "Transmission burst");
+            }
+
+            System.out.println("PASS: transmission pacing and no catch-up bursts");
+        } finally {
+            output.close();
+        }
+    }
+
+
+    private static void checkRejectedRelease() throws Exception {
+        MouseOutput output = new MouseOutput();
+        List<Integer> attempts = Collections.synchronizedList(new ArrayList<>());
+        List<Long> timestamps = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch delivered = new CountDownLatch(3);
+
+        try {
+            output.setTarget((buttons,x,y,wheel) -> {
+                attempts.add(buttons);
+                timestamps.add(System.nanoTime());
+                delivered.countDown();
+                return attempts.size() != 2;
+            });
+
+            output.enqueue(1,0,0,0,true);
+            output.enqueue(0,0,0,0,true);
+
+            require(delivered.await(5,TimeUnit.SECONDS),"Release was not retried");
+            require(attempts.equals(Arrays.asList(1,0,0)), "Release retry ordering");
+            require(timestamps.get(2)-timestamps.get(1) >= TimeUnit.MILLISECONDS.toNanos(32),
+                    "Rejected report was retried too quickly");
+
+            System.out.println("PASS: rejected release retried with backoff");
+        } finally {
             output.close();
         }
     }

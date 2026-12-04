@@ -92,6 +92,28 @@ public final class MouseScreen {
             public void onStopTrackingTouch(SeekBar b) {}
         });
         root.addView(speed);
+
+        LinearLayout reportRate = new LinearLayout(activity);
+        reportRate.setGravity(Gravity.CENTER_VERTICAL);
+        reportRate.addView(label("Bluetooth update rate", 13), new LinearLayout.LayoutParams(0, -2, 1));
+        Spinner rates = new Spinner(activity);
+        String[] choices = {"20 Hz", "30 Hz", "60 Hz"};
+        int[] values = {20, 30, 60};
+        ArrayAdapter<String> rateAdapter = new ArrayAdapter<>(activity,
+                android.R.layout.simple_spinner_item, choices);
+        rateAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        rates.setAdapter(rateAdapter);
+        rates.setSelection(2);
+        rates.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
+                mouse.setReportRate(values[position]);
+            }
+
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        reportRate.addView(rates);
+        root.addView(reportRate);
+
         TextView help=label("Pair from the other device's Bluetooth settings. Keep this app open. No receiver app needed.",12);
         help.setGravity(Gravity.CENTER);
         root.addView(help);

@@ -265,6 +265,11 @@ public final class BluetoothMouse {
         output.close();
     }
 
+    public void setReportRate(int rate) {
+        output.setReportRate(rate);
+    }
+
+
     public void move(int x, int y) {
         if (x != 0 || y != 0) output.enqueue(buttons.current(),x,y,0,false);
     }
