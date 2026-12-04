@@ -34,10 +34,11 @@ jobs:
         working-directory: "App Store/Android/gyro-mouse"
         run: |
           mkdir -p /tmp/mouse-checks
-          javac -d /tmp/mouse-checks "Source Code/Mouse Reports/MouseReport.java" "Source Code/Report Transmission/MouseOutput.java" Checks/Reports/MouseReportCheck.java Checks/Transmission/MouseOutputCheck.java "Source Code/Motion Processing/AimMath.java" "Source Code/Motion Processing/RotationVectorMotion.java" Checks/Motion/AimMathCheck.java
+          javac -d /tmp/mouse-checks "Source Code/Mouse Reports/MouseReport.java" "Source Code/Report Transmission/MouseOutput.java" Checks/Reports/MouseReportCheck.java Checks/Transmission/MouseOutputCheck.java "Source Code/Motion Processing/AimMath.java" "Source Code/Motion Processing/RotationVectorMotion.java" Checks/Motion/AimMathCheck.java "Source Code/Motion Processing/RateAimMath.java" Checks/Motion/RateAimMathCheck.java
           java -cp /tmp/mouse-checks MouseReportCheck
           java -cp /tmp/mouse-checks MouseOutputCheck
           java -cp /tmp/mouse-checks AimMathCheck
+          java -cp /tmp/mouse-checks RateAimMathCheck
       - name: Build Android app
         run: gradle -p "App Store/Android/gyro-mouse/Build Configuration" --no-daemon :app:assembleRelease
       - name: Sign with developer key

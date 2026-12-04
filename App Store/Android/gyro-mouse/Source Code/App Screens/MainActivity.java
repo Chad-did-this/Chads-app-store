@@ -102,7 +102,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
-        if (request == 11 && result == RESULT_OK) start();
+        if (request == 11) {
+            if (result == RESULT_OK) start();
+            else showStatus("Bluetooth must be enabled. Retry when ready.");
+        }
         if (request == 12) {
             if (result > 0) {
                 mouse.allowPairing(true);
@@ -167,6 +170,14 @@ public final class MainActivity extends Activity {
         super.onStop();
         if (screen != null) screen.suspendSensors();
         if (mouse != null) mouse.release();
+    }
+
+
+
+
+
+    @Override public void onBackPressed() {
+        if (screen == null || !screen.back()) super.onBackPressed();
     }
 
 

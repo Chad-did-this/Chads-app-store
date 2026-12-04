@@ -1,9 +1,14 @@
 # Gyro Mouse
 
-Point the top edge of the phone toward the screen. Connect over Bluetooth HID, then aim starts automatically. Motion source can be selected manually. Test cursor movement sends a direct mouse report independently of motion sensors. Sensor readings, generated moves, and accepted/rejected movement reports are displayed separately. A gravity-only sensor cannot detect all rotations.
+Home has one action: Start Mouse. The connection screen offers paired devices or discoverability, then automatically opens the mouse screen after connection.
+
+## Gyro modes
+
+- Relative Aim: phone rotation produces relative mouse movement. Hold to reposition disables aiming until released, like lifting a physical mouse.
+- Continuous Turn: phone rotation sets a virtual stick angle relative to the neutral position. Holding an angle continuously sends mouse movement. Returning near neutral stops movement. Set neutral position or hold to reposition to recalibrate. Gyroscope integration can drift over time.
+
+Settings contains mode selection, sensitivity, sensor source, axis controls, report rate (up to 240 Hz), diagnostics, and a direct cursor test.
 
 Project folders: Source Code, Build Configuration, Checks, Documentation.
 
 Build: `gradle -p "Build Configuration" :app:assembleRelease`
-
-[Download from the App Store](https://chad-did-this.github.io/Chads-app-store/).

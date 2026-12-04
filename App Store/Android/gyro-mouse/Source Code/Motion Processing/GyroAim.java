@@ -29,6 +29,8 @@ public final class GyroAim implements SensorEventListener {
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final AimMath aim = new AimMath();
+    private final RateAimMath rateAim = new RateAimMath();
+    private boolean continuous;
     private final TiltFallback tilt = new TiltFallback();
     private final RotationVectorMotion rotation = new RotationVectorMotion();
     private Sensor active;
@@ -110,6 +112,7 @@ public final class GyroAim implements SensorEventListener {
 
 
     public void selectSource(int type) {
+        if (requestedSource == type && active != null) return;
         requestedSource = type;
         if (!running) return;
         unregister();
@@ -137,6 +140,16 @@ public final class GyroAim implements SensorEventListener {
 
 
 
+    public void setContinuous(boolean value) {
+        if (continuous == value) return;
+        continuous = value;
+        resetMotion();
+    }
+
+
+
+
+
     public void enable(boolean value) {
         enabled = value;
         resetMotion();
@@ -148,6 +161,7 @@ public final class GyroAim implements SensorEventListener {
 
     private void resetMotion() {
         aim.reset();
+        rateAim.reset();
         tilt.reset();
         rotation.reset();
         mouse.discardMotion();
@@ -215,13 +229,16 @@ public final class GyroAim implements SensorEventListener {
         }
 
         if (enabled && mouse.connected()) {
-            int[] delta = aim.update(x, y, z, event.timestamp, sensitivity, deadZone, topEdge, invertX, invertY);
+            int[] delta = continuous
+                    ? rateAim.update(x, y, z, event.timestamp, sensitivity, deadZone, topEdge, invertX, invertY)
+                    : aim.update(x, y, z, event.timestamp, sensitivity, deadZone, topEdge, invertX, invertY);
             if (delta[0] != 0 || delta[1] != 0) {
                 generatedMoves++;
                 mouse.move(delta[0], delta[1]);
             }
         } else {
             aim.reset();
+            rateAim.reset();
         }
 
         if (lastReading - lastStatus >= 250) {

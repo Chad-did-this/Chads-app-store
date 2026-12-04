@@ -1,0 +1,49 @@
+package com.chad.gyromouse.screen;
+
+import android.content.SharedPreferences;
+
+public final class AimSettings {
+    private final SharedPreferences preferences;
+
+    public double sensitivity;
+    public double deadZone;
+    public boolean topEdge;
+    public boolean invertX;
+    public boolean invertY;
+    public boolean continuous;
+    public int sensorType;
+    public int reportRate;
+
+
+
+
+
+    public AimSettings(SharedPreferences preferences) {
+        this.preferences = preferences;
+        sensitivity = preferences.getInt("sensitivity", 900);
+        deadZone = preferences.getInt("dead_zone_v2", 3) / 1000.0;
+        topEdge = preferences.getBoolean("top_v2", true);
+        invertX = preferences.getBoolean("invert_x", false);
+        invertY = preferences.getBoolean("invert_y", false);
+        continuous = preferences.getBoolean("continuous", false);
+        sensorType = preferences.getInt("sensor_type", -1);
+        reportRate = preferences.getInt("rate", 120);
+    }
+
+
+
+
+
+    public void save() {
+        preferences.edit()
+                .putInt("sensitivity", (int) sensitivity)
+                .putInt("dead_zone_v2", (int) Math.round(deadZone * 1000))
+                .putBoolean("top_v2", topEdge)
+                .putBoolean("invert_x", invertX)
+                .putBoolean("invert_y", invertY)
+                .putBoolean("continuous", continuous)
+                .putInt("sensor_type", sensorType)
+                .putInt("rate", reportRate)
+                .apply();
+    }
+}
