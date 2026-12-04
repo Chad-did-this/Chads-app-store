@@ -165,16 +165,16 @@ public class MainActivity extends Activity {
             sorted.sort(Comparator.comparing((ReleaseCatalog.App a)->a.latestPublished).reversed().thenComparing(a->a.name));
         }
         int shown=0;
-        boolean android=platform.equals("android");
+        boolean androidPlatform=platform.equals("android");
         for(ReleaseCatalog.App app:sorted) {
             if(!app.platform.equals(platform) || !(app.name+" "+app.category+" "+app.description).toLowerCase(Locale.US).contains(query)) continue;
             if(viewMode.equals("new") && app.url==null) continue;
-            PackageInfo existing=android?installed(app.packageId):null;
+            PackageInfo existing=androidPlatform?installed(app.packageId):null;
             long current=existing==null?0:version(existing);
             if(viewMode.equals("updates")) {
                 if(app.url==null) continue;
-                if(android && (existing==null || current>=app.versionCode)) continue;
-                if(!android && app.releaseCount<2) continue;
+                if(androidPlatform && (existing==null || current>=app.versionCode)) continue;
+                if(!androidPlatform && app.releaseCount<2) continue;
             }
             shown++;
             if(viewMode.equals("categories") && !previous.equals(app.category)) {
@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
             add(list,card,8);
         }
         if(shown==0 && lastSuccess>0) {
-            String empty=viewMode.equals("updates")?(android?"No installed apps need updates.":"No published Apple app updates."):"No matching apps.";
+            String empty=viewMode.equals("updates")?(androidPlatform?"No installed apps need updates.":"No published Apple app updates."):"No matching apps.";
             add(list,label(empty,14,MUTED,false),8);
         }
         if(platform.equals("ios")) {
