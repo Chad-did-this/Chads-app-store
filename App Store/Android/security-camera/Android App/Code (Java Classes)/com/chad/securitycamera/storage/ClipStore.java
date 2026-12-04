@@ -52,10 +52,10 @@ public final class ClipStore {
         }
     }
 
-    public File newPartial() throws IOException {
+    public File newPartial(boolean front) throws IOException {
         ensureFolder();
         String stamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(new Date());
-        File file = new File(folder, stamp + "_" + UUID.randomUUID() + ".partial");
+        File file = new File(folder, stamp + (front ? "_front_" : "_rear_") + UUID.randomUUID() + ".partial");
         if (!file.createNewFile()) throw new IOException("Cannot create recording");
         return file;
     }

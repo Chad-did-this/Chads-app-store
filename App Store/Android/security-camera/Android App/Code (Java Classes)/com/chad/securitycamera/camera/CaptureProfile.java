@@ -35,14 +35,16 @@ public final class CaptureProfile {
                 " FPS requested • " + bitrate / 1000 + " kbps H.264";
     }
 
-    public static CaptureProfile select(CameraManager manager, int requestedHeight) throws Exception {
+    public static CaptureProfile select(CameraManager manager, int requestedHeight, boolean front) throws Exception {
         List<CaptureProfile> profiles = new ArrayList<>();
         MediaCodecInfo[] codecs = new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos();
+
+        int requestedFacing = front ? CameraCharacteristics.LENS_FACING_FRONT : CameraCharacteristics.LENS_FACING_BACK;
 
         for (String id : manager.getCameraIdList()) {
             CameraCharacteristics camera = manager.getCameraCharacteristics(id);
             Integer facing = camera.get(CameraCharacteristics.LENS_FACING);
-            if (facing == null || facing != CameraCharacteristics.LENS_FACING_BACK) continue;
+            if (facing == null || facing != requestedFacing) continue;
 
             StreamConfigurationMap map = camera.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             Range<Integer>[] ranges = camera.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
@@ -71,7 +73,7 @@ public final class CaptureProfile {
         }
 
         if (profiles.isEmpty()) {
-            throw new IOException("No rear camera mode at 480p or below with a compatible hardware H.264 encoder.");
+            throw new IOException("No " + (front ? "front" : "rear") + " camera mode at 480p or below with a compatible hardware H.264 encoder.");
         }
 
         profiles.sort(Comparator

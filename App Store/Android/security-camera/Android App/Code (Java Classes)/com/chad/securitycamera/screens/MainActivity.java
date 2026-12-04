@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
     private TextView usage;
     private Button start;
     private Button stop;
+    private Spinner camera;
     private Spinner resolution;
     private Spinner limit;
     private ClipStore clips;
@@ -85,6 +86,11 @@ public final class MainActivity extends Activity {
         usage = label("", 15, MUTED);
         add(usage);
         add(label("1 GB = 1,000 MB\n1 MB = 1,000 KB\n1 KB = 1,000 bytes", 13, MUTED));
+
+        add(label("Camera", 16, INK));
+        camera = choices(new String[]{"Rear camera", "Front camera"});
+        camera.setSelection(getPreferences(MODE_PRIVATE).getBoolean("frontCamera", false) ? 1 : 0);
+        add(camera);
 
         add(label("Target capture resolution", 16, INK));
         resolution = choices(ResolutionOptions.labels());
@@ -154,7 +160,7 @@ public final class MainActivity extends Activity {
         }
 
         new AlertDialog.Builder(this).setTitle("Start security camera?")
-                .setMessage("The rear camera will record locally in two-minute clips, with no sound. The screen may be turned off. The oldest recordings will be deleted as space is needed. A visible notification stops recording.")
+                .setMessage("The " + (camera.getSelectedItemPosition() == 1 ? "front" : "rear") + " camera will record locally in two-minute clips, with no sound. The screen may be turned off. The oldest recordings will be deleted as space is needed. A visible notification stops recording.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Start", (dialog, which) -> launchRecording())
                 .show();
@@ -169,12 +175,15 @@ public final class MainActivity extends Activity {
     private void launchRecording() {
         int selected = ResolutionOptions.heightAt(resolution.getSelectedItemPosition());
         int storage = limit.getSelectedItemPosition();
-        getPreferences(MODE_PRIVATE).edit().putInt("resolutionHeight", selected).putInt("limit", storage).apply();
+        boolean front = camera.getSelectedItemPosition() == 1;
+        getPreferences(MODE_PRIVATE).edit().putInt("resolutionHeight", selected).putInt("limit", storage)
+                .putBoolean("frontCamera", front).apply();
 
         try {
             startForegroundService(new Intent(this, RecordingService.class)
                     .setAction(RecordingService.START)
                     .putExtra(RecordingService.HEIGHT, selected)
+                    .putExtra(RecordingService.FRONT, front)
                     .putExtra(RecordingService.LIMIT, STORAGE_LIMITS[storage]));
         } catch (RuntimeException e) {
             toast("Unable to start camera: " + e.getClass().getSimpleName());
@@ -200,6 +209,7 @@ public final class MainActivity extends Activity {
         usage.setText("Saved recordings: " + recordings.length + "\nTotal size: " + formatSize(savedBytes));
         start.setEnabled(!current.active);
         stop.setEnabled(current.active);
+        camera.setEnabled(!current.active);
         resolution.setEnabled(!current.active);
         limit.setEnabled(!current.active);
         if (!Arrays.equals(displayedRecordings, recordings)) renderClips(recordings);
@@ -218,7 +228,8 @@ public final class MainActivity extends Activity {
         for (int i = recordings.length - 1; i >= 0 && count < 100; i--, count++) {
             File file = recordings[i];
             list.addView(label(recordingTime(file), 16, INK));
-            list.addView(label("Size: " + formatSize(file.length()), 14, MUTED));
+            String facing = file.getName().startsWith("_front_", 19) ? "Front camera" : "Rear camera";
+            list.addView(label(facing + " • Size: " + formatSize(file.length()), 14, MUTED));
             LinearLayout actions = new LinearLayout(this);
             actions.addView(button("Play", () -> play(file)));
             actions.addView(button("Export", () -> selectExport(file)));

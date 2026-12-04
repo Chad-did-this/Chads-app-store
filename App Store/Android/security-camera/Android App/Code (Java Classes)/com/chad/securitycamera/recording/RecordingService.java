@@ -27,6 +27,7 @@ public final class RecordingService extends Service implements CameraSegment.Lis
     public static final String STOP = "com.chad.securitycamera.STOP";
     public static final String HEIGHT = "height";
     public static final String LIMIT = "limit";
+    public static final String FRONT = "front";
     private static final String CHANNEL = "recording";
     private static final int NOTICE = 101;
     private static final long SEGMENT_MS = 120000;
@@ -42,6 +43,7 @@ public final class RecordingService extends Service implements CameraSegment.Lis
     private CameraSegment segment;
     private long budget;
     private int height;
+    private boolean front;
     private boolean active;
     private boolean paused;
     private boolean foreground;
@@ -118,16 +120,18 @@ public final class RecordingService extends Service implements CameraSegment.Lis
 
         int selected = intent.getIntExtra(HEIGHT, 320);
         int limit = intent.getIntExtra(LIMIT, 1024);
-        worker.post(() -> begin(selected, limit));
+        boolean selectedFront = intent.getBooleanExtra(FRONT, false);
+        worker.post(() -> begin(selected, limit, selectedFront));
         return START_NOT_STICKY;
     }
 
-    private void begin(int selected, int limit) {
+    private void begin(int selected, int limit, boolean selectedFront) {
         if (active) return;
         active = true;
         paused = false;
         profile = null;
         height = ResolutionOptions.normalize(selected);
+        front = selectedFront;
 
         try {
             budget = StoragePolicy.limitBytes(limit);
@@ -149,10 +153,10 @@ public final class RecordingService extends Service implements CameraSegment.Lis
 
         if (profile == null) {
             publish(true, "Selecting low-power camera mode");
-            profile = CaptureProfile.select(getSystemService(CameraManager.class), height);
+            profile = CaptureProfile.select(getSystemService(CameraManager.class), height, front);
         }
 
-        segment = new CameraSegment(this, worker, profile, clips.newPartial(), this);
+        segment = new CameraSegment(this, worker, profile, clips.newPartial(front), this);
         publish(true, "Opening camera");
         segment.start();
     }
@@ -207,7 +211,7 @@ public final class RecordingService extends Service implements CameraSegment.Lis
     }
 
     private void publish(boolean running, String message) {
-        status = new RecordingStatus(running, message, profile == null ? "" : "Target: " + height + "p\nSelected native mode: " + profile.description());
+        status = new RecordingStatus(running, message, profile == null ? "" : "Camera: " + (front ? "Front" : "Rear") + "\nTarget: " + height + "p\nRecording mode: " + profile.description());
         if (running) {
             getSystemService(NotificationManager.class).notify(NOTICE, notification(message));
         }
