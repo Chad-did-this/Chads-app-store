@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.chad.gamepad'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.chad.gamepad'
+        minSdk 28
+        targetSdk 35
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName = '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

@@ -1,0 +1,64 @@
+name: Game Pad APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/game-pad/**'
+      - '.github/workflows/game-pad.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-pad
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check game pad logic
+        working-directory: "App Store/Android/game-pad"
+        run: |
+          mkdir -p /tmp/gamepad-checks
+          javac -d /tmp/gamepad-checks app/src/main/java/com/chad/gamepad/reports/GameReports.java app/src/main/java/com/chad/gamepad/controls/Bindings.java app/src/main/java/com/chad/gamepad/transmission/GameOutput.java Checks/GamePadCheck.java
+          java -cp /tmp/gamepad-checks GamePadCheck
+      - name: Build Android app
+        run: gradle -p "App Store/Android/game-pad" --no-daemon :app:assembleRelease
+      - name: Sign with developer key
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/game-pad/app/build/outputs/apk/release/app-release-unsigned.apk" dist/game-pad.apk
+      - name: Verify and checksum
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/game-pad.apk
+          (cd dist && sha256sum game-pad.apk > game-pad.apk.sha256)
+      - name: Package source
+        run: git archive --format=zip --prefix="Game Pad/" --output=dist/game-pad-source.zip "$GITHUB_SHA:App Store/Android/game-pad"
+      - name: Retain signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-pad-apk
+          path: |
+            dist/game-pad.apk
+            dist/game-pad.apk.sha256
+          if-no-files-found: error
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="game-pad-v1.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/game-pad.apk dist/game-pad.apk.sha256 dist/game-pad-source.zip --target "$GITHUB_SHA" --title "Game Pad 1.0.$GITHUB_RUN_NUMBER" --notes "Bluetooth HID keyboard and mouse game pad. Requires HID Device support."

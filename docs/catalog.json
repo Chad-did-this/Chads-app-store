@@ -118,5 +118,15 @@
     "releasePrefix": "code-viewer-v",
     "asset": "code-viewer.apk",
     "packageId": "com.chad.codeviewer"
+  },
+  {
+    "id": "game-pad",
+    "platform": "android",
+    "name": "Game Pad",
+    "description": "Bluetooth keyboard and mouse controller for PC. Landscape WASD joystick, mouse-look pad, aim and shoot bubbles, editable keybinds, movable and resizable controls, and 60–240 Hz report pacing. Android 9+.",
+    "category": "Gaming",
+    "releasePrefix": "game-pad-v",
+    "asset": "game-pad.apk",
+    "packageId": "com.chad.gamepad"
   }
 ]
