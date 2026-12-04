@@ -50,19 +50,55 @@ public final class FolderReader {
         Uri uri = DocumentsContract.buildChildDocumentsUriUsingTree(parent.uri, id);
         String[] projection = {DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE};
-        List<Item> result = new ArrayList<>();
-        try (Cursor cursor = resolver.query(uri, projection, null, null, null)) {
-            if (cursor == null) throw new IOException("Folder unavailable.");
-            while (cursor.moveToNext()) {
-                boolean folder = DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2));
-                result.add(new Item(cursor.getString(1), folder,
-                    DocumentsContract.buildDocumentUriUsingTree(parent.uri, cursor.getString(0))));
+
+        long deadline = android.os.SystemClock.elapsedRealtime() + 45000;
+        long delay = 250;
+        IOException failure = null;
+
+        while (!Thread.currentThread().isInterrupted()) {
+            List<Item> result = new ArrayList<>();
+            try (Cursor cursor = resolver.query(uri, projection, null, null, null)) {
+                if (cursor == null) throw new IOException("Folder unavailable.");
+                while (cursor.moveToNext()) {
+                    String documentId = cursor.getString(0);
+                    String displayName = cursor.getString(1);
+                    if (documentId == null || displayName == null) continue;
+                    boolean folder = DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2));
+                    result.add(new Item(displayName, folder,
+                        DocumentsContract.buildDocumentUriUsingTree(parent.uri, documentId)));
+                }
+
+                android.os.Bundle extras = cursor.getExtras();
+                if (extras != null && extras.getBoolean(DocumentsContract.EXTRA_LOADING, false)) {
+                    failure = new IOException("Cloud provider is still loading folder contents.");
+                } else if (extras != null && extras.getString(DocumentsContract.EXTRA_ERROR) != null) {
+                    failure = new IOException(extras.getString(DocumentsContract.EXTRA_ERROR));
+                } else {
+                    sort(result);
+                    parent.children.clear();
+                    parent.children.addAll(result);
+                    parent.loaded = true;
+                    return parent.children;
+                }
+            } catch (SecurityException e) {
+                throw e;
+            } catch (IOException | RuntimeException e) {
+                failure = new IOException("Folder listing unavailable.", e);
             }
+
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) break;
+            try {
+                Thread.sleep(delay);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Folder loading cancelled.", e);
+            }
+            delay = Math.min(2000, delay * 2);
         }
-        sort(result);
-        parent.children.addAll(result);
-        parent.loaded = true;
-        return parent.children;
+
+        if (Thread.currentThread().isInterrupted()) throw new IOException("Folder loading cancelled.");
+        throw new IOException("Folder did not finish loading. " +
+            (failure == null ? "" : failure.getMessage()), failure);
     }
 
     public String name(Uri uri) {
