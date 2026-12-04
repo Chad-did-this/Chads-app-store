@@ -16,9 +16,16 @@ import com.chad.securitycamera.camera.ResolutionOptions;
 import com.chad.securitycamera.recording.RecordingService;
 import com.chad.securitycamera.recording.RecordingStatus;
 import com.chad.securitycamera.storage.ClipStore;
+import com.chad.securitycamera.storage.StoragePolicy;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.OutputStream;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -29,6 +36,11 @@ public final class MainActivity extends Activity {
     private static final int MINT = 0xff77e7be;
     private static final int MUTED = 0xffa8bbce;
     private static final int EXPORT = 20;
+    private static final int[] STORAGE_LIMITS = {250, 1024, 4096};
+    private static final DateTimeFormatter FILE_TIME = DateTimeFormatter
+            .ofPattern("uuuu-MM-dd_HH-mm-ss", Locale.US).withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter
+            .ofPattern("MMM d, uuuu • h:mm:ss a", Locale.US);
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService exporter = Executors.newSingleThreadExecutor();
     private LinearLayout root;
@@ -72,6 +84,7 @@ public final class MainActivity extends Activity {
         add(health);
         usage = label("", 15, MUTED);
         add(usage);
+        add(label("1 GB = 1,000 MB", 13, MUTED));
 
         add(label("Target capture resolution", 16, INK));
         resolution = choices(ResolutionOptions.labels());
@@ -80,7 +93,11 @@ public final class MainActivity extends Activity {
         resolution.setSelection(ResolutionOptions.indexOf(savedHeight));
         add(resolution);
         add(label("Rolling storage limit", 16, INK));
-        limit = choices(new String[]{"250 MiB", "1 GiB", "4 GiB"});
+        String[] storageLabels = new String[STORAGE_LIMITS.length];
+        for (int i = 0; i < STORAGE_LIMITS.length; i++) {
+            storageLabels[i] = formatSize(StoragePolicy.limitBytes(STORAGE_LIMITS[i]));
+        }
+        limit = choices(storageLabels);
         limit.setSelection(Math.max(0, Math.min(2, getPreferences(MODE_PRIVATE).getInt("limit", 1))));
         add(limit);
         add(label("Targets 5 FPS and the selected resolution. Uses a supported native camera mode (480p maximum). If 100p or 144p is unavailable, the selected hardware resolution may be higher. The actual capture profile appears above.", 13, MUTED));
@@ -158,7 +175,7 @@ public final class MainActivity extends Activity {
             startForegroundService(new Intent(this, RecordingService.class)
                     .setAction(RecordingService.START)
                     .putExtra(RecordingService.HEIGHT, selected)
-                    .putExtra(RecordingService.LIMIT, new int[]{250, 1024, 4096}[storage]));
+                    .putExtra(RecordingService.LIMIT, STORAGE_LIMITS[storage]));
         } catch (RuntimeException e) {
             toast("Unable to start camera: " + e.getClass().getSimpleName());
         }
@@ -180,8 +197,7 @@ public final class MainActivity extends Activity {
         File[] recordings = clips.clips();
         long savedBytes = 0;
         for (File file : recordings) savedBytes += file.length();
-        usage.setText(String.format(Locale.US, "Completed recordings: %d • %.1f MiB",
-                recordings.length, savedBytes / 1048576.0));
+        usage.setText("Saved recordings: " + recordings.length + "\nTotal size: " + formatSize(savedBytes));
         start.setEnabled(!current.active);
         stop.setEnabled(current.active);
         resolution.setEnabled(!current.active);
@@ -201,8 +217,8 @@ public final class MainActivity extends Activity {
 
         for (int i = recordings.length - 1; i >= 0 && count < 100; i--, count++) {
             File file = recordings[i];
-            String name = file.getName().substring(0, Math.min(19, file.getName().length()));
-            list.addView(label(name + String.format(Locale.US, " • %.2f MiB", file.length() / 1048576.0), 15, INK));
+            list.addView(label(recordingTime(file), 16, INK));
+            list.addView(label("Size: " + formatSize(file.length()), 14, MUTED));
             LinearLayout actions = new LinearLayout(this);
             actions.addView(button("Play", () -> play(file)));
             actions.addView(button("Export", () -> selectExport(file)));
@@ -210,6 +226,25 @@ public final class MainActivity extends Activity {
             list.addView(actions);
         }
         if (recordings.length > 100) list.addView(label("Showing the newest 100 recordings.", 13, MUTED));
+    }
+
+    private static String recordingTime(File file) {
+        String name = file.getName();
+        if (name.length() >= 19) {
+            try {
+                return LocalDateTime.parse(name.substring(0, 19), FILE_TIME).format(DISPLAY_TIME);
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+        return "Saved: " + Instant.ofEpochMilli(file.lastModified())
+                .atZone(ZoneId.systemDefault()).format(DISPLAY_TIME);
+    }
+
+    private static String formatSize(long bytes) {
+        if (bytes >= 1_000_000_000L) return String.format(Locale.US, "%.2f GB", bytes / 1_000_000_000.0);
+        if (bytes >= 1_000_000L) return String.format(Locale.US, "%.2f MB", bytes / 1_000_000.0);
+        if (bytes >= 1_000L) return String.format(Locale.US, "%.2f KB", bytes / 1_000.0);
+        return bytes + " B";
     }
 
     private void play(File file) {
