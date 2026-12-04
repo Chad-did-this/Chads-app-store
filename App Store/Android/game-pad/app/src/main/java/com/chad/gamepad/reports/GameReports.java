@@ -23,6 +23,27 @@ public final class GameReports {
 
     public static final byte[] DESCRIPTOR = combine();
 
+    // A standalone keyboard uses an unnumbered report in report protocol.
+    // Bluetooth HID boot protocol uses the standard keyboard report ID 1.
+    public static final byte[] STANDALONE_KEYBOARD_DESCRIPTOR = standaloneKeyboardDescriptor();
+
+    private static byte[] standaloneKeyboardDescriptor() {
+        byte[] descriptor=new byte[KEYBOARD_DESCRIPTOR.length-2];
+        System.arraycopy(KEYBOARD_DESCRIPTOR,0,descriptor,0,6);
+        System.arraycopy(KEYBOARD_DESCRIPTOR,8,descriptor,6,KEYBOARD_DESCRIPTOR.length-8);
+        return descriptor;
+    }
+
+    public static int wireId(int reportId,boolean keyboardOnly,boolean boot) {
+        if(keyboardOnly && reportId==MOUSE) return -1;
+        return keyboardOnly && !boot ? 0 : reportId;
+    }
+
+    public static int logicalId(int wireId,boolean keyboardOnly,boolean boot) {
+        if(keyboardOnly) return wireId==wireId(KEYBOARD,true,boot)?KEYBOARD:-1;
+        return wireId==KEYBOARD||wireId==MOUSE?wireId:-1;
+    }
+
     private static byte[] combine() {
         byte[] result=Arrays.copyOf(KEYBOARD_DESCRIPTOR,KEYBOARD_DESCRIPTOR.length+MOUSE_DESCRIPTOR.length);
         System.arraycopy(MOUSE_DESCRIPTOR,0,result,KEYBOARD_DESCRIPTOR.length,MOUSE_DESCRIPTOR.length);

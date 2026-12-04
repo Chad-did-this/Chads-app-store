@@ -22,3 +22,6 @@ Keyboard test: open a text editor on the PC, then Test keyboard keys in Game Pad
 - Checks/Integration: automated checks
 
 Gradle entry files and AndroidManifest.xml remain in the standard Android build locations.
+
+## Pairing correction
+The previous Bluetooth Mouse app used a different report descriptor at the same phone Bluetooth address. A host that retained it can interpret keyboard bytes as mouse movement or scrolling. This revision rejects preexisting, unapproved pairings after a descriptor or mode change; remove the pairing on both sides before restarting Bluetooth and pairing. Keyboard-only uses an unnumbered 8-byte keyboard report in report protocol and report ID 1 in Bluetooth boot protocol. It never emits mouse reports. Composite mode uses IDs 1 and 2. Hardware confirmation remains necessary.

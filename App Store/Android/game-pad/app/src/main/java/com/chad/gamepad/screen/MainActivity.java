@@ -60,14 +60,14 @@ public final class MainActivity extends Activity {
         if(hud!=null)hud.cancel();
         hud=null;testing=false;fullscreen(false);
         keyboardTest.clear();pad.release();
-        status=HomeScreen.show(this,ui,message,keyboardOnly,pairing::start,pairing::discover,
+        status=HomeScreen.show(this,ui,message,keyboardOnly,pairing::start,pairing::restart,pairing::discover,
             pairing::chooseDevice,()->showHud(false),()->showHud(true),settings::show,
             pad::disconnect,this::showKeyboardTest,this::changeMode);
     }
 
     private void changeMode(boolean value) {
         keyboardOnly=value;pairing.reset();pad.setKeyboardOnly(value);
-        showStatus("Mode changed. Forget the phone on your PC, then Start Bluetooth and pair again.");
+        showStatus("Mode changed. Forget both devices in Bluetooth settings, restart Bluetooth here, then pair again.");
     }
 
     private void showKeyboardTest() {

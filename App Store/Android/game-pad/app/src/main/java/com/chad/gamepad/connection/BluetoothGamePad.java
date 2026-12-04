@@ -13,6 +13,7 @@ import com.chad.gamepad.transmission.GameOutput;
 import com.chad.gamepad.device.BluetoothName;
 import java.util.ArrayList;
 import java.util.List;
+import com.chad.gamepad.connection.pairing.PairingGuard;
 
 public final class BluetoothGamePad {
     public interface Listener {
@@ -29,6 +30,7 @@ public final class BluetoothGamePad {
     private BluetoothDevice selected;
     private boolean running, registered, registering, discoverable, boot, keyboardOnly;
     private final GameOutput output = new GameOutput();
+    private final PairingGuard pairingGuard;
     private long generation;
 
     public BluetoothGamePad(Context context, BluetoothAdapter adapter, Listener listener) {
@@ -36,6 +38,7 @@ public final class BluetoothGamePad {
         this.adapter = adapter;
         this.bluetoothName = new BluetoothName(context, adapter);
         this.listener = listener;
+        this.pairingGuard = new PairingGuard(context);
     }
 
     public boolean ready() { return registered; }
@@ -44,6 +47,7 @@ public final class BluetoothGamePad {
         if (keyboardOnly == value) return;
         stop();
         keyboardOnly = value;
+        pairingGuard.changeMode(value);
     }
     public boolean connected() { return host != null; }
     public void allowPairing(boolean allow) { discoverable = allow; }
@@ -58,6 +62,8 @@ public final class BluetoothGamePad {
 
     public void start() {
         if (running) { if (hid != null && !registered && !registering) register(); return; }
+        if (adapter == null) { listener.changed("No Bluetooth adapter."); return; }
+        pairingGuard.begin(adapter.getBondedDevices(),keyboardOnly);
         running = true;
         long attempt = ++generation;
         listener.changed("Starting Game Pad...");
@@ -110,7 +116,7 @@ public final class BluetoothGamePad {
         BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
             BluetoothName.DEVICE_NAME, "Keyboard and mouse game controller", "Chad",
             keyboardOnly ? BluetoothHidDevice.SUBCLASS1_KEYBOARD : BluetoothHidDevice.SUBCLASS1_COMBO,
-            keyboardOnly ? GameReports.KEYBOARD_DESCRIPTOR : GameReports.DESCRIPTOR);
+            keyboardOnly ? GameReports.STANDALONE_KEYBOARD_DESCRIPTOR : GameReports.DESCRIPTOR);
         try {
             boolean requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new BluetoothHidDevice.Callback() {
                 @Override public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean active) {
@@ -137,10 +143,12 @@ public final class BluetoothGamePad {
                     if (state == BluetoothProfile.STATE_CONNECTED) {
                         if (device.getBondState() != BluetoothDevice.BOND_BONDED ||
                             (host != null && !host.equals(device)) ||
-                            (!discoverable && !device.equals(selected))) {
+                            (!discoverable && !device.equals(selected)) || !pairingGuard.permitted(device)) {
                             hid.disconnect(device);
+                            if (!pairingGuard.permitted(device)) listener.changed("Old Bluetooth pairing rejected. Forget this phone on the PC and forget the PC on Android. Then restart Game Pad Bluetooth and pair again.");
                             return;
                         }
+                        pairingGuard.accept(device);
                         host = device;
                         selected = device;
                         discoverable = false;
@@ -172,19 +180,20 @@ public final class BluetoothGamePad {
 
                 @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
                     if (hid == null || !device.equals(host)) return;
-                    if (type != BluetoothHidDevice.REPORT_TYPE_INPUT || (id != GameReports.KEYBOARD && (keyboardOnly || id != GameReports.MOUSE))) {
+                    int logicalId=GameReports.logicalId(id & 255,keyboardOnly,boot);
+                    if (type != BluetoothHidDevice.REPORT_TYPE_INPUT || logicalId<0) {
                         hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
                         return;
                     }
-                    byte[] report = output.current(id);
-                    if (boot && id == GameReports.MOUSE) report = java.util.Arrays.copyOf(report,3);
+                    byte[] report = output.current(logicalId);
+                    if (boot && logicalId == GameReports.MOUSE) report = java.util.Arrays.copyOf(report,3);
                     if (bufferSize > 0 && bufferSize < report.length) report = java.util.Arrays.copyOf(report, bufferSize);
                     hid.replyReport(device, type, id, report);
                 }
 
                 @Override public void onSetReport(BluetoothDevice device, byte type, byte id, byte[] data) {
                     if (hid == null || !device.equals(host)) return;
-                    if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT && id == GameReports.KEYBOARD && data.length == 1) {
+                    if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT && GameReports.logicalId(id & 255,keyboardOnly,boot) == GameReports.KEYBOARD && data != null && data.length == 1) {
                         hid.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS);
                     } else {
                         hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_PARAM);
@@ -217,6 +226,10 @@ public final class BluetoothGamePad {
     public void connect(BluetoothDevice device) {
         if (!registered || hid == null) { listener.changed("Start Game Pad mode first."); return; }
         if (host != null) { listener.changed("Disconnect the current device first."); return; }
+        if (!pairingGuard.permitted(device)) {
+            listener.changed("Remove the old PC pairing on BOTH devices, then restart Game Pad Bluetooth before pairing again.");
+            return;
+        }
         selected = device;
         discoverable = false;
         if (hid.connect(device)) listener.changed("Connecting... Accept any prompt on the receiving device.");
@@ -280,8 +293,9 @@ public final class BluetoothGamePad {
         }
         final boolean bootMode=boot, keysOnly=keyboardOnly;
         output.setTarget((id,report)->{
-            if(keysOnly && id==GameReports.MOUSE) return true;
-            return device.sendReport(receiver,id,
+            int wireId=GameReports.wireId(id,keysOnly,bootMode);
+            if(wireId<0) return true;
+            return device.sendReport(receiver,wireId,
                 bootMode&&id==GameReports.MOUSE?java.util.Arrays.copyOf(report,3):report);
         });
     }

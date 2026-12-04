@@ -20,6 +20,7 @@ public final class PairingController {
         this.activity=activity;this.adapter=adapter;this.pad=pad;this.status=status;
     }
     public void reset() {started=false;}
+    public void restart() {started=false;pad.stop();start();}
     public void resume() {
         if(started&&permission()&&adapter!=null&&adapter.isEnabled()&&!pad.ready())pad.start();
     }
