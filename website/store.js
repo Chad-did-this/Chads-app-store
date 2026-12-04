@@ -4,7 +4,7 @@ const github = "https://github.com/" + repository;
 const library = document.querySelector("#library");
 const search = document.querySelector("#search");
 const status = document.querySelector("#status");
-let platform = null, catalog = [], releases = [], loaded = false, generation = 0, viewMode = "updates", selectedCategory = null;
+let platform = null, catalog = [], releases = [], loaded = false, generation = 0, viewMode = "categories", selectedCategory = null;
 const home = document.body.dataset.page === "home";
 const make = (tag, className, value) => {
   const node = document.createElement(tag);

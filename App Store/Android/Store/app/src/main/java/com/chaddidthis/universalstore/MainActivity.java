@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     private LinearLayout root, list;
     private TextView status, androidTab, iosTab;
     private EditText search;
-    private String platform="android", viewMode="updates", selectedCategory=null;
+    private String platform="android", viewMode="categories", selectedCategory=null;
     private TextView updatesTab, newTab, categoriesTab;
     private boolean loading=false, installing=false;
     private long lastSuccess=0;
@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
             views.addView(tab,params);
         }
         add(root,views,8);
-        chooseView("updates");
+        chooseView("categories");
         add(root,button("Refresh / Check for updates",0xffe7edf7,this::refresh),10);
         status=label("",13,MUTED,false);
         add(root,status,10);

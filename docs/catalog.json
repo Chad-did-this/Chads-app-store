@@ -64,7 +64,7 @@
     "platform": "android",
     "name": "Chad's Bluetooth Mouse",
     "description": "Turn a supported Android phone into a native Bluetooth mouse. Touchpad, left/right/middle click, drag, scrolling and sensitivity. No receiver app or internet required. Android 9+; hardware support varies.",
-    "category": "Hardware",
+    "category": "Bluetooth Mouse Keyboards",
     "releasePrefix": "bluetooth-mouse-v",
     "asset": "bluetooth-mouse.apk",
     "packageId": "com.chad.bluetoothmouse"
@@ -124,7 +124,7 @@
     "platform": "android",
     "name": "Game Pad",
     "description": "Bluetooth keyboard and mouse controller for PC. Landscape WASD joystick, mouse-look pad, aim and shoot bubbles, editable keybinds, movable and resizable controls, and 60–240 Hz report pacing. Android 9+.",
-    "category": "Gaming",
+    "category": "Bluetooth Mouse Keyboards",
     "releasePrefix": "game-pad-v",
     "asset": "game-pad.apk",
     "packageId": "com.chad.gamepad"
@@ -134,9 +134,19 @@
     "platform": "android",
     "name": "Gyro Mouse",
     "description": "Move your Android phone to control the PC cursor via Bluetooth. Adjustable sensitivity, aim pause, mouse buttons and scrolling. Android 9+ with Bluetooth HID; gyroscope recommended.",
-    "category": "Hardware",
+    "category": "Bluetooth Mouse Keyboards",
     "releasePrefix": "gyro-mouse-v",
     "asset": "gyro-mouse.apk",
     "packageId": "com.chad.gyromouse"
+  },
+  {
+    "id": "keyboard-mouse-laptop-replacement",
+    "platform": "android",
+    "name": "Keyboard and Mouse Laptop Replacement",
+    "description": "Relative gyro mouse for your computer, hold to reposition, left/right click, scrolling, adjustable sensitivity and Quick Start to reconnect to the last paired computer. This initial version contains mouse controls only. Android 9+.",
+    "category": "Bluetooth Mouse Keyboards",
+    "releasePrefix": "keyboard-mouse-laptop-replacement-v",
+    "asset": "keyboard-mouse-laptop-replacement.apk",
+    "packageId": "com.chad.laptopreplacement"
   }
 ]
