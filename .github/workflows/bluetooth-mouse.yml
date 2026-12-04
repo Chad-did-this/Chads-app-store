@@ -34,8 +34,9 @@ jobs:
         working-directory: "App Store/Android/bluetooth-mouse"
         run: |
           mkdir -p /tmp/mouse-checks
-          javac -d /tmp/mouse-checks app/src/main/java/com/chad/bluetoothmouse/mouse/MouseReport.java Checks/MouseReportCheck.java
+          javac -d /tmp/mouse-checks app/src/main/java/com/chad/bluetoothmouse/mouse/MouseReport.java app/src/main/java/com/chad/bluetoothmouse/mouse/MouseOutput.java Checks/MouseReportCheck.java Checks/MouseOutputCheck.java
           java -cp /tmp/mouse-checks MouseReportCheck
+          java -cp /tmp/mouse-checks MouseOutputCheck
       - name: Build Android app
         run: gradle -p "App Store/Android/bluetooth-mouse" --no-daemon :app:assembleRelease
       - name: Sign with developer key

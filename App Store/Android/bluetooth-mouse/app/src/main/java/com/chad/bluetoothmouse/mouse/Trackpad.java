@@ -12,7 +12,7 @@ import com.chad.bluetoothmouse.bluetooth.BluetoothMouse;
 public final class Trackpad extends View {
     private final BluetoothMouse mouse;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float density, movementThreshold, doubleTapDistance;
+    private final float density, movementThreshold, multiThreshold, doubleTapDistance;
     private final long doubleTapTimeout;
     private static final long TAP_TIMEOUT = 300;
     private static final long HOLD_TIMEOUT = 350;
@@ -22,19 +22,22 @@ public final class Trackpad extends View {
     private final int[] multiIds = new int[3];
     private final float[] multiStartX = new float[3], multiStartY = new float[3];
     private float sensitivity = 1.5f;
-    private boolean touching, moved, dragging, multi, multiMoved, multiReleased, secondTap;
+    private boolean touching, moved, dragging, multi, multiMoved, multiReleased;
     private int maxFingers, trackedFingers;
     private long started, lastTap = -1;
 
-    private final Runnable hold = () -> {
+    private final Runnable hold = this::holdStill;
+
+    private void holdStill() {
         if (touching && !multi && !moved && !dragging && mouse.connected()) beginDrag();
-    };
+    }
 
     public Trackpad(Context context, BluetoothMouse mouse) {
         super(context);
         this.mouse = mouse;
         density = getResources().getDisplayMetrics().density;
         movementThreshold = Math.max(1f, 2f * density);
+        multiThreshold = Math.max(movementThreshold, ViewConfiguration.get(context).getScaledTouchSlop());
         doubleTapDistance = ViewConfiguration.get(context).getScaledDoubleTapSlop();
         doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout();
         setContentDescription("Trackpad. Slide to move, tap to click, double tap and hold to drag, two-finger tap to right-click, two-finger slide to scroll.");
@@ -107,7 +110,7 @@ public final class Trackpad extends View {
         downX = lastX = event.getX();
         downY = lastY = event.getY();
         started = event.getEventTime();
-        secondTap = lastTap >= 0 && started - lastTap <= doubleTapTimeout
+        boolean secondTap = lastTap >= 0 && started - lastTap <= doubleTapTimeout
                 && Math.hypot(downX-lastTapX, downY-lastTapY) <= doubleTapDistance;
         lastTap = -1;
         if (secondTap) beginDrag();
@@ -170,9 +173,9 @@ public final class Trackpad extends View {
         for (int i = 0; i < trackedFingers; i++) {
             int index = event.findPointerIndex(multiIds[i]);
             if (index >= 0 && Math.hypot(event.getX(index)-multiStartX[i],
-                    event.getY(index)-multiStartY[i]) >= movementThreshold) multiMoved = true;
+                    event.getY(index)-multiStartY[i]) >= multiThreshold) multiMoved = true;
         }
-        if (Math.hypot(x-multiX,y-multiY) >= movementThreshold) multiMoved = true;
+        if (Math.hypot(x-multiX,y-multiY) >= multiThreshold) multiMoved = true;
         if (maxFingers != 2 || !multiMoved) return;
         scrollCarry += (previousMultiY-y)/(16f*density);
         previousMultiY = y;
