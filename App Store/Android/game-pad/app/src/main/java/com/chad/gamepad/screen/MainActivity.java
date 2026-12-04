@@ -22,7 +22,8 @@ public final class MainActivity extends Activity implements GameHud.Editor {
     private GameHud hud;
     private TextView status;
     private String message="Start Bluetooth to connect.";
-    private boolean started,editing;
+    private boolean started,editing,keyboardOnly;
+    private final Set<Integer> testKeys=new HashSet<>();
     private static final int BG=0xff101318;
 
     @Override public void onCreate(Bundle state) {
@@ -47,6 +48,7 @@ public final class MainActivity extends Activity implements GameHud.Editor {
 
     private void home() {
         if(hud!=null) hud.cancel();hud=null;editing=false;fullscreen(false);
+        testKeys.clear();pad.release();
         ScrollView scroll=new ScrollView(this);LinearLayout page=column();scroll.addView(page);
         page.addView(label("Game Pad",24));status=label(message,14);page.addView(status);
         LinearLayout row=new LinearLayout(this);
@@ -56,8 +58,42 @@ public final class MainActivity extends Activity implements GameHud.Editor {
         play.addView(button("Play",()->showHud(false)));play.addView(button("Edit layout",()->showHud(true)));
         play.addView(button("Settings",this::settings));play.addView(button("Disconnect",()->{pad.disconnect();}));page.addView(play);
         page.addView(label("If the PC was paired using the Bluetooth Mouse app, remove that pairing and pair Game Pad again so the PC reads the keyboard/mouse descriptor.",12));
+        CheckBox keyboardMode=new CheckBox(this);
+        keyboardMode.setText("Keyboard only (test without mouse reports)");
+        keyboardMode.setChecked(keyboardOnly);
+        keyboardMode.setOnCheckedChangeListener((view,checked)->{
+            keyboardOnly=checked;started=false;pad.setKeyboardOnly(checked);
+            showStatus("Mode changed. Forget the phone on your PC, then Start Bluetooth and pair again.");
+        });
+        page.addView(keyboardMode);
+        page.addView(button("Test keyboard keys",this::keyboardTest));
         page.addView(label("Left stick: movement   •   Right pad: look   •   Aim / Shoot: mouse buttons",13));
         setContentView(scroll);
+    }
+
+    private void keyboardTest() {
+        if(hud!=null) hud.cancel();
+        status=null;
+        LinearLayout page=column();
+        page.addView(label("Keyboard test",22));
+        page.addView(label("Open Notepad on your computer. Press these buttons. They must type letters, not scroll.",14));
+        LinearLayout row=new LinearLayout(this);
+        String[] names={"W","A","S","D","R","Space"};
+        for(String name:names) {
+            int key=Bindings.OPTIONS.get(name);
+            Button b=new Button(this);b.setText(name);b.setAllCaps(false);
+            b.setOnTouchListener((v,event)->{
+                int action=event.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN) {testKeys.add(key);b.setPressed(true);}
+                else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL) {testKeys.remove(key);b.setPressed(false);}
+                else return true;
+                pad.state(testKeys,0);
+                return true;
+            });
+            row.addView(b,new LinearLayout.LayoutParams(0,dp(64),1));
+        }
+        page.addView(row);
+        page.addView(button("Back",this::home));setContentView(page);
     }
 
     private void showHud(boolean edit) {
@@ -186,6 +222,6 @@ public final class MainActivity extends Activity implements GameHud.Editor {
     }
     @Override public void onBackPressed(){if(hud!=null)home();else super.onBackPressed();}
     @Override protected void onResume(){super.onResume();if(started&&permission()&&adapter!=null&&adapter.isEnabled()&&!pad.ready())pad.start();}
-    @Override protected void onPause(){if(hud!=null)hud.cancel();if(pad!=null)pad.release();super.onPause();}
+    @Override protected void onPause(){testKeys.clear();if(hud!=null)hud.cancel();if(pad!=null)pad.release();super.onPause();}
     @Override protected void onDestroy(){if(pad!=null)pad.close();super.onDestroy();}
 }

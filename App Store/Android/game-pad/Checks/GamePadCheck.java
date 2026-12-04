@@ -16,6 +16,14 @@ public class GamePadCheck {
         check(Bindings.direction(1,0,.2f,keys).equals(Set.of(7)));
         check(Bindings.direction(-1,0,.2f,keys).equals(Set.of(4)));
         check(Bindings.direction(0,1,.2f,keys).equals(Set.of(22)));
+        check(Arrays.equals(GameReports.KEYBOARD_DESCRIPTOR,Arrays.copyOf(GameReports.DESCRIPTOR,GameReports.KEYBOARD_DESCRIPTOR.length)));
+        check(GameReports.DESCRIPTOR.length==GameReports.KEYBOARD_DESCRIPTOR.length+GameReports.MOUSE_DESCRIPTOR.length);
+        for(String name:List.of("W","A","S","D","R","Space")) {
+            int key=Bindings.OPTIONS.get(name);
+            byte[] single=GameReports.keyboard(Set.of(key));
+            check(single.length==8&&single[0]==0&&single[1]==0&&(single[2]&255)==key);
+            for(int i=3;i<8;i++)check(single[i]==0);
+        }
         byte[] keyboard=GameReports.keyboard(Set.of(26,4,225));
         check(keyboard.length==8&&keyboard[0]==2&&keyboard[2]==4&&keyboard[3]==26);
         check(Arrays.equals(GameReports.mouse(3,200,-200,1),new byte[]{3,127,-127,1}));

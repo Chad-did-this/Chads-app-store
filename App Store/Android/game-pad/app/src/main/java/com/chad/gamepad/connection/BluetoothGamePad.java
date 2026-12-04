@@ -27,7 +27,7 @@ public final class BluetoothGamePad {
     private BluetoothHidDevice hid;
     private BluetoothDevice host;
     private BluetoothDevice selected;
-    private boolean running, registered, registering, discoverable, boot;
+    private boolean running, registered, registering, discoverable, boot, keyboardOnly;
     private final GameOutput output = new GameOutput();
     private long generation;
 
@@ -39,6 +39,12 @@ public final class BluetoothGamePad {
     }
 
     public boolean ready() { return registered; }
+
+    public void setKeyboardOnly(boolean value) {
+        if (keyboardOnly == value) return;
+        stop();
+        keyboardOnly = value;
+    }
     public boolean connected() { return host != null; }
     public void allowPairing(boolean allow) { discoverable = allow; }
 
@@ -103,7 +109,8 @@ public final class BluetoothGamePad {
         final long attempt = generation;
         BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
             BluetoothName.DEVICE_NAME, "Keyboard and mouse game controller", "Chad",
-            BluetoothHidDevice.SUBCLASS1_COMBO, GameReports.DESCRIPTOR);
+            keyboardOnly ? BluetoothHidDevice.SUBCLASS1_KEYBOARD : BluetoothHidDevice.SUBCLASS1_COMBO,
+            keyboardOnly ? GameReports.KEYBOARD_DESCRIPTOR : GameReports.DESCRIPTOR);
         try {
             boolean requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new BluetoothHidDevice.Callback() {
                 @Override public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean active) {
@@ -165,7 +172,7 @@ public final class BluetoothGamePad {
 
                 @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
                     if (hid == null || !device.equals(host)) return;
-                    if (type != BluetoothHidDevice.REPORT_TYPE_INPUT || (id != GameReports.KEYBOARD && id != GameReports.MOUSE)) {
+                    if (type != BluetoothHidDevice.REPORT_TYPE_INPUT || (id != GameReports.KEYBOARD && (keyboardOnly || id != GameReports.MOUSE))) {
                         hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
                         return;
                     }
@@ -247,11 +254,11 @@ public final class BluetoothGamePad {
     }
 
     public void state(java.util.Set<Integer> keys,int buttons) {
-        if(host!=null) output.state(keys,buttons);
+        if(host!=null) output.state(keys,keyboardOnly?0:buttons);
     }
 
     public void move(int x,int y,int wheel) {
-        if(host!=null) output.move(x,y,boot?0:wheel);
+        if(host!=null && !keyboardOnly) output.move(x,y,boot?0:wheel);
     }
 
     public void release() {output.release();}
@@ -271,8 +278,11 @@ public final class BluetoothGamePad {
             output.releaseAndClear();
             return;
         }
-        final boolean bootMode=boot;
-        output.setTarget((id,report)->device.sendReport(receiver,id,
-            bootMode&&id==GameReports.MOUSE?java.util.Arrays.copyOf(report,3):report));
+        final boolean bootMode=boot, keysOnly=keyboardOnly;
+        output.setTarget((id,report)->{
+            if(keysOnly && id==GameReports.MOUSE) return true;
+            return device.sendReport(receiver,id,
+                bootMode&&id==GameReports.MOUSE?java.util.Arrays.copyOf(report,3):report);
+        });
     }
 }
