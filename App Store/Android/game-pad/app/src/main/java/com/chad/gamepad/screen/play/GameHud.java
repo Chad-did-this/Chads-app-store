@@ -1,4 +1,4 @@
-package com.chad.gamepad.screen;
+package com.chad.gamepad.screen.play;
 
 import android.content.Context;
 import android.graphics.*;
@@ -7,7 +7,9 @@ import android.util.SparseArray;
 import java.util.*;
 import com.chad.gamepad.controls.Bindings;
 import com.chad.gamepad.layout.HudLayout;
-import com.chad.gamepad.layout.HudLayout.Bubble;
+import com.chad.gamepad.layout.model.Bubble;
+import com.chad.gamepad.screen.play.render.HudRenderer;
+import com.chad.gamepad.controls.touch.Touch;
 import com.chad.gamepad.connection.BluetoothGamePad;
 
 public final class GameHud extends View {
@@ -17,23 +19,17 @@ public final class GameHud extends View {
     private final BluetoothGamePad pad;
     private final Editor editor;
     private final boolean editing;
-    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final HudRenderer renderer;
     private final SparseArray<Touch> touches=new SparseArray<>();
     private final Set<Bubble> toggled=Collections.newSetFromMap(new IdentityHashMap<>());
     private final float density;
     private float carryX,carryY;
 
-    private static final class Touch {
-        int role;
-        Bubble bubble;
-        float x,y,startX,startY,offsetX,offsetY;
-        Touch(int role,float x,float y) {this.role=role;this.x=startX=x;this.y=startY=y;}
-    }
-
     public GameHud(Context context,HudLayout layout,BluetoothGamePad pad,boolean editing,Editor editor) {
         super(context);
         this.layout=layout;this.pad=pad;this.editing=editing;this.editor=editor;
         density=getResources().getDisplayMetrics().density;
+        renderer=new HudRenderer(density);
         setBackgroundColor(0xff101318);
     }
 
@@ -56,27 +52,17 @@ public final class GameHud extends View {
         return false;
     }
 
-    private void circle(Canvas c,float x,float y,float r,String label,boolean pressed) {
-        paint.setStyle(Paint.Style.FILL);paint.setColor(pressed?0x557ee5a7:0x194e5968);
-        c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.5f*density);
-        paint.setColor(pressed?0xffa0edbd:0x99aab6c4);c.drawCircle(x,y,r,paint);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xffe5e9ee);
-        paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(Math.min(15*density,r*.45f));
-        if(!label.isEmpty()) c.drawText(label,x,y-(paint.ascent()+paint.descent())/2,paint);
-    }
-
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float sx=px(layout.stickX),sy=py(layout.stickY),sr=radius(layout.stickRadius);
-        circle(canvas,sx,sy,sr,"",role(STICK)!=null);
+        renderer.circle(canvas,sx,sy,sr,"",role(STICK)!=null);
         Touch stick=role(STICK);
         float dx=stick==null?0:stick.x-stick.startX,dy=stick==null?0:stick.y-stick.startY;
         float distance=(float)Math.hypot(dx,dy),max=sr*.62f;
         if(distance>max&&distance>0) {dx*=max/distance;dy*=max/distance;}
-        circle(canvas,sx+dx,sy+dy,sr*.34f,"",stick!=null);
-        circle(canvas,px(layout.lookX),py(layout.lookY),radius(layout.lookRadius),"LOOK",role(LOOK)!=null);
-        for(Bubble b:layout.bubbles) circle(canvas,px(b.x),py(b.y),radius(b.radius),b.label,active(b));
+        renderer.circle(canvas,sx+dx,sy+dy,sr*.34f,"",stick!=null);
+        renderer.circle(canvas,px(layout.lookX),py(layout.lookY),radius(layout.lookRadius),"LOOK",role(LOOK)!=null);
+        for(Bubble b:layout.bubbles) renderer.circle(canvas,px(b.x),py(b.y),radius(b.radius),b.label,active(b));
     }
 
     private Touch begin(float x,float y) {

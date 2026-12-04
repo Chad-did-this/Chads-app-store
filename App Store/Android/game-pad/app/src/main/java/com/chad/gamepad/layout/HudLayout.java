@@ -5,17 +5,9 @@ import android.content.SharedPreferences;
 import org.json.*;
 import java.util.*;
 import com.chad.gamepad.controls.Bindings;
+import com.chad.gamepad.layout.model.Bubble;
 
 public final class HudLayout {
-    public static final class Bubble {
-        public String label;
-        public int key;
-        public float x,y,radius;
-        public boolean toggle;
-        public Bubble(String label,int key,float x,float y,float radius,boolean toggle) {
-            this.label=label;this.key=key;this.x=x;this.y=y;this.radius=radius;this.toggle=toggle;
-        }
-    }
     public final List<Bubble> bubbles=new ArrayList<>();
     public final int[] movement={26,4,22,7};
     public float stickX=.19f,stickY=.69f,stickRadius=.22f,sensitivity=1.5f,deadZone=.22f;

@@ -34,7 +34,7 @@ jobs:
         working-directory: "App Store/Android/game-pad"
         run: |
           mkdir -p /tmp/gamepad-checks
-          javac -d /tmp/gamepad-checks app/src/main/java/com/chad/gamepad/reports/GameReports.java app/src/main/java/com/chad/gamepad/controls/Bindings.java app/src/main/java/com/chad/gamepad/transmission/GameOutput.java Checks/GamePadCheck.java
+          javac -d /tmp/gamepad-checks app/src/main/java/com/chad/gamepad/reports/GameReports.java app/src/main/java/com/chad/gamepad/controls/Bindings.java app/src/main/java/com/chad/gamepad/transmission/GameOutput.java Checks/Integration/GamePadCheck.java
           java -cp /tmp/gamepad-checks GamePadCheck
       - name: Build Android app
         run: gradle -p "App Store/Android/game-pad" --no-daemon :app:assembleRelease
