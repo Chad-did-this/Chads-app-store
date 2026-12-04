@@ -16,7 +16,7 @@ public final class GyroScreen {
     private final android.content.SharedPreferences settings;
     private TextView status, aimStatus, motionStatus;
     private Button discover, paired, disconnect, aimButton;
-    private boolean aiming, sensorsReady, previouslyConnected, userPaused;
+    private boolean aiming, previouslyConnected, userPaused;
     private double sensitivity, deadZone;
     private boolean top, invertX, invertY;
 
@@ -27,8 +27,8 @@ public final class GyroScreen {
         gyro = new GyroAim(activity, mouse, message -> { if (motionStatus != null) motionStatus.setText(message); });
         settings = activity.getSharedPreferences("aim_settings", 0);
         sensitivity = settings.getInt("sensitivity", 900);
-        deadZone = settings.getInt("dead_zone", 12) / 1000.0;
-        top = settings.getBoolean("top", false);
+        deadZone = settings.getInt("dead_zone_v2", 3) / 1000.0;
+        top = settings.getBoolean("top_v2", true);
         invertX = settings.getBoolean("invert_x", false);
         invertY = settings.getBoolean("invert_y", false);
         build(start, stop, discoverAction, choose);
@@ -93,6 +93,28 @@ public final class GyroScreen {
         root.addView(aimStatus);
         motionStatus = label("Motion sensor: waiting", 13);
         root.addView(motionStatus);
+        root.addView(button("Test cursor movement", () -> {
+            if (!mouse.connected()) { status.setText("Connect a Bluetooth device first."); return; }
+            mouse.move(80, 0);
+            new android.os.Handler(activity.getMainLooper()).postDelayed(() -> {
+                status.setText("Cursor test: " + mouse.reportStatus());
+            }, 400);
+        }));
+
+        root.addView(label("Motion sensor source", 16));
+        Spinner sources = new Spinner(activity);
+        int[] types = {-1, android.hardware.Sensor.TYPE_GYROSCOPE, android.hardware.Sensor.TYPE_GYROSCOPE_UNCALIBRATED,
+                android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR, android.hardware.Sensor.TYPE_ROTATION_VECTOR,
+                android.hardware.Sensor.TYPE_GRAVITY, android.hardware.Sensor.TYPE_ACCELEROMETER};
+        String[] sourceNames = {"Automatic", "Gyroscope", "Raw gyroscope", "Game rotation", "Rotation vector", "Gravity (tilt only)", "Accelerometer (tilt only)"};
+        sources.setAdapter(new ArrayAdapter<>(activity, android.R.layout.simple_spinner_dropdown_item, sourceNames));
+        sources.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
+                gyro.selectSource(types[position]);
+            }
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        root.addView(sources);
         aimButton = button("Enable aim", () -> { userPaused = aiming; setAim(!aiming); });
         root.addView(aimButton, new LinearLayout.LayoutParams(-1, dp(88)));
         row(root, hold("Left click", 1), hold("Right click", 2));
@@ -111,7 +133,7 @@ public final class GyroScreen {
         slider(root, threshold, n -> { deadZone = n / 1000.0; configure(); });
 
         Switch direction = new Switch(activity);
-        direction.setText("Aim with top edge (instead of rear camera)");
+        direction.setText("Aim with top edge (point phone like a remote)");
         direction.setChecked(top);
         direction.setOnCheckedChangeListener((b, value) -> { top = value; configure(); });
         root.addView(direction);
@@ -146,7 +168,7 @@ public final class GyroScreen {
             public void onNothingSelected(AdapterView<?> p) {}
         });
         root.addView(rates);
-        root.addView(label("Point at your screen. Aim starts automatically when connected. Pause to reposition. If pairing fails, forget the phone on both devices and pair again.", 13));
+        root.addView(label("Point the top edge at your screen with the phone held flat. Aim starts automatically when connected. Pause to reposition. If pairing fails, forget the phone on both devices and pair again.", 13));
         activity.setContentView(scroll);
     }
 
@@ -190,23 +212,23 @@ public final class GyroScreen {
 
     private void configure() {
         gyro.configure(sensitivity, deadZone, top, invertX, invertY);
-        settings.edit().putInt("sensitivity", (int)sensitivity).putInt("dead_zone", (int)Math.round(deadZone * 1000))
-                .putBoolean("top", top).putBoolean("invert_x", invertX).putBoolean("invert_y", invertY).apply();
+        settings.edit().putInt("sensitivity", (int)sensitivity).putInt("dead_zone_v2", (int)Math.round(deadZone * 1000))
+                .putBoolean("top_v2", top).putBoolean("invert_x", invertX).putBoolean("invert_y", invertY).apply();
     }
 
 
     private void setAim(boolean active) {
-        aiming = active && sensorsReady && mouse.connected();
+        aiming = active && mouse.connected();
         gyro.enable(aiming);
         aimButton.setText(aiming ? "Pause aim" : "Enable aim");
-        aimStatus.setText(!sensorsReady ? "Motion sensor unavailable" : aiming ? "Aim active" : "Aim paused");
+        aimStatus.setText(aiming ? "Aim active" : "Aim paused");
     }
 
 
     public void resumeSensors() {
-        sensorsReady = gyro.start();
+        gyro.start();
         setAim(mouse.connected() && !userPaused);
-        aimButton.setEnabled(sensorsReady && mouse.connected());
+        aimButton.setEnabled(mouse.connected());
     }
 
 
@@ -227,7 +249,6 @@ public final class GyroScreen {
         setAim(false);
         mouse.release();
         gyro.stop();
-        sensorsReady = false;
     }
 
 
@@ -246,6 +267,6 @@ public final class GyroScreen {
         discover.setEnabled(mouse.ready() && !mouse.connected());
         paired.setEnabled(mouse.ready() && !mouse.connected());
         disconnect.setEnabled(mouse.connected());
-        aimButton.setEnabled(sensorsReady && mouse.connected());
+        aimButton.setEnabled(mouse.connected());
     }
 }

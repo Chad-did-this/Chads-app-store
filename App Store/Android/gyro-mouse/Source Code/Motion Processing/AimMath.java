@@ -16,13 +16,13 @@ public final class AimMath {
         boolean first = previousTime == 0;
         previousTime = time;
 
-        if (first || elapsed <= 0 || elapsed > 150_000_000L ||
+        if (first || elapsed <= 0 || elapsed > 500_000_000L ||
                 !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
             remainderX = remainderY = 0;
             return new int[]{0, 0};
         }
 
-        double seconds = elapsed / 1_000_000_000.0;
+        double seconds = Math.min(elapsed / 1_000_000_000.0, 0.1);
         double horizontal = topEdge ? -z : -y;
         double vertical = -x;
         if (Math.abs(horizontal) < deadZone) horizontal = 0;

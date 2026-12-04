@@ -34,16 +34,16 @@ jobs:
         working-directory: "App Store/Android/gyro-mouse"
         run: |
           mkdir -p /tmp/mouse-checks
-          javac -d /tmp/mouse-checks app/src/main/java/com/chad/gyromouse/reports/MouseReport.java app/src/main/java/com/chad/gyromouse/transmission/MouseOutput.java Checks/Reports/MouseReportCheck.java Checks/Transmission/MouseOutputCheck.java app/src/main/java/com/chad/gyromouse/motion/AimMath.java Checks/Motion/AimMathCheck.java
+          javac -d /tmp/mouse-checks "Source Code/Mouse Reports/MouseReport.java" "Source Code/Report Transmission/MouseOutput.java" Checks/Reports/MouseReportCheck.java Checks/Transmission/MouseOutputCheck.java "Source Code/Motion Processing/AimMath.java" "Source Code/Motion Processing/RotationVectorMotion.java" Checks/Motion/AimMathCheck.java
           java -cp /tmp/mouse-checks MouseReportCheck
           java -cp /tmp/mouse-checks MouseOutputCheck
           java -cp /tmp/mouse-checks AimMathCheck
       - name: Build Android app
-        run: gradle -p "App Store/Android/gyro-mouse" --no-daemon :app:assembleRelease
+        run: gradle -p "App Store/Android/gyro-mouse/Build Configuration" --no-daemon :app:assembleRelease
       - name: Sign with developer key
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
-        run: python3 distribution/sign_android_apk.py "App Store/Android/gyro-mouse/app/build/outputs/apk/release/app-release-unsigned.apk" dist/gyro-mouse.apk
+        run: python3 distribution/sign_android_apk.py "App Store/Android/gyro-mouse/Build Configuration/Application/build/outputs/apk/release/app-release-unsigned.apk" dist/gyro-mouse.apk
       - name: Verify and checksum
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/gyro-mouse.apk

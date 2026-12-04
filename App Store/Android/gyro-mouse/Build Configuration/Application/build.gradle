@@ -2,6 +2,12 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.chad.gyromouse'
     compileSdk 35
+    sourceSets {
+        main {
+            java.srcDirs = ['../../Source Code']
+            manifest.srcFile 'AndroidManifest.xml'
+        }
+    }
     defaultConfig {
         applicationId 'com.chad.gyromouse'
         minSdk 28

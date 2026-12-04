@@ -32,6 +32,8 @@ public final class BluetoothMouse {
     private final MouseOutput output = new MouseOutput();
     private final MouseButtons buttons = new MouseButtons(output);
     private long generation;
+    private final java.util.concurrent.atomic.AtomicLong acceptedReports = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong failedReports = new java.util.concurrent.atomic.AtomicLong();
 
     public BluetoothMouse(Context context, BluetoothAdapter adapter, Listener listener) {
         this.context = context;
@@ -137,6 +139,8 @@ public final class BluetoothMouse {
                             return;
                         }
                         host = device;
+                        acceptedReports.set(0);
+                        failedReports.set(0);
                         selected = device;
                         discoverable = false;
                         clearOutput();
@@ -283,6 +287,11 @@ public final class BluetoothMouse {
         if (!boot && ticks != 0) output.enqueue(buttons.current(),0,0,ticks,false);
     }
 
+    public String reportStatus() {
+        return acceptedReports.get() + " movement reports accepted | " + failedReports.get() + " rejected";
+    }
+
+
     private void refreshOutput() {
         final BluetoothHidDevice device = hid;
         final BluetoothDevice receiver = host;
@@ -292,11 +301,15 @@ public final class BluetoothMouse {
             return;
         }
         output.setTarget((mask,x,y,wheel) -> {
+            boolean sent = false;
             try {
-                return device.sendReport(receiver,0,MouseReport.encode(mask,x,y,wheel,bootMode));
-            } catch (RuntimeException e) {
-                return false;
+                sent = device.sendReport(receiver,0,MouseReport.encode(mask,x,y,wheel,bootMode));
+            } catch (RuntimeException ignored) {}
+            if (x != 0 || y != 0) {
+                if (sent) acceptedReports.incrementAndGet();
+                else failedReports.incrementAndGet();
             }
+            return sent;
         });
         output.enqueue(buttons.current(),0,0,0,true);
     }
