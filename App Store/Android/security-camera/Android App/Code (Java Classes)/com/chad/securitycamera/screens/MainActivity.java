@@ -19,6 +19,7 @@ import com.chad.securitycamera.storage.ClipStore;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,7 +42,7 @@ public final class MainActivity extends Activity {
     private Spinner limit;
     private ClipStore clips;
     private File pendingExport;
-    private boolean wasRunning;
+    private File[] displayedRecordings = new File[0];
     private final Runnable update = new Runnable() {
         @Override public void run() {
             renderStatus();
@@ -89,6 +90,7 @@ public final class MainActivity extends Activity {
         add(start);
         add(stop);
         add(label("Recordings", 20, INK));
+        add(label("Completed clips are saved every two minutes and appear here automatically, even while recording continues.", 13, MUTED));
         add(button("Refresh recordings", this::renderClips));
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -175,19 +177,25 @@ public final class MainActivity extends Activity {
         } catch (RuntimeException e) {
             health.setText("Device health information unavailable");
         }
+        File[] recordings = clips.clips();
+        long savedBytes = 0;
+        for (File file : recordings) savedBytes += file.length();
         usage.setText(String.format(Locale.US, "Completed recordings: %d • %.1f MiB",
-                clips.clips().length, clips.totalBytes() / 1048576.0));
+                recordings.length, savedBytes / 1048576.0));
         start.setEnabled(!current.active);
         stop.setEnabled(current.active);
         resolution.setEnabled(!current.active);
         limit.setEnabled(!current.active);
-        if (wasRunning && !current.active) renderClips();
-        wasRunning = current.active;
+        if (!Arrays.equals(displayedRecordings, recordings)) renderClips(recordings);
     }
 
     private void renderClips() {
+        renderClips(clips.clips());
+    }
+
+    private void renderClips(File[] recordings) {
+        displayedRecordings = recordings;
         list.removeAllViews();
-        File[] recordings = clips.clips();
         if (recordings.length == 0) list.addView(label("No completed clips yet.", 14, MUTED));
         int count = 0;
 
