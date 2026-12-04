@@ -4,32 +4,37 @@ import com.chad.gyromouse.transmission.MouseOutput;
 
 public final class MouseButtons {
     private final MouseOutput output;
-    private int physical, gesture;
+    private int pressedButtons;
+
+
+
+
 
     public MouseButtons(MouseOutput output) {
         this.output = output;
     }
 
 
+
+
+
     public int current() {
-        return physical | gesture;
+        return pressedButtons;
     }
 
 
-    public void setPhysical(int mask, boolean pressed) {
+
+
+
+    public void setPressed(int mask, boolean pressed) {
         int previous = current();
-        if (pressed) physical |= mask;
-        else physical &= ~mask;
+        if (pressed) pressedButtons |= mask;
+        else pressedButtons &= ~mask;
         sendChange(previous);
     }
 
 
-    public void setGesture(int mask, boolean pressed) {
-        int previous = current();
-        if (pressed) gesture |= mask;
-        else gesture &= ~mask;
-        sendChange(previous);
-    }
+
 
 
     private void sendChange(int previous) {
@@ -38,9 +43,15 @@ public final class MouseButtons {
     }
 
 
+
+
+
     public void clear() {
-        physical = gesture = 0;
+        pressedButtons = 0;
     }
+
+
+
 
 
     public void release() {

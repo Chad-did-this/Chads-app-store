@@ -13,6 +13,8 @@ import com.chad.gyromouse.transmission.MouseOutput;
 import com.chad.gyromouse.buttons.MouseButtons;
 import com.chad.gyromouse.device.BluetoothName;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.List;
 
 public final class BluetoothMouse {
@@ -32,8 +34,12 @@ public final class BluetoothMouse {
     private final MouseOutput output = new MouseOutput();
     private final MouseButtons buttons = new MouseButtons(output);
     private long generation;
-    private final java.util.concurrent.atomic.AtomicLong acceptedReports = new java.util.concurrent.atomic.AtomicLong();
-    private final java.util.concurrent.atomic.AtomicLong failedReports = new java.util.concurrent.atomic.AtomicLong();
+    private final AtomicLong acceptedReports = new AtomicLong();
+    private final AtomicLong failedReports = new AtomicLong();
+
+
+
+
 
     public BluetoothMouse(Context context, BluetoothAdapter adapter, Listener listener) {
         this.context = context;
@@ -42,9 +48,17 @@ public final class BluetoothMouse {
         this.listener = listener;
     }
 
+
+
+
+
     public boolean ready() { return registered; }
     public boolean connected() { return host != null; }
     public void allowPairing(boolean allow) { discoverable = allow; }
+
+
+
+
 
     public String hostName() {
         if (host == null) return "";
@@ -53,6 +67,10 @@ public final class BluetoothMouse {
             return name == null ? host.getAddress() : name;
         } catch (SecurityException e) { return "paired device"; }
     }
+
+
+
+
 
     public void start() {
         if (running) { if (hid != null && !registered && !registering) register(); return; }
@@ -101,6 +119,10 @@ public final class BluetoothMouse {
         }
     }
 
+
+
+
+
     private void register() {
         if (hid == null || registering || registered) return;
         registering = true;
@@ -125,7 +147,7 @@ public final class BluetoothMouse {
                         boolean named = bluetoothName.apply();
                         listener.changed(named
                             ? "Mouse ready as " + BluetoothName.MOUSE_NAME + ". Make discoverable or connect a paired device."
-                            : "Mouse ready, but Android rejected the name change. Look for your phone\u0027s Bluetooth name.");
+                            : "Mouse ready, but Android rejected the name change. Look for your phone's Bluetooth name.");
                     }
                 }
 
@@ -173,7 +195,7 @@ public final class BluetoothMouse {
                         return;
                     }
                     byte[] report = MouseReport.encode(buttons.current(), 0, 0, 0, boot);
-                    if (bufferSize > 0 && bufferSize < report.length) report = java.util.Arrays.copyOf(report, bufferSize);
+                    if (bufferSize > 0 && bufferSize < report.length) report = Arrays.copyOf(report, bufferSize);
                     hid.replyReport(device, type, id, report);
                 }
 
@@ -196,9 +218,17 @@ public final class BluetoothMouse {
         }
     }
 
+
+
+
+
     public List<BluetoothDevice> paired() {
         return new ArrayList<>(adapter.getBondedDevices());
     }
+
+
+
+
 
     public void connect(BluetoothDevice device) {
         if (!registered || hid == null) { listener.changed("Start mouse mode first."); return; }
@@ -209,6 +239,10 @@ public final class BluetoothMouse {
         else listener.changed("Connection could not start. Pair from the receiving device first.");
     }
 
+
+
+
+
     public void disconnect() {
         discoverable = false;
         selected = null;
@@ -217,6 +251,10 @@ public final class BluetoothMouse {
             hid.disconnect(host);
         } else listener.changed("No connected device.");
     }
+
+
+
+
 
     public void stop() {
         ++generation;
@@ -239,14 +277,16 @@ public final class BluetoothMouse {
         bluetoothName.restore();
     }
 
+
+
+
+
     public void setButton(int mask, boolean pressed) {
-        if (host != null) buttons.setPhysical(mask, pressed);
+        if (host != null) buttons.setPressed(mask, pressed);
     }
 
 
-    public void setGestureButton(int mask, boolean pressed) {
-        if (host != null) buttons.setGesture(mask, pressed);
-    }
+
 
 
     public void release() {
@@ -254,24 +294,42 @@ public final class BluetoothMouse {
     }
 
 
+
+
+
     private void clearOutput() {
         buttons.clear();
         output.setTarget(null);
     }
+
+
+
+
 
     private void releaseBeforeDisconnect() {
         buttons.clear();
         output.releaseAndClear();
     }
 
+
+
+
+
     public void close() {
         stop();
         output.close();
     }
 
+
+
+
+
     public void setReportRate(int rate) {
         output.setReportRate(rate);
     }
+
+
+
 
 
     public void discardMotion() {
@@ -279,17 +337,31 @@ public final class BluetoothMouse {
     }
 
 
+
+
+
     public void move(int x, int y) {
         if (x != 0 || y != 0) output.enqueue(buttons.current(),x,y,0,false);
     }
+
+
+
+
 
     public void scroll(int ticks) {
         if (!boot && ticks != 0) output.enqueue(buttons.current(),0,0,ticks,false);
     }
 
+
+
+
+
     public String reportStatus() {
         return acceptedReports.get() + " movement reports accepted | " + failedReports.get() + " rejected";
     }
+
+
+
 
 
     private void refreshOutput() {

@@ -1,11 +1,22 @@
 package com.chad.gyromouse.screen;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
+import android.hardware.Sensor;
+import android.os.Handler;
 import android.graphics.Color;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.widget.*;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Spinner;
+import android.widget.Switch;
+import android.widget.TextView;
 import com.chad.gyromouse.connection.BluetoothMouse;
 import com.chad.gyromouse.motion.GyroAim;
 
@@ -13,12 +24,16 @@ public final class GyroScreen {
     private final Activity activity;
     private final BluetoothMouse mouse;
     private final GyroAim gyro;
-    private final android.content.SharedPreferences settings;
+    private final SharedPreferences settings;
     private TextView status, aimStatus, motionStatus;
     private Button discover, paired, disconnect, aimButton;
     private boolean aiming, previouslyConnected, userPaused;
     private double sensitivity, deadZone;
     private boolean top, invertX, invertY;
+
+
+
+
 
     public GyroScreen(Activity activity, BluetoothMouse mouse, Runnable start, Runnable stop,
                       Runnable discoverAction, Runnable choose) {
@@ -36,9 +51,15 @@ public final class GyroScreen {
     }
 
 
+
+
+
     private int dp(int n) {
         return Math.round(n * activity.getResources().getDisplayMetrics().density);
     }
+
+
+
 
 
     private TextView label(String text, int size) {
@@ -50,6 +71,9 @@ public final class GyroScreen {
     }
 
 
+
+
+
     private Button button(String text, Runnable action) {
         Button view = new Button(activity);
         view.setText(text);
@@ -59,11 +83,17 @@ public final class GyroScreen {
     }
 
 
+
+
+
     private void row(LinearLayout root, Button... buttons) {
         LinearLayout line = new LinearLayout(activity);
         for (Button button : buttons) line.addView(button, new LinearLayout.LayoutParams(0, dp(54), 1));
         root.addView(line);
     }
+
+
+
 
 
     private void build(Runnable start, Runnable stop, Runnable discoverAction, Runnable choose) {
@@ -78,6 +108,27 @@ public final class GyroScreen {
             return insets;
         });
         scroll.addView(root);
+        addConnectionControls(root, start, stop, discoverAction, choose);
+
+        addMotionDiagnostics(root);
+
+        addSensorSelection(root);
+
+        addMouseControls(root);
+
+        addAimSettings(root);
+
+        addReportRateSettings(root);
+
+        root.addView(label("Point the top edge at your screen with the phone held flat. Aim starts automatically when connected. Pause to reposition. If pairing fails, forget the phone on both devices and pair again.", 13));
+        activity.setContentView(scroll);
+    }
+
+
+
+
+
+    private void addConnectionControls(LinearLayout root, Runnable start, Runnable stop, Runnable discoverAction, Runnable choose) {
         root.addView(label("Gyro Mouse", 26));
         status = label("", 14);
         root.addView(status);
@@ -87,7 +138,13 @@ public final class GyroScreen {
         row(root, discover, paired);
         disconnect = button("Disconnect", () -> { pauseAim(); mouse.disconnect(); });
         root.addView(disconnect);
+    }
 
+
+
+
+
+    private void addMotionDiagnostics(LinearLayout root) {
         aimStatus = label("Aim paused", 18);
         aimStatus.setGravity(Gravity.CENTER);
         root.addView(aimStatus);
@@ -96,16 +153,22 @@ public final class GyroScreen {
         root.addView(button("Test cursor movement", () -> {
             if (!mouse.connected()) { status.setText("Connect a Bluetooth device first."); return; }
             mouse.move(80, 0);
-            new android.os.Handler(activity.getMainLooper()).postDelayed(() -> {
+            new Handler(activity.getMainLooper()).postDelayed(() -> {
                 status.setText("Cursor test: " + mouse.reportStatus());
             }, 400);
         }));
+    }
 
+
+
+
+
+    private void addSensorSelection(LinearLayout root) {
         root.addView(label("Motion sensor source", 16));
         Spinner sources = new Spinner(activity);
-        int[] types = {-1, android.hardware.Sensor.TYPE_GYROSCOPE, android.hardware.Sensor.TYPE_GYROSCOPE_UNCALIBRATED,
-                android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR, android.hardware.Sensor.TYPE_ROTATION_VECTOR,
-                android.hardware.Sensor.TYPE_GRAVITY, android.hardware.Sensor.TYPE_ACCELEROMETER};
+        int[] types = {-1, Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GYROSCOPE_UNCALIBRATED,
+                Sensor.TYPE_GAME_ROTATION_VECTOR, Sensor.TYPE_ROTATION_VECTOR,
+                Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER};
         String[] sourceNames = {"Automatic", "Gyroscope", "Raw gyroscope", "Game rotation", "Rotation vector", "Gravity (tilt only)", "Accelerometer (tilt only)"};
         sources.setAdapter(new ArrayAdapter<>(activity, android.R.layout.simple_spinner_dropdown_item, sourceNames));
         sources.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -115,12 +178,25 @@ public final class GyroScreen {
             public void onNothingSelected(AdapterView<?> parent) {}
         });
         root.addView(sources);
+    }
+
+
+
+
+
+    private void addMouseControls(LinearLayout root) {
         aimButton = button("Enable aim", () -> { userPaused = aiming; setAim(!aiming); });
         root.addView(aimButton, new LinearLayout.LayoutParams(-1, dp(88)));
         row(root, hold("Left click", 1), hold("Right click", 2));
         row(root, button("Scroll up", () -> mouse.scroll(1)), button("Scroll down", () -> mouse.scroll(-1)));
         root.addView(button("Recenter", () -> { gyro.enable(aiming); }));
+    }
 
+
+
+
+
+    private void addAimSettings(LinearLayout root) {
         root.addView(label("Sensitivity", 16));
         SeekBar speed = new SeekBar(activity);
         speed.setMax(2800);
@@ -147,7 +223,13 @@ public final class GyroScreen {
         y.setChecked(invertY);
         y.setOnCheckedChangeListener((b, value) -> { invertY = value; configure(); });
         root.addView(y);
+    }
 
+
+
+
+
+    private void addReportRateSettings(LinearLayout root) {
         root.addView(label("Bluetooth report rate", 16));
         Spinner rates = new Spinner(activity);
         int[] values = {60, 90, 120, 140, 160, 180, 200, 220, 240};
@@ -168,14 +250,18 @@ public final class GyroScreen {
             public void onNothingSelected(AdapterView<?> p) {}
         });
         root.addView(rates);
-        root.addView(label("Point the top edge at your screen with the phone held flat. Aim starts automatically when connected. Pause to reposition. If pairing fails, forget the phone on both devices and pair again.", 13));
-        activity.setContentView(scroll);
     }
+
+
+
 
 
     private interface Changed {
         void value(int n);
     }
+
+
+
 
 
     private void slider(LinearLayout root, SeekBar bar, Changed action) {
@@ -186,6 +272,9 @@ public final class GyroScreen {
         });
         root.addView(bar);
     }
+
+
+
 
 
     private Button hold(String title, int mask) {
@@ -210,11 +299,17 @@ public final class GyroScreen {
     }
 
 
+
+
+
     private void configure() {
         gyro.configure(sensitivity, deadZone, top, invertX, invertY);
         settings.edit().putInt("sensitivity", (int)sensitivity).putInt("dead_zone_v2", (int)Math.round(deadZone * 1000))
                 .putBoolean("top_v2", top).putBoolean("invert_x", invertX).putBoolean("invert_y", invertY).apply();
     }
+
+
+
 
 
     private void setAim(boolean active) {
@@ -225,11 +320,17 @@ public final class GyroScreen {
     }
 
 
+
+
+
     public void resumeSensors() {
         gyro.start();
         setAim(mouse.connected() && !userPaused);
         aimButton.setEnabled(mouse.connected());
     }
+
+
+
 
 
     public void pauseAim() {
@@ -239,10 +340,16 @@ public final class GyroScreen {
     }
 
 
+
+
+
     public void close() {
         pauseAim();
         gyro.stop();
     }
+
+
+
 
 
     public void suspendSensors() {
@@ -250,6 +357,9 @@ public final class GyroScreen {
         mouse.release();
         gyro.stop();
     }
+
+
+
 
 
     public void showStatus(String message) {

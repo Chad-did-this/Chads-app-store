@@ -36,7 +36,9 @@ public final class GyroAim implements SensorEventListener {
     private double sensitivity = 900;
     private double deadZone = 0.003;
     private long lastReading, lastStatus;
-    private int sourceIndex, events, movement;
+    private int sourceIndex;
+    private int sensorReadings;
+    private int generatedMoves;
     private int requestedSource = -1;
     private final Runnable watchdog = new Runnable() {
         @Override public void run() {
@@ -54,6 +56,9 @@ public final class GyroAim implements SensorEventListener {
     };
 
 
+
+
+
     public GyroAim(Context context, BluetoothMouse mouse, Listener listener) {
         this.mouse = mouse;
         this.listener = listener;
@@ -61,15 +66,20 @@ public final class GyroAim implements SensorEventListener {
     }
 
 
-    public boolean start() {
-        if (running) return active != null;
+
+
+
+    public void start() {
+        if (running) return;
         running = true;
         sourceIndex = 0;
-        events = movement = 0;
-        boolean ready = registerNext();
+        sensorReadings = generatedMoves = 0;
+        registerNext();
         handler.postDelayed(watchdog, 500);
-        return ready;
     }
+
+
+
 
 
     private boolean registerNext() {
@@ -96,14 +106,20 @@ public final class GyroAim implements SensorEventListener {
     }
 
 
+
+
+
     public void selectSource(int type) {
         requestedSource = type;
         if (!running) return;
         unregister();
         sourceIndex = 0;
-        events = movement = 0;
+        sensorReadings = generatedMoves = 0;
         registerNext();
     }
+
+
+
 
 
     private String sourceName() {
@@ -118,10 +134,16 @@ public final class GyroAim implements SensorEventListener {
     }
 
 
+
+
+
     public void enable(boolean value) {
         enabled = value;
         resetMotion();
     }
+
+
+
 
 
     private void resetMotion() {
@@ -132,11 +154,17 @@ public final class GyroAim implements SensorEventListener {
     }
 
 
+
+
+
     private void unregister() {
         if (sensors != null) sensors.unregisterListener(this);
         active = null;
         resetMotion();
     }
+
+
+
 
 
     public void stop() {
@@ -145,6 +173,9 @@ public final class GyroAim implements SensorEventListener {
         handler.removeCallbacks(watchdog);
         unregister();
     }
+
+
+
 
 
     public void configure(double speed, double threshold, boolean top, boolean x, boolean y) {
@@ -157,12 +188,15 @@ public final class GyroAim implements SensorEventListener {
     }
 
 
+
+
+
     @Override public void onSensorChanged(SensorEvent event) {
         if (!running || active == null || event.sensor.getType() != active.getType()
                 || event.values.length < 3) return;
 
         lastReading = SystemClock.elapsedRealtime();
-        events++;
+        sensorReadings++;
         double x = event.values[0], y = event.values[1], z = event.values[2];
         int type = active.getType();
 
@@ -183,7 +217,7 @@ public final class GyroAim implements SensorEventListener {
         if (enabled && mouse.connected()) {
             int[] delta = aim.update(x, y, z, event.timestamp, sensitivity, deadZone, topEdge, invertX, invertY);
             if (delta[0] != 0 || delta[1] != 0) {
-                movement++;
+                generatedMoves++;
                 mouse.move(delta[0], delta[1]);
             }
         } else {
@@ -194,9 +228,12 @@ public final class GyroAim implements SensorEventListener {
             lastStatus = lastReading;
             listener.changed(String.format(java.util.Locale.US,
                 "%s | %d readings | %d moves\nX %.3f  Y %.3f  Z %.3f\n%s",
-                sourceName(), events, movement, x, y, z, mouse.reportStatus()));
+                sourceName(), sensorReadings, generatedMoves, x, y, z, mouse.reportStatus()));
         }
     }
+
+
+
 
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
