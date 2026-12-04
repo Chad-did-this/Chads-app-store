@@ -55,6 +55,7 @@ public final class MainActivity extends Activity implements GameHud.Editor {
         LinearLayout play=new LinearLayout(this);
         play.addView(button("Play",()->showHud(false)));play.addView(button("Edit layout",()->showHud(true)));
         play.addView(button("Settings",this::settings));play.addView(button("Disconnect",()->{pad.disconnect();}));page.addView(play);
+        page.addView(label("If the PC was paired using the Bluetooth Mouse app, remove that pairing and pair Game Pad again so the PC reads the keyboard/mouse descriptor.",12));
         page.addView(label("Left stick: movement   •   Right pad: look   •   Aim / Shoot: mouse buttons",13));
         setContentView(scroll);
     }

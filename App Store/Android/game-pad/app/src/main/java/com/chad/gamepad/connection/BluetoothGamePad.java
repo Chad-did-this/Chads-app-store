@@ -155,9 +155,11 @@ public final class BluetoothGamePad {
 
                 @Override public void onSetProtocol(BluetoothDevice device, byte protocol) {
                     if (device.equals(host)) {
-                        boot = protocol == BluetoothHidDevice.PROTOCOL_BOOT_MODE;
-                        refreshOutput();
-                        if (boot) listener.changed("Host requested boot protocol; switch to report mode or reconnect.");
+                        boolean requestedBoot = protocol == BluetoothHidDevice.PROTOCOL_BOOT_MODE;
+                        if (boot != requestedBoot) {
+                            boot = requestedBoot;
+                            refreshOutput();
+                        }
                     }
                 }
 
@@ -168,8 +170,18 @@ public final class BluetoothGamePad {
                         return;
                     }
                     byte[] report = output.current(id);
+                    if (boot && id == GameReports.MOUSE) report = java.util.Arrays.copyOf(report,3);
                     if (bufferSize > 0 && bufferSize < report.length) report = java.util.Arrays.copyOf(report, bufferSize);
                     hid.replyReport(device, type, id, report);
+                }
+
+                @Override public void onSetReport(BluetoothDevice device, byte type, byte id, byte[] data) {
+                    if (hid == null || !device.equals(host)) return;
+                    if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT && id == GameReports.KEYBOARD && data.length == 1) {
+                        hid.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS);
+                    } else {
+                        hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_PARAM);
+                    }
                 }
 
                 @Override public void onVirtualCableUnplug(BluetoothDevice device) {
@@ -235,11 +247,11 @@ public final class BluetoothGamePad {
     }
 
     public void state(java.util.Set<Integer> keys,int buttons) {
-        if(host!=null && !boot) output.state(keys,buttons);
+        if(host!=null) output.state(keys,buttons);
     }
 
     public void move(int x,int y,int wheel) {
-        if(host!=null && !boot) output.move(x,y,wheel);
+        if(host!=null) output.move(x,y,boot?0:wheel);
     }
 
     public void release() {output.release();}
@@ -255,10 +267,12 @@ public final class BluetoothGamePad {
     private void refreshOutput() {
         final BluetoothHidDevice device=hid;
         final BluetoothDevice receiver=host;
-        if(!registered||device==null||receiver==null||boot) {
+        if(!registered||device==null||receiver==null) {
             output.releaseAndClear();
             return;
         }
-        output.setTarget((id,report)->device.sendReport(receiver,id,report));
+        final boolean bootMode=boot;
+        output.setTarget((id,report)->device.sendReport(receiver,id,
+            bootMode&&id==GameReports.MOUSE?java.util.Arrays.copyOf(report,3):report));
     }
 }

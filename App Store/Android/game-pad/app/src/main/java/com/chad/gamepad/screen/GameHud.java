@@ -51,7 +51,7 @@ public final class GameHud extends View {
     }
 
     private boolean active(Bubble b) {
-        if(toggled.contains(b)) return true;
+        if(b.toggle) return toggled.contains(b);
         for(int i=0;i<touches.size();i++) if(touches.valueAt(i).bubble==b) return true;
         return false;
     }
@@ -71,7 +71,7 @@ public final class GameHud extends View {
         float sx=px(layout.stickX),sy=py(layout.stickY),sr=radius(layout.stickRadius);
         circle(canvas,sx,sy,sr,"",role(STICK)!=null);
         Touch stick=role(STICK);
-        float dx=stick==null?0:stick.x-sx,dy=stick==null?0:stick.y-sy;
+        float dx=stick==null?0:stick.x-stick.startX,dy=stick==null?0:stick.y-stick.startY;
         float distance=(float)Math.hypot(dx,dy),max=sr*.62f;
         if(distance>max&&distance>0) {dx*=max/distance;dy*=max/distance;}
         circle(canvas,sx+dx,sy+dy,sr*.34f,"",stick!=null);
@@ -96,7 +96,7 @@ public final class GameHud extends View {
         else if((inside(x,y,layout.lookX,layout.lookY,layout.lookRadius)||(!editing&&x>getWidth()/2f))&&(editing||role(LOOK)==null)) role=LOOK;
         Touch t=new Touch(role,x,y);
         if(role==STICK) {t.offsetX=x-px(layout.stickX);t.offsetY=y-py(layout.stickY);}
-        if(role==LOOK) {t.offsetX=x-px(layout.lookX);t.offsetY=y-py(layout.lookY);carryX=carryY=0;}
+        if(role==LOOK) {t.offsetX=x-px(layout.lookX);t.offsetY=y-py(layout.lookY);}
         return t;
     }
 
@@ -128,7 +128,7 @@ public final class GameHud extends View {
         Touch stick=role(STICK);
         if(stick!=null) {
             float r=Math.max(1,radius(layout.stickRadius));
-            keys.addAll(Bindings.direction((stick.x-px(layout.stickX))/r,(stick.y-py(layout.stickY))/r,layout.deadZone,layout.movement));
+            keys.addAll(Bindings.direction((stick.x-stick.startX)/r,(stick.y-stick.startY)/r,layout.deadZone,layout.movement));
         }
         Set<Bubble> held=Collections.newSetFromMap(new IdentityHashMap<>());
         held.addAll(toggled);
@@ -146,7 +146,9 @@ public final class GameHud extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        int action=event.getActionMasked(),index=event.getActionIndex(),id=event.getPointerId(index);
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_CANCEL) {cancel();return true;}
+        int index=event.getActionIndex(),id=event.getPointerId(index);
         if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN) {
             if(action==MotionEvent.ACTION_DOWN) {touches.clear();requestUnbufferedDispatch(event);}
             touches.put(id,begin(event.getX(index),event.getY(index)));
@@ -156,7 +158,9 @@ public final class GameHud extends View {
                 if(t!=null) move(t,event.getX(i),event.getY(i));
             }
         } else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP) {
-            Touch t=touches.get(id);touches.remove(id);
+            Touch t=touches.get(id);
+            if(t!=null&&!editing&&t.role==LOOK) move(t,event.getX(index),event.getY(index));
+            touches.remove(id);
             if(editing&&t!=null) {
                 layout.save();
                 if(Math.hypot(event.getX(index)-t.startX,event.getY(index)-t.startY)<8*density) {
@@ -165,7 +169,7 @@ public final class GameHud extends View {
                     else if(t.role==LOOK) editor.look();
                 }
             }
-        } else if(action==MotionEvent.ACTION_CANCEL) {cancel();return true;}
+        }
         sendState();invalidate();return true;
     }
 

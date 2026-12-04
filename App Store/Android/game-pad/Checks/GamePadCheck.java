@@ -30,6 +30,18 @@ public class GamePadCheck {
         output.release();Thread.sleep(200);
         check(reports.get(reports.size()-2).equals("1:[0, 0, 0, 0, 0, 0, 0, 0]"));
         check(reports.get(reports.size()-1).equals("2:[0, 0, 0, 0]"));
-        output.close();System.out.println("Game Pad checks passed.");
+        output.close();
+        check(Bindings.OPTIONS.get("W")==26&&Bindings.OPTIONS.get("A")==4&&Bindings.OPTIONS.get("S")==22&&Bindings.OPTIONS.get("D")==7);
+        check(Bindings.OPTIONS.get("Left click")==1001&&Bindings.OPTIONS.get("Right click")==1002);
+        GameOutput slow=new GameOutput();
+        java.util.concurrent.CountDownLatch entered=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch unblock=new java.util.concurrent.CountDownLatch(1);
+        slow.setTarget((id,data)->{entered.countDown();try {unblock.await(2,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException ignored){}return true;});
+        check(entered.await(1,java.util.concurrent.TimeUnit.SECONDS));
+        java.util.concurrent.ExecutorService ui=java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            ui.submit(()->{slow.state(Set.of(26,4),3);slow.move(9,3,0);slow.release();}).get(200,java.util.concurrent.TimeUnit.MILLISECONDS);
+        } finally {unblock.countDown();ui.shutdownNow();slow.close();}
+        System.out.println("Game Pad checks passed.");
     }
 }
