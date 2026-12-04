@@ -1,11 +1,11 @@
-# RAM Manager V2
+# RAM Manager "Failed Idea"
 
-Ordinary Android permissions only. No manifest permissions, Shizuku, ADB, root, service or network. Launcher query lists apps with launcher activities, not every installed package.
+View Android memory, battery and thermal information, local history and app retention settings. Android 11 or newer.
 
-Live available and total usable RAM, estimated unavailable RAM, Android low-memory status and threshold, battery saver, battery level and battery temperature, thermal severity, and the monitor's own background restriction status.
+## Download
 
-Records local observations every 30 seconds while the activity is resumed, plus low-memory transitions detected during polling and user-reported closure markers. Gaps are explicit. Retains at most 2880 observations. Reports are manually copied. No background history is implied.
+[Open the App Store](https://chad-did-this.github.io/Chads-app-store/apps.html?platform=android), select **RAM Manager "Failed Idea"**, and download the APK. Open the downloaded file and follow Android's installation prompts.
 
-App settings and battery optimization screens are manual. No automatic retention policy, exact per-app memory or verified cross-app exit history. Prior V1 system overrides are not changed by an update; a warning appears if its saved restore data exists.
+## Use
 
-Same package and permanent store signing key. Source is organized by feature.
+Open the app to view diagnostics. Android's app retention settings are managed manually.

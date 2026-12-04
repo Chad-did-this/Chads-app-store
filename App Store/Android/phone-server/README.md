@@ -1,2 +1,11 @@
-# Phone Server V2
-Four independently started/stopped local HTTP services: static web hosting, read-only file downloads, JSON status/echo API, SQLite-backed JSON data API. Each has its own port and bind address. API and data always require a unique Bearer token; web/files LAN access requires a random Basic password. All traffic is unencrypted HTTP; use trusted networks, not confidential data. Loopback web and files may be reachable from other local apps. Select only folders intended for sharing. Data is private app storage, maximum 256 keys and 16 KiB JSON request bodies. No direct SQL, arbitrary backend execution, upload, remote shell, TLS or public tunnel. Single foreground service supervises four bounded listeners; Android may suspend/stop them. No wake lock or boot launch. Request counters and credentials are in memory. Device testing required.
+# Phone Server
+
+Run local web hosting, read-only file sharing, JSON API and data services on Android 11 or newer.
+
+## Download
+
+[Open the App Store](https://chad-did-this.github.io/Chads-app-store/apps.html?platform=android), select **Phone Server**, and download the APK. Open the downloaded file and follow Android's installation prompts.
+
+## Use
+
+Select and start the service you want. Share only intended files and use trusted networks. Connections use unencrypted HTTP; do not transmit confidential data or expose the service directly to the internet.

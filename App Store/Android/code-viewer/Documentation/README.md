@@ -1,2 +1,11 @@
 # Code Viewer
-Read-only Android viewer for C/C++ headers and sources. Select a folder using Android's system picker, expand/collapse subfolders, tap a file and read it. The red Files button opens the tree and recently opened files. Settings offer light/dark mode and gradient backgrounds for detected functions/control blocks. Original whitespace is preserved, not reformatted. The C++ highlighter and block detector are lexical heuristics, not a complete compiler parser; some advanced constructs may not be recognized. No edit/save/delete operations, no network permission, no executable code evaluation. Files are displayed as escaped HTML in a locked-down WebView. UTF-8 text up to 1 MB per file. ZIPs are read in memory, not extracted; limits: 1500 entries, 16 MB uncompressed. Google Drive may not support folder-tree access through Android's picker; use Open files / ZIP to select Drive files or a ZIP, or a locally downloaded folder. Direct Drive folder browsing would need separate OAuth/Drive API integration. No real-device testing yet. Android 8+.
+
+Read-only C and C++ code viewer with folder navigation, syntax highlighting and light and dark themes. Android 8 or newer.
+
+## Download
+
+[Open the App Store](https://chad-did-this.github.io/Chads-app-store/apps.html?platform=android), select **Code Viewer**, and download the APK. Open the downloaded file and follow Android's installation prompts.
+
+## Use
+
+Open a local folder, file or supported cloud file and select the source code you want to read.
