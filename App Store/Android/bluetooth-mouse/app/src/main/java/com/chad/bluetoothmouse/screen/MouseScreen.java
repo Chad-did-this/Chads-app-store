@@ -97,8 +97,9 @@ public final class MouseScreen {
         reportRate.setGravity(Gravity.CENTER_VERTICAL);
         reportRate.addView(label("Bluetooth update rate", 13), new LinearLayout.LayoutParams(0, -2, 1));
         Spinner rates = new Spinner(activity);
-        String[] choices = {"20 Hz", "30 Hz", "60 Hz", "90 Hz", "120 Hz"};
-        int[] values = {20, 30, 60, 90, 120};
+        String[] choices = {"20 Hz", "30 Hz", "60 Hz", "90 Hz", "120 Hz", "140 Hz",
+                "160 Hz", "180 Hz", "200 Hz", "220 Hz", "240 Hz"};
+        int[] values = {20, 30, 60, 90, 120, 140, 160, 180, 200, 220, 240};
         ArrayAdapter<String> rateAdapter = new ArrayAdapter<>(activity,
                 android.R.layout.simple_spinner_item, choices);
         rateAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);

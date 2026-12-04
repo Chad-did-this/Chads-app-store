@@ -63,8 +63,9 @@ public final class MouseOutput {
 
 
     public void setReportRate(int rate) {
-        if (rate != 20 && rate != 30 && rate != 60 && rate != 90 && rate != 120) {
-            throw new IllegalArgumentException("Choose 20, 30, 60, 90 or 120 reports per second");
+        if (rate != 20 && rate != 30 && rate != 60 && rate != 90
+                && (rate < 120 || rate > 240 || rate % 20 != 0)) {
+            throw new IllegalArgumentException("Choose 20, 30, 60, 90 or 120 to 240 in steps of 20 reports per second");
         }
 
         synchronized (queueLock) {

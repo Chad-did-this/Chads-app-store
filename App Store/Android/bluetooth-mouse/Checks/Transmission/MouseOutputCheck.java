@@ -17,7 +17,9 @@ public final class MouseOutputCheck {
         checkRate(30);
         checkRate(60);
         checkRate(90);
-        checkRate(120);
+        for (int rate = 120; rate <= 240; rate += 20) {
+            checkRate(rate);
+        }
         checkRejectedRelease();
     }
 
