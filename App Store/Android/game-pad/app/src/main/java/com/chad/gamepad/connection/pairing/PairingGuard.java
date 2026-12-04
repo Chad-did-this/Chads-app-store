@@ -20,11 +20,15 @@ public final class PairingGuard {
         return keyboardOnly?"keyboard":"combo";
     }
 
+    public boolean savedKeyboardMode() {
+        return "keyboard".equals(preferences.getString("last_mode","combo"));
+    }
+
     public void changeMode(boolean keyboardOnly) {
         String next=modeName(keyboardOnly);
         if(!next.equals(mode)) {
             // A host's descriptor cache is tied to its Bluetooth pairing, not the app name.
-            preferences.edit().remove("approved_keyboard").remove("approved_combo").apply();
+            preferences.edit().remove("approved_keyboard").remove("approved_combo").putString("last_mode",next).apply();
             mode=next;
             initialized=false;
         }

@@ -39,9 +39,12 @@ public final class BluetoothGamePad {
         this.bluetoothName = new BluetoothName(context, adapter);
         this.listener = listener;
         this.pairingGuard = new PairingGuard(context);
+        this.keyboardOnly = pairingGuard.savedKeyboardMode();
     }
 
     public boolean ready() { return registered; }
+
+    public boolean isKeyboardOnly() { return keyboardOnly; }
 
     public void setKeyboardOnly(boolean value) {
         if (keyboardOnly == value) return;

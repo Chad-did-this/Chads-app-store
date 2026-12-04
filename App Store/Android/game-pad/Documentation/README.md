@@ -6,14 +6,13 @@ Play is a landscape HUD: eight-direction WASD stick, relative mouse look, aim (r
 
 Source folders: screen, controls, layout, reports, transmission, connection, device. Checks run independently of Android.
 
-Keyboard test: open a text editor on the PC, then Test keyboard keys in Game Pad. The keyboard-only option registers only the keyboard HID collection and suppresses every mouse report. Forget the phone on the computer and pair again after changing HID mode; a cached descriptor from the mouse app can cause incorrect interpretation. Normal mode retains mouse look and both mouse buttons.
+Bluetooth mode is selected in Settings and restored on startup. Keyboard-only mode sends no mouse reports; keyboard + mouse mode retains mouse look and both mouse buttons. Changing mode requires forgetting the pairing on both devices before reconnecting.
 
 ## Source organization
 - screen/home: home screen and navigation buttons
 - screen/play: touch HUD; render: circle drawing
 - screen/editor: layout editing dialogs
-- screen/settings: report rate, sensitivity and dead zone
-- screen/testing: keyboard test
+- screen/settings: report rate, sensitivity, dead zone and Bluetooth mode
 - screen/shared: common UI components
 - controls/touch: pointer state; controls: key bindings and movement directions
 - layout/model: bubble data; layout: saved layout

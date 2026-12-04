@@ -19,7 +19,6 @@ import com.chad.gamepad.screen.home.HomeScreen;
 import com.chad.gamepad.screen.play.GameHud;
 import com.chad.gamepad.screen.editor.LayoutEditor;
 import com.chad.gamepad.screen.settings.SettingsScreen;
-import com.chad.gamepad.screen.testing.KeyboardTestScreen;
 
 public final class MainActivity extends Activity {
     private BluetoothGamePad pad;
@@ -27,12 +26,10 @@ public final class MainActivity extends Activity {
     private GameHud hud;
     private TextView status;
     private String message="Start Bluetooth to connect.";
-    private boolean keyboardOnly,testing;
     private UiControls ui;
     private PairingController pairing;
     private LayoutEditor editor;
     private SettingsScreen settings;
-    private KeyboardTestScreen keyboardTest;
     private static final int BG=UiControls.BG;
 
     @Override public void onCreate(Bundle state) {
@@ -47,8 +44,7 @@ public final class MainActivity extends Activity {
         ui=new UiControls(this);
         pairing=new PairingController(this,adapter,pad,this::showStatus);
         editor=new LayoutEditor(this,layout,ui,()->{if(hud!=null)hud.invalidate();});
-        settings=new SettingsScreen(this,layout,pad,ui);
-        keyboardTest=new KeyboardTestScreen(this,pad,ui,this::home);
+        settings=new SettingsScreen(this,layout,pad,ui,this::changeMode);
         home();
     }
 
@@ -58,21 +54,16 @@ public final class MainActivity extends Activity {
 
     private void home() {
         if(hud!=null)hud.cancel();
-        hud=null;testing=false;fullscreen(false);
-        keyboardTest.clear();pad.release();
-        status=HomeScreen.show(this,ui,message,keyboardOnly,pairing::start,pairing::restart,pairing::discover,
-            pairing::chooseDevice,()->showHud(false),()->showHud(true),settings::show,
-            pad::disconnect,this::showKeyboardTest,this::changeMode);
+        hud=null;fullscreen(false);
+        pad.release();
+        status=HomeScreen.show(this,ui,message,pairing::start,pairing::restart,pairing::discover,
+            pairing::chooseDevice,()->showHud(false),()->showHud(true),settings::show,pad::disconnect);
     }
 
     private void changeMode(boolean value) {
-        keyboardOnly=value;pairing.reset();pad.setKeyboardOnly(value);
+        if(pad.isKeyboardOnly()==value)return;
+        pairing.reset();pad.setKeyboardOnly(value);
         showStatus("Mode changed. Forget both devices in Bluetooth settings, restart Bluetooth here, then pair again.");
-    }
-
-    private void showKeyboardTest() {
-        if(hud!=null)hud.cancel();
-        hud=null;testing=true;status=null;keyboardTest.show();
     }
 
     private void showHud(boolean edit) {
@@ -107,8 +98,8 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         pairing.onActivityResult(request,result,data);
     }
-    @Override public void onBackPressed(){if(hud!=null||testing)home();else super.onBackPressed();}
+    @Override public void onBackPressed(){if(hud!=null)home();else super.onBackPressed();}
     @Override protected void onResume(){super.onResume();if(pairing!=null)pairing.resume();}
-    @Override protected void onPause(){if(keyboardTest!=null)keyboardTest.clear();if(hud!=null)hud.cancel();if(pad!=null)pad.release();super.onPause();}
+    @Override protected void onPause(){if(hud!=null)hud.cancel();if(pad!=null)pad.release();super.onPause();}
     @Override protected void onDestroy(){if(pad!=null)pad.close();super.onDestroy();}
 }
