@@ -73,6 +73,7 @@ public final class Trackpad extends View {
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                requestUnbufferedDispatch(event);
                 startTouch(event);
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -106,7 +107,7 @@ public final class Trackpad extends View {
         moved = dragging = multi = multiMoved = multiReleased = false;
         maxFingers = 1;
         trackedFingers = 0;
-        carryX = carryY = scrollCarry = 0;
+        scrollCarry = 0;
         downX = lastX = event.getX();
         downY = lastY = event.getY();
         started = event.getEventTime();
@@ -127,7 +128,6 @@ public final class Trackpad extends View {
             moved = true;
             removeCallbacks(hold);
         }
-        if (!moved && !dragging) return;
         carryX += (x-lastX)*sensitivity/density;
         carryY += (y-lastY)*sensitivity/density;
         lastX = x;
@@ -215,6 +215,7 @@ public final class Trackpad extends View {
         removeCallbacks(hold);
         if (dragging) mouse.setGestureButton(1,false);
         touching = dragging = false;
+        carryX = carryY = scrollCarry = 0;
         lastTap = -1;
     }
 

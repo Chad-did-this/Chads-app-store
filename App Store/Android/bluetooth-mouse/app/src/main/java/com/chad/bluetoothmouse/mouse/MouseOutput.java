@@ -5,6 +5,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MouseOutput {
+    private static final int MAX_PENDING_MOVEMENT = 127 * 4;
     public interface Target {
         boolean send(int buttons, int x, int y, int wheel);
     }
@@ -49,7 +50,10 @@ public final class MouseOutput {
                 tail.y = bounded(tail.y, y);
                 tail.wheel = bounded(tail.wheel, wheel);
             } else {
-                queue.addLast(new Report(current, buttons, x, y, wheel, edge));
+                queue.addLast(new Report(current, buttons,
+                        edge ? x : bounded(0, x),
+                        edge ? y : bounded(0, y),
+                        edge ? wheel : bounded(0, wheel), edge));
             }
             if (!draining) {
                 draining = true;
@@ -59,7 +63,8 @@ public final class MouseOutput {
     }
 
     private static int bounded(int previous, int delta) {
-        return (int)Math.max(-32767L, Math.min(32767L, (long)previous + delta));
+        return (int)Math.max(-MAX_PENDING_MOVEMENT,
+                Math.min(MAX_PENDING_MOVEMENT, (long)previous + delta));
     }
 
     private void drain() {
