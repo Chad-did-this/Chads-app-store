@@ -9,6 +9,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import com.chad.bluetoothmouse.mouse.MouseReport;
+import com.chad.bluetoothmouse.mouse.MouseOutput;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,7 +27,8 @@ public final class BluetoothMouse {
     private BluetoothDevice host;
     private BluetoothDevice selected;
     private boolean running, registered, registering, discoverable, boot;
-    private int buttons;
+    private int buttons, gestureButtons;
+    private final MouseOutput output = new MouseOutput();
     private long generation;
 
     public BluetoothMouse(Context context, BluetoothAdapter adapter, Listener listener) {
@@ -72,7 +74,7 @@ public final class BluetoothMouse {
                     registered = false;
                     registering = false;
                     host = null;
-                    buttons = 0;
+                    clearOutput();
                     running = false;
                     bluetoothName.restore();
                     listener.changed("Bluetooth profile disconnected. Press Start to retry.");
@@ -111,7 +113,7 @@ public final class BluetoothMouse {
                     if (!active) {
                         host = null;
                         selected = null;
-                        buttons = 0;
+                        clearOutput();
                         discoverable = false;
                         bluetoothName.restore();
                         listener.changed("Mouse mode stopped by Android. Press Start to register again.");
@@ -135,13 +137,14 @@ public final class BluetoothMouse {
                         host = device;
                         selected = device;
                         discoverable = false;
-                        buttons = 0;
+                        clearOutput();
                         boot = false;
+                        refreshOutput();
                         listener.changed("Connected to " + hostName());
                     } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
                         if (device.equals(host)) {
                             host = null;
-                            buttons = 0;
+                            clearOutput();
                             boot = false;
                             listener.changed("Disconnected. Choose a paired device to reconnect.");
                         } else if (host == null && device.equals(selected)) {
@@ -151,7 +154,10 @@ public final class BluetoothMouse {
                 }
 
                 @Override public void onSetProtocol(BluetoothDevice device, byte protocol) {
-                    if (device.equals(host)) boot = protocol == BluetoothHidDevice.PROTOCOL_BOOT_MODE;
+                    if (device.equals(host)) {
+                        boot = protocol == BluetoothHidDevice.PROTOCOL_BOOT_MODE;
+                        refreshOutput();
+                    }
                 }
 
                 @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
@@ -160,7 +166,7 @@ public final class BluetoothMouse {
                         hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
                         return;
                     }
-                    byte[] report = MouseReport.encode(buttons, 0, 0, 0, boot);
+                    byte[] report = MouseReport.encode(buttons | gestureButtons, 0, 0, 0, boot);
                     if (bufferSize > 0 && bufferSize < report.length) report = java.util.Arrays.copyOf(report, bufferSize);
                     hid.replyReport(device, type, id, report);
                 }
@@ -169,7 +175,7 @@ public final class BluetoothMouse {
                     if (device.equals(host)) {
                         host = null;
                         selected = null;
-                        buttons = 0;
+                        clearOutput();
                         listener.changed("Mouse unplugged by the receiving device.");
                     }
                 }
@@ -201,7 +207,7 @@ public final class BluetoothMouse {
         discoverable = false;
         selected = null;
         if (host != null && hid != null) {
-            release();
+            releaseBeforeDisconnect();
             hid.disconnect(host);
         } else listener.changed("No connected device.");
     }
@@ -213,7 +219,7 @@ public final class BluetoothMouse {
         selected = null;
         try {
             if (hid != null) {
-                release();
+                releaseBeforeDisconnect();
                 if (host != null) hid.disconnect(host);
                 hid.unregisterApp();
                 adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid);
@@ -223,42 +229,72 @@ public final class BluetoothMouse {
         host = null;
         registered = false;
         registering = false;
-        buttons = 0;
+        clearOutput();
         bluetoothName.restore();
     }
 
     public void setButton(int mask, boolean pressed) {
         if (host == null) return;
+        int previous = buttons | gestureButtons;
         if (pressed) buttons |= mask; else buttons &= ~mask;
-        send(0, 0, 0);
+        sendButtonChange(previous);
+    }
+
+    public void setGestureButton(int mask, boolean pressed) {
+        if (host == null) return;
+        int previous = buttons | gestureButtons;
+        if (pressed) gestureButtons |= mask; else gestureButtons &= ~mask;
+        sendButtonChange(previous);
+    }
+
+    private void sendButtonChange(int previous) {
+        int current = buttons | gestureButtons;
+        if (current != previous) output.enqueue(current,0,0,0,true);
     }
 
     public void release() {
-        buttons = 0;
-        send(0, 0, 0);
+        buttons = gestureButtons = 0;
+        output.enqueue(0,0,0,0,true);
+    }
+
+    private void clearOutput() {
+        buttons = gestureButtons = 0;
+        output.setTarget(null);
+    }
+
+    private void releaseBeforeDisconnect() {
+        buttons = gestureButtons = 0;
+        output.releaseAndClear();
+    }
+
+    public void close() {
+        stop();
+        output.close();
     }
 
     public void move(int x, int y) {
-        while (x != 0 || y != 0) {
-            int dx = MouseReport.clamp(x), dy = MouseReport.clamp(y);
-            if (!send(dx, dy, 0)) return;
-            x -= dx;
-            y -= dy;
-        }
+        if (x != 0 || y != 0) output.enqueue(buttons | gestureButtons,x,y,0,false);
     }
 
     public void scroll(int ticks) {
-        if (boot) return;
-        while (ticks != 0) {
-            int amount = MouseReport.clamp(ticks);
-            if (!send(0, 0, amount)) return;
-            ticks -= amount;
-        }
+        if (!boot && ticks != 0) output.enqueue(buttons | gestureButtons,0,0,ticks,false);
     }
 
-    private boolean send(int x, int y, int wheel) {
-        if (!registered || host == null || hid == null) return false;
-        try { return hid.sendReport(host, 0, MouseReport.encode(buttons, x, y, wheel, boot)); }
-        catch (RuntimeException e) { return false; }
+    private void refreshOutput() {
+        final BluetoothHidDevice device = hid;
+        final BluetoothDevice receiver = host;
+        final boolean bootMode = boot;
+        if (!registered || device == null || receiver == null) {
+            output.setTarget(null);
+            return;
+        }
+        output.setTarget((mask,x,y,wheel) -> {
+            try {
+                return device.sendReport(receiver,0,MouseReport.encode(mask,x,y,wheel,bootMode));
+            } catch (RuntimeException e) {
+                return false;
+            }
+        });
+        output.enqueue(buttons | gestureButtons,0,0,0,true);
     }
 }

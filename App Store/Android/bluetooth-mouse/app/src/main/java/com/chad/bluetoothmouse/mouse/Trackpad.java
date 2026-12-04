@@ -12,22 +12,39 @@ import com.chad.bluetoothmouse.bluetooth.BluetoothMouse;
 public final class Trackpad extends View {
     private final BluetoothMouse mouse;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int slop;
+    private final float density, movementThreshold, doubleTapDistance;
+    private final long doubleTapTimeout;
+    private static final long TAP_TIMEOUT = 300;
+    private static final long HOLD_TIMEOUT = 350;
+
     private float lastX, lastY, downX, downY, carryX, carryY, scrollCarry;
+    private float lastTapX, lastTapY, multiX, multiY, previousMultiY;
+    private final int[] multiIds = new int[3];
+    private final float[] multiStartX = new float[3], multiStartY = new float[3];
     private float sensitivity = 1.5f;
-    private boolean moved, multi, dragging;
-    private long started;
+    private boolean touching, moved, dragging, multi, multiMoved, multiReleased, secondTap;
+    private int maxFingers, trackedFingers;
+    private long started, lastTap = -1;
+
+    private final Runnable hold = () -> {
+        if (touching && !multi && !moved && !dragging && mouse.connected()) beginDrag();
+    };
 
     public Trackpad(Context context, BluetoothMouse mouse) {
         super(context);
         this.mouse = mouse;
-        slop = ViewConfiguration.get(context).getScaledTouchSlop();
-        setContentDescription("Mouse touchpad. Slide to move, tap to click, two fingers to scroll.");
+        density = getResources().getDisplayMetrics().density;
+        movementThreshold = Math.max(1f, 2f * density);
+        doubleTapDistance = ViewConfiguration.get(context).getScaledDoubleTapSlop();
+        doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout();
+        setContentDescription("Trackpad. Slide to move, tap to click, double tap and hold to drag, two-finger tap to right-click, two-finger slide to scroll.");
         setBackgroundColor(Color.rgb(29,40,55));
         setClickable(true);
     }
 
-    public void sensitivity(float value) { sensitivity = value; }
+    public void sensitivity(float value) {
+        sensitivity = value;
+    }
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
@@ -38,72 +55,173 @@ public final class Trackpad extends View {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.rgb(181,199,220));
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(19 * getResources().getDisplayMetrics().scaledDensity);
-        canvas.drawText("TOUCHPAD", getWidth()/2f, getHeight()/2f, paint);
-        paint.setTextSize(12 * getResources().getDisplayMetrics().scaledDensity);
-        canvas.drawText("Slide • Tap • Two-finger scroll", getWidth()/2f, getHeight()/2f+34, paint);
+        float scale = getResources().getDisplayMetrics().scaledDensity;
+        paint.setTextSize(19 * scale);
+        canvas.drawText("TRACKPAD", getWidth()/2f, getHeight()/2f - 18 * density, paint);
+        paint.setTextSize(12 * scale);
+        canvas.drawText("Tap to click • Hold to drag", getWidth()/2f, getHeight()/2f + 7 * density, paint);
+        canvas.drawText("Two fingers: right-click / scroll", getWidth()/2f, getHeight()/2f + 25 * density, paint);
     }
 
-    @Override public boolean onTouchEvent(MotionEvent e) {
-        if (!mouse.connected()) return true;
-        switch (e.getActionMasked()) {
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (!mouse.connected()) {
+            cancelGesture();
+            return true;
+        }
+        switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                lastX = downX = e.getX(); lastY = downY = e.getY();
-                moved = multi = dragging = false;
-                carryX = carryY = scrollCarry = 0;
-                started = e.getEventTime();
-                return true;
+                startTouch(event);
+                break;
             case MotionEvent.ACTION_POINTER_DOWN:
-                multi = true;
-                moved = true;
-                if (dragging) { mouse.setButton(1,false); dragging = false; }
-                if (e.getPointerCount() >= 2) lastY = (e.getY(0)+e.getY(1))/2f;
-                return true;
+                if (touching) addFinger(event);
+                break;
             case MotionEvent.ACTION_MOVE:
-                if (e.getPointerCount() >= 2) {
-                    float y = (e.getY(0)+e.getY(1))/2f;
-                    scrollCarry += (lastY-y)/(30*getResources().getDisplayMetrics().density);
-                    int ticks = (int)scrollCarry;
-                    if (ticks != 0) { mouse.scroll(ticks); scrollCarry -= ticks; }
-                    lastY = y;
-                    return true;
+                if (touching) {
+                    if (multi) moveMulti(event);
+                    else moveOne(event.getX(), event.getY());
                 }
-                if (multi) return true;
-                float x=e.getX(), y=e.getY();
-                if (!moved && Math.hypot(x-downX,y-downY) > slop) {
-                    moved = true;
-                    if (e.getEventTime()-started > 400) {
-                        dragging = true;
-                        mouse.setButton(1,true);
-                    }
-                }
-                if (moved) {
-                    float density=getResources().getDisplayMetrics().density;
-                    carryX += (x-lastX)*sensitivity/density;
-                    carryY += (y-lastY)*sensitivity/density;
-                    int dx=(int)carryX, dy=(int)carryY;
-                    carryX-=dx; carryY-=dy;
-                    if (dx != 0 || dy != 0) mouse.move(dx,dy);
-                }
-                lastX=x; lastY=y;
-                return true;
+                break;
             case MotionEvent.ACTION_POINTER_UP:
-                multi = true;
-                return true;
-            case MotionEvent.ACTION_UP:
-                if (dragging) mouse.setButton(1,false);
-                else if (!moved && !multi && e.getEventTime()-started < 400) {
-                    mouse.setButton(1,true); mouse.setButton(1,false); performClick();
+                if (touching && multi) {
+                    moveMulti(event);
+                    multiReleased = true;
                 }
-                dragging=false;
-                return true;
+                break;
+            case MotionEvent.ACTION_UP:
+                if (touching) finishTouch(event);
+                break;
             case MotionEvent.ACTION_CANCEL:
-                if (dragging) mouse.setButton(1,false);
-                dragging=false;
-                return true;
+                cancelGesture();
+                break;
         }
         return true;
     }
 
-    @Override public boolean performClick() { super.performClick(); return true; }
+    private void startTouch(MotionEvent event) {
+        removeCallbacks(hold);
+        touching = true;
+        moved = dragging = multi = multiMoved = multiReleased = false;
+        maxFingers = 1;
+        trackedFingers = 0;
+        carryX = carryY = scrollCarry = 0;
+        downX = lastX = event.getX();
+        downY = lastY = event.getY();
+        started = event.getEventTime();
+        secondTap = lastTap >= 0 && started - lastTap <= doubleTapTimeout
+                && Math.hypot(downX-lastTapX, downY-lastTapY) <= doubleTapDistance;
+        lastTap = -1;
+        if (secondTap) beginDrag();
+        else postDelayed(hold, HOLD_TIMEOUT);
+    }
+
+    private void beginDrag() {
+        dragging = true;
+        mouse.setGestureButton(1, true);
+    }
+
+    private void moveOne(float x, float y) {
+        if (!moved && Math.hypot(x-downX,y-downY) >= movementThreshold) {
+            moved = true;
+            removeCallbacks(hold);
+        }
+        if (!moved && !dragging) return;
+        carryX += (x-lastX)*sensitivity/density;
+        carryY += (y-lastY)*sensitivity/density;
+        lastX = x;
+        lastY = y;
+        int dx = (int)carryX, dy = (int)carryY;
+        carryX -= dx;
+        carryY -= dy;
+        if (dx != 0 || dy != 0) mouse.move(dx,dy);
+    }
+
+    private void addFinger(MotionEvent event) {
+        removeCallbacks(hold);
+        if (!multi) {
+            multiMoved = moved || dragging;
+            multi = true;
+        }
+        if (dragging) {
+            mouse.setGestureButton(1,false);
+            dragging = false;
+        }
+        lastTap = -1;
+        int count = event.getPointerCount();
+        maxFingers = Math.max(maxFingers, count);
+        if (count > 3 || multiReleased) multiMoved = true;
+        trackedFingers = Math.min(count, 3);
+        for (int i = 0; i < trackedFingers; i++) {
+            multiIds[i] = event.getPointerId(i);
+            multiStartX[i] = event.getX(i);
+            multiStartY[i] = event.getY(i);
+        }
+        multiX = (event.getX(0)+event.getX(1))/2f;
+        multiY = previousMultiY = (event.getY(0)+event.getY(1))/2f;
+        scrollCarry = 0;
+    }
+
+    private void moveMulti(MotionEvent event) {
+        if (multiReleased || event.getPointerCount() < 2) return;
+        int first = event.findPointerIndex(multiIds[0]);
+        int second = event.findPointerIndex(multiIds[1]);
+        if (first < 0 || second < 0) return;
+        float x = (event.getX(first)+event.getX(second))/2f;
+        float y = (event.getY(first)+event.getY(second))/2f;
+        for (int i = 0; i < trackedFingers; i++) {
+            int index = event.findPointerIndex(multiIds[i]);
+            if (index >= 0 && Math.hypot(event.getX(index)-multiStartX[i],
+                    event.getY(index)-multiStartY[i]) >= movementThreshold) multiMoved = true;
+        }
+        if (Math.hypot(x-multiX,y-multiY) >= movementThreshold) multiMoved = true;
+        if (maxFingers != 2 || !multiMoved) return;
+        scrollCarry += (previousMultiY-y)/(16f*density);
+        previousMultiY = y;
+        int ticks = (int)scrollCarry;
+        scrollCarry -= ticks;
+        if (ticks != 0) mouse.scroll(ticks);
+    }
+
+    private void finishTouch(MotionEvent event) {
+        removeCallbacks(hold);
+        long duration = event.getEventTime()-started;
+        if (multi) {
+            if (!multiMoved && duration <= TAP_TIMEOUT && (maxFingers == 2 || maxFingers == 3)) {
+                click(maxFingers == 2 ? 2 : 4);
+            }
+        } else {
+            moveOne(event.getX(), event.getY());
+            if (dragging) {
+                mouse.setGestureButton(1,false);
+            } else if (!moved && duration <= TAP_TIMEOUT) {
+                click(1);
+                lastTap = event.getEventTime();
+                lastTapX = event.getX();
+                lastTapY = event.getY();
+            }
+        }
+        touching = dragging = false;
+    }
+
+    private void click(int mask) {
+        mouse.setGestureButton(mask,true);
+        mouse.setGestureButton(mask,false);
+        performClick();
+    }
+
+    public void cancelGesture() {
+        removeCallbacks(hold);
+        if (dragging) mouse.setGestureButton(1,false);
+        touching = dragging = false;
+        lastTap = -1;
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        cancelGesture();
+        super.onDetachedFromWindow();
+    }
+
+    @Override public boolean performClick() {
+        super.performClick();
+        return true;
+    }
 }

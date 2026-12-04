@@ -86,14 +86,9 @@ public final class MainActivity extends Activity {
         pad=new Trackpad(this,mouse);
         root.addView(pad,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout clicks=new LinearLayout(this);
-        clicks.addView(clickButton("Left / drag",1),new LinearLayout.LayoutParams(0,-2,1));
-        clicks.addView(clickButton("Right",2),new LinearLayout.LayoutParams(0,-2,1));
-        clicks.addView(clickButton("Middle",4),new LinearLayout.LayoutParams(0,-2,1));
+        clicks.addView(clickButton("Left click",1),new LinearLayout.LayoutParams(0,-2,1));
+        clicks.addView(clickButton("Right click",2),new LinearLayout.LayoutParams(0,-2,1));
         root.addView(clicks);
-        LinearLayout scroll=new LinearLayout(this);
-        scroll.addView(button("Scroll up",() -> mouse.scroll(1)),new LinearLayout.LayoutParams(0,-2,1));
-        scroll.addView(button("Scroll down",() -> mouse.scroll(-1)),new LinearLayout.LayoutParams(0,-2,1));
-        root.addView(scroll);
         TextView sensitivity=label("Sensitivity: 1.5×",13);
         root.addView(sensitivity);
         SeekBar speed=new SeekBar(this);
@@ -132,6 +127,7 @@ public final class MainActivity extends Activity {
 
     private void showStatus(String message) {
         status.setText(message);
+        if (pad != null && !mouse.connected()) pad.cancelGesture();
         discover.setEnabled(mouse.ready()&&!mouse.connected());
         paired.setEnabled(mouse.ready()&&!mouse.connected());
         disconnect.setEnabled(mouse.connected());
@@ -212,11 +208,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
+        if(pad!=null) pad.cancelGesture();
         if(mouse!=null) mouse.release();
     }
 
     @Override protected void onDestroy() {
-        if(mouse!=null) mouse.stop();
+        if(pad!=null) pad.cancelGesture();
+        if(mouse!=null) mouse.close();
         super.onDestroy();
     }
 }
