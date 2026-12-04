@@ -84,7 +84,7 @@ public final class MainActivity extends Activity {
         add(health);
         usage = label("", 15, MUTED);
         add(usage);
-        add(label("1 GB = 1,000 MB", 13, MUTED));
+        add(label("1 GB = 1,000 MB\n1 MB = 1,000 KB\n1 KB = 1,000 bytes", 13, MUTED));
 
         add(label("Target capture resolution", 16, INK));
         resolution = choices(ResolutionOptions.labels());
