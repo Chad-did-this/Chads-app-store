@@ -35,6 +35,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_FOLDER = 1, PICK_FILES = 2;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Set<Item> expanded = new HashSet<>();
+    private final Set<Item> loadingFolders = new HashSet<>();
     private final List<Item> opened = new ArrayList<>();
     private FolderReader files;
     private SharedPreferences preferences;
@@ -45,6 +46,7 @@ public final class MainActivity extends Activity {
     private TextView title;
     private WebView reader;
     private Dialog browser;
+    private AlertDialog loadingDialog;
     private int requestVersion;
 
     @Override public void onCreate(Bundle saved) {
@@ -138,12 +140,26 @@ public final class MainActivity extends Activity {
     }
 
     private void loadFolder(Uri uri) {
+        if (loadingDialog != null) return;
+        showLoading("Loading folder and waiting for the complete file list…");
         int version = ++requestVersion;
         worker.execute(() -> {
             try {
                 Item folder = files.root(uri); files.children(folder);
-                runOnUiThread(() -> { if (version == requestVersion && !isFinishing()) setRoot(folder); });
-            } catch (Exception e) { runOnUiThread(() -> { if (version == requestVersion) error("Cannot open folder. Try selecting it again."); }); }
+                runOnUiThread(() -> {
+                    if (version == requestVersion && !isFinishing()) {
+                        hideLoading();
+                        setRoot(folder);
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (version == requestVersion && !isFinishing()) {
+                        hideLoading();
+                        error("Cannot open folder: " + e.getMessage());
+                    }
+                });
+            }
         });
     }
 
@@ -164,7 +180,7 @@ public final class MainActivity extends Activity {
 
     private void setRoot(Item folder) {
         if (browser != null) browser.dismiss();
-        root = folder; current = null; source = ""; opened.clear(); expanded.clear(); expanded.add(root);
+        root = folder; current = null; source = ""; opened.clear(); expanded.clear(); loadingFolders.clear(); expanded.add(root);
         showReader(); showBrowser();
     }
 
@@ -243,19 +259,35 @@ public final class MainActivity extends Activity {
 
     private void addNode(Item item,int depth) {
         if (!item.folder) { addFileRow(item,depth); return; }
-        TextView row=label((expanded.contains(item) ? "▾  " : "▸  ") + item.name,15);
+        TextView row=label(loadingFolders.contains(item) ? "Loading " + item.name + "…" :
+            (expanded.contains(item) ? "▾  " : "▸  ") + item.name,15);
         row.setTypeface(null,Typeface.BOLD); row.setPadding(dp(Math.min(12,depth)*16+4),dp(8),dp(4),dp(8));
         tree.addView(row,new LinearLayout.LayoutParams(-1,-2));
         row.setOnClickListener(v -> {
+            if (loadingFolders.contains(item)) return;
             if (expanded.remove(item)) { redrawTree(); return; }
             expanded.add(item);
             if (item.loaded) { redrawTree(); return; }
-            row.setText("Loading " + item.name + "…");
+            Item selectedRoot = root;
+            loadingFolders.add(item);
+            redrawTree();
             worker.execute(() -> {
                 try {
                     files.children(item);
-                    runOnUiThread(this::redrawTree);
-                } catch (Exception e) { runOnUiThread(() -> { expanded.remove(item); redrawTree(); error("Unable to read folder."); }); }
+                    runOnUiThread(() -> {
+                        if (root != selectedRoot || isFinishing()) return;
+                        loadingFolders.remove(item);
+                        redrawTree();
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> {
+                        if (root != selectedRoot || isFinishing()) return;
+                        loadingFolders.remove(item);
+                        expanded.remove(item);
+                        redrawTree();
+                        error("Unable to read folder: " + e.getMessage());
+                    });
+                }
             });
         });
         if (expanded.contains(item) && item.loaded) for (Item child : item.children) addNode(child,depth+1);
@@ -300,6 +332,21 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Cancel",null).show();
     }
 
+    private void showLoading(String message) {
+        loadingDialog = new AlertDialog.Builder(this)
+            .setTitle("Loading files")
+            .setMessage(message)
+            .setCancelable(false)
+            .create();
+        loadingDialog.show();
+    }
+
+    private void hideLoading() {
+        if (loadingDialog == null) return;
+        loadingDialog.dismiss();
+        loadingDialog = null;
+    }
+
     private void error(String message) {
         if (!isFinishing()) new AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK",null).show();
     }
@@ -310,6 +357,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         requestVersion++; worker.shutdownNow();
+        hideLoading();
         if (browser != null) browser.dismiss();
         if (reader != null) { if (reader.getParent() instanceof ViewGroup) ((ViewGroup)reader.getParent()).removeView(reader); reader.destroy(); }
         super.onDestroy();
