@@ -1,4 +1,4 @@
-import com.chad.bluetoothmouse.mouse.MouseReport;
+import com.chad.bluetoothmouse.reports.MouseReport;
 import java.util.Arrays;
 public class MouseReportCheck {
     public static void main(String[] args) {

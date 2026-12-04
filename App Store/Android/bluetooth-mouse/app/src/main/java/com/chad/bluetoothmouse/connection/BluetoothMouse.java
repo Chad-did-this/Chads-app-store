@@ -1,4 +1,4 @@
-package com.chad.bluetoothmouse.bluetooth;
+package com.chad.bluetoothmouse.connection;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -8,8 +8,10 @@ import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import com.chad.bluetoothmouse.mouse.MouseReport;
-import com.chad.bluetoothmouse.mouse.MouseOutput;
+import com.chad.bluetoothmouse.reports.MouseReport;
+import com.chad.bluetoothmouse.transmission.MouseOutput;
+import com.chad.bluetoothmouse.buttons.MouseButtons;
+import com.chad.bluetoothmouse.device.BluetoothName;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,8 +29,8 @@ public final class BluetoothMouse {
     private BluetoothDevice host;
     private BluetoothDevice selected;
     private boolean running, registered, registering, discoverable, boot;
-    private int buttons, gestureButtons;
     private final MouseOutput output = new MouseOutput();
+    private final MouseButtons buttons = new MouseButtons(output);
     private long generation;
 
     public BluetoothMouse(Context context, BluetoothAdapter adapter, Listener listener) {
@@ -166,7 +168,7 @@ public final class BluetoothMouse {
                         hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
                         return;
                     }
-                    byte[] report = MouseReport.encode(buttons | gestureButtons, 0, 0, 0, boot);
+                    byte[] report = MouseReport.encode(buttons.current(), 0, 0, 0, boot);
                     if (bufferSize > 0 && bufferSize < report.length) report = java.util.Arrays.copyOf(report, bufferSize);
                     hid.replyReport(device, type, id, report);
                 }
@@ -234,36 +236,27 @@ public final class BluetoothMouse {
     }
 
     public void setButton(int mask, boolean pressed) {
-        if (host == null) return;
-        int previous = buttons | gestureButtons;
-        if (pressed) buttons |= mask; else buttons &= ~mask;
-        sendButtonChange(previous);
+        if (host != null) buttons.setPhysical(mask, pressed);
     }
+
 
     public void setGestureButton(int mask, boolean pressed) {
-        if (host == null) return;
-        int previous = buttons | gestureButtons;
-        if (pressed) gestureButtons |= mask; else gestureButtons &= ~mask;
-        sendButtonChange(previous);
+        if (host != null) buttons.setGesture(mask, pressed);
     }
 
-    private void sendButtonChange(int previous) {
-        int current = buttons | gestureButtons;
-        if (current != previous) output.enqueue(current,0,0,0,true);
-    }
 
     public void release() {
-        buttons = gestureButtons = 0;
-        output.enqueue(0,0,0,0,true);
+        buttons.release();
     }
 
+
     private void clearOutput() {
-        buttons = gestureButtons = 0;
+        buttons.clear();
         output.setTarget(null);
     }
 
     private void releaseBeforeDisconnect() {
-        buttons = gestureButtons = 0;
+        buttons.clear();
         output.releaseAndClear();
     }
 
@@ -273,11 +266,11 @@ public final class BluetoothMouse {
     }
 
     public void move(int x, int y) {
-        if (x != 0 || y != 0) output.enqueue(buttons | gestureButtons,x,y,0,false);
+        if (x != 0 || y != 0) output.enqueue(buttons.current(),x,y,0,false);
     }
 
     public void scroll(int ticks) {
-        if (!boot && ticks != 0) output.enqueue(buttons | gestureButtons,0,0,ticks,false);
+        if (!boot && ticks != 0) output.enqueue(buttons.current(),0,0,ticks,false);
     }
 
     private void refreshOutput() {
@@ -295,6 +288,6 @@ public final class BluetoothMouse {
                 return false;
             }
         });
-        output.enqueue(buttons | gestureButtons,0,0,0,true);
+        output.enqueue(buttons.current(),0,0,0,true);
     }
 }

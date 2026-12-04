@@ -1,4 +1,4 @@
-package com.chad.bluetoothmouse.mouse;
+package com.chad.bluetoothmouse.reports;
 
 public final class MouseReport {
     public static final byte[] DESCRIPTOR = {

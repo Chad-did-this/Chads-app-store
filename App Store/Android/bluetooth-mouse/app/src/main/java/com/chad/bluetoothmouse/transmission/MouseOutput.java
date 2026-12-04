@@ -1,4 +1,6 @@
-package com.chad.bluetoothmouse.mouse;
+package com.chad.bluetoothmouse.transmission;
+
+import com.chad.bluetoothmouse.reports.MouseReport;
 
 import java.util.ArrayDeque;
 import java.util.concurrent.ExecutorService;

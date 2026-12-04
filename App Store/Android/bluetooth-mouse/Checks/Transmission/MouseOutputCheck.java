@@ -1,4 +1,4 @@
-import com.chad.bluetoothmouse.mouse.MouseOutput;
+import com.chad.bluetoothmouse.transmission.MouseOutput;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;

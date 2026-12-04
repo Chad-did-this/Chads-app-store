@@ -1,23 +1,23 @@
-package com.chad.bluetoothmouse.bluetooth;
+package com.chad.bluetoothmouse.device;
 
 import android.bluetooth.BluetoothAdapter;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-final class BluetoothName {
-    static final String MOUSE_NAME = "Chad's Bluetooth Mouse";
+public final class BluetoothName {
+    public static final String MOUSE_NAME = "Chad's Bluetooth Mouse";
     private static final String ORIGINAL = "original_name";
 
     private final BluetoothAdapter adapter;
     private final SharedPreferences saved;
 
-    BluetoothName(Context context, BluetoothAdapter adapter) {
+    public BluetoothName(Context context, BluetoothAdapter adapter) {
         this.adapter = adapter;
         saved = context.getSharedPreferences("bluetooth_name", Context.MODE_PRIVATE);
     }
 
 
-    boolean apply() {
+    public boolean apply() {
         if (adapter == null) return false;
         try {
             if (!adapter.isEnabled()) return false;
@@ -38,7 +38,7 @@ final class BluetoothName {
     }
 
 
-    void restore() {
+    public void restore() {
         if (adapter == null) return;
         String original = saved.getString(ORIGINAL, null);
         if (original == null) return;

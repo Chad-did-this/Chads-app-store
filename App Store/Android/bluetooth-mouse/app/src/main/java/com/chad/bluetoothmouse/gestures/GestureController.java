@@ -1,27 +1,25 @@
-package com.chad.bluetoothmouse.mouse;
+package com.chad.bluetoothmouse.gestures;
 
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import com.chad.bluetoothmouse.bluetooth.BluetoothMouse;
+import com.chad.bluetoothmouse.connection.BluetoothMouse;
+import com.chad.bluetoothmouse.movement.CursorMovement;
 
-public final class Trackpad extends View {
+public final class GestureController {
+    private final View view;
     private final BluetoothMouse mouse;
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final CursorMovement cursor;
     private final float density, movementThreshold, multiThreshold, doubleTapDistance;
     private final long doubleTapTimeout;
     private static final long TAP_TIMEOUT = 300;
     private static final long HOLD_TIMEOUT = 350;
 
-    private float lastX, lastY, downX, downY, carryX, carryY, scrollCarry;
+    private float lastX, lastY, downX, downY, scrollCarry;
     private float lastTapX, lastTapY, multiX, multiY, previousMultiY;
     private final int[] multiIds = new int[3];
     private final float[] multiStartX = new float[3], multiStartY = new float[3];
-    private float sensitivity = 1.5f;
     private boolean touching, moved, dragging, multi, multiMoved, multiReleased;
     private int maxFingers, trackedFingers;
     private long started, lastTap = -1;
@@ -32,48 +30,32 @@ public final class Trackpad extends View {
         if (touching && !multi && !moved && !dragging && mouse.connected()) beginDrag();
     }
 
-    public Trackpad(Context context, BluetoothMouse mouse) {
-        super(context);
+
+    public GestureController(Context context, View view, BluetoothMouse mouse) {
+        this.view = view;
         this.mouse = mouse;
-        density = getResources().getDisplayMetrics().density;
+        density = context.getResources().getDisplayMetrics().density;
         movementThreshold = Math.max(1f, 2f * density);
         multiThreshold = Math.max(movementThreshold, ViewConfiguration.get(context).getScaledTouchSlop());
         doubleTapDistance = ViewConfiguration.get(context).getScaledDoubleTapSlop();
         doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout();
-        setContentDescription("Trackpad. Slide to move, tap to click, double tap and hold to drag, two-finger tap to right-click, two-finger slide to scroll.");
-        setBackgroundColor(Color.rgb(29,40,55));
-        setClickable(true);
+        cursor = new CursorMovement(mouse, density);
     }
+
 
     public void sensitivity(float value) {
-        sensitivity = value;
+        cursor.sensitivity(value);
     }
 
-    @Override protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        paint.setColor(Color.rgb(66,85,108));
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2);
-        canvas.drawRoundRect(9,9,getWidth()-9,getHeight()-9,25,25,paint);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.rgb(181,199,220));
-        paint.setTextAlign(Paint.Align.CENTER);
-        float scale = getResources().getDisplayMetrics().scaledDensity;
-        paint.setTextSize(19 * scale);
-        canvas.drawText("TRACKPAD", getWidth()/2f, getHeight()/2f - 18 * density, paint);
-        paint.setTextSize(12 * scale);
-        canvas.drawText("Tap to click • Hold to drag", getWidth()/2f, getHeight()/2f + 7 * density, paint);
-        canvas.drawText("Two fingers: right-click / scroll", getWidth()/2f, getHeight()/2f + 25 * density, paint);
-    }
 
-    @Override public boolean onTouchEvent(MotionEvent event) {
+    public boolean onTouchEvent(MotionEvent event) {
         if (!mouse.connected()) {
             cancelGesture();
             return true;
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                requestUnbufferedDispatch(event);
+                view.requestUnbufferedDispatch(event);
                 startTouch(event);
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -102,7 +84,7 @@ public final class Trackpad extends View {
     }
 
     private void startTouch(MotionEvent event) {
-        removeCallbacks(hold);
+        view.removeCallbacks(hold);
         touching = true;
         moved = dragging = multi = multiMoved = multiReleased = false;
         maxFingers = 1;
@@ -115,7 +97,7 @@ public final class Trackpad extends View {
                 && Math.hypot(downX-lastTapX, downY-lastTapY) <= doubleTapDistance;
         lastTap = -1;
         if (secondTap) beginDrag();
-        else postDelayed(hold, HOLD_TIMEOUT);
+        else view.postDelayed(hold, HOLD_TIMEOUT);
     }
 
     private void beginDrag() {
@@ -126,20 +108,16 @@ public final class Trackpad extends View {
     private void moveOne(float x, float y) {
         if (!moved && Math.hypot(x-downX,y-downY) >= movementThreshold) {
             moved = true;
-            removeCallbacks(hold);
+            view.removeCallbacks(hold);
         }
-        carryX += (x-lastX)*sensitivity/density;
-        carryY += (y-lastY)*sensitivity/density;
+        cursor.move(x - lastX, y - lastY);
         lastX = x;
         lastY = y;
-        int dx = (int)carryX, dy = (int)carryY;
-        carryX -= dx;
-        carryY -= dy;
-        if (dx != 0 || dy != 0) mouse.move(dx,dy);
     }
 
+
     private void addFinger(MotionEvent event) {
-        removeCallbacks(hold);
+        view.removeCallbacks(hold);
         if (!multi) {
             multiMoved = moved || dragging;
             multi = true;
@@ -185,7 +163,7 @@ public final class Trackpad extends View {
     }
 
     private void finishTouch(MotionEvent event) {
-        removeCallbacks(hold);
+        view.removeCallbacks(hold);
         long duration = event.getEventTime()-started;
         if (multi) {
             if (!multiMoved && duration <= TAP_TIMEOUT && (maxFingers == 2 || maxFingers == 3)) {
@@ -208,24 +186,16 @@ public final class Trackpad extends View {
     private void click(int mask) {
         mouse.setGestureButton(mask,true);
         mouse.setGestureButton(mask,false);
-        performClick();
+        view.performClick();
     }
 
     public void cancelGesture() {
-        removeCallbacks(hold);
+        view.removeCallbacks(hold);
         if (dragging) mouse.setGestureButton(1,false);
         touching = dragging = false;
-        carryX = carryY = scrollCarry = 0;
+        cursor.reset();
+        scrollCarry = 0;
         lastTap = -1;
     }
 
-    @Override protected void onDetachedFromWindow() {
-        cancelGesture();
-        super.onDetachedFromWindow();
-    }
-
-    @Override public boolean performClick() {
-        super.performClick();
-        return true;
-    }
 }

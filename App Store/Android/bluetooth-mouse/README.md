@@ -4,10 +4,18 @@ Standalone native Android 9+ Bluetooth Classic HID mouse. No root, internet, ser
 Start mouse mode, grant Nearby devices, turn on Bluetooth, and tap Make discoverable. Pair from the receiving phone/computer's Bluetooth settings and accept the OS pairing prompts. If pairing does not immediately connect the mouse profile, choose Paired devices in this app and select the receiver. Slide one finger to move, tap to left-click, double-tap to double-click, tap then hold or hold then slide to drag, tap with two fingers to right-click, slide two fingers vertically to scroll, or tap with three fingers to middle-click. Dedicated left and right click buttons remain. Mouse reports are sent on a separate worker in order; adjacent motion reports may be combined to reduce backlog. The receiving device controls double-click timing and scroll support. Keep this app visible while using the mouse; Android may unregister HID when backgrounded. Stop ends the HID session. Only pair with devices whose owners consent.
 
 ## Source folders
-- bluetooth: native HID registration, pairing/connection and report transport
-- mouse: mouse report encoding and touchpad gestures
-- MainActivity: screen, permission and system pairing controls
-- Checks: pure Java report tests
+- screen: activity lifecycle, permissions, and screen controls
+- touch: trackpad drawing and raw touch delivery
+- gestures: taps, multi-finger gestures and dragging
+- movement: cursor sensitivity and fractional movement
+- buttons: physical and gesture button state
+- connection: Bluetooth HID registration, pairing and connection
+- device: Bluetooth adapter naming and restoration
+- transmission: background report queue and transport
+- reports: HID descriptor and report encoding
+- Checks/Transmission and Checks/Reports: pure Java regression tests
+
+Gradle entry files and AndroidManifest.xml remain in their conventional build-tool locations.
 
 ## Validation
 CI compiles, signs and checks the APK. Real device testing is required for HID support, discoverability and pointer behavior on different receivers. Test with two Android phones, then a PC if available. If registration times out, the sending phone may lack HID Device support. If it pairs but no cursor appears, the receiver may not support Classic Bluetooth HID mice. No custom receiver is provided.
