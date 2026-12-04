@@ -128,5 +128,15 @@
     "releasePrefix": "game-pad-v",
     "asset": "game-pad.apk",
     "packageId": "com.chad.gamepad"
+  },
+  {
+    "id": "gyro-mouse",
+    "platform": "android",
+    "name": "Gyro Mouse",
+    "description": "Aim your Android phone in the air to move the PC cursor via Bluetooth. Adjustable sensitivity, aim pause, mouse buttons and scrolling. Gyroscope and Bluetooth HID support required. Android 9+.",
+    "category": "Hardware",
+    "releasePrefix": "gyro-mouse-v",
+    "asset": "gyro-mouse.apk",
+    "packageId": "com.chad.gyromouse"
   }
 ]
