@@ -1,5 +1,5 @@
 # Gyro Mouse
 
-Use your Android phone as a motion-controlled Bluetooth mouse. Aim your phone to move the cursor, pause to reposition, and use the on-screen mouse buttons. Requires Android 9 or newer, a gyroscope and Bluetooth HID support.
+Move your Android phone to control a Bluetooth mouse. Includes adjustable sensitivity, pause, mouse buttons and scrolling. Requires Android 9 or newer and Bluetooth HID support. A gyroscope provides full aiming; tilt sensors provide limited movement on other devices.
 
 [Download from the App Store](https://chad-did-this.github.io/Chads-app-store/). Open the APK to install.

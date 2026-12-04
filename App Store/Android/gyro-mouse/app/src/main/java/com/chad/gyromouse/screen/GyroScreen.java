@@ -14,9 +14,9 @@ public final class GyroScreen {
     private final BluetoothMouse mouse;
     private final GyroAim gyro;
     private final android.content.SharedPreferences settings;
-    private TextView status, aimStatus;
+    private TextView status, aimStatus, motionStatus;
     private Button discover, paired, disconnect, aimButton;
-    private boolean aiming, sensorsReady;
+    private boolean aiming, sensorsReady, previouslyConnected, userPaused;
     private double sensitivity, deadZone;
     private boolean top, invertX, invertY;
 
@@ -24,7 +24,7 @@ public final class GyroScreen {
                       Runnable discoverAction, Runnable choose) {
         this.activity = activity;
         this.mouse = mouse;
-        gyro = new GyroAim(activity, mouse);
+        gyro = new GyroAim(activity, mouse, message -> { if (motionStatus != null) motionStatus.setText(message); });
         settings = activity.getSharedPreferences("aim_settings", 0);
         sensitivity = settings.getInt("sensitivity", 900);
         deadZone = settings.getInt("dead_zone", 12) / 1000.0;
@@ -91,11 +91,13 @@ public final class GyroScreen {
         aimStatus = label("Aim paused", 18);
         aimStatus.setGravity(Gravity.CENTER);
         root.addView(aimStatus);
-        aimButton = button("Enable aim", () -> setAim(!aiming));
+        motionStatus = label("Motion sensor: waiting", 13);
+        root.addView(motionStatus);
+        aimButton = button("Enable aim", () -> { userPaused = aiming; setAim(!aiming); });
         root.addView(aimButton, new LinearLayout.LayoutParams(-1, dp(88)));
         row(root, hold("Left click", 1), hold("Right click", 2));
         row(root, button("Scroll up", () -> mouse.scroll(1)), button("Scroll down", () -> mouse.scroll(-1)));
-        root.addView(button("Recenter / pause aim", this::pauseAim));
+        root.addView(button("Recenter", () -> { gyro.enable(aiming); }));
 
         root.addView(label("Sensitivity", 16));
         SeekBar speed = new SeekBar(activity);
@@ -144,7 +146,7 @@ public final class GyroScreen {
             public void onNothingSelected(AdapterView<?> p) {}
         });
         root.addView(rates);
-        root.addView(label("Point at your screen and enable aim. Pause, reposition, then enable again. If pairing fails, forget the phone on both devices and pair again.", 13));
+        root.addView(label("Point at your screen. Aim starts automatically when connected. Pause to reposition. If pairing fails, forget the phone on both devices and pair again.", 13));
         activity.setContentView(scroll);
     }
 
@@ -157,7 +159,7 @@ public final class GyroScreen {
     private void slider(LinearLayout root, SeekBar bar, Changed action) {
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int n, boolean user) { if (user) action.value(n); }
-            public void onStartTrackingTouch(SeekBar b) { pauseAim(); }
+            public void onStartTrackingTouch(SeekBar b) {}
             public void onStopTrackingTouch(SeekBar b) {}
         });
         root.addView(bar);
@@ -197,18 +199,19 @@ public final class GyroScreen {
         aiming = active && sensorsReady && mouse.connected();
         gyro.enable(aiming);
         aimButton.setText(aiming ? "Pause aim" : "Enable aim");
-        aimStatus.setText(!sensorsReady ? "Gyroscope unavailable" : aiming ? "Aim active" : "Aim paused");
+        aimStatus.setText(!sensorsReady ? "Motion sensor unavailable" : aiming ? "Aim active" : "Aim paused");
     }
 
 
     public void resumeSensors() {
         sensorsReady = gyro.start();
-        setAim(false);
+        setAim(mouse.connected() && !userPaused);
         aimButton.setEnabled(sensorsReady && mouse.connected());
     }
 
 
     public void pauseAim() {
+        userPaused = true;
         setAim(false);
         mouse.release();
     }
@@ -221,7 +224,8 @@ public final class GyroScreen {
 
 
     public void suspendSensors() {
-        pauseAim();
+        setAim(false);
+        mouse.release();
         gyro.stop();
         sensorsReady = false;
     }
@@ -229,7 +233,16 @@ public final class GyroScreen {
 
     public void showStatus(String message) {
         status.setText(message);
-        if (!mouse.connected()) pauseAim();
+        boolean connected = mouse.connected();
+        if (!connected) {
+            setAim(false);
+            userPaused = false;
+            mouse.release();
+        } else if (!previouslyConnected) {
+            userPaused = false;
+            setAim(true);
+        }
+        previouslyConnected = connected;
         discover.setEnabled(mouse.ready() && !mouse.connected());
         paired.setEnabled(mouse.ready() && !mouse.connected());
         disconnect.setEnabled(mouse.connected());

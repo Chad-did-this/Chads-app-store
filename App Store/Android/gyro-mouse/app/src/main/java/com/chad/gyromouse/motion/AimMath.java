@@ -1,49 +1,39 @@
 package com.chad.gyromouse.motion;
 
 public final class AimMath {
-    private double previousYaw, previousPitch, remainderX, remainderY;
     private long previousTime;
-    private boolean primed;
+    private double remainderX, remainderY;
 
     public void reset() {
-        primed = false;
         previousTime = 0;
         remainderX = remainderY = 0;
     }
 
 
-    public int[] update(double east, double north, double up, long time, double sensitivity,
-                        double deadZone, boolean invertX, boolean invertY) {
-        double horizontal = Math.hypot(east, north);
-        if (!Double.isFinite(horizontal) || !Double.isFinite(up) || horizontal < 0.17) {
-            reset();
-            return new int[]{0, 0};
-        }
-
-        double yaw = Math.atan2(east, north);
-        double pitch = Math.atan2(up, horizontal);
+    public int[] update(double x, double y, double z, long time, double sensitivity,
+                        double deadZone, boolean topEdge, boolean invertX, boolean invertY) {
         long elapsed = time - previousTime;
-        double dx = Math.atan2(Math.sin(yaw - previousYaw), Math.cos(yaw - previousYaw));
-        double dy = pitch - previousPitch;
-        previousYaw = yaw;
-        previousPitch = pitch;
+        boolean first = previousTime == 0;
         previousTime = time;
 
-        if (!primed || elapsed <= 0 || elapsed > 100_000_000L) {
-            primed = true;
+        if (first || elapsed <= 0 || elapsed > 150_000_000L ||
+                !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
             remainderX = remainderY = 0;
             return new int[]{0, 0};
         }
 
-        double threshold = deadZone * elapsed / 1_000_000_000.0;
-        if (Math.abs(dx) < threshold) dx = 0;
-        if (Math.abs(dy) < threshold) dy = 0;
-        double x = remainderX + dx * sensitivity * (invertX ? -1 : 1);
-        double y = remainderY - dy * sensitivity * (invertY ? -1 : 1);
-        int ix = (int)x;
-        int iy = (int)y;
-        remainderX = x - ix;
-        remainderY = y - iy;
+        double seconds = elapsed / 1_000_000_000.0;
+        double horizontal = topEdge ? -z : -y;
+        double vertical = -x;
+        if (Math.abs(horizontal) < deadZone) horizontal = 0;
+        if (Math.abs(vertical) < deadZone) vertical = 0;
+
+        double dx = remainderX + horizontal * seconds * sensitivity * (invertX ? -1 : 1);
+        double dy = remainderY + vertical * seconds * sensitivity * (invertY ? -1 : 1);
+        int ix = (int)dx;
+        int iy = (int)dy;
+        remainderX = dx - ix;
+        remainderY = dy - iy;
         return new int[]{ix, iy};
     }
 }

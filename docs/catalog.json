@@ -133,7 +133,7 @@
     "id": "gyro-mouse",
     "platform": "android",
     "name": "Gyro Mouse",
-    "description": "Aim your Android phone in the air to move the PC cursor via Bluetooth. Adjustable sensitivity, aim pause, mouse buttons and scrolling. Gyroscope and Bluetooth HID support required. Android 9+.",
+    "description": "Move your Android phone to control the PC cursor via Bluetooth. Adjustable sensitivity, aim pause, mouse buttons and scrolling. Android 9+ with Bluetooth HID; gyroscope recommended.",
     "category": "Hardware",
     "releasePrefix": "gyro-mouse-v",
     "asset": "gyro-mouse.apk",

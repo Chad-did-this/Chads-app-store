@@ -2,26 +2,32 @@ import com.chad.gyromouse.motion.AimMath;
 
 public final class AimMathCheck {
     private static void check(boolean condition) {
-        if (!condition) throw new AssertionError("Aim motion check failed");
+        if (!condition) throw new AssertionError("Motion check failed");
+    }
+
+    private static int[] move(AimMath aim, double x, double y, double z, long t,
+                              boolean top, boolean ix, boolean iy) {
+        return aim.update(x,y,z,t,1000,0.01,top,ix,iy);
     }
 
     public static void main(String[] args) {
         AimMath aim = new AimMath();
         long t = 1_000_000_000L;
-        check(aim.update(0, 1, 0, t, 1000, 0, false, false)[0] == 0);
-        int[] right = aim.update(Math.sin(0.1), Math.cos(0.1), 0, t + 10_000_000, 1000, 0, false, false);
-        check(right[0] >= 99 && right[0] <= 100 && right[1] == 0);
-        int[] up = aim.update(Math.sin(0.1)*Math.cos(0.1), Math.cos(0.1)*Math.cos(0.1), Math.sin(0.1), t + 20_000_000, 1000, 0, false, false);
-        check(up[1] <= -99 && up[1] >= -100);
+        check(move(aim,0,-1,0,t,false,false,false)[0]==0);
+        check(move(aim,0,-1,0,t+10_000_000,false,false,false)[0]==10);
+        check(move(aim,1,0,0,t+20_000_000,false,false,false)[1]==-10);
+        check(move(aim,0,1,0,t+30_000_000,false,false,false)[0]==-10);
+        check(move(aim,-1,0,0,t+40_000_000,false,false,false)[1]==10);
+        check(move(aim,0,0,-1,t+50_000_000,true,false,false)[0]==10);
+        check(move(aim,0,-1,0,t+60_000_000,false,true,false)[0]==-10);
+        check(move(aim,1,0,0,t+70_000_000,false,false,true)[1]==10);
+        check(move(aim,0,0.001,0,t+80_000_000,false,false,false)[0]==0);
+        check(move(aim,0,1,0,t+500_000_000,false,false,false)[0]==0);
         aim.reset();
-        aim.update(Math.sin(3.13), Math.cos(3.13), 0, t, 1000, 0, false, false);
-        check(Math.abs(aim.update(Math.sin(-3.13), Math.cos(-3.13), 0, t+10_000_000, 1000, 0, false, false)[0]) < 30);
-        check(aim.update(0, 0, 1, t+20_000_000, 1000, 0, false, false)[0] == 0);
-        check(aim.update(0, 1, 0, t+30_000_000, 1000, 0, false, false)[0] == 0);
-        check(aim.update(1, 0, 0, t+300_000_000, 1000, 0, false, false)[0] == 0);
-        aim.reset();
-        aim.update(0, 1, 0, t, 1000, 0, true, false);
-        check(aim.update(Math.sin(0.1), Math.cos(0.1), 0, t+10_000_000, 1000, 0, true, false)[0] < 0);
-        System.out.println("Aim motion checks passed");
+        check(move(aim,0,1,0,t+510_000_000,false,false,false)[0]==0);
+        int sum=0;
+        for (int i=1;i<=100;i++) sum+=move(aim,0,-0.05,0,t+510_000_000+i*10_000_000L,false,false,false)[0];
+        check(sum>=49 && sum<=50);
+        System.out.println("Motion checks passed");
     }
 }

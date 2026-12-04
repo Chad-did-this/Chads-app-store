@@ -8,46 +8,71 @@ import android.hardware.SensorManager;
 import com.chad.gyromouse.connection.BluetoothMouse;
 
 public final class GyroAim implements SensorEventListener {
-    private final SensorManager sensors;
-    private final Sensor rotation;
-    private final BluetoothMouse mouse;
-    private final AimMath aim = new AimMath();
-    private final float[] matrix = new float[9];
-    private boolean enabled, listening, topEdge, invertX, invertY;
-    private double sensitivity = 900;
-    private double deadZone = 0.012;
-
-    public GyroAim(Context context, BluetoothMouse mouse) {
-        this.mouse = mouse;
-        sensors = context.getSystemService(SensorManager.class);
-        rotation = sensors == null || sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE) == null
-                ? null : sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+    public interface Listener {
+        void changed(String message);
     }
 
+    private final SensorManager sensors;
+    private final BluetoothMouse mouse;
+    private final Listener listener;
+    private final AimMath aim = new AimMath();
+    private final TiltFallback tilt = new TiltFallback();
+    private Sensor active;
+    private boolean enabled, topEdge, invertX, invertY;
+    private double sensitivity = 900;
+    private double deadZone = 0.012;
+    private long lastStatus;
+    private int events, movement;
 
-    public boolean available() {
-        return rotation != null;
+    public GyroAim(Context context, BluetoothMouse mouse, Listener listener) {
+        this.mouse = mouse;
+        this.listener = listener;
+        sensors = context.getSystemService(SensorManager.class);
     }
 
 
     public boolean start() {
-        if (!available()) return false;
-        if (!listening) listening = sensors.registerListener(this, rotation, 5000, 0);
-        return listening;
+        if (active != null) return true;
+        if (sensors == null) return false;
+
+        for (int type : new int[]{Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER}) {
+            Sensor candidate = sensors.getDefaultSensor(type);
+            if (candidate != null && sensors.registerListener(this, candidate, 5000, 0)) {
+                active = candidate;
+                events = movement = 0;
+                lastStatus = 0;
+                listener.changed(sourceName() + ": waiting for readings");
+                return true;
+            }
+        }
+
+        listener.changed("No supported motion sensor");
+        return false;
+    }
+
+
+    private String sourceName() {
+        return active != null && active.getType() == Sensor.TYPE_GYROSCOPE ? "Gyroscope" : "Tilt sensor";
     }
 
 
     public void enable(boolean value) {
-        enabled = value && listening && mouse.connected();
+        enabled = value && active != null && mouse.connected();
+        resetMotion();
+    }
+
+
+    private void resetMotion() {
         aim.reset();
+        tilt.reset();
         mouse.discardMotion();
     }
 
 
     public void stop() {
         enable(false);
-        if (listening) sensors.unregisterListener(this);
-        listening = false;
+        if (active != null) sensors.unregisterListener(this);
+        active = null;
     }
 
 
@@ -57,23 +82,36 @@ public final class GyroAim implements SensorEventListener {
         topEdge = top;
         invertX = x;
         invertY = y;
-        aim.reset();
-        mouse.discardMotion();
+        resetMotion();
     }
 
 
     @Override public void onSensorChanged(SensorEvent event) {
-        if (!enabled || !mouse.connected()) {
-            aim.reset();
-            return;
+        if (active == null || event.sensor != active || event.values.length < 3) return;
+        events++;
+        double x = event.values[0], y = event.values[1], z = event.values[2];
+
+        if (active.getType() != Sensor.TYPE_GYROSCOPE) {
+            double[] rate = tilt.update(x, y, z, event.timestamp);
+            x = rate[0];
+            y = rate[1];
+            z = rate[2];
         }
 
-        SensorManager.getRotationMatrixFromVector(matrix, event.values);
-        int column = topEdge ? 1 : 2;
-        int sign = topEdge ? 1 : -1;
-        int[] delta = aim.update(sign * matrix[column], sign * matrix[3 + column],
-                sign * matrix[6 + column], event.timestamp, sensitivity, deadZone, invertX, invertY);
-        mouse.move(delta[0], delta[1]);
+        if (enabled && mouse.connected()) {
+            int[] delta = aim.update(x, y, z, event.timestamp, sensitivity, deadZone, topEdge, invertX, invertY);
+            if (delta[0] != 0 || delta[1] != 0) {
+                movement++;
+                mouse.move(delta[0], delta[1]);
+            }
+        } else {
+            aim.reset();
+        }
+
+        if (event.timestamp - lastStatus >= 500_000_000L) {
+            lastStatus = event.timestamp;
+            listener.changed(sourceName() + " • " + events + " readings • " + movement + " moves");
+        }
     }
 
 
