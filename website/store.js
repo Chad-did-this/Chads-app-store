@@ -4,7 +4,7 @@ const github = "https://github.com/" + repository;
 const library = document.querySelector("#library");
 const search = document.querySelector("#search");
 const status = document.querySelector("#status");
-let platform = null, catalog = [], releases = [], loaded = false, generation = 0, viewMode = "updates";
+let platform = null, catalog = [], releases = [], loaded = false, generation = 0, viewMode = "updates", selectedCategory = null;
 const home = document.body.dataset.page === "home";
 const make = (tag, className, value) => {
   const node = document.createElement(tag);
@@ -49,22 +49,45 @@ function render() {
   results.replaceChildren();
   const query = search.value.toLowerCase().trim();
   const entries = catalog.filter(a => a.platform === platform && !["android-store","ios-store"].includes(a.id) && (a.name+" "+a.category+" "+a.description).toLowerCase().includes(query)).map(app=>({app,versions:availableReleases(app)}));
-  if (viewMode === "categories") {
-    entries.sort((a,b)=>(a.app.category+" "+a.app.name).localeCompare(b.app.category+" "+b.app.name));
-  } else if (viewMode === "new") {
-    entries.sort((a,b)=>firstPublished(b.versions)-firstPublished(a.versions)||a.app.name.localeCompare(b.app.name));
-  } else {
-    entries.sort((a,b)=>publishedTime(b.versions[0])-publishedTime(a.versions[0])||a.app.name.localeCompare(b.app.name));
+  entries.sort((a,b)=>firstPublished(b.versions)-firstPublished(a.versions)||a.app.name.localeCompare(b.app.name));
+  if (viewMode === "categories" && selectedCategory === null && !query) {
+    const counts = new Map();
+    for (const {app} of entries) counts.set(app.category,(counts.get(app.category)||0)+1);
+    const categoryButton = (label,category) => {
+      const button = make("button","category-button",label);
+      button.type = "button";
+      button.addEventListener("click",()=>{selectedCategory=category;render();});
+      return button;
+    };
+    if (entries.length) {
+      results.append(categoryButton("All apps",""));
+      for (const [category,count] of [...counts].sort((a,b)=>a[0].localeCompare(b[0]))) {
+        results.append(categoryButton(category+" ("+count+")",category));
+      }
+    } else if (loaded) results.append(make("p","","No matching apps."));
+    return;
   }
-  let previous = "";
-  for (const {app,versions} of entries) {
+  if (viewMode === "categories" && selectedCategory !== null) {
+    const back = make("button","category-button","‹ Categories");
+    back.type="button";
+    back.addEventListener("click",()=>{selectedCategory=null;render();});
+    results.append(back,make("h3","category-heading",selectedCategory||"All apps"));
+  }
+  let displayed = entries;
+  if (viewMode === "new") {
+    displayed = catalog.filter(a=>a.platform===platform && !["android-store","ios-store"].includes(a.id))
+      .map(app=>({app,versions:availableReleases(app)}))
+      .filter(e=>e.versions.length)
+      .sort((a,b)=>firstPublished(b.versions)-firstPublished(a.versions)||a.app.name.localeCompare(b.app.name))
+      .slice(0,3)
+      .filter(({app})=>(app.name+" "+app.category+" "+app.description).toLowerCase().includes(query));
+  }
+  let shown=0;
+  for (const {app,versions} of displayed) {
     const release = versions[0];
-    if (viewMode === "new" && !release) continue;
     if (viewMode === "updates" && new Set(versions.map(r=>r.tag_name)).size < 2) continue;
-    if (viewMode === "categories" && previous !== app.category) {
-      results.append(make("h3","category-heading",app.category));
-      previous = app.category;
-    }
+    if (viewMode === "categories" && selectedCategory && app.category !== selectedCategory) continue;
+    shown++;
     const asset = release?.assets.find(a => a.name === app.asset && a.size > 0 && a.browser_download_url.startsWith(github+"/releases/download/"));
     const row = make("article","app");
     const info = make("div","app-info");
@@ -75,7 +98,7 @@ function render() {
     row.append(make("div","app-icon","✦"),info,action);
     results.append(row);
   }
-  if (!results.children.length && loaded) results.append(make("p","",viewMode==="updates"?"No published updates found.":"No matching apps."));
+  if (!shown && loaded) results.append(make("p","",viewMode==="updates"?"No published updates found.":"No matching apps."));
 }
 async function load() {
   const request = ++generation;
@@ -96,7 +119,7 @@ async function load() {
     }
     if (request !== generation) return;
     catalog = nextCatalog; releases = nextReleases;
-    loaded = true; status.textContent = home ? "Latest available App Store versions checked." : "Showing published builds only.";
+    loaded = true; status.textContent = home ? "Latest available App Store versions checked." : "Showing published builds only. Installed update checks are available in the Android store.";
   } catch (error) {
     if (request !== generation) return;
     loaded = true; if (!home) releases = []; status.textContent = home ? "Latest version check unavailable. Published download links remain available." : "Could not verify releases. Refresh to try again.";
@@ -104,7 +127,7 @@ async function load() {
   render();
 }
 function choose(next) {
-  platform = next; library.hidden = false;
+  platform = next; selectedCategory = null; library.hidden = false;
   library.classList.toggle("ios-library",next==="ios");
   for (const button of document.querySelectorAll("[data-platform]")) button.setAttribute("aria-pressed",String(button.dataset.platform===next));
   document.querySelector("#section-label").textContent = next==="android"?"ANDROID · APK":"APPLE · IPA";
@@ -131,6 +154,7 @@ if (home) {
   document.querySelectorAll("[data-platform]").forEach(b=>b.addEventListener("click",()=>choose(b.dataset.platform)));
   document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>{
     viewMode=button.dataset.view;
+    selectedCategory=null;
     document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
     render();
   }));

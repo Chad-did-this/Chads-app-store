@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     private LinearLayout root, list;
     private TextView status, androidTab, iosTab;
     private EditText search;
-    private String platform="android", viewMode="updates";
+    private String platform="android", viewMode="updates", selectedCategory=null;
     private TextView updatesTab, newTab, categoriesTab;
     private boolean loading=false, installing=false;
     private long lastSuccess=0;
@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
 
     private void choose(String value) {
         platform=value;
+        selectedCategory=null;
         androidTab.setBackground(shape(value.equals("android")?0xff20583c:0xff142c23));
         iosTab.setBackground(shape(value.equals("ios")?0xff2c4b79:0xff192a45));
         render();
@@ -126,13 +127,32 @@ public class MainActivity extends Activity {
 
     private void chooseView(String value) {
         viewMode=value;
-        updatesTab.setBackground(shape(value.equals("updates")?0xff405166:0xff283342));
-        newTab.setBackground(shape(value.equals("new")?0xff405166:0xff283342));
-        categoriesTab.setBackground(shape(value.equals("categories")?0xff405166:0xff283342));
+        selectedCategory=null;
+        styleViewTab(updatesTab,value.equals("updates"));
+        styleViewTab(newTab,value.equals("new"));
+        styleViewTab(categoriesTab,value.equals("categories"));
         updatesTab.setSelected(value.equals("updates"));
         newTab.setSelected(value.equals("new"));
         categoriesTab.setSelected(value.equals("categories"));
         render();
+    }
+
+    private void styleViewTab(TextView tab,boolean selected) {
+        tab.setBackground(shape(selected?Color.WHITE:0xff283342));
+        tab.setTextColor(selected?BACKGROUND:Color.WHITE);
+    }
+
+    private void openCategory(String category) {
+        selectedCategory=category;
+        render();
+    }
+
+    @Override public void onBackPressed() {
+        if(viewMode.equals("categories") && selectedCategory!=null) {
+            openCategory(null);
+        } else {
+            super.onBackPressed();
+        }
     }
 
     private void refresh() {
@@ -155,32 +175,58 @@ public class MainActivity extends Activity {
         int accent=platform.equals("android")?0xff65e4a1:0xff9fc4ff;
         list.addView(label(platform.equals("android")?"ANDROID / APK":"APPLE / IPA",13,accent,true));
         String query=search.getText().toString().trim().toLowerCase(Locale.US);
-        String previous="";
-        List<ReleaseCatalog.App> sorted=new ArrayList<>(apps);
-        if(viewMode.equals("categories")) {
-            sorted.sort(Comparator.comparing(a->a.category+" "+a.name));
-        } else if(viewMode.equals("new")) {
-            sorted.sort(Comparator.comparing((ReleaseCatalog.App a)->a.firstPublished).reversed().thenComparing(a->a.name));
-        } else {
-            sorted.sort(Comparator.comparing((ReleaseCatalog.App a)->a.latestPublished).reversed().thenComparing(a->a.name));
-        }
-        int shown=0;
         boolean androidPlatform=platform.equals("android");
+        List<ReleaseCatalog.App> sorted=new ArrayList<>();
+        for(ReleaseCatalog.App app:apps) {
+            if(app.platform.equals(platform)) sorted.add(app);
+        }
+        sorted.sort(Comparator.comparing((ReleaseCatalog.App app)->app.firstPublished)
+                .reversed().thenComparing(app->app.name));
+
+        if(viewMode.equals("categories") && selectedCategory==null && query.isEmpty()) {
+            Map<String,Integer> counts=new TreeMap<>();
+            for(ReleaseCatalog.App app:sorted) {
+                counts.put(app.category,counts.getOrDefault(app.category,0)+1);
+            }
+            if(!sorted.isEmpty()) {
+                add(list,button("All apps",accent,()->openCategory("")),8);
+                for(Map.Entry<String,Integer> entry:counts.entrySet()) {
+                    String category=entry.getKey();
+                    add(list,button(category+" ("+entry.getValue()+")",accent,
+                            ()->openCategory(category)),8);
+                }
+            } else if(lastSuccess>0) {
+                add(list,label("No applications available.",14,MUTED,false),8);
+            }
+            return;
+        }
+
+        if(viewMode.equals("categories") && selectedCategory!=null) {
+            add(list,button("‹ Categories",accent,()->openCategory(null)),8);
+            list.addView(label(selectedCategory.isEmpty()?"All apps":selectedCategory,16,MUTED,true));
+        }
+
+        if(viewMode.equals("new")) {
+            sorted.removeIf(app->app.url==null);
+            if(sorted.size()>3) sorted=new ArrayList<>(sorted.subList(0,3));
+        }
+
+        int shown=0;
         for(ReleaseCatalog.App app:sorted) {
-            if(!app.platform.equals(platform) || !(app.name+" "+app.category+" "+app.description).toLowerCase(Locale.US).contains(query)) continue;
-            if(viewMode.equals("new") && app.url==null) continue;
+            if(!(app.name+" "+app.category+" "+app.description).toLowerCase(Locale.US).contains(query)) continue;
+            if(viewMode.equals("categories") && selectedCategory!=null
+                    && !selectedCategory.isEmpty() && !app.category.equals(selectedCategory)) continue;
+
             PackageInfo existing=androidPlatform?installed(app.packageId):null;
             long current=existing==null?0:version(existing);
+
             if(viewMode.equals("updates")) {
                 if(app.url==null) continue;
                 if(androidPlatform && (existing==null || current>=app.versionCode)) continue;
-                if(!androidPlatform && app.releaseCount<2) continue;
+                if(!androidPlatform) continue;
             }
+
             shown++;
-            if(viewMode.equals("categories") && !previous.equals(app.category)) {
-                list.addView(label(app.category,16,MUTED,true));
-                previous=app.category;
-            }
             LinearLayout card=new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(15),dp(12),dp(15),dp(12));
@@ -188,6 +234,9 @@ public class MainActivity extends Activity {
             card.addView(label(app.name,20,Color.WHITE,true));
             card.addView(label(app.description,14,MUTED,false));
             card.addView(label(app.url==null?"Not released":"Available: "+app.version,13,accent,false));
+            if(viewMode.equals("updates") && existing!=null) {
+                card.addView(label("Installed: "+existing.versionName,13,MUTED,false));
+            }
             if(app.url!=null) {
                 if(platform.equals("ios")) {
                     card.addView(button("Download IPA",accent,()->browse(app.url)));
@@ -202,7 +251,7 @@ public class MainActivity extends Activity {
             add(list,card,8);
         }
         if(shown==0 && lastSuccess>0) {
-            String empty=viewMode.equals("updates")?(androidPlatform?"No installed apps need updates.":"No published Apple app updates."):"No matching apps.";
+            String empty=viewMode.equals("updates")?(androidPlatform?(query.isEmpty()?"No installed apps need updates.":"No matching updates."):"Installed Apple apps cannot be checked from Android."):"No matching apps.";
             add(list,label(empty,14,MUTED,false),8);
         }
         if(platform.equals("ios")) {

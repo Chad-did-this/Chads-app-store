@@ -2,6 +2,17 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <queries>
+        <package android:name="com.chaddidthis.universalstore"/>
+        <package android:name="com.chaddidthis.commandpro"/>
+        <package android:name="com.chaddidthis.texthtml"/>
+        <package android:name="com.pianogame.app"/>
+        <package android:name="com.chad.pianotranscriber"/>
+        <package android:name="com.chad.bluetoothmouse"/>
+        <package android:name="com.chad.rammanager"/>
+        <package android:name="com.chad.phoneserver"/>
+        <package android:name="com.networkintelligence.app"/>
+        <package android:name="com.chad.securitycamera"/>
+        <package android:name="com.chad.codeviewer"/>
         <intent>
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
