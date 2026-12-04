@@ -14,7 +14,10 @@ public final class MouseOutputCheck {
     public static void main(String[] args) throws Exception {
         checkOrdering();
         checkOverload();
-        checkRate();
+        checkRate(30);
+        checkRate(60);
+        checkRate(90);
+        checkRate(120);
         checkRejectedRelease();
     }
 
@@ -87,13 +90,13 @@ public final class MouseOutputCheck {
         }
     }
 
-    private static void checkRate() throws Exception {
+    private static void checkRate(int rate) throws Exception {
         MouseOutput output = new MouseOutput();
         List<Long> timestamps = Collections.synchronizedList(new ArrayList<>());
         CountDownLatch delivered = new CountDownLatch(6);
 
         try {
-            output.setReportRate(30);
+            output.setReportRate(rate);
             output.setTarget((buttons,x,y,wheel) -> {
                 timestamps.add(System.nanoTime());
                 delivered.countDown();
@@ -106,10 +109,10 @@ public final class MouseOutputCheck {
 
             for (int i = 1; i < timestamps.size(); i++) {
                 long spacing = timestamps.get(i) - timestamps.get(i - 1);
-                require(spacing >= TimeUnit.MILLISECONDS.toNanos(32), "Transmission burst");
+                require(spacing >= 1_000_000_000L / rate - 1_000_000L, "Transmission burst at " + rate + " Hz");
             }
 
-            System.out.println("PASS: transmission pacing and no catch-up bursts");
+            System.out.println("PASS: transmission pacing at " + rate + " Hz, no catch-up bursts");
         } finally {
             output.close();
         }
@@ -118,6 +121,7 @@ public final class MouseOutputCheck {
 
     private static void checkRejectedRelease() throws Exception {
         MouseOutput output = new MouseOutput();
+        output.setReportRate(60);
         List<Integer> attempts = Collections.synchronizedList(new ArrayList<>());
         List<Long> timestamps = Collections.synchronizedList(new ArrayList<>());
         CountDownLatch delivered = new CountDownLatch(3);

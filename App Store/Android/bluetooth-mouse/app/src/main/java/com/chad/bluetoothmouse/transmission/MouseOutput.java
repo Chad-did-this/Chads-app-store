@@ -51,7 +51,7 @@ public final class MouseOutput {
     private final ArrayDeque<Report> queue = new ArrayDeque<>();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
     private volatile Target target;
-    private long interval = intervalFor(60);
+    private long interval = intervalFor(120);
     private long nextSend = System.nanoTime();
     private int failures;
     private boolean scheduled, closed;
@@ -63,8 +63,8 @@ public final class MouseOutput {
 
 
     public void setReportRate(int rate) {
-        if (rate != 20 && rate != 30 && rate != 60) {
-            throw new IllegalArgumentException("Choose 20, 30 or 60 reports per second");
+        if (rate != 20 && rate != 30 && rate != 60 && rate != 90 && rate != 120) {
+            throw new IllegalArgumentException("Choose 20, 30, 60, 90 or 120 reports per second");
         }
 
         synchronized (queueLock) {
