@@ -71,8 +71,15 @@ final class MouseReportTransmissionWorker {
                 } else {
                     if(!report.edge && owner.failures<owner.MAX_FAILURES-1) owner.stats.dropped(1);
                     owner.failures = Math.min(owner.MAX_FAILURES, owner.failures + 1);
-                    if (owner.failures >= owner.MAX_FAILURES) {
-                        // Stop replaying stale edges. The next fresh event carries the current button mask.
+                    if (report.edge) {
+                        owner.clock.afterAttempt(started, finished, 0);
+                    }
+
+                    boolean buttonRetryExpired = report.edge
+                            && !MouseButtonReportRetryPolicy.canRetry(
+                                    report, started, finished, owner.clock.delay(finished));
+
+                    if (owner.failures >= owner.MAX_FAILURES || buttonRetryExpired) {
                         owner.stats.dropped(owner.queue.size()+1);
                         owner.stats.recovery();
                         owner.queue.clear();
@@ -86,9 +93,8 @@ final class MouseReportTransmissionWorker {
                     owner.failures = 0;
                     owner.clock.afterAttempt(started, finished, 0);
                 } else {
-                    // Fresh motion must not wait behind a long exponential retry delay.
-                    // Button transitions still use backoff and ordered retry.
-                    owner.clock.afterAttempt(started, finished, report.edge ? owner.failures : Math.min(1,owner.failures));
+                    owner.clock.afterAttempt(started, finished,
+                            report.edge ? 0 : Math.min(1,owner.failures));
                 }
                 owner.stats.record(started, finished, lateness, report.updated, sent, x != 0 || y != 0);
             }

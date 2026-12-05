@@ -21,6 +21,7 @@ public final class MouseReportTransmissionControllerCheck {
             checkRate(rate);
         }
         checkRejectedRelease();
+        checkRepeatedReleaseFailureWithFreshMovement();
         checkSlowSubmission();
         checkDiscardInFlightRemainder();
         checkButtonStateOrdering();
@@ -147,14 +148,70 @@ public final class MouseReportTransmissionControllerCheck {
 
             require(delivered.await(5,TimeUnit.SECONDS),"Release was not retried");
             require(attempts.equals(Arrays.asList(1,0,0)), "Release retry ordering");
-            require(timestamps.get(2)-timestamps.get(1) >= TimeUnit.MILLISECONDS.toNanos(32),
-                    "Rejected report was retried too quickly");
+            require(timestamps.get(2)-timestamps.get(1) >= TimeUnit.MILLISECONDS.toNanos(15),
+                    "Rejected report bypassed normal report pacing");
 
-            System.out.println("PASS: rejected release retried with backoff");
+            System.out.println("PASS: rejected release retried in order at normal report cadence");
         } finally {
             output.close();
         }
     }
+
+    private static void checkRepeatedReleaseFailureWithFreshMovement() throws Exception {
+        MouseReportTransmissionController output = new MouseReportTransmissionController();
+        output.setReportRate(60);
+        List<String> accepted = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch releaseStarted = new CountDownLatch(1);
+        CountDownLatch movementQueued = new CountDownLatch(1);
+        CountDownLatch delivered = new CountDownLatch(5);
+        java.util.concurrent.atomic.AtomicInteger releaseAttempts = new java.util.concurrent.atomic.AtomicInteger();
+
+        try {
+            output.setTarget((buttons,x,y,wheel) -> {
+                if (buttons == 0 && x == 0 && releaseAttempts.get() < 4) {
+                    int attempt = releaseAttempts.incrementAndGet();
+
+                    if (attempt == 1) {
+                        releaseStarted.countDown();
+                        try {
+                            if (!movementQueued.await(3,TimeUnit.SECONDS)) return false;
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            return false;
+                        }
+                    }
+
+                    if (attempt <= 3) return false;
+                }
+
+                accepted.add(buttons + ":" + x);
+                delivered.countDown();
+                return true;
+            });
+
+            output.enqueue(1,0,0,0,true);
+            output.enqueue(0,0,0,0,true);
+            require(releaseStarted.await(3,TimeUnit.SECONDS), "Release did not start");
+
+            output.enqueue(0,17,0,0,false);
+            output.enqueue(2,0,0,0,true);
+            output.enqueue(0,0,0,0,true);
+            movementQueued.countDown();
+
+            require(delivered.await(3,TimeUnit.SECONDS), "Fresh motion expired behind rejected release");
+            require(accepted.equals(Arrays.asList("1:0","0:0","0:17","2:0","0:0")),
+                    "Click, release or movement order changed: " + accepted);
+            require(releaseAttempts.get() == 4, "Unexpected release retry count");
+            System.out.println("PASS: three rejected releases at 60 Hz preserve fresh movement and click order");
+        } finally {
+            movementQueued.countDown();
+            output.close();
+        }
+    }
+
+
+
+
 
     private static void checkSlowSubmission() throws Exception {
         MouseReportTransmissionController output=new MouseReportTransmissionController();
