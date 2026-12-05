@@ -22,7 +22,7 @@ final class PendingMouseMovementAccumulator {
         owner.stats.discardedDisplacement(
                 x-horizontal,y-vertical,wheel-scroll,pan);
 
-        PendingMouseReport tail = owner.queue.peekLast();
+        PendingMouseReport tail = owner.queue.mergeTail(horizontal,vertical,scroll,pan);
         if (canMerge(tail,target,buttons,pan,now)) {
             int horizontalAdded = MouseHidReportEncoder.clamp(tail.x+horizontal)-tail.x;
             int verticalAdded = MouseHidReportEncoder.clamp(tail.y+vertical)-tail.y;
@@ -31,13 +31,13 @@ final class PendingMouseMovementAccumulator {
             tail.x += horizontalAdded;
             tail.y += verticalAdded;
             tail.wheel += scrollAdded;
-            tail.updated = now;
+            if (horizontalAdded != 0 || verticalAdded != 0 || scrollAdded != 0) tail.updated = now;
 
             horizontal -= horizontalAdded;
             vertical -= verticalAdded;
             scroll -= scrollAdded;
 
-            if (!tail.hasMovement()) owner.queue.removeLast();
+            if (!tail.hasMovement()) owner.queue.remove(tail);
         }
 
         while (horizontal != 0 || vertical != 0 || scroll != 0) {

@@ -10,6 +10,7 @@ final class PendingMouseReport {
     final long created;
     int x, y, wheel;
     long updated;
+    long order;
     long firstRejectedButtonAttempt = Long.MIN_VALUE;
 
     PendingMouseReport(MouseReportTransmissionController.Target target, int buttons, int x, int y, int wheel, boolean edge) {

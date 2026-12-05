@@ -26,7 +26,7 @@ final class MouseReportTransmissionWorker {
             }
 
             while (true) {
-                report=owner.queue.pollFirst();
+                report=owner.queue.selectNext();
                 if(report==null) break;
                 if(report.target==owner.target && !report.expired(now) && (report.edge || report.hasMovement())) break;
                 PendingMouseReportBacklogLimit.discard(owner,report);

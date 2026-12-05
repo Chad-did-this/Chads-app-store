@@ -7,7 +7,7 @@ final class AdjacentMouseMovementReportCombiner {
         while (true) {
             PendingMouseReport next = owner.queue.peekFirst();
 
-            if (next == null || next.edge || next.target != first.target
+            if (next == null || next.edge || next.order <= first.order || next.target != first.target
                     || next.buttons != first.buttons || next.pan != first.pan
                     || next.expired(now)) {
                 return;
@@ -19,7 +19,7 @@ final class AdjacentMouseMovementReportCombiner {
 
             if (!fitsReport(horizontal) || !fitsReport(vertical) || !fitsReport(scroll)) return;
 
-            owner.queue.removeFirst();
+            owner.queue.remove(next);
             first.x = horizontal;
             first.y = vertical;
             first.wheel = scroll;

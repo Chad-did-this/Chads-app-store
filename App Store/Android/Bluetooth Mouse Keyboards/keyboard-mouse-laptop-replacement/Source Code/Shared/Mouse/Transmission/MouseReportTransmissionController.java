@@ -1,7 +1,5 @@
 package com.chad.laptopreplacement.transmission;
 
-import java.util.ArrayDeque;
-
 public final class MouseReportTransmissionController {
 
     public interface Target {
@@ -15,7 +13,7 @@ public final class MouseReportTransmissionController {
     int latestButtons;
     final Object queueLock = new Object();
     final Object transportLock = new Object();
-    final ArrayDeque<PendingMouseReport> queue = new ArrayDeque<>();
+    final PendingMouseReportLanes queue = new PendingMouseReportLanes();
     final MouseReportWorkerScheduler worker = new MouseReportWorkerScheduler();
     final MouseReportTransmissionClock clock = new MouseReportTransmissionClock();
     final MouseReportTransmissionStatistics stats = new MouseReportTransmissionStatistics();
@@ -83,7 +81,7 @@ public final class MouseReportTransmissionController {
     public void discardMotion() {
         synchronized (queueLock) {
             motionGeneration++;
-            queue.removeIf(report -> !report.edge);
+            queue.clearMotion();
         }
     }
 

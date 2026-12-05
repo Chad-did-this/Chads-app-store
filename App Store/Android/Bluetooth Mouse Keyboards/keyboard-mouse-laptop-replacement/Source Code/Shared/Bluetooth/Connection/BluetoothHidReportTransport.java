@@ -2,9 +2,10 @@ package com.chad.laptopreplacement.connection;
 
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHidDevice;
+import java.util.concurrent.locks.ReentrantLock;
 
 final class BluetoothHidReportTransport {
-    private final Object transportLock = new Object();
+    private final ReentrantLock transportLock = new ReentrantLock(true);
     private final BluetoothReportTimingStatistics timing = new BluetoothReportTimingStatistics();
 
 
@@ -18,7 +19,8 @@ final class BluetoothHidReportTransport {
         long finished;
         boolean accepted;
 
-        synchronized (transportLock) {
+        transportLock.lock();
+        try {
             acquired = System.nanoTime();
             try {
                 accepted = device.sendReport(receiver,reportId,bytes);
@@ -26,6 +28,8 @@ final class BluetoothHidReportTransport {
                 accepted = false;
             }
             finished = System.nanoTime();
+        } finally {
+            transportLock.unlock();
         }
 
         timing.record(timingGeneration,reportId,requested,acquired,finished);

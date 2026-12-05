@@ -16,7 +16,16 @@ final class PendingMouseReportQueue {
             if (edge) {
                 owner.queue.addLast(new PendingMouseReport(current,buttons,x,y,wheel,true,pan,now));
             } else {
-                PendingMouseMovementAccumulator.append(owner,current,buttons,x,y,wheel,pan,now);
+                if (pan) {
+                    PendingMouseMovementAccumulator.append(owner,current,buttons,0,0,wheel,true,now);
+                } else {
+                    if (x != 0 || y != 0) {
+                        PendingMouseMovementAccumulator.append(owner,current,buttons,x,y,0,false,now);
+                    }
+                    if (wheel != 0) {
+                        PendingMouseMovementAccumulator.append(owner,current,buttons,0,0,wheel,false,now);
+                    }
+                }
             }
 
             PendingMouseReportBacklogLimit.trim(owner,now);

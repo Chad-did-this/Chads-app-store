@@ -1,39 +1,49 @@
 package com.chad.laptopreplacement.transmission;
 
+import java.util.ArrayDeque;
 import java.util.Iterator;
 
 final class PendingMouseReportBacklogLimit {
     static void trim(MouseReportTransmissionController owner,long now) {
-        int motionCount = 0;
-        Iterator<PendingMouseReport> reports = owner.queue.iterator();
+        PendingMouseReportLanes lanes = owner.queue;
+        int budget = owner.clock.pendingMovementBudget();
 
-        while (reports.hasNext()) {
-            PendingMouseReport report = reports.next();
+        for (int i = 0; i < 3; i++) {
+            ArrayDeque<PendingMouseReport> lane = lanes.dataLane(i);
+            Iterator<PendingMouseReport> reports = lane.iterator();
 
-            if (report.expired(now)) {
-                reports.remove();
-                discard(owner,report);
-            } else if (!report.edge) {
-                motionCount++;
+            while (reports.hasNext()) {
+                PendingMouseReport report = reports.next();
+                if (report.expired(now)) {
+                    reports.remove();
+                    discard(owner,report);
+                }
             }
+
+            while (lane.size() > budget) discard(owner,lane.removeFirst());
         }
 
-        int excess = Math.max(motionCount-owner.clock.pendingMovementBudget(),
-                owner.queue.size()-owner.MAX_QUEUE_REPORTS);
+        while (lanes.size() > owner.MAX_QUEUE_REPORTS) {
+            PendingMouseReport oldest = oldestData(lanes);
+            if (oldest == null) break;
 
-        if (excess <= 0) return;
-
-        reports = owner.queue.iterator();
-
-        while (reports.hasNext() && excess > 0) {
-            PendingMouseReport report = reports.next();
-
-            if (!report.edge) {
-                reports.remove();
-                discard(owner,report);
-                excess--;
-            }
+            lanes.remove(oldest);
+            discard(owner,oldest);
         }
+    }
+
+
+
+
+
+    private static PendingMouseReport oldestData(PendingMouseReportLanes lanes) {
+        PendingMouseReport oldest = null;
+
+        for (int i = 0; i < 3; i++) {
+            PendingMouseReport candidate = lanes.dataLane(i).peekFirst();
+            if (candidate != null && (oldest == null || candidate.order < oldest.order)) oldest = candidate;
+        }
+        return oldest;
     }
 
 
@@ -50,9 +60,11 @@ final class PendingMouseReportBacklogLimit {
 
 
     static void discardAll(MouseReportTransmissionController owner) {
-        for (PendingMouseReport report : owner.queue) {
-            discard(owner,report);
+        PendingMouseReportLanes lanes = owner.queue;
+        for (PendingMouseReport report : lanes.buttons) discard(owner,report);
+        for (int i = 0; i < 3; i++) {
+            for (PendingMouseReport report : lanes.dataLane(i)) discard(owner,report);
         }
-        owner.queue.clear();
+        lanes.clear();
     }
 }
