@@ -220,12 +220,13 @@ public final class AppNavigation {
 
 
     private void showSettings() {
+        String timing = mouse.performanceStatus();
         page = Page.SETTINGS;
         pauseAim();
         clearPages();
         settingsPage = new SettingsPage(widgets, settings, this::applySettings,
                 this::showMouse, () -> mouse.move(80, 0));
-        settingsPage.show(motionStatus, mouse.performanceStatus());
+        settingsPage.show(motionStatus, timing);
     }
 
 

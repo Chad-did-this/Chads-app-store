@@ -53,6 +53,7 @@ public final class MouseOutput {
             if (closed || current == null) return;
 
             long now = System.nanoTime();
+            if (!scheduled && queue.isEmpty() && clock.delay(now) == 0) clock.reset(now);
             PendingMouseReport tail = queue.peekLast();
 
             if (tail != null && tail.expired(now)) {
