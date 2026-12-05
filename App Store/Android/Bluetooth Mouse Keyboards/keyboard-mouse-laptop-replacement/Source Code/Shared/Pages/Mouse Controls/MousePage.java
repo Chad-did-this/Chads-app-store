@@ -16,6 +16,8 @@ public final class MousePage {
     private final Runnable settings, home, modes, voice, history, shortcuts;
     private final boolean relative;
     private Button reposition;
+    private View pad;
+    private boolean active;
 
     public MousePage(ScreenWidgets widgets, BluetoothMouse mouse, HoldAction clutch, Runnable settings,
                      Runnable home, Runnable modes, Runnable voice, Runnable history, Runnable shortcuts, boolean relative) {
@@ -32,6 +34,7 @@ public final class MousePage {
     }
 
     public void show() {
+        active = true;
         FrameLayout frame = new FrameLayout(widgets.activity());
         frame.setBackgroundColor(Color.rgb(16,20,27));
         frame.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -42,15 +45,15 @@ public final class MousePage {
         LinearLayout root = new LinearLayout(widgets.activity());
         root.setOrientation(LinearLayout.VERTICAL);
         frame.addView(root, new FrameLayout.LayoutParams(-1,-1));
-        View pad = relative ? GyroScrollSurface.create(widgets, mouse) : new Trackpad(widgets.activity(), mouse);
+        pad = relative ? GyroScrollSurface.create(widgets, mouse) : new Trackpad(widgets.activity(), mouse);
         root.addView(pad, new LinearLayout.LayoutParams(-1,0,relative ? 5 : 7));
         if (relative) {
-            reposition = HoldButton.create(widgets, "Hold to reposition", clutch);
+            reposition = HoldButton.create(widgets, "Hold to reposition", held -> { if (active) clutch.changed(held); });
             root.addView(reposition, new LinearLayout.LayoutParams(-1,widgets.dp(52)));
         }
         LinearLayout clicks = new LinearLayout(widgets.activity());
-        clicks.addView(HoldButton.create(widgets, "Left", held -> mouse.setButton(1,held)), new LinearLayout.LayoutParams(0,-1,1));
-        clicks.addView(HoldButton.create(widgets, "Right", held -> mouse.setButton(2,held)), new LinearLayout.LayoutParams(0,-1,1));
+        clicks.addView(HoldButton.create(widgets, "Left", held -> { if (active) mouse.setButton(1,held); }), new LinearLayout.LayoutParams(0,-1,1));
+        clicks.addView(HoldButton.create(widgets, "Right", held -> { if (active) mouse.setButton(2,held); }), new LinearLayout.LayoutParams(0,-1,1));
         root.addView(clicks,new LinearLayout.LayoutParams(-1,0,4));
         LinearLayout nav = new LinearLayout(widgets.activity());
         nav.addView(widgets.button("Home",home), new LinearLayout.LayoutParams(0,-1,1));
@@ -61,6 +64,15 @@ public final class MousePage {
         widgets.activity().setContentView(frame);
         frame.requestApplyInsets();
     }
+
+    public void deactivate() {
+        if (!active) return;
+        active = false;
+        if (pad instanceof Trackpad) ((Trackpad)pad).deactivate();
+        else if (pad != null) pad.setOnTouchListener((v,e) -> true);
+    }
+
+
 
     public void showClutch(boolean held) {
         if(reposition!=null) reposition.setText(held ? "Paused" : "Hold to reposition");

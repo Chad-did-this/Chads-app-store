@@ -54,6 +54,7 @@ final class ConstantMotionTest {
 
     void stop() {
         main.removeCallbacks(tick);
+        if (finished != null) mouse.discardMotion();
         finished=null;
     }
 }

@@ -76,7 +76,6 @@ public final class AppNavigation {
         page = Page.HOME;
         connectionPending = false;
         pauseAim();
-        gyro.stop();
         clearPages();
         new HomePage(widgets, () -> startSession(false), () -> startSession(true), hasSaved.getAsBoolean(), mouse.connected() ? this::resumeSession : null).show();
     }
@@ -111,6 +110,7 @@ public final class AppNavigation {
 
     private void clearPages() {
         motionTest.stop();
+        if (mousePage != null) mousePage.deactivate();
         connectionPage = null;
         mousePage = null;
         settingsPage = null;
@@ -206,9 +206,10 @@ public final class AppNavigation {
             return;
         }
 
+        pauseAim();
+        clearPages();
         page = Page.MOUSE;
         clutch = false;
-        clearPages();
         mousePage = new MousePage(widgets, mouse,
                 this::setClutch, this::showSettings, this::showHome, this::showModes,
                 () -> showText(false), () -> showText(true), this::showShortcuts, relative);
@@ -229,7 +230,6 @@ public final class AppNavigation {
         clearPages();
         settingsPage = new SettingsPage(widgets, settings, this::applySettings,
                 this::showMouse, this::runMotionTest);
-        gyro.stop();
         settingsPage.show(motionStatus, timing);
     }
 
@@ -239,7 +239,6 @@ public final class AppNavigation {
 
     private void runMotionTest() {
         if (settingsPage == null || !mouse.connected()) return;
-        gyro.stop();
         settingsPage.showDiagnostics("Testing fixed motion for about 8 seconds. Keep the computer recorder running.");
         motionTest.start(settings.reportRate, () -> {
             if (settingsPage != null) settingsPage.showTiming(mouse.performanceStatus());
@@ -249,6 +248,7 @@ public final class AppNavigation {
 
 
     private void setClutch(boolean held) {
+        if (page != Page.MOUSE || !foreground || mousePage == null) return;
         clutch = held;
         updateAim();
         if (mousePage != null) mousePage.showClutch(held);
@@ -267,8 +267,10 @@ public final class AppNavigation {
 
 
     public void pauseAim() {
+        motionTest.stop();
+        if (mousePage != null) mousePage.deactivate();
         clutch = false;
-        gyro.enable(false);
+        gyro.stop();
         mouse.releaseMouse();
     }
 
@@ -278,9 +280,8 @@ public final class AppNavigation {
 
     public void resumeSensors() {
         foreground = true;
-        if (relative && page == Page.MOUSE) gyro.start();
-        updateAim();
-        if (mousePage != null) mousePage.showClutch(false);
+        if (page == Page.MOUSE) showMouse();
+        else updateAim();
     }
 
 
@@ -291,8 +292,7 @@ public final class AppNavigation {
         motionTest.stop();
         foreground = false;
         pauseAim();
-        mouse.release();
-        gyro.stop();
+        mouse.cancelKeyboard();
     }
 
 

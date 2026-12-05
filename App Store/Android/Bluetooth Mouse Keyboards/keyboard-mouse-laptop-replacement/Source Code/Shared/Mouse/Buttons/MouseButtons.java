@@ -80,6 +80,6 @@ public final class MouseButtons {
 
     public synchronized void release() {
         clear();
-        output.enqueue(0, 0, 0, 0, true);
+        output.resetToNeutral();
     }
 }

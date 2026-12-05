@@ -24,6 +24,7 @@ public final class MouseOutputCheck {
         checkSlowSubmission();
         checkDiscardInFlightRemainder();
         checkButtonStateOrdering();
+        checkNavigationReset();
     }
 
     private static void checkOrdering() throws Exception {
@@ -219,5 +220,36 @@ public final class MouseOutputCheck {
             require(reports.equals(Arrays.asList("1:0","1:5","0:0","0:7")),"Button mask order: "+reports);
             System.out.println("PASS: shared buttons preserve movement and release order");
         } finally { output.close(); }
+    }
+
+    private static void checkNavigationReset() throws Exception {
+        MouseOutput output=new MouseOutput();
+        com.chad.gyromouse.buttons.MouseButtons buttons=new com.chad.gyromouse.buttons.MouseButtons(output);
+        List<String> attempts=Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch entered=new CountDownLatch(1), unblock=new CountDownLatch(1), delivered=new CountDownLatch(3);
+        try {
+            output.setTarget((mask,x,y,wheel)->{
+                attempts.add(mask+":"+x);
+                if(entered.getCount()!=0) {
+                    entered.countDown();
+                    try { if(!unblock.await(3,TimeUnit.SECONDS)) return false; }
+                    catch(InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+                    delivered.countDown();
+                    return false;
+                }
+                delivered.countDown();
+                return true;
+            });
+            buttons.setPressed(1,true);
+            require(entered.await(3,TimeUnit.SECONDS),"Press did not start");
+            buttons.move(50,0);
+            buttons.setPressed(1,false);
+            buttons.release();
+            buttons.move(7,0);
+            unblock.countDown();
+            require(delivered.await(3,TimeUnit.SECONDS),"Navigation reset did not deliver fresh movement");
+            require(attempts.equals(Arrays.asList("1:0","0:0","0:7")),"Old input survived page reset: "+attempts);
+            System.out.println("PASS: page transition clears stale clicks, failed press retries and movement");
+        } finally { unblock.countDown(); output.close(); }
     }
 }

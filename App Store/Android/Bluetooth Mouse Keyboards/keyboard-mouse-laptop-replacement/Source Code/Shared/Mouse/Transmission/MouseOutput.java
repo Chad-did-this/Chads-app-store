@@ -22,6 +22,7 @@ public final class MouseOutput {
     private volatile Target target;
     private int failures;
     private long motionGeneration;
+    private volatile long resetGeneration;
     private boolean scheduled, closed;
 
 
@@ -41,6 +42,7 @@ public final class MouseOutput {
     public void setTarget(Target next) {
         synchronized (queueLock) {
             target = next;
+            resetGeneration++;
             motionGeneration++;
             queue.clear();
             failures = 0;
@@ -90,6 +92,7 @@ public final class MouseOutput {
         PendingMouseReport report;
         long lateness;
         long selectedGeneration;
+        long selectedReset;
 
         synchronized (queueLock) {
             long now = System.nanoTime();
@@ -116,6 +119,7 @@ public final class MouseOutput {
             }
             lateness = clock.lateness(now);
             selectedGeneration = motionGeneration;
+            selectedReset = resetGeneration;
         }
 
         int x = MouseReport.clamp(report.x);
@@ -127,7 +131,7 @@ public final class MouseOutput {
 
         synchronized (transportLock) {
             started = System.nanoTime();
-            if (target == report.target) {
+            if (target == report.target && selectedReset == resetGeneration) {
                 sent = ReportSender.submit(report.target, report.buttons, x, y, wheel);
             }
             finished = System.nanoTime();
@@ -136,7 +140,7 @@ public final class MouseOutput {
         synchronized (queueLock) {
             long now = System.nanoTime();
 
-            if (!closed && target == report.target) {
+            if (!closed && target == report.target && selectedReset == resetGeneration) {
                 if (sent) {
                     failures = 0;
                     report.x -= x;
@@ -172,12 +176,28 @@ public final class MouseOutput {
     }
 
 
+    public void resetToNeutral() {
+        synchronized (queueLock) {
+            resetGeneration++;
+            motionGeneration++;
+            queue.clear();
+            failures = 0;
+            clock.reset(System.nanoTime());
+            if (closed || target == null) return;
+            queue.addLast(new PendingMouseReport(target,0,0,0,0,true));
+            schedule();
+        }
+    }
+
+
+
     public void releaseAndClear() {
         Target previous;
 
         synchronized (queueLock) {
             previous = target;
             target = null;
+            resetGeneration++;
             motionGeneration++;
             queue.clear();
             failures = 0;

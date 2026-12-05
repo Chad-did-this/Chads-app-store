@@ -237,14 +237,16 @@ public final class BluetoothMouse {
 
 
     public void releaseMouse() {
-        output.discardMotion();
         buttons.release();
     }
 
 
 
+    public void cancelKeyboard() { keyboard.cancel(); }
+
+
+
     public void release() {
-        output.discardMotion();
         buttons.release();
         keyboard.cancel();
     }

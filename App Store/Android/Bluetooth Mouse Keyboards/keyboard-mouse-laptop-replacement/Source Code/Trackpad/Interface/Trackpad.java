@@ -13,6 +13,7 @@ public final class Trackpad extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final GestureController gestures;
     private final float density;
+    private boolean active = true;
 
     public Trackpad(Context context, BluetoothMouse mouse) {
         super(context);
@@ -47,8 +48,15 @@ public final class Trackpad extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        return gestures.onTouchEvent(event);
+        return !active || gestures.onTouchEvent(event);
     }
+
+
+    public void deactivate() {
+        active = false;
+        cancelGesture();
+    }
+
 
 
     public void cancelGesture() {

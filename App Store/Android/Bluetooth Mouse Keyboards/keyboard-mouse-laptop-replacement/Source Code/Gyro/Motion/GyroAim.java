@@ -30,6 +30,8 @@ public final class GyroAim implements SensorEventListener {
     private double sensitivity = 900;
     private double deadZone = 0.003;
     private long lastReading, lastStatus;
+    private long registrationTime;
+    private volatile long sensorGeneration;
     private int sourceIndex;
     private int sensorReadings;
     private int generatedMoves;
@@ -88,6 +90,8 @@ public final class GyroAim implements SensorEventListener {
             Sensor candidate = sensors.getDefaultSensor(type);
             if (candidate == null) continue;
             active = candidate;
+            registrationTime = SystemClock.elapsedRealtimeNanos();
+            sensorGeneration++;
             lastReading = SystemClock.elapsedRealtime();
             lastStatus = 0;
             resetMotion();
@@ -144,6 +148,7 @@ public final class GyroAim implements SensorEventListener {
 
 
     private void unregister() {
+        sensorGeneration++;
         if (sensors != null) sensors.unregisterListener(this);
         active = null;
         resetMotion();
@@ -154,6 +159,7 @@ public final class GyroAim implements SensorEventListener {
 
 
     public synchronized void stop() {
+        if (!running && !enabled) return;
         running = false;
         enabled = false;
         handler.removeCallbacks(watchdog);
@@ -179,7 +185,7 @@ public final class GyroAim implements SensorEventListener {
 
     @Override public synchronized void onSensorChanged(SensorEvent event) {
         if (!running || active == null || event.sensor != active
-                || event.values.length < 3) return;
+                || event.timestamp < registrationTime || event.values.length < 3) return;
 
         long processingStarted = System.nanoTime();
         lastReading = SystemClock.elapsedRealtime();
@@ -227,7 +233,10 @@ public final class GyroAim implements SensorEventListener {
 
     private void publish(String message) {
         if (Looper.myLooper()==Looper.getMainLooper()) listener.changed(message);
-        else handler.post(() -> listener.changed(message));
+        else {
+            long generation = sensorGeneration;
+            handler.post(() -> { if (generation == sensorGeneration) listener.changed(message); });
+        }
     }
 
 
