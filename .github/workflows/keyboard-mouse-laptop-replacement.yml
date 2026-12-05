@@ -34,8 +34,9 @@ jobs:
         working-directory: "App Store/Android/Bluetooth Mouse Keyboards/keyboard-mouse-laptop-replacement"
         run: |
           mkdir -p /tmp/mouse-checks
-          javac -d /tmp/mouse-checks "Source Code/Shared/Mouse/Reports/MouseReport.java" "Source Code/Shared/Mouse/Transmission/MouseOutput.java" "Source Code/Shared/Mouse/Transmission/PendingMouseReport.java" Checks/Shared/Reports/MouseReportCheck.java Checks/Shared/Transmission/MouseOutputCheck.java "Source Code/Gyro/Motion/AimMath.java" "Source Code/Gyro/Motion/RotationVectorMotion.java" Checks/Gyro/Motion/AimMathCheck.java
+          javac -d /tmp/mouse-checks "Source Code/Shared/Mouse/Reports/MouseReport.java" "Source Code/Shared/Mouse/Transmission/"*.java "Source Code/Shared/Diagnostics/TransmissionStatistics.java" "Source Code/Shared/Diagnostics/InputStatistics.java" Checks/Shared/Transmission/ReportClockCheck.java Checks/Shared/Reports/MouseReportCheck.java Checks/Shared/Transmission/MouseOutputCheck.java "Source Code/Gyro/Motion/AimMath.java" "Source Code/Gyro/Motion/RotationVectorMotion.java" Checks/Gyro/Motion/AimMathCheck.java
           java -cp /tmp/mouse-checks MouseReportCheck
+          java -cp /tmp/mouse-checks com.chad.gyromouse.transmission.ReportClockCheck
           java -cp /tmp/mouse-checks MouseOutputCheck
           java -cp /tmp/mouse-checks AimMathCheck
       - name: Build Android app
@@ -63,4 +64,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="keyboard-mouse-laptop-replacement-v1.0.$GITHUB_RUN_NUMBER"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/keyboard-mouse-laptop-replacement.apk dist/keyboard-mouse-laptop-replacement.apk.sha256 dist/keyboard-mouse-laptop-replacement-source.zip --target "$GITHUB_SHA" --title "Keyboard and Mouse Laptop Replacement 1.0.$GITHUB_RUN_NUMBER" --notes "Relative gyro mouse with Quick Start."
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/keyboard-mouse-laptop-replacement.apk dist/keyboard-mouse-laptop-replacement.apk.sha256 dist/keyboard-mouse-laptop-replacement-source.zip --target "$GITHUB_SHA" --title "Keyboard and Mouse Laptop Replacement 1.0.$GITHUB_RUN_NUMBER" --notes "Gyro and trackpad: paced report transmission, touch handling and phone-side timing diagnostics."

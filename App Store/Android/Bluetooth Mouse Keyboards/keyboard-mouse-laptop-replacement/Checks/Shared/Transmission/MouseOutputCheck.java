@@ -21,6 +21,7 @@ public final class MouseOutputCheck {
             checkRate(rate);
         }
         checkRejectedRelease();
+        checkSlowSubmission();
     }
 
     private static void checkOrdering() throws Exception {
@@ -148,5 +149,26 @@ public final class MouseOutputCheck {
         } finally {
             output.close();
         }
+    }
+
+    private static void checkSlowSubmission() throws Exception {
+        MouseOutput output=new MouseOutput();
+        output.setReportRate(60);
+        List<Long> starts=Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch done=new CountDownLatch(16);
+        try {
+            output.setTarget((buttons,x,y,wheel)->{
+                starts.add(System.nanoTime());
+                try { Thread.sleep(6); } catch(InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+                done.countDown();
+                return true;
+            });
+            for(int i=0;i<16;i++) output.enqueue(i%2,0,0,0,true);
+            require(done.await(5,TimeUnit.SECONDS),"Slow submission test timed out");
+            long elapsed=starts.get(15)-starts.get(0);
+            double rate=15e9/elapsed;
+            require(rate>=48 && rate<=61,"Submission time added to report interval: "+rate);
+            System.out.println("PASS: fixed deadlines with 6ms send time, simulated host "+rate+" Hz");
+        } finally { output.close(); }
     }
 }

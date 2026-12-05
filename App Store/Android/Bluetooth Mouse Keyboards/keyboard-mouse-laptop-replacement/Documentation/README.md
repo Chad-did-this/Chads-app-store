@@ -7,3 +7,7 @@ The combined HID descriptor may require removing the old pairing and pairing aga
 ## Source organization
 
 `Source Code/Gyro` owns sensor processing, gyro controls and gyro settings. `Source Code/Trackpad` owns touch movement, gestures and the trackpad view. `Source Code/Shared` owns app navigation, connection, buttons, reports, keyboard, shared pages and settings. Java package names remain stable so the Android application identity and existing settings are unchanged. `Checks/Gyro` and `Checks/Shared` contain the existing automated checks.
+
+## Timing engine
+
+The mouse report worker schedules from the actual start of the preceding submission rather than adding the entire report interval after the submission returns. Late sends do not trigger catch-up bursts. Existing movement bounds, stale-motion dropping, button ordering and rejection backoff are retained. The default is 140 Hz; user rate settings are preserved. Move continuously for several seconds and then open Settings to view the last session's input frequency, active successful movement submission frequency, percentage of active intervals between 5 and 9 ms, and mean processing, queue age, scheduling lateness and submission durations. These are phone-side measurements, not measured Bluetooth reception or screen latency. Gaps over 100 ms are excluded from active-rate estimates, including possible stalls. Trackpad single-finger historical samples are processed in order, and tiny tap motion is suppressed.

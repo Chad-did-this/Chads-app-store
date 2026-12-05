@@ -209,6 +209,7 @@ public final class AppNavigation {
         mousePage = new MousePage(widgets, mouse,
                 this::setClutch, this::showSettings, this::showHome, this::showModes,
                 () -> showText(false), () -> showText(true), this::showShortcuts, relative);
+        mouse.resetPerformance();
         mousePage.show();
         if (foreground && relative) gyro.start();
         updateAim();
@@ -224,7 +225,7 @@ public final class AppNavigation {
         clearPages();
         settingsPage = new SettingsPage(widgets, settings, this::applySettings,
                 this::showMouse, () -> mouse.move(80, 0));
-        settingsPage.show(motionStatus);
+        settingsPage.show(motionStatus, mouse.performanceStatus());
     }
 
 

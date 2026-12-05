@@ -180,6 +180,7 @@ public final class GyroAim implements SensorEventListener {
         if (!running || active == null || event.sensor.getType() != active.getType()
                 || event.values.length < 3) return;
 
+        long processingStarted = System.nanoTime();
         lastReading = SystemClock.elapsedRealtime();
         sensorReadings++;
         double x = event.values[0], y = event.values[1], z = event.values[2];
@@ -209,6 +210,8 @@ public final class GyroAim implements SensorEventListener {
             aim.reset();
 
         }
+
+        if (enabled && mouse.connected()) mouse.noteInput("Gyro", event.timestamp, System.nanoTime()-processingStarted);
 
         if (lastReading - lastStatus >= 250) {
             lastStatus = lastReading;

@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import com.chad.gyromouse.reports.MouseReport;
 import com.chad.gyromouse.transmission.MouseOutput;
+import com.chad.gyromouse.transmission.InputStatistics;
 import com.chad.gyromouse.buttons.MouseButtons;
 import com.chad.gyromouse.device.BluetoothName;
 import java.util.ArrayList;
@@ -33,6 +34,7 @@ public final class BluetoothMouse {
     boolean running, registered, registering, discoverable, boot;
     final KeyboardOutput keyboard = new KeyboardOutput();
     private final MouseOutput output = new MouseOutput();
+    private final InputStatistics inputStats = new InputStatistics();
     final MouseButtons buttons = new MouseButtons(output);
     long generation;
     final AtomicLong acceptedReports = new AtomicLong();
@@ -307,6 +309,25 @@ public final class BluetoothMouse {
     }
 
 
+
+
+
+    public void noteInput(String source,long timestamp,long processing) {
+        inputStats.record(source,timestamp,processing);
+    }
+
+
+
+    public void resetPerformance() {
+        inputStats.reset();
+        output.resetStatistics();
+    }
+
+
+
+    public String performanceStatus() {
+        return inputStats.summary() + "\n" + output.statistics();
+    }
 
 
 

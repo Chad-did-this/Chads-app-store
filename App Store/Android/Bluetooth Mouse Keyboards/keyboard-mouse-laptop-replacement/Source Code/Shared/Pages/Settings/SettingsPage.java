@@ -39,7 +39,7 @@ public final class SettingsPage {
 
 
 
-    public void show(String status) {
+    public void show(String status, String timing) {
         LinearLayout root = widgets.page(false);
         root.addView(widgets.button("Back to Mouse", back));
         root.addView(widgets.label("Settings", 26));
@@ -50,6 +50,8 @@ public final class SettingsPage {
         diagnostics = widgets.label(status, 13);
         root.addView(diagnostics);
         root.addView(widgets.button("Test cursor movement", test));
+        root.addView(widgets.label("Last movement session — phone-side timing", 18));
+        root.addView(widgets.label(timing, 14));
     }
 
 
