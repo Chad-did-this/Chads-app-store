@@ -14,7 +14,6 @@ import com.chad.gyromouse.buttons.MouseButtons;
 import com.chad.gyromouse.device.BluetoothName;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.List;
 
 public final class BluetoothMouse {
@@ -34,8 +33,7 @@ public final class BluetoothMouse {
     private final MouseOutput output = new MouseOutput();
     private final MouseButtons buttons = new MouseButtons(output);
     private long generation;
-    private final AtomicLong acceptedReports = new AtomicLong();
-    private final AtomicLong failedReports = new AtomicLong();
+    private final BluetoothReportSender reportSender = new BluetoothReportSender();
 
 
 
@@ -161,8 +159,7 @@ public final class BluetoothMouse {
                             return;
                         }
                         host = device;
-                        acceptedReports.set(0);
-                        failedReports.set(0);
+                        reportSender.reset();
                         selected = device;
                         discoverable = false;
                         clearOutput();
@@ -357,7 +354,7 @@ public final class BluetoothMouse {
 
 
     public String reportStatus() {
-        return acceptedReports.get() + " movement reports accepted | " + failedReports.get() + " rejected";
+        return reportSender.status();
     }
 
 
@@ -372,17 +369,9 @@ public final class BluetoothMouse {
             output.setTarget(null);
             return;
         }
-        output.setTarget((mask,x,y,wheel) -> {
-            boolean sent = false;
-            try {
-                sent = device.sendReport(receiver,0,MouseReport.encode(mask,x,y,wheel,bootMode));
-            } catch (RuntimeException ignored) {}
-            if (x != 0 || y != 0) {
-                if (sent) acceptedReports.incrementAndGet();
-                else failedReports.incrementAndGet();
-            }
-            return sent;
-        });
+        output.setTarget((mask,x,y,wheel) ->
+                reportSender.send(device, receiver, bootMode, mask, x, y, wheel));
         output.enqueue(buttons.current(),0,0,0,true);
     }
 }
+

@@ -34,7 +34,7 @@ jobs:
         working-directory: "App Store/Android/gyro-mouse"
         run: |
           mkdir -p /tmp/mouse-checks
-          javac -d /tmp/mouse-checks "Source Code/Mouse Reports/MouseReport.java" "Source Code/Report Transmission/MouseOutput.java" Checks/Reports/MouseReportCheck.java Checks/Transmission/MouseOutputCheck.java "Source Code/Motion Processing/AimMath.java" "Source Code/Motion Processing/RotationVectorMotion.java" Checks/Motion/AimMathCheck.java "Source Code/Motion Processing/RateAimMath.java" Checks/Motion/RateAimMathCheck.java
+          javac -d /tmp/mouse-checks "Source Code/Mouse Reports/MouseReport.java" "Source Code/Report Transmission/MouseOutput.java" "Source Code/Report Transmission/PendingReport.java" "Source Code/Report Transmission/ReportTiming.java" "Source Code/Report Transmission/ReportQueue.java" Checks/Reports/MouseReportCheck.java Checks/Transmission/MouseOutputCheck.java "Source Code/Motion Processing/AimMath.java" "Source Code/Motion Processing/RotationVectorMotion.java" Checks/Motion/AimMathCheck.java "Source Code/Motion Processing/RateAimMath.java" Checks/Motion/RateAimMathCheck.java
           java -cp /tmp/mouse-checks MouseReportCheck
           java -cp /tmp/mouse-checks MouseOutputCheck
           java -cp /tmp/mouse-checks AimMathCheck
@@ -65,3 +65,4 @@ jobs:
         run: |
           tag="gyro-mouse-v1.0.$GITHUB_RUN_NUMBER"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/gyro-mouse.apk dist/gyro-mouse.apk.sha256 dist/gyro-mouse-source.zip --target "$GITHUB_SHA" --title "Gyro Mouse 1.0.$GITHUB_RUN_NUMBER" --notes "Motion-controlled Bluetooth mouse."
+

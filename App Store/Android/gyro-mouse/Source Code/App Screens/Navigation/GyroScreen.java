@@ -6,7 +6,6 @@ import com.chad.gyromouse.connection.BluetoothMouse;
 import com.chad.gyromouse.motion.GyroAim;
 
 public final class GyroScreen {
-    private enum Page { HOME, CONNECTION, MOUSE, SETTINGS }
 
     private final BluetoothMouse mouse;
     private final GyroAim gyro;
@@ -17,16 +16,12 @@ public final class GyroScreen {
     private final Runnable choose;
     private final ScreenWidgets widgets;
 
-    private Page page = Page.HOME;
+    private final ScreenState state = new ScreenState();
     private String connectionStatus = "";
     private String motionStatus = "Waiting for sensor readings";
     private ConnectionPage connectionPage;
     private MousePage mousePage;
     private SettingsPage settingsPage;
-    private boolean foreground;
-    private boolean clutch;
-    private boolean activeSession;
-    private boolean connectionPending;
 
 
 
@@ -64,9 +59,9 @@ public final class GyroScreen {
 
 
     private void showHome() {
-        activeSession = false;
-        page = Page.HOME;
-        connectionPending = false;
+        state.activeSession = false;
+        state.page = ScreenState.Page.HOME;
+        state.connectionPending = false;
         pauseAim();
         gyro.stop();
         clearPages();
@@ -78,8 +73,8 @@ public final class GyroScreen {
 
 
     private void startSession() {
-        activeSession = true;
-        connectionPending = true;
+        state.activeSession = true;
+        state.connectionPending = true;
         connectionStatus = "Starting Bluetooth...";
         showConnection();
         start.run();
@@ -109,13 +104,13 @@ public final class GyroScreen {
 
 
     private void showConnection() {
-        page = Page.CONNECTION;
+        state.page = ScreenState.Page.CONNECTION;
         pauseAim();
         gyro.stop();
         clearPages();
         connectionPage = new ConnectionPage(widgets, this::endSession, this::retryBluetooth, discover, choose,
                 this::cancelConnection);
-        connectionPage.show(mouse.ready(), connectionPending, connectionStatus);
+        connectionPage.show(mouse.ready(), state.connectionPending, connectionStatus);
     }
 
 
@@ -123,7 +118,7 @@ public final class GyroScreen {
 
 
     private void retryBluetooth() {
-        connectionPending = true;
+        state.connectionPending = true;
         connectionStatus = "Starting Bluetooth...";
         showConnection();
         start.run();
@@ -134,10 +129,10 @@ public final class GyroScreen {
 
 
     private void cancelConnection() {
-        connectionPending = false;
+        state.connectionPending = false;
         connectionStatus = "Connection canceled";
         stop.run();
-        if (activeSession && page == Page.CONNECTION) showConnection();
+        if (state.activeSession && state.page == ScreenState.Page.CONNECTION) showConnection();
     }
 
 
@@ -150,13 +145,13 @@ public final class GyroScreen {
             return;
         }
 
-        page = Page.MOUSE;
-        clutch = false;
+        state.page = ScreenState.Page.MOUSE;
+        state.clutch = false;
         clearPages();
         mousePage = new MousePage(widgets, mouse, settings.continuous,
                 this::setClutch, this::recenter, this::showSettings, this::endSession);
         mousePage.show();
-        if (foreground) gyro.start();
+        if (state.foreground) gyro.start();
         updateAim();
     }
 
@@ -165,7 +160,7 @@ public final class GyroScreen {
 
 
     private void showSettings() {
-        page = Page.SETTINGS;
+        state.page = ScreenState.Page.SETTINGS;
         pauseAim();
         clearPages();
         settingsPage = new SettingsPage(widgets, settings, this::applySettings,
@@ -178,7 +173,7 @@ public final class GyroScreen {
 
 
     private void setClutch(boolean held) {
-        clutch = held;
+        state.clutch = held;
         updateAim();
         if (mousePage != null) mousePage.showClutch(held);
     }
@@ -196,7 +191,7 @@ public final class GyroScreen {
 
 
     private void updateAim() {
-        gyro.enable(foreground && page == Page.MOUSE && !clutch && mouse.connected());
+        gyro.enable(state.foreground && state.page == ScreenState.Page.MOUSE && !state.clutch && mouse.connected());
     }
 
 
@@ -204,7 +199,7 @@ public final class GyroScreen {
 
 
     public void pauseAim() {
-        clutch = false;
+        state.clutch = false;
         gyro.enable(false);
         mouse.release();
     }
@@ -214,8 +209,8 @@ public final class GyroScreen {
 
 
     public void resumeSensors() {
-        foreground = true;
-        if (page == Page.MOUSE || page == Page.SETTINGS) gyro.start();
+        state.foreground = true;
+        if (state.page == ScreenState.Page.MOUSE || state.page == ScreenState.Page.SETTINGS) gyro.start();
         updateAim();
         if (mousePage != null) mousePage.showClutch(false);
     }
@@ -225,7 +220,7 @@ public final class GyroScreen {
 
 
     public void suspendSensors() {
-        foreground = false;
+        state.foreground = false;
         pauseAim();
         gyro.stop();
     }
@@ -235,7 +230,7 @@ public final class GyroScreen {
 
 
     public void close() {
-        activeSession = false;
+        state.activeSession = false;
         suspendSensors();
     }
 
@@ -244,12 +239,12 @@ public final class GyroScreen {
 
 
     public boolean back() {
-        if (page == Page.SETTINGS) {
+        if (state.page == ScreenState.Page.SETTINGS) {
             showMouse();
             return true;
         }
 
-        if (page != Page.HOME) {
+        if (state.page != ScreenState.Page.HOME) {
             endSession();
             return true;
         }
@@ -272,24 +267,25 @@ public final class GyroScreen {
 
     public void showStatus(String message) {
         connectionStatus = message;
-        if (!activeSession) return;
+        if (!state.activeSession) return;
 
         if (mouse.connected()) {
-            connectionPending = false;
-            if (page == Page.CONNECTION) showMouse();
+            state.connectionPending = false;
+            if (state.page == ScreenState.Page.CONNECTION) showMouse();
             return;
         }
 
-        if (page != Page.CONNECTION) {
-            connectionPending = false;
+        if (state.page != ScreenState.Page.CONNECTION) {
+            state.connectionPending = false;
             showConnection();
             return;
         }
 
-        connectionPending = message.startsWith("Starting Bluetooth") || message.startsWith("Connecting")
+        state.connectionPending = message.startsWith("Starting Bluetooth") || message.startsWith("Connecting")
                 || message.startsWith("Discoverable");
         if (connectionPage != null) {
-            connectionPage.show(mouse.ready(), connectionPending, connectionStatus);
+            connectionPage.show(mouse.ready(), state.connectionPending, connectionStatus);
         }
     }
 }
+

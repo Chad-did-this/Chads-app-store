@@ -2,64 +2,26 @@ package com.chad.gyromouse.transmission;
 
 import com.chad.gyromouse.reports.MouseReport;
 
-import java.util.ArrayDeque;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public final class MouseOutput {
-    private static final int MAX_PENDING_MOVEMENT = 127 * 2;
-    private static final long MAX_MOTION_AGE = TimeUnit.MILLISECONDS.toNanos(120);
-    private static final long MAX_BACKOFF = TimeUnit.MILLISECONDS.toNanos(200);
 
     public interface Target {
         boolean send(int buttons, int x, int y, int wheel);
     }
 
 
-    private static final class Report {
-        final Target target;
-        final int buttons;
-        final boolean edge;
-        int x, y, wheel;
-        long updated;
-
-        Report(Target target, int buttons, int x, int y, int wheel, boolean edge) {
-            this.target = target;
-            this.buttons = buttons;
-            this.x = x;
-            this.y = y;
-            this.wheel = wheel;
-            this.edge = edge;
-            updated = System.nanoTime();
-        }
-
-
-        boolean expired(long now) {
-            return !edge && now - updated > MAX_MOTION_AGE;
-        }
-
-
-        boolean hasMovement() {
-            return x != 0 || y != 0 || wheel != 0;
-        }
-    }
-
-
     private final Object queueLock = new Object();
     private final Object transportLock = new Object();
-    private final ArrayDeque<Report> queue = new ArrayDeque<>();
+    private final ReportQueue queue = new ReportQueue();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
     private volatile Target target;
-    private long interval = intervalFor(120);
+    private long interval = ReportTiming.intervalFor(120);
     private long nextSend = System.nanoTime();
     private int failures;
     private boolean scheduled, closed;
-
-
-    private static long intervalFor(int rate) {
-        return (1_000_000_000L + rate - 1) / rate;
-    }
 
 
     public void setReportRate(int rate) {
@@ -69,7 +31,7 @@ public final class MouseOutput {
         }
 
         synchronized (queueLock) {
-            interval = intervalFor(rate);
+            interval = ReportTiming.intervalFor(rate);
         }
     }
 
@@ -89,35 +51,10 @@ public final class MouseOutput {
             Target current = target;
             if (closed || current == null) return;
 
-            long now = System.nanoTime();
-            Report tail = queue.peekLast();
-
-            if (tail != null && tail.expired(now)) {
-                queue.removeLast();
-                tail = queue.peekLast();
-            }
-
-            if (!edge && tail != null && !tail.edge && tail.target == current
-                    && tail.buttons == buttons && !tail.expired(now)) {
-                tail.x = bounded(tail.x, x);
-                tail.y = bounded(tail.y, y);
-                tail.wheel = bounded(tail.wheel, wheel);
-                tail.updated = now;
-            } else {
-                queue.addLast(new Report(current, buttons,
-                        edge ? x : bounded(0, x),
-                        edge ? y : bounded(0, y),
-                        edge ? wheel : bounded(0, wheel), edge));
-            }
+            queue.add(current, buttons, x, y, wheel, edge);
 
             schedule();
         }
-    }
-
-
-    private static int bounded(int previous, int delta) {
-        return (int)Math.max(-MAX_PENDING_MOVEMENT,
-                Math.min(MAX_PENDING_MOVEMENT, (long)previous + delta));
     }
 
 
@@ -131,7 +68,7 @@ public final class MouseOutput {
 
 
     private void sendOne() {
-        Report report;
+        PendingReport report;
 
         synchronized (queueLock) {
             long now = System.nanoTime();
@@ -147,10 +84,7 @@ public final class MouseOutput {
                 return;
             }
 
-            do {
-                report = queue.pollFirst();
-            } while (report != null && (report.target != target
-                    || report.expired(now) || (!report.edge && !report.hasMovement())));
+            report = queue.next(target, now);
 
             if (report == null) {
                 scheduled = false;
@@ -185,18 +119,17 @@ public final class MouseOutput {
                     report.wheel -= wheel;
 
                     if (report.hasMovement() && !report.expired(now)) {
-                        queue.addFirst(report);
+                        queue.retry(report);
                     }
                 } else {
                     failures = Math.min(5, failures + 1);
 
                     if (report.edge || !report.expired(now)) {
-                        queue.addFirst(report);
+                        queue.retry(report);
                     }
                 }
 
-                long delay = Math.min(MAX_BACKOFF, interval * (1L << failures));
-                nextSend = Math.max(sendStarted + delay, now + interval / 4);
+                nextSend = ReportTiming.nextSend(sendStarted, now, interval, failures);
             }
 
             scheduled = false;
@@ -207,7 +140,7 @@ public final class MouseOutput {
 
     public void discardMotion() {
         synchronized (queueLock) {
-            queue.removeIf(report -> !report.edge);
+            queue.discardMotion();
         }
     }
 
@@ -241,4 +174,5 @@ public final class MouseOutput {
         worker.shutdownNow();
     }
 }
+
 
