@@ -21,6 +21,8 @@ public final class MouseOutputCheck {
             checkRate(rate);
         }
         checkRejectedRelease();
+        checkRejectedMotion();
+        checkSendTimeDoesNotAddToInterval();
     }
 
     private static void checkOrdering() throws Exception {
@@ -149,4 +151,42 @@ public final class MouseOutputCheck {
             output.close();
         }
     }
+
+    private static void checkRejectedMotion() throws Exception {
+        MouseOutput output = new MouseOutput();
+        List<Integer> attempts = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch delivered = new CountDownLatch(2);
+        try {
+            output.setTarget((buttons,x,y,wheel) -> {
+                attempts.add(x);
+                delivered.countDown();
+                return attempts.size() != 1;
+            });
+            output.enqueue(0,17,0,0,false);
+            require(delivered.await(2,TimeUnit.SECONDS), "Rejected movement was not retried");
+            require(attempts.equals(Arrays.asList(17,17)), "Movement changed on retry");
+            System.out.println("PASS: rejected movement retried");
+        } finally { output.close(); }
+    }
+
+    private static void checkSendTimeDoesNotAddToInterval() throws Exception {
+        MouseOutput output = new MouseOutput();
+        output.setReportRate(20);
+        List<Long> times = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch delivered = new CountDownLatch(4);
+        try {
+            output.setTarget((buttons,x,y,wheel) -> {
+                times.add(System.nanoTime());
+                try { Thread.sleep(25); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                delivered.countDown();
+                return true;
+            });
+            for (int i=0; i<4; i++) output.enqueue(i%2,0,0,0,true);
+            require(delivered.await(3,TimeUnit.SECONDS), "Slow transport reports missing");
+            long average = (times.get(3)-times.get(0))/3;
+            require(average < TimeUnit.MILLISECONDS.toNanos(70), "Send duration added to every interval");
+            System.out.println("PASS: send time included in pacing interval");
+        } finally { output.close(); }
+    }
 }
+

@@ -163,6 +163,7 @@ public final class MouseOutput {
         int wheel = MouseReport.clamp(report.wheel);
         boolean sent = false;
 
+        long sendStarted = System.nanoTime();
         synchronized (transportLock) {
             if (target == report.target) {
                 try {
@@ -189,13 +190,13 @@ public final class MouseOutput {
                 } else {
                     failures = Math.min(5, failures + 1);
 
-                    if (report.edge) {
+                    if (report.edge || !report.expired(now)) {
                         queue.addFirst(report);
                     }
                 }
 
                 long delay = Math.min(MAX_BACKOFF, interval * (1L << failures));
-                nextSend = now + delay;
+                nextSend = Math.max(sendStarted + delay, now + interval / 4);
             }
 
             scheduled = false;
@@ -240,3 +241,4 @@ public final class MouseOutput {
         worker.shutdownNow();
     }
 }
+
