@@ -18,8 +18,10 @@ public final class GestureController {
 
     float lastX, lastY, downX, downY, scrollCarry;
     float lastTapX, lastTapY, multiX, multiY, previousMultiY, swipeX, swipeY;
-    final int[] multiIds = new int[3];
-    final float[] multiStartX = new float[3], multiStartY = new float[3];
+    final int[] multiIds = new int[4];
+    final float[] multiStartX = new float[4], multiStartY = new float[4];
+    float previousMultiX, spanStart, previousSpan, horizontalCarry, zoomCarry;
+    int twoFingerMode;
     boolean touching, moved, dragging, multi, multiMoved, multiReleased;
     int maxFingers, trackedFingers;
     long started, lastTap = -1;
@@ -139,12 +141,17 @@ public final class GestureController {
         if (multi) {
             if (!multiMoved && duration <= TAP_TIMEOUT && (maxFingers == 2 || maxFingers == 3)) {
                 click(maxFingers == 2 ? 2 : 4);
-            } else if (maxFingers == 3 && multiMoved) {
-                float dx = swipeX, dy = swipeY;
-                if (Math.max(Math.abs(dx),Math.abs(dy)) > 45*density) {
-                    if (Math.abs(dx)>Math.abs(dy)) mouse.shortcut(4 | (dx<0 ? 2 : 0),43);
-                    else if (dy<0) mouse.shortcut(8,43);
-                    else mouse.shortcut(8,7);
+            } else if ((maxFingers == 3 || maxFingers == 4) && multiMoved) {
+                int direction=GestureMath.direction(swipeX,swipeY,45*density);
+                if (maxFingers==3) {
+                    if(direction==1 || direction==2) mouse.shortcut(4 | (direction==1 ? 2 : 0),43);
+                    else if(direction==3) mouse.shortcut(8,43);
+                    else if(direction==4) mouse.shortcut(8,7);
+                } else {
+                    if(direction==1) mouse.shortcut(9,80);
+                    else if(direction==2) mouse.shortcut(9,79);
+                    else if(direction==3) mouse.shortcut(8,43);
+                    else if(direction==4) mouse.shortcut(8,7);
                 }
             }
         } else {

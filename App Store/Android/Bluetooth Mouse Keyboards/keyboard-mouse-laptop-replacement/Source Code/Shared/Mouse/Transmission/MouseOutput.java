@@ -33,6 +33,7 @@ public final class MouseOutput {
     public void setReportRate(int rate) {
         synchronized (queueLock) {
             clock.setRate(rate);
+            stats.rate(rate);
         }
     }
 
@@ -74,6 +75,7 @@ public final class MouseOutput {
 
             if (tail != null && tail.expired(now)) {
                 queue.removeLast();
+                stats.dropped(1);
                 tail = queue.peekLast();
             }
 
@@ -89,6 +91,8 @@ public final class MouseOutput {
             if (queue.size() > MAX_QUEUE_REPORTS) {
                 resetGeneration++;
                 motionGeneration++;
+                stats.dropped(queue.size());
+                stats.recovery();
                 queue.clear();
                 queue.addLast(new PendingMouseReport(current,latestButtons,0,0,0,true));
             }
@@ -173,6 +177,8 @@ public final class MouseOutput {
                     failures = Math.min(MAX_FAILURES, failures + 1);
                     if (failures >= MAX_FAILURES) {
                         // Stop replaying stale edges. The next fresh event carries the current button mask.
+                        stats.dropped(queue.size()+1);
+                        stats.recovery();
                         queue.clear();
                         notifyFailure = true;
                     } else if (report.edge) {

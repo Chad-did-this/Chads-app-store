@@ -354,6 +354,16 @@ public final class BluetoothMouse {
 
 
 
+    public void horizontalScroll(int ticks) {
+        BluetoothDevice receiver=host;
+        BluetoothHidDevice device=hid;
+        if (receiver != null && device != null && registered && !boot && ticks != 0) {
+            transport.send(device,receiver,3,MouseReport.encodePan(ticks));
+        }
+    }
+
+
+
     public void scroll(int ticks) {
         if (host != null && !boot) buttons.scroll(ticks);
     }
@@ -376,7 +386,7 @@ public final class BluetoothMouse {
 
 
     public String performanceStatus() {
-        return (lowLatencyRequested ? "Low-latency QoS requested (not verified)" : "Default Bluetooth QoS") + "\n" + inputStats.summary() + "\n" + output.statistics();
+        return "Keyboard failed batches: " + keyboard.failedBatches() + "\n" + (lowLatencyRequested ? "Low-latency QoS requested (not verified)" : "Default Bluetooth QoS") + "\n" + inputStats.summary() + "\n" + output.statistics();
     }
 
 

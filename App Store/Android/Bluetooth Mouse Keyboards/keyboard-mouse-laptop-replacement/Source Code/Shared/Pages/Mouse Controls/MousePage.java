@@ -15,12 +15,13 @@ public final class MousePage {
     private final HoldAction clutch;
     private final Runnable settings, home, modes, voice, history, shortcuts;
     private final boolean relative;
+    private final float trackpadSensitivity;
     private Button reposition;
     private View pad;
     private boolean active;
 
     public MousePage(ScreenWidgets widgets, BluetoothMouse mouse, HoldAction clutch, Runnable settings,
-                     Runnable home, Runnable modes, Runnable voice, Runnable history, Runnable shortcuts, boolean relative) {
+                     Runnable home, Runnable modes, Runnable voice, Runnable history, Runnable shortcuts, boolean relative, float trackpadSensitivity) {
         this.widgets = widgets;
         this.mouse = mouse;
         this.clutch = clutch;
@@ -31,6 +32,7 @@ public final class MousePage {
         this.history = history;
         this.shortcuts = shortcuts;
         this.relative = relative;
+        this.trackpadSensitivity=trackpadSensitivity;
     }
 
     public void show() {
@@ -46,6 +48,7 @@ public final class MousePage {
         root.setOrientation(LinearLayout.VERTICAL);
         frame.addView(root, new FrameLayout.LayoutParams(-1,-1));
         pad = relative ? GyroScrollSurface.create(widgets, mouse) : new Trackpad(widgets.activity(), mouse);
+        if (pad instanceof Trackpad) ((Trackpad)pad).sensitivity(trackpadSensitivity);
         root.addView(pad, new LinearLayout.LayoutParams(-1,0,relative ? 5 : 7));
         if (relative) {
             reposition = HoldButton.create(widgets, "Hold to reposition", held -> { if (active) clutch.changed(held); });

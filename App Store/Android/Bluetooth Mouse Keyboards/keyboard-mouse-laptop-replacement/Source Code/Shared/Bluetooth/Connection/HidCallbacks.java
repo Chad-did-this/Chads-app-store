@@ -77,6 +77,10 @@ final class HidCallbacks extends BluetoothHidDevice.Callback {
 
     @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
         if (!owner.running || owner.generation != attempt || owner.hid == null || !device.equals(owner.host)) return;
+        if (type == BluetoothHidDevice.REPORT_TYPE_INPUT && id == 3 && !owner.boot) {
+            owner.hid.replyReport(device,type,id,new byte[]{0});
+            return;
+        }
         if (type == BluetoothHidDevice.REPORT_TYPE_INPUT && id == 2 && !owner.boot) {
             byte[] keys = owner.keyboard.current();
             owner.hid.replyReport(device, type, id, bufferSize > 0 && bufferSize < keys.length ? Arrays.copyOf(keys, bufferSize) : keys);

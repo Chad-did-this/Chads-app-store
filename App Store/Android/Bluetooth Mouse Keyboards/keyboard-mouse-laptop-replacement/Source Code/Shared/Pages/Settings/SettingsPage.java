@@ -39,6 +39,10 @@ public final class SettingsPage {
         root.addView(widgets.button("Back to Mouse", back));
         root.addView(widgets.label("Settings", 26));
         gyroControls.addSensitivity(root);
+        controls.slider(root, "Trackpad sensitivity", 47, Math.round(settings.trackpadSensitivity*10)-3, value -> {
+            settings.trackpadSensitivity=(value+3)/10f;
+            save();
+        });
         gyroControls.addDirection(root);
         addReportRate(root);
         gyroControls.addSensor(root);

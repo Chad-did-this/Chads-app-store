@@ -2,59 +2,70 @@ package com.chad.gyromouse.screen;
 
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import com.chad.gyromouse.connection.BluetoothMouse;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ScheduledFuture;
 
 final class ConstantMotionTest {
     private final BluetoothMouse mouse;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable tick = this::step;
-    private long started, next;
-    private int rate, count;
+    private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
+    private ScheduledFuture<?> pending;
+    private long generation, started, period;
+    private int count;
     private Runnable finished;
 
     ConstantMotionTest(BluetoothMouse mouse) { this.mouse=mouse; }
 
 
 
-    void start(int rate, Runnable completed) {
+    synchronized void start(int rate,Runnable completed) {
         stop();
-        if (!mouse.connected()) return;
+        if(!mouse.connected()) return;
         mouse.discardMotion();
         mouse.resetPerformance();
-        this.rate=rate;
+        period=(1_000_000_000L+rate-1)/rate;
         count=0;
         finished=completed;
-        started=next=SystemClock.uptimeMillis();
-        main.post(tick);
+        started=System.nanoTime();
+        long run=generation;
+        pending=worker.schedule(()->step(run),0,TimeUnit.NANOSECONDS);
     }
 
 
 
-    private void step() {
-        if(!mouse.connected() || SystemClock.uptimeMillis()-started>=8000) {
+    private synchronized void step(long run) {
+        if(run!=generation || finished==null) return;
+        long now=System.nanoTime();
+        if(!mouse.connected() || now-started>=8_000_000_000L) {
             Runnable callback=finished;
-            stop();
-            if(callback!=null) callback.run();
+            finished=null;
+            main.post(()->{ synchronized(this) { if(run!=generation) return; } callback.run(); });
             return;
         }
-        // Bounded back-and-forth travel to avoid driving the cursor off screen.
-        int dx=(count/20)%2==0?2:-2;
-        long now=System.nanoTime();
-        mouse.move(dx,0);
+        mouse.move((count/20)%2==0?2:-2,0);
         mouse.noteInput("Synthetic test",now,System.nanoTime()-now);
         count++;
-        long elapsed=SystemClock.uptimeMillis()-started;
-        long slot=Math.max(count,(elapsed*rate)/1000+1);
-        next=Math.max(started+(slot*1000+rate-1)/rate,SystemClock.uptimeMillis()+1);
-        main.postAtTime(tick,next);
+        long delay=Math.max(0,now+period-System.nanoTime());
+        pending=worker.schedule(()->step(run),delay,TimeUnit.NANOSECONDS);
     }
 
 
 
-    void stop() {
-        main.removeCallbacks(tick);
-        if (finished != null) mouse.discardMotion();
+    synchronized void stop() {
+        generation++;
+        if(pending!=null) pending.cancel(false);
+        pending=null;
+        if(finished!=null) mouse.discardMotion();
         finished=null;
+    }
+
+
+
+    synchronized void close() {
+        stop();
+        worker.shutdownNow();
     }
 }

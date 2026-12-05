@@ -12,6 +12,7 @@ public final class AimSettings {
     public boolean invertY;
     public int sensorType;
     public int reportRate;
+    public float trackpadSensitivity;
 
 
 
@@ -26,6 +27,8 @@ public final class AimSettings {
         invertY = preferences.getBoolean("invert_y", false);
         sensorType = preferences.getInt("sensor_type", -1);
         reportRate = preferences.getInt("rate", 140);
+        if (reportRate != 60 && reportRate != 90 && (reportRate < 120 || reportRate > 240 || reportRate % 20 != 0)) reportRate = 140;
+        trackpadSensitivity = Math.max(0.3f, Math.min(5f, preferences.getFloat("trackpad_sensitivity",1.5f)));
     }
 
 
@@ -42,6 +45,7 @@ public final class AimSettings {
 
                 .putInt("sensor_type", sensorType)
                 .putInt("rate", reportRate)
+                .putFloat("trackpad_sensitivity",trackpadSensitivity)
                 .apply();
     }
 }

@@ -61,6 +61,7 @@ public final class AppNavigation {
 
 
     private void applySettings() {
+        motionTest.stop();
         gyro.configure(settings.sensitivity, settings.deadZone, settings.topEdge, settings.invertX, settings.invertY);
         gyro.selectSource(settings.sensorType);
         mouse.setReportRate(settings.reportRate);
@@ -167,7 +168,6 @@ public final class AppNavigation {
     private void showModes() {
         page = Page.MODE;
         pauseAim();
-        gyro.stop();
         clearPages();
         android.widget.LinearLayout root = widgets.page(true);
         root.addView(widgets.button("Relative Aim", () -> { session.mode(true); showMouse(); }));
@@ -181,7 +181,6 @@ public final class AppNavigation {
     private void showText(boolean history) {
         page = Page.TEXT;
         pauseAim();
-        gyro.stop();
         clearPages();
         textPage.show(history);
     }
@@ -192,7 +191,6 @@ public final class AppNavigation {
     private void showShortcuts() {
         page = Page.SHORTCUTS;
         pauseAim();
-        gyro.stop();
         clearPages();
         new ShortcutPage(widgets, mouse, this::showMouse).show();
     }
@@ -214,7 +212,7 @@ public final class AppNavigation {
         restoreMouseAfterConnection = false;
         mousePage = new MousePage(widgets, mouse,
                 this::setClutch, this::showSettings, this::showHome, this::showModes,
-                () -> showText(false), () -> showText(true), this::showShortcuts, session.relative());
+                () -> showText(false), () -> showText(true), this::showShortcuts, session.relative(), settings.trackpadSensitivity);
         mouse.resetPerformance();
         mousePage.show();
         if (session.foreground() && session.relative()) gyro.start();
@@ -306,6 +304,7 @@ public final class AppNavigation {
         activeSession = false;
         suspendSensors();
         gyro.close();
+        motionTest.close();
     }
 
 
