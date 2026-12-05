@@ -1,26 +1,76 @@
 package com.chad.laptopreplacement.transmission;
 
+import java.util.concurrent.TimeUnit;
+import com.chad.laptopreplacement.reports.MouseHidReportEncoder;
+
 final class PendingMouseMovementAccumulator {
-    private static final int MAX_PENDING_MOVEMENT = 127 * 2;
+    private static final long MAXIMUM_MERGE_SPAN = TimeUnit.MILLISECONDS.toNanos(8);
+    private static final int MAXIMUM_REPORT_AXIS = 127;
 
-    static int bounded(int previous, int delta) {
-        return (int)Math.max(-MAX_PENDING_MOVEMENT,
-                Math.min(MAX_PENDING_MOVEMENT, (long)previous + delta));
+
+
+
+
+    static void append(MouseReportTransmissionController owner,
+                       MouseReportTransmissionController.Target target,
+                       int buttons, int x, int y, int wheel, boolean pan, long now) {
+        int capacity = MAXIMUM_REPORT_AXIS * owner.clock.pendingMovementBudget();
+        int horizontal = boundInput(x,capacity);
+        int vertical = boundInput(y,capacity);
+        int scroll = boundInput(wheel,capacity);
+
+        owner.stats.discardedDisplacement(
+                x-horizontal,y-vertical,wheel-scroll,pan);
+
+        PendingMouseReport tail = owner.queue.peekLast();
+        if (canMerge(tail,target,buttons,pan,now)) {
+            int horizontalAdded = MouseHidReportEncoder.clamp(tail.x+horizontal)-tail.x;
+            int verticalAdded = MouseHidReportEncoder.clamp(tail.y+vertical)-tail.y;
+            int scrollAdded = MouseHidReportEncoder.clamp(tail.wheel+scroll)-tail.wheel;
+
+            tail.x += horizontalAdded;
+            tail.y += verticalAdded;
+            tail.wheel += scrollAdded;
+            tail.updated = now;
+
+            horizontal -= horizontalAdded;
+            vertical -= verticalAdded;
+            scroll -= scrollAdded;
+
+            if (!tail.hasMovement()) owner.queue.removeLast();
+        }
+
+        while (horizontal != 0 || vertical != 0 || scroll != 0) {
+            int horizontalChunk = MouseHidReportEncoder.clamp(horizontal);
+            int verticalChunk = MouseHidReportEncoder.clamp(vertical);
+            int scrollChunk = MouseHidReportEncoder.clamp(scroll);
+
+            owner.queue.addLast(new PendingMouseReport(target,buttons,
+                    horizontalChunk,verticalChunk,scrollChunk,false,pan,now));
+
+            horizontal -= horizontalChunk;
+            vertical -= verticalChunk;
+            scroll -= scrollChunk;
+        }
     }
 
 
 
-    static boolean canMerge(PendingMouseReport tail, MouseReportTransmissionController.Target target, int buttons, long now, boolean pan) {
+
+
+    private static int boundInput(int movement,int capacity) {
+        return Math.max(-capacity,Math.min(capacity,movement));
+    }
+
+
+
+
+
+    static boolean canMerge(PendingMouseReport tail,
+                            MouseReportTransmissionController.Target target,
+                            int buttons,boolean pan,long now) {
         return tail != null && !tail.edge && tail.target == target
-                && tail.buttons == buttons && tail.pan == pan && !tail.expired(now);
-    }
-
-
-
-    static void add(PendingMouseReport report, int x, int y, int wheel, long now) {
-        report.x = bounded(report.x, x);
-        report.y = bounded(report.y, y);
-        report.wheel = bounded(report.wheel, wheel);
-        report.updated = now;
+                && tail.buttons == buttons && tail.pan == pan
+                && !tail.expired(now) && now-tail.created <= MAXIMUM_MERGE_SPAN;
     }
 }

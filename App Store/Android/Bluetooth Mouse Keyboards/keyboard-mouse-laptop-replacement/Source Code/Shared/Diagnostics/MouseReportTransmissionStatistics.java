@@ -7,6 +7,8 @@ final class MouseReportTransmissionStatistics {
     private long latenessTotal, queueAgeTotal, lastMovement, movementReports, regularIntervals;
     private long maxDuration, maxQueueAge, maxLateness;
     private long longGaps, maxGap, resets, dropped, expectedPeriod=MouseReportTransmissionClock.intervalFor(140);
+    private long discardedHorizontalMovement, discardedVerticalMovement;
+    private long discardedVerticalScroll, discardedHorizontalScroll;
 
     synchronized void rate(int hz) { expectedPeriod=MouseReportTransmissionClock.intervalFor(hz); }
 
@@ -14,6 +16,8 @@ final class MouseReportTransmissionStatistics {
         attempts=accepted=rejected=activeIntervals=intervalTotal=durationTotal=0;
         latenessTotal=queueAgeTotal=lastMovement=movementReports=regularIntervals=0;
         longGaps=maxGap=resets=dropped=maxDuration=maxQueueAge=maxLateness=0;
+        discardedHorizontalMovement=discardedVerticalMovement=0;
+        discardedVerticalScroll=discardedHorizontalScroll=0;
     }
 
 
@@ -21,6 +25,18 @@ final class MouseReportTransmissionStatistics {
     synchronized void dropped(long count) { dropped+=count; }
 
     synchronized void recovery() { resets++; }
+
+
+
+
+
+    synchronized void discardedDisplacement(int horizontal,int vertical,int scroll,boolean pan) {
+        discardedHorizontalMovement += Math.abs((long)horizontal);
+        discardedVerticalMovement += Math.abs((long)vertical);
+
+        if (pan) discardedHorizontalScroll += Math.abs((long)scroll);
+        else discardedVerticalScroll += Math.abs((long)scroll);
+    }
 
 
 
@@ -55,8 +71,9 @@ final class MouseReportTransmissionStatistics {
         double hz=intervalTotal==0?0:1e9*activeIntervals/intervalTotal;
         double regular=activeIntervals==0?0:100.0*regularIntervals/activeIntervals;
         return String.format(Locale.US,
-            "Output: %d accepted / %d rejected | %d movement reports\nActive movement: %.1f Hz | %.1f%% within 25%% of target interval (%.2f ms)\nGaps >100 ms: %d (includes pauses) | longest %.2f ms\nDiscarded queued reports: %d | recovery events: %d\nMean submit %.2f ms | latest input queue age %.2f ms | schedule lateness %.2f ms\nMaximum submit %.2f ms | queue age %.2f ms | schedule lateness %.2f ms",
+            "Output: %d accepted / %d rejected | %d movement reports\nActive movement: %.1f Hz | %.1f%% within 25%% of target interval (%.2f ms)\nGaps >100 ms: %d (includes pauses) | longest %.2f ms\nDiscarded queued reports: %d | recovery events: %d\nDiscarded displacement (absolute counts): X %d | Y %d | vertical scroll %d | horizontal scroll %d\nMean submit %.2f ms | latest input queue age %.2f ms | schedule lateness %.2f ms\nMaximum submit %.2f ms | queue age %.2f ms | schedule lateness %.2f ms",
             accepted,rejected,movementReports,hz,regular,expectedPeriod/1e6,longGaps,maxGap/1e6,dropped,resets,
+            discardedHorizontalMovement,discardedVerticalMovement,discardedVerticalScroll,discardedHorizontalScroll,
             ms(durationTotal,attempts),ms(queueAgeTotal,attempts),ms(latenessTotal,attempts),maxDuration/1e6,maxQueueAge/1e6,maxLateness/1e6);
     }
 

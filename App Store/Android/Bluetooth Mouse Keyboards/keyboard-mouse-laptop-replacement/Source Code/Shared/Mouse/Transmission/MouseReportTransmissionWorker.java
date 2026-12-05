@@ -27,13 +27,14 @@ final class MouseReportTransmissionWorker {
                 report=owner.queue.pollFirst();
                 if(report==null) break;
                 if(report.target==owner.target && !report.expired(now) && (report.edge || report.hasMovement())) break;
-                owner.stats.dropped(1);
+                PendingMouseReportBacklogLimit.discard(owner,report);
             }
 
             if (report == null) {
                 owner.scheduled = false;
                 return;
             }
+            AdjacentMouseMovementReportCombiner.combine(owner,report,now);
             lateness = owner.clock.lateness(now);
             selectedGeneration = owner.motionGeneration;
             selectedReset = owner.resetGeneration;
@@ -65,11 +66,16 @@ final class MouseReportTransmissionWorker {
                     report.y -= y;
                     report.wheel -= wheel;
 
-                    if (report.hasMovement() && !report.expired(now) && (report.edge || selectedGeneration == owner.motionGeneration)) {
-                        owner.queue.addFirst(report);
+                    if (report.hasMovement()) {
+                        if (!report.expired(now) && (report.edge || selectedGeneration == owner.motionGeneration)) {
+                            owner.queue.addFirst(report);
+                            PendingMouseReportBacklogLimit.trim(owner,now);
+                        } else {
+                            PendingMouseReportBacklogLimit.discard(owner,report);
+                        }
                     }
                 } else {
-                    if(!report.edge && owner.failures<owner.MAX_FAILURES-1) owner.stats.dropped(1);
+                    if (!report.edge) PendingMouseReportBacklogLimit.discard(owner,report);
                     owner.failures = Math.min(owner.MAX_FAILURES, owner.failures + 1);
                     if (report.edge) {
                         owner.clock.afterAttempt(started, finished, 0);
@@ -80,9 +86,9 @@ final class MouseReportTransmissionWorker {
                                     report, started, finished, owner.clock.delay(finished));
 
                     if (owner.failures >= owner.MAX_FAILURES || buttonRetryExpired) {
-                        owner.stats.dropped(owner.queue.size()+1);
+                        if (report.edge) PendingMouseReportBacklogLimit.discard(owner,report);
                         owner.stats.recovery();
-                        owner.queue.clear();
+                        PendingMouseReportBacklogLimit.discardAll(owner);
                         notifyFailure = true;
                     } else if (report.edge) {
                         owner.queue.addFirst(report);

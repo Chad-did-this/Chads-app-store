@@ -4,6 +4,7 @@ import java.util.concurrent.TimeUnit;
 
 final class MouseReportTransmissionClock {
     private static final long MAX_BACKOFF = TimeUnit.MILLISECONDS.toNanos(200);
+    private static final long MAX_PENDING_MOVEMENT_DURATION = TimeUnit.MILLISECONDS.toNanos(80);
     private long period = intervalFor(140);
     private long deadline = System.nanoTime();
 
@@ -20,6 +21,14 @@ final class MouseReportTransmissionClock {
         }
         period = intervalFor(rate);
     }
+
+
+
+    int pendingMovementBudget() {
+        return (int)Math.max(1L,Math.min(64L,MAX_PENDING_MOVEMENT_DURATION/period));
+    }
+
+
 
 
 

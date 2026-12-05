@@ -18,6 +18,15 @@ final class PendingMouseReport {
 
 
     PendingMouseReport(MouseReportTransmissionController.Target target,int buttons,int x,int y,int wheel,boolean edge,boolean pan) {
+        this(target,buttons,x,y,wheel,edge,pan,System.nanoTime());
+    }
+
+
+
+
+
+    PendingMouseReport(MouseReportTransmissionController.Target target,
+                       int buttons,int x,int y,int wheel,boolean edge,boolean pan,long timestamp) {
         this.target = target;
         this.buttons = buttons;
         this.x = x;
@@ -25,7 +34,7 @@ final class PendingMouseReport {
         this.wheel = wheel;
         this.edge = edge;
         this.pan = pan;
-        created = updated = System.nanoTime();
+        created = updated = timestamp;
     }
 
 

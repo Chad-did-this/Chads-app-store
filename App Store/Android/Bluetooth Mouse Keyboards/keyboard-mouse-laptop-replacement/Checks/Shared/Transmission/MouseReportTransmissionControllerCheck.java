@@ -14,6 +14,7 @@ public final class MouseReportTransmissionControllerCheck {
     public static void main(String[] args) throws Exception {
         checkOrdering();
         checkOverload();
+        checkMovementBeyondOldLimit();
         checkRate(30);
         checkRate(60);
         checkRate(90);
@@ -62,42 +63,89 @@ public final class MouseReportTransmissionControllerCheck {
 
     private static void checkOverload() throws Exception {
         MouseReportTransmissionController output = new MouseReportTransmissionController();
+        output.setReportRate(240);
         List<String> reports = Collections.synchronizedList(new ArrayList<>());
         CountDownLatch firstSend = new CountDownLatch(1);
         CountDownLatch resume = new CountDownLatch(1);
-        CountDownLatch delivered = new CountDownLatch(6);
+        CountDownLatch delivered = new CountDownLatch(1);
+
         try {
             output.setTarget((buttons,x,y,wheel) -> {
                 if (firstSend.getCount() != 0) {
                     firstSend.countDown();
                     try {
                         if (!resume.await(5,TimeUnit.SECONDS)) return false;
-                    } catch (InterruptedException e) {
+                    } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         return false;
                     }
                 }
+
                 reports.add(buttons + ":" + x + ":" + y + ":" + wheel);
-                delivered.countDown();
+                if (buttons == 0 && x == 7 && y == 0) delivered.countDown();
                 return true;
             });
+
             output.enqueue(0,1,0,0,false);
             require(firstSend.await(5,TimeUnit.SECONDS),"Worker did not start");
+
             for (int i = 0; i < 1000; i++) output.enqueue(0,10,-10,0,false);
             output.enqueue(1,0,0,0,true);
             output.enqueue(0,0,0,0,true);
             output.enqueue(0,7,0,0,false);
             resume.countDown();
-            require(delivered.await(5,TimeUnit.SECONDS),"Overload reports did not arrive");
-            require(reports.equals(Arrays.asList("0:1:0:0",
-                    "0:127:-127:0","0:127:-127:0",
-                    "1:0:0:0","0:0:0:0","0:7:0:0")), "Bounded backlog or click order");
-            System.out.println("PASS: bounded overload, ordered clicks and fresh motion");
+
+            require(delivered.await(5,TimeUnit.SECONDS),"Newest movement lost behind overload");
+            int press = reports.indexOf("1:0:0:0");
+            int release = reports.indexOf("0:0:0:0");
+            int fresh = reports.indexOf("0:7:0:0");
+            require(press > 0 && release > press && fresh > release,"Button order or fresh movement changed");
+            require(reports.size() <= 24,"Old movement backlog was not bounded");
+            require(output.statistics().contains("Discarded displacement (absolute counts): X "),
+                    "Missing movement loss statistics");
+
+            System.out.println("PASS: bounded newest movement, ordered clicks and measured displacement loss");
         } finally {
             resume.countDown();
             output.close();
         }
     }
+
+
+
+
+
+    private static void checkMovementBeyondOldLimit() throws Exception {
+        MouseReportTransmissionController output = new MouseReportTransmissionController();
+        output.setReportRate(60);
+        java.util.concurrent.atomic.AtomicInteger horizontal = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger vertical = new java.util.concurrent.atomic.AtomicInteger();
+        CountDownLatch delivered = new CountDownLatch(4);
+
+        try {
+            output.setTarget((buttons,x,y,wheel) -> {
+                require(Math.abs(x) <= 127 && Math.abs(y) <= 127,"Oversized HID report");
+                horizontal.addAndGet(x);
+                vertical.addAndGet(y);
+                delivered.countDown();
+                return true;
+            });
+
+            output.enqueue(0,400,-300,0,false);
+
+            require(delivered.await(3,TimeUnit.SECONDS),"Movement above old cap did not arrive");
+            require(horizontal.get() == 400 && vertical.get() == -300,
+                    "Sendable movement was clipped: " + horizontal.get() + ":" + vertical.get());
+
+            System.out.println("PASS: 400 horizontal and -300 vertical counts preserved at 60 Hz");
+        } finally {
+            output.close();
+        }
+    }
+
+
+
+
 
     private static void checkRate(int rate) throws Exception {
         MouseReportTransmissionController output = new MouseReportTransmissionController();

@@ -22,6 +22,8 @@ public final class MouseReportTransmissionClockCheck {
         clock.afterAttempt(next,next+2_000_000L,1);
         check(clock.delay(next+2_000_000L)==period*2,"Backoff on rejected submission");
         checkButtonRetryWindow();
+        checkMovementBacklogBudget();
+        checkTimestampedMovement();
         System.out.println("PASS: start-based deadlines, overruns, no catch-up bursts, rejection backoff and bounded button retries");
     }
 
@@ -69,5 +71,66 @@ public final class MouseReportTransmissionClockCheck {
         check(!MouseButtonReportRetryPolicy.canRetry(
                 blockedRelease,start,finished,clock.delay(finished)),
                 "A blocking submission must not extend the retry window");
+    }
+
+
+
+
+    private static void checkMovementBacklogBudget() {
+        MouseReportTransmissionClock clock = new MouseReportTransmissionClock();
+        clock.setRate(60);
+        check(clock.pendingMovementBudget() == 4,"60 Hz movement budget");
+        clock.setRate(240);
+        check(clock.pendingMovementBudget() == 19,"240 Hz movement budget");
+        clock.setRate(30);
+        check(clock.pendingMovementBudget() == 2,"30 Hz movement budget");
+    }
+
+
+
+
+
+    private static void checkTimestampedMovement() {
+        long now = 1_000_000_000L;
+        MouseReportTransmissionController.Target target = (buttons,x,y,wheel) -> true;
+        PendingMouseReport old = new PendingMouseReport(target,0,30,0,0,false,false,now);
+        PendingMouseReport fresh = new PendingMouseReport(target,0,10,0,0,false,false,now+100_000_000L);
+
+        check(PendingMouseMovementAccumulator.canMerge(old,target,0,false,now+7_000_000L),
+                "Nearby samples should merge");
+        check(!PendingMouseMovementAccumulator.canMerge(old,target,0,false,now+9_000_000L),
+                "Do not merge fresh movement into an old time slice");
+        check(old.expired(now+121_000_000L) && !fresh.expired(now+121_000_000L),
+                "Fresh movement must expire independently from old movement");
+
+        MouseReportTransmissionController output = new MouseReportTransmissionController();
+        try {
+            synchronized (output.queueLock) {
+                output.clock.setRate(60);
+                output.queue.add(old);
+                output.queue.add(fresh);
+                PendingMouseReportBacklogLimit.trim(output,now+121_000_000L);
+                check(output.queue.size()==1 && output.queue.peek()==fresh,
+                        "Expiration discarded fresh movement");
+                check(output.statistics().contains("X 30 | Y 0"),"Expired displacement not counted");
+
+                output.queue.clear();
+                output.stats.reset();
+                PendingMouseReport press = new PendingMouseReport(target,1,0,0,0,true,false,now);
+                PendingMouseReport release = new PendingMouseReport(target,0,0,0,0,true,false,now);
+                output.queue.add(press);
+                for (int i=0;i<6;i++) {
+                    output.queue.add(new PendingMouseReport(target,1,i+1,0,0,false,false,now+i));
+                }
+                output.queue.add(release);
+
+                PendingMouseReportBacklogLimit.trim(output,now+6);
+                check(output.queue.size()==6,"Movement budget must preserve four newest chunks and two button edges");
+                check(output.queue.peekFirst()==press && output.queue.peekLast()==release,"Pressure reordered clicks");
+                check(output.statistics().contains("X 3 | Y 0"),"Oldest displaced movement not counted");
+            }
+        } finally {
+            output.close();
+        }
     }
 }
