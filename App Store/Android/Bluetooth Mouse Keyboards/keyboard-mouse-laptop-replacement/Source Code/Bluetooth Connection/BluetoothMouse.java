@@ -31,6 +31,7 @@ public final class BluetoothMouse {
     private BluetoothDevice host;
     private BluetoothDevice selected;
     private boolean running, registered, registering, discoverable, boot;
+    private final KeyboardOutput keyboard = new KeyboardOutput();
     private final MouseOutput output = new MouseOutput();
     private final MouseButtons buttons = new MouseButtons(output);
     private long generation;
@@ -137,7 +138,7 @@ public final class BluetoothMouse {
         final long attempt = generation;
         BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
             BluetoothName.MOUSE_NAME, "Motion controlled mouse", "Chad",
-            BluetoothHidDevice.SUBCLASS1_MOUSE, MouseReport.DESCRIPTOR);
+            BluetoothHidDevice.SUBCLASS1_COMBO, MouseReport.DESCRIPTOR);
         try {
             boolean requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new BluetoothHidDevice.Callback() {
                 @Override public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean active) {
@@ -198,7 +199,12 @@ public final class BluetoothMouse {
 
                 @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
                     if (hid == null || !device.equals(host)) return;
-                    if (type != BluetoothHidDevice.REPORT_TYPE_INPUT || id != 0) {
+                    if (type == BluetoothHidDevice.REPORT_TYPE_INPUT && id == 2 && !boot) {
+                        byte[] keys = keyboard.current();
+                        hid.replyReport(device, type, id, bufferSize > 0 && bufferSize < keys.length ? Arrays.copyOf(keys, bufferSize) : keys);
+                        return;
+                    }
+                    if (type != BluetoothHidDevice.REPORT_TYPE_INPUT || id != (boot ? 0 : 1)) {
                         hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
                         return;
                     }
@@ -299,6 +305,7 @@ public final class BluetoothMouse {
 
     public void release() {
         buttons.release();
+        keyboard.cancel();
     }
 
 
@@ -306,6 +313,7 @@ public final class BluetoothMouse {
 
 
     private void clearOutput() {
+        keyboard.setTarget(null);
         buttons.clear();
         output.setTarget(null);
     }
@@ -315,6 +323,8 @@ public final class BluetoothMouse {
 
 
     private void releaseBeforeDisconnect() {
+        keyboard.cancel();
+        keyboard.setTarget(null);
         buttons.clear();
         output.releaseAndClear();
     }
@@ -356,6 +366,23 @@ public final class BluetoothMouse {
 
 
 
+    public void setGestureButton(int mask, boolean pressed) {
+        if (host != null) buttons.setGesture(mask, pressed);
+    }
+
+
+
+
+    public boolean typeText(String text) { return keyboard.type(text); }
+
+
+
+
+    public boolean shortcut(int modifiers, int... keys) { return keyboard.shortcut(modifiers, keys); }
+
+
+
+
     public void scroll(int ticks) {
         if (!boot && ticks != 0) output.enqueue(buttons.current(),0,0,ticks,false);
     }
@@ -376,6 +403,8 @@ public final class BluetoothMouse {
         final BluetoothHidDevice device = hid;
         final BluetoothDevice receiver = host;
         final boolean bootMode = boot;
+        keyboard.setTarget(!bootMode && registered && device != null && receiver != null
+                ? bytes -> device.sendReport(receiver, 2, bytes) : null);
         if (!registered || device == null || receiver == null) {
             output.setTarget(null);
             return;
@@ -383,7 +412,7 @@ public final class BluetoothMouse {
         output.setTarget((mask,x,y,wheel) -> {
             boolean sent = false;
             try {
-                sent = device.sendReport(receiver,0,MouseReport.encode(mask,x,y,wheel,bootMode));
+                sent = device.sendReport(receiver,bootMode ? 0 : 1,MouseReport.encode(mask,x,y,wheel,bootMode));
             } catch (RuntimeException ignored) {}
             if (x != 0 || y != 0) {
                 if (sent) acceptedReports.incrementAndGet();

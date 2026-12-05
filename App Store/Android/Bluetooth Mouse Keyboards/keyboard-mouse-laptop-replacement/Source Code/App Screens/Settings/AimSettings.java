@@ -25,7 +25,7 @@ public final class AimSettings {
         invertX = preferences.getBoolean("invert_x", false);
         invertY = preferences.getBoolean("invert_y", false);
         sensorType = preferences.getInt("sensor_type", -1);
-        reportRate = preferences.getInt("rate", 120);
+        reportRate = preferences.getInt("rate", 140);
     }
 
 

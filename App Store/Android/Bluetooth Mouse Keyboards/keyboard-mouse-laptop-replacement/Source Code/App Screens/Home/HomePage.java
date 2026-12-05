@@ -4,26 +4,21 @@ import android.widget.LinearLayout;
 
 public final class HomePage {
     private final ScreenWidgets widgets;
-    private final Runnable start;
-    private final Runnable quickStart;
+    private final Runnable start, quickStart, resume;
+    private final boolean hasSaved;
 
-
-
-
-
-    public HomePage(ScreenWidgets widgets, Runnable start, Runnable quickStart) {
+    public HomePage(ScreenWidgets widgets, Runnable start, Runnable quickStart, boolean hasSaved, Runnable resume) {
         this.widgets = widgets;
         this.start = start;
         this.quickStart = quickStart;
+        this.hasSaved = hasSaved;
+        this.resume = resume;
     }
-
-
-
-
 
     public void show() {
         LinearLayout root = widgets.page(true);
-        root.addView(widgets.button("Quick Start", quickStart));
+        if (resume != null) root.addView(widgets.button("Resume", resume));
+        if (hasSaved) root.addView(widgets.button("Quick Start", quickStart));
         root.addView(widgets.button("Start Mouse", start));
     }
 }

@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         lastComputer = new LastComputer(this);
         mouse = new BluetoothMouse(this, adapter, this::showStatus);
         screen = new GyroScreen(this, mouse, this::start, this::stop,
-                this::discover, this::chooseDevice, this::quickStart);
+                this::discover, this::chooseDevice, this::quickStart, lastComputer::hasSaved);
         showStatus(adapter == null ? "This device has no Bluetooth adapter." : "Press Start mouse mode, then pair with your computer.");
     }
 

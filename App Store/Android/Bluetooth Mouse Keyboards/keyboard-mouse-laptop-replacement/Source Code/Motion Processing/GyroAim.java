@@ -94,7 +94,7 @@ public final class GyroAim implements SensorEventListener {
             lastStatus = 0;
             resetMotion();
             try {
-                if (sensors.registerListener(this, candidate, 10000, 0, handler)) {
+                if (sensors.registerListener(this, candidate, 7000, 0, handler)) {
                     listener.changed(sourceName() + ": waiting for readings");
                     return true;
                 }

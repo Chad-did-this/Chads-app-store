@@ -29,6 +29,13 @@ public final class LastComputer {
 
 
 
+    public boolean hasSaved() {
+        return preferences.contains("address");
+    }
+
+
+
+
     public BluetoothDevice find(List<BluetoothDevice> paired) {
         String address = preferences.getString("address", null);
         if (address == null) return null;

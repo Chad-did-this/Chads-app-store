@@ -6,7 +6,7 @@ import com.chad.gyromouse.connection.BluetoothMouse;
 import com.chad.gyromouse.motion.GyroAim;
 
 public final class GyroScreen {
-    private enum Page { HOME, CONNECTION, MOUSE, SETTINGS }
+    private enum Page { HOME, CONNECTION, MODE, MOUSE, SETTINGS, TEXT, SHORTCUTS }
 
     private final BluetoothMouse mouse;
     private final GyroAim gyro;
@@ -28,23 +28,28 @@ public final class GyroScreen {
     private boolean clutch;
     private boolean activeSession;
     private boolean connectionPending;
+    private boolean relative = true;
+    private final java.util.function.BooleanSupplier hasSaved;
+    private final TextPage textPage;
 
 
 
 
 
     public GyroScreen(Activity activity, BluetoothMouse mouse, Runnable start, Runnable stop,
-                      Runnable discover, Runnable choose, Runnable quickStart) {
+                      Runnable discover, Runnable choose, Runnable quickStart, java.util.function.BooleanSupplier hasSaved) {
         this.mouse = mouse;
         this.start = start;
         this.quickStart = quickStart;
         this.stop = stop;
         this.discover = discover;
         this.choose = choose;
+        this.hasSaved = hasSaved;
 
         SharedPreferences preferences = activity.getSharedPreferences("aim_settings", 0);
         settings = new AimSettings(preferences);
         widgets = new ScreenWidgets(activity);
+        textPage = new TextPage(widgets, mouse, this::showMouse);
         gyro = new GyroAim(activity, mouse, this::showMotion);
         applySettings();
         showHome();
@@ -71,7 +76,7 @@ public final class GyroScreen {
         pauseAim();
         gyro.stop();
         clearPages();
-        new HomePage(widgets, () -> startSession(false), () -> startSession(true)).show();
+        new HomePage(widgets, () -> startSession(false), () -> startSession(true), hasSaved.getAsBoolean(), mouse.connected() ? this::resumeSession : null).show();
     }
 
 
@@ -83,7 +88,8 @@ public final class GyroScreen {
         connectionPending = true;
         connectionStatus = "Starting Bluetooth...";
         showConnection();
-        if (quick) quickStart.run();
+        if (quick && mouse.connected()) showModes();
+        else if (quick) quickStart.run();
         else start.run();
     }
 
@@ -146,6 +152,50 @@ public final class GyroScreen {
 
 
 
+    private void resumeSession() {
+        activeSession = true;
+        showModes();
+    }
+
+
+
+
+    private void showModes() {
+        page = Page.MODE;
+        pauseAim();
+        gyro.stop();
+        clearPages();
+        android.widget.LinearLayout root = widgets.page(true);
+        root.addView(widgets.button("Relative Aim", () -> { relative = true; showMouse(); }));
+        root.addView(widgets.button("Trackpad", () -> { relative = false; showMouse(); }));
+        root.addView(widgets.button("Home", this::showHome));
+    }
+
+
+
+
+    private void showText(boolean history) {
+        page = Page.TEXT;
+        pauseAim();
+        gyro.stop();
+        clearPages();
+        textPage.show(history);
+    }
+
+
+
+
+    private void showShortcuts() {
+        page = Page.SHORTCUTS;
+        pauseAim();
+        gyro.stop();
+        clearPages();
+        new ShortcutPage(widgets, mouse, this::showMouse).show();
+    }
+
+
+
+
     private void showMouse() {
         if (!mouse.connected()) {
             showConnection();
@@ -156,9 +206,10 @@ public final class GyroScreen {
         clutch = false;
         clearPages();
         mousePage = new MousePage(widgets, mouse,
-                this::setClutch, this::showSettings, this::endSession);
+                this::setClutch, this::showSettings, this::showHome, this::showModes,
+                () -> showText(false), () -> showText(true), this::showShortcuts, relative);
         mousePage.show();
-        if (foreground) gyro.start();
+        if (foreground && relative) gyro.start();
         updateAim();
     }
 
@@ -190,7 +241,7 @@ public final class GyroScreen {
 
 
     private void updateAim() {
-        gyro.enable(foreground && page == Page.MOUSE && !clutch && mouse.connected());
+        gyro.enable(foreground && page == Page.MOUSE && relative && !clutch && mouse.connected());
     }
 
 
@@ -209,7 +260,7 @@ public final class GyroScreen {
 
     public void resumeSensors() {
         foreground = true;
-        if (page == Page.MOUSE || page == Page.SETTINGS) gyro.start();
+        if (relative && (page == Page.MOUSE || page == Page.SETTINGS)) gyro.start();
         updateAim();
         if (mousePage != null) mousePage.showClutch(false);
     }
@@ -238,13 +289,13 @@ public final class GyroScreen {
 
 
     public boolean back() {
-        if (page == Page.SETTINGS) {
+        if (page == Page.SETTINGS || page == Page.TEXT || page == Page.SHORTCUTS) {
             showMouse();
             return true;
         }
 
         if (page != Page.HOME) {
-            endSession();
+            showHome();
             return true;
         }
 
@@ -270,7 +321,7 @@ public final class GyroScreen {
 
         if (mouse.connected()) {
             connectionPending = false;
-            if (page == Page.CONNECTION) showMouse();
+            if (page == Page.CONNECTION) showModes();
             return;
         }
 
