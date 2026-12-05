@@ -66,14 +66,14 @@ final class HidCallbacks extends BluetoothHidDevice.Callback {
     }
 
     @Override public void onSetProtocol(BluetoothDevice device, byte protocol) {
-        if (device.equals(owner.host)) {
+        if (owner.running && owner.generation == attempt && device.equals(owner.host)) {
             owner.boot = protocol == BluetoothHidDevice.PROTOCOL_BOOT_MODE;
             owner.refreshOutput();
         }
     }
 
     @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
-        if (owner.hid == null || !device.equals(owner.host)) return;
+        if (!owner.running || owner.generation != attempt || owner.hid == null || !device.equals(owner.host)) return;
         if (type == BluetoothHidDevice.REPORT_TYPE_INPUT && id == 2 && !owner.boot) {
             byte[] keys = owner.keyboard.current();
             owner.hid.replyReport(device, type, id, bufferSize > 0 && bufferSize < keys.length ? Arrays.copyOf(keys, bufferSize) : keys);
@@ -89,7 +89,7 @@ final class HidCallbacks extends BluetoothHidDevice.Callback {
     }
 
     @Override public void onVirtualCableUnplug(BluetoothDevice device) {
-        if (device.equals(owner.host)) {
+        if (owner.running && owner.generation == attempt && device.equals(owner.host)) {
             owner.host = null;
             owner.selected = null;
             owner.clearOutput();

@@ -22,6 +22,8 @@ public final class MouseOutputCheck {
         }
         checkRejectedRelease();
         checkSlowSubmission();
+        checkDiscardInFlightRemainder();
+        checkButtonStateOrdering();
     }
 
     private static void checkOrdering() throws Exception {
@@ -169,6 +171,53 @@ public final class MouseOutputCheck {
             double rate=15e9/elapsed;
             require(rate>=48 && rate<=61,"Submission time added to report interval: "+rate);
             System.out.println("PASS: fixed deadlines with 6ms send time, simulated host "+rate+" Hz");
+        } finally { output.close(); }
+    }
+
+    private static void checkDiscardInFlightRemainder() throws Exception {
+        MouseOutput output=new MouseOutput();
+        List<String> reports=Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch entered=new CountDownLatch(1), resume=new CountDownLatch(1), delivered=new CountDownLatch(2);
+        try {
+            output.setTarget((buttons,x,y,wheel)->{
+                if(entered.getCount()!=0) {
+                    entered.countDown();
+                    try { if(!resume.await(3,TimeUnit.SECONDS)) return false; }
+                    catch(InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+                }
+                reports.add(buttons+":"+x);
+                delivered.countDown();
+                return true;
+            });
+            output.enqueue(0,254,0,0,false);
+            require(entered.await(3,TimeUnit.SECONDS),"Sender did not begin");
+            output.discardMotion();
+            output.enqueue(0,0,0,0,true);
+            resume.countDown();
+            require(delivered.await(3,TimeUnit.SECONDS),"Release not delivered");
+            require(reports.equals(Arrays.asList("0:127","0:0")),"Discarded motion returned to queue: "+reports);
+            System.out.println("PASS: paused movement cannot requeue an in-flight remainder");
+        } finally { resume.countDown(); output.close(); }
+    }
+
+    private static void checkButtonStateOrdering() throws Exception {
+        MouseOutput output=new MouseOutput();
+        com.chad.gyromouse.buttons.MouseButtons buttons=new com.chad.gyromouse.buttons.MouseButtons(output);
+        List<String> reports=Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch delivered=new CountDownLatch(4);
+        try {
+            output.setTarget((mask,x,y,wheel)->{
+                reports.add(mask+":"+x);
+                delivered.countDown();
+                return true;
+            });
+            buttons.setPressed(1,true);
+            buttons.move(5,0);
+            buttons.setPressed(1,false);
+            buttons.move(7,0);
+            require(delivered.await(3,TimeUnit.SECONDS),"Button movement missing");
+            require(reports.equals(Arrays.asList("1:0","1:5","0:0","0:7")),"Button mask order: "+reports);
+            System.out.println("PASS: shared buttons preserve movement and release order");
         } finally { output.close(); }
     }
 }

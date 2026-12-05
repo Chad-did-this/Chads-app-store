@@ -6,9 +6,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import com.chad.gyromouse.connection.BluetoothMouse;
-import com.chad.gyromouse.touch.Trackpad;
 
 final class MouseCornerButtons {
     static void add(FrameLayout frame, ScreenWidgets widgets, Runnable voice, Runnable history, Runnable shortcuts) {

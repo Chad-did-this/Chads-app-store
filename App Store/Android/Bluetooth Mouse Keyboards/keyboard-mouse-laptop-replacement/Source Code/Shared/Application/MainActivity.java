@@ -2,7 +2,6 @@ package com.chad.gyromouse.screen;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -15,7 +14,6 @@ import android.os.Handler;
 import android.view.WindowManager;
 import com.chad.gyromouse.connection.BluetoothMouse;
 import com.chad.gyromouse.connection.LastComputer;
-import java.util.List;
 
 public final class MainActivity extends Activity {
     private BluetoothAdapter adapter;
@@ -25,6 +23,10 @@ public final class MainActivity extends Activity {
     private boolean quickRequested;
     private LastComputer lastComputer;
     private final Handler handler = new Handler(android.os.Looper.getMainLooper());
+    private final Runnable pairingTimeout = () -> {
+        mouse.allowPairing(false);
+        if (!mouse.connected() && mouse.ready()) showStatus("Pairing window ended. Select a paired device or retry.");
+    };
     private final Runnable quickTimeout = () -> {
         if (quickRequested && !mouse.connected()) {
             quickRequested = false;
@@ -60,6 +62,7 @@ public final class MainActivity extends Activity {
         requestedStart = false;
         quickRequested = false;
         handler.removeCallbacks(quickTimeout);
+        handler.removeCallbacks(pairingTimeout);
         if (screen != null) screen.pauseAim();
         mouse.stop();
         showStatus("Mouse mode stopped.");
@@ -171,10 +174,8 @@ public final class MainActivity extends Activity {
             if (result > 0) {
                 mouse.allowPairing(true);
                 showStatus("Discoverable as " + adapter.getName() + ". Pair from the receiving device.");
-                new android.os.Handler(getMainLooper()).postDelayed(() -> {
-                    mouse.allowPairing(false);
-                    if (!mouse.connected() && mouse.ready()) showStatus("Pairing window ended. Select a paired device or retry.");
-                }, result*1000L);
+                handler.removeCallbacks(pairingTimeout);
+                handler.postDelayed(pairingTimeout,result*1000L);
             } else {
                 mouse.allowPairing(false);
                 if (!mouse.connected()) showStatus("Discoverability not enabled.");
@@ -188,17 +189,13 @@ public final class MainActivity extends Activity {
 
     private void discover() {
         if (!mouse.ready()) return;
+        handler.removeCallbacks(pairingTimeout);
         mouse.allowPairing(true);
         Intent intent=new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
         intent.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION,120);
         try { startActivityForResult(intent,12); }
         catch(RuntimeException e) { mouse.allowPairing(false); showStatus("Could not open Bluetooth discoverability."); }
     }
-
-
-
-
-
 
 
 
@@ -217,7 +214,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() {
         super.onStop();
         if (screen != null) screen.suspendSensors();
-        if (mouse != null) mouse.release();
+        else if (mouse != null) mouse.release();
     }
 
 
