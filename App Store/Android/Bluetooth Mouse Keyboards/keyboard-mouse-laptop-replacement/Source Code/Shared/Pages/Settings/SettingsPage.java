@@ -1,0 +1,118 @@
+package com.chad.gyromouse.screen;
+
+import android.hardware.Sensor;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.Spinner;
+import android.widget.Switch;
+import android.widget.TextView;
+
+public final class SettingsPage {
+
+    private final ScreenWidgets widgets;
+    private final SettingWidgets controls;
+    private final GyroSettingsControls gyroControls;
+    private final AimSettings settings;
+    private final Runnable changed;
+    private final Runnable back;
+    private final Runnable test;
+    private TextView diagnostics;
+
+
+
+
+
+    public SettingsPage(ScreenWidgets widgets, AimSettings settings, Runnable changed,
+                        Runnable back, Runnable test) {
+        this.widgets = widgets;
+        controls = new SettingWidgets(widgets);
+        gyroControls = new GyroSettingsControls(widgets, controls, settings, this::save);
+        this.settings = settings;
+        this.changed = changed;
+        this.back = back;
+        this.test = test;
+    }
+
+
+
+
+
+    public void show(String status) {
+        LinearLayout root = widgets.page(false);
+        root.addView(widgets.button("Back to Mouse", back));
+        root.addView(widgets.label("Settings", 26));
+        gyroControls.addSensitivity(root);
+        gyroControls.addDirection(root);
+        addReportRate(root);
+        gyroControls.addSensor(root);
+        diagnostics = widgets.label(status, 13);
+        root.addView(diagnostics);
+        root.addView(widgets.button("Test cursor movement", test));
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    private void addReportRate(LinearLayout root) {
+        root.addView(widgets.label("Bluetooth report rate", 18));
+        int[] values = {60, 90, 120, 140, 160, 180, 200, 220, 240};
+        String[] labels = new String[values.length];
+        for (int i = 0; i < values.length; i++) labels[i] = values[i] + " Hz";
+
+        controls.choose(root, labels, values, settings.reportRate, value -> {
+            if (settings.reportRate == value) return;
+            settings.reportRate = value;
+            save();
+        });
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    private void save() {
+        settings.save();
+        changed.run();
+    }
+
+
+
+
+
+    public void showDiagnostics(String status) {
+        if (diagnostics != null) diagnostics.setText(status);
+    }
+}
