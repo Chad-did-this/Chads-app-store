@@ -1,13 +1,13 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.widget.LinearLayout;
 
 public final class HomePage {
-    private final ScreenWidgets widgets;
+    private final ApplicationPageWidgets widgets;
     private final Runnable start, quickStart, resume;
     private final boolean hasSaved;
 
-    public HomePage(ScreenWidgets widgets, Runnable start, Runnable quickStart, boolean hasSaved, Runnable resume) {
+    public HomePage(ApplicationPageWidgets widgets, Runnable start, Runnable quickStart, boolean hasSaved, Runnable resume) {
         this.widgets = widgets;
         this.start = start;
         this.quickStart = quickStart;

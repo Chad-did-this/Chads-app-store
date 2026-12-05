@@ -1,8 +1,8 @@
-package com.chad.gyromouse.gestures;
+package com.chad.laptopreplacement.gestures;
 
 final class TrackpadSwipeGesture {
     static void send(TrackpadTouchState state) {
-        int direction=GestureMath.direction(state.swipeX,state.swipeY,45*state.density);
+        int direction=TrackpadGestureClassifier.direction(state.swipeX,state.swipeY,45*state.density);
         if (state.maxFingers==3) {
             if(direction==1 || direction==2) state.mouse.shortcut(4 | (direction==1 ? 2 : 0),43);
             else if(direction==3) state.mouse.shortcut(8,43);

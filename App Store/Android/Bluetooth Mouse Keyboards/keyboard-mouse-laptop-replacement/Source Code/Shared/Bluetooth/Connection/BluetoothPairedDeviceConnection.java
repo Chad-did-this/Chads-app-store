@@ -1,9 +1,9 @@
-package com.chad.gyromouse.connection;
+package com.chad.laptopreplacement.connection;
 
 import android.bluetooth.BluetoothDevice;
 
 final class BluetoothPairedDeviceConnection {
-    static void connect(BluetoothMouse owner,BluetoothDevice device) {
+    static void connect(BluetoothMouseAndKeyboardController owner,BluetoothDevice device) {
         if (!owner.registered || owner.hid == null) { owner.listener.changed("Start mouse mode first."); return; }
         if (owner.host != null) { owner.listener.changed("Disconnect the current device first."); return; }
         if (owner.connecting) return;
@@ -29,7 +29,7 @@ final class BluetoothPairedDeviceConnection {
 
 
 
-    static void disconnect(BluetoothMouse owner) {
+    static void disconnect(BluetoothMouseAndKeyboardController owner) {
         owner.discoverable = false;
         owner.selected = null;
         if (owner.host != null && owner.hid != null) {

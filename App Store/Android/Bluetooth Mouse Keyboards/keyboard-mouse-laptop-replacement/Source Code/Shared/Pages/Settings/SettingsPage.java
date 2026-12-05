@@ -1,24 +1,24 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public final class SettingsPage {
 
-    final ScreenWidgets widgets;
-    final SettingWidgets controls;
+    final ApplicationPageWidgets widgets;
+    final SettingsInputWidgets controls;
     private final GyroSettingsControls gyroControls;
-    final AimSettings settings;
+    final MouseModeSettings settings;
     private final Runnable changed;
     private final Runnable back;
     private final Runnable test;
     private TextView diagnostics;
     private TextView timingView;
 
-    public SettingsPage(ScreenWidgets widgets, AimSettings settings, Runnable changed,
+    public SettingsPage(ApplicationPageWidgets widgets, MouseModeSettings settings, Runnable changed,
                         Runnable back, Runnable test) {
         this.widgets = widgets;
-        controls = new SettingWidgets(widgets);
+        controls = new SettingsInputWidgets(widgets);
         gyroControls = new GyroSettingsControls(widgets, controls, settings, this::save);
         this.settings = settings;
         this.changed = changed;

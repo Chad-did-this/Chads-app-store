@@ -1,4 +1,4 @@
-package com.chad.gyromouse.motion;
+package com.chad.laptopreplacement.motion;
 
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -6,7 +6,7 @@ import android.hardware.SensorManager;
 import android.os.SystemClock;
 
 final class GyroSensorReadingProcessor {
-    static void process(GyroAim owner,SensorEvent event) {
+    static void process(GyroMotionController owner,SensorEvent event) {
         if (!owner.running || owner.active == null || event.sensor != owner.active
                 || event.timestamp < owner.registrationTime || event.values.length < 3) return;
 
@@ -46,7 +46,7 @@ final class GyroSensorReadingProcessor {
             owner.lastStatus = owner.lastReading;
             owner.publish(String.format(java.util.Locale.US,
                 "%s | %d readings | %d moves\nX %.3f  Y %.3f  Z %.3f\n%s",
-                SensorSources.name(owner.active), owner.sensorReadings, owner.generatedMoves, x, y, z, owner.mouse.reportStatus()));
+                AvailableGyroSensorSources.name(owner.active), owner.sensorReadings, owner.generatedMoves, x, y, z, owner.mouse.reportStatus()));
         }
     }
 }

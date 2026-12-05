@@ -1,14 +1,14 @@
-package com.chad.gyromouse.gestures;
+package com.chad.laptopreplacement.gestures;
 
 import android.content.Context;
 import android.view.MotionEvent;
 import android.view.View;
-import com.chad.gyromouse.connection.BluetoothMouse;
+import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController;
 
 public final class TrackpadTouchEventHandler {
     private final TrackpadTouchState state;
 
-    public TrackpadTouchEventHandler(Context context,View view,BluetoothMouse mouse) {
+    public TrackpadTouchEventHandler(Context context,View view,BluetoothMouseAndKeyboardController mouse) {
         state=new TrackpadTouchState(context,view,mouse);
     }
 

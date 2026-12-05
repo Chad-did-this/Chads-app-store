@@ -1,9 +1,9 @@
-package com.chad.gyromouse.transmission;
+package com.chad.laptopreplacement.transmission;
 
-import com.chad.gyromouse.reports.MouseReport;
+import com.chad.laptopreplacement.reports.MouseHidReportEncoder;
 
 final class MouseReportTransmissionWorker {
-    static void sendOne(MouseOutput owner) {
+    static void sendOne(MouseReportTransmissionController owner) {
         PendingMouseReport report;
         long lateness;
         long selectedGeneration;
@@ -39,9 +39,9 @@ final class MouseReportTransmissionWorker {
             selectedReset = owner.resetGeneration;
         }
 
-        int x = MouseReport.clamp(report.x);
-        int y = MouseReport.clamp(report.y);
-        int wheel = MouseReport.clamp(report.wheel);
+        int x = MouseHidReportEncoder.clamp(report.x);
+        int y = MouseHidReportEncoder.clamp(report.y);
+        int wheel = MouseHidReportEncoder.clamp(report.wheel);
         boolean sent = false;
         long started;
         long finished;
@@ -49,7 +49,7 @@ final class MouseReportTransmissionWorker {
         synchronized (owner.transportLock) {
             started = System.nanoTime();
             if (owner.target == report.target && selectedReset == owner.resetGeneration) {
-                sent = report.pan ? ReportSender.submitPan(report.target,wheel) : ReportSender.submit(report.target, report.buttons, x, y, wheel);
+                sent = report.pan ? MouseReportSubmission.submitPan(report.target,wheel) : MouseReportSubmission.submit(report.target, report.buttons, x, y, wheel);
             }
             finished = System.nanoTime();
         }

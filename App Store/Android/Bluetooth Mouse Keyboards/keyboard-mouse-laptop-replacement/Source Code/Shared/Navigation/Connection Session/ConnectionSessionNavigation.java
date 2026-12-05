@@ -1,7 +1,7 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 final class ConnectionSessionNavigation {
-    static void startSession(AppNavigation owner, boolean quick) {
+    static void startSession(ApplicationNavigationController owner, boolean quick) {
         if (!quick && owner.mouse.connected()) owner.stop.run();
         owner.activeSession = true;
         owner.restoreMouseAfterConnection = false;
@@ -17,7 +17,7 @@ final class ConnectionSessionNavigation {
 
 
 
-    static void endSession(AppNavigation owner) {
+    static void endSession(ApplicationNavigationController owner) {
         owner.showHome();
         owner.stop.run();
     }
@@ -26,7 +26,7 @@ final class ConnectionSessionNavigation {
 
 
 
-    static void retryBluetooth(AppNavigation owner) {
+    static void retryBluetooth(ApplicationNavigationController owner) {
         owner.connectionPending = true;
         owner.connectionStatus = "Starting Bluetooth...";
         owner.showConnection();
@@ -37,18 +37,18 @@ final class ConnectionSessionNavigation {
 
 
 
-    static void cancelConnection(AppNavigation owner) {
+    static void cancelConnection(ApplicationNavigationController owner) {
         owner.connectionPending = false;
         owner.connectionStatus = "Connection canceled";
         owner.stop.run();
-        if (owner.activeSession && owner.page == AppNavigation.Page.CONNECTION) owner.showConnection();
+        if (owner.activeSession && owner.page == ApplicationNavigationController.Page.CONNECTION) owner.showConnection();
     }
 
 
 
 
 
-    static void resumeSession(AppNavigation owner) {
+    static void resumeSession(ApplicationNavigationController owner) {
         owner.activeSession = true;
         owner.showMouse();
     }
@@ -57,23 +57,23 @@ final class ConnectionSessionNavigation {
 
 
 
-    static void showStatus(AppNavigation owner, String message) {
+    static void showStatus(ApplicationNavigationController owner, String message) {
         owner.connectionStatus = message;
         if (!owner.activeSession) {
-            if (owner.page == AppNavigation.Page.HOME && owner.session.foreground()) owner.showHome();
+            if (owner.page == ApplicationNavigationController.Page.HOME && owner.session.foreground()) owner.showHome();
             return;
         }
 
         if (owner.mouse.connected()) {
             owner.connectionPending = false;
-            if (owner.page == AppNavigation.Page.CONNECTION) {
+            if (owner.page == ApplicationNavigationController.Page.CONNECTION) {
                 if (owner.restoreMouseAfterConnection) owner.showMouse(); else owner.showModes();
             }
             return;
         }
 
-        if (owner.page != AppNavigation.Page.CONNECTION) {
-            owner.restoreMouseAfterConnection = owner.page != AppNavigation.Page.MODE;
+        if (owner.page != ApplicationNavigationController.Page.CONNECTION) {
+            owner.restoreMouseAfterConnection = owner.page != ApplicationNavigationController.Page.MODE;
             owner.connectionPending = false;
             owner.showConnection();
             return;

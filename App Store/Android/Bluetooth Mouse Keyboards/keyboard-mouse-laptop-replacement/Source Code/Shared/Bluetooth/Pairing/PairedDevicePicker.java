@@ -1,14 +1,14 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothDevice;
-import com.chad.gyromouse.connection.BluetoothMouse;
+import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController;
 import java.util.List;
 import java.util.function.Consumer;
 
 final class PairedDevicePicker {
-    static void show(Activity activity, BluetoothMouse mouse, Consumer<String> status) {
+    static void show(Activity activity, BluetoothMouseAndKeyboardController mouse, Consumer<String> status) {
         if (!mouse.ready()) return;
         List<BluetoothDevice> devices=mouse.paired();
         if (devices.isEmpty()) { status.accept("No paired devices. Use Make discoverable first."); return; }

@@ -1,9 +1,9 @@
-package com.chad.gyromouse.transmission;
+package com.chad.laptopreplacement.transmission;
 
 final class PendingMouseReportQueue {
-    static void enqueueReport(MouseOutput owner,int buttons,int x,int y,int wheel,boolean edge,boolean pan) {
+    static void enqueueReport(MouseReportTransmissionController owner,int buttons,int x,int y,int wheel,boolean edge,boolean pan) {
         synchronized (owner.queueLock) {
-            MouseOutput.Target current = owner.target;
+            MouseReportTransmissionController.Target current = owner.target;
             if (owner.closed || current == null) return;
 
             owner.latestButtons = buttons;
@@ -17,13 +17,13 @@ final class PendingMouseReportQueue {
                 tail = owner.queue.peekLast();
             }
 
-            if (!edge && MovementAccumulator.canMerge(tail, current, buttons, now, pan)) {
-                MovementAccumulator.add(tail, x, y, wheel, now);
+            if (!edge && PendingMouseMovementAccumulator.canMerge(tail, current, buttons, now, pan)) {
+                PendingMouseMovementAccumulator.add(tail, x, y, wheel, now);
             } else {
                 owner.queue.addLast(new PendingMouseReport(current, buttons,
-                        edge ? x : MovementAccumulator.bounded(0, x),
-                        edge ? y : MovementAccumulator.bounded(0, y),
-                        edge ? wheel : MovementAccumulator.bounded(0, wheel), edge, pan));
+                        edge ? x : PendingMouseMovementAccumulator.bounded(0, x),
+                        edge ? y : PendingMouseMovementAccumulator.bounded(0, y),
+                        edge ? wheel : PendingMouseMovementAccumulator.bounded(0, wheel), edge, pan));
             }
 
             if (owner.queue.size() > owner.MAX_QUEUE_REPORTS) {

@@ -1,4 +1,4 @@
-package com.chad.gyromouse.gestures;
+package com.chad.laptopreplacement.gestures;
 
 import android.view.MotionEvent;
 
@@ -62,7 +62,7 @@ final class TrackpadMultiFingerGesture {
         if (state.maxFingers != 2) return;
         float span=(float)Math.hypot(event.getX(first)-event.getX(second),event.getY(first)-event.getY(second));
         if (state.twoFingerMode==0) {
-            state.twoFingerMode=GestureMath.classifyTwoFinger((float)Math.hypot(x-state.multiX,y-state.multiY),span-state.spanStart,state.multiThreshold);
+            state.twoFingerMode=TrackpadGestureClassifier.classifyTwoFinger((float)Math.hypot(x-state.multiX,y-state.multiY),span-state.spanStart,state.multiThreshold);
             if(state.twoFingerMode==0) return;
             state.multiMoved=true;
         }

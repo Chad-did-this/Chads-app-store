@@ -1,10 +1,10 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 final class ApplicationPageTransitions {
-    static void showHome(AppNavigation owner) {
+    static void showHome(ApplicationNavigationController owner) {
         owner.activeSession = false;
         owner.restoreMouseAfterConnection = false;
-        owner.page = AppNavigation.Page.HOME;
+        owner.page = ApplicationNavigationController.Page.HOME;
         owner.connectionPending = false;
         owner.pauseAim();
         owner.clearPages();
@@ -15,7 +15,7 @@ final class ApplicationPageTransitions {
 
 
 
-    static void clearPages(AppNavigation owner) {
+    static void clearPages(ApplicationNavigationController owner) {
         owner.motionTest.stop();
         if (owner.mousePage != null) owner.mousePage.deactivate();
         owner.connectionPage = null;
@@ -27,8 +27,8 @@ final class ApplicationPageTransitions {
 
 
 
-    static void showConnection(AppNavigation owner) {
-        owner.page = AppNavigation.Page.CONNECTION;
+    static void showConnection(ApplicationNavigationController owner) {
+        owner.page = ApplicationNavigationController.Page.CONNECTION;
         owner.pauseAim();
         owner.clearPages();
         owner.connectionPage = new ConnectionPage(owner.widgets, owner::endSession, owner::retryBluetooth, owner.discover, owner.choose,
@@ -40,8 +40,8 @@ final class ApplicationPageTransitions {
 
 
 
-    static void showModes(AppNavigation owner) {
-        owner.page = AppNavigation.Page.MODE;
+    static void showModes(ApplicationNavigationController owner) {
+        owner.page = ApplicationNavigationController.Page.MODE;
         owner.pauseAim();
         owner.clearPages();
         android.widget.LinearLayout root = owner.widgets.page(true);
@@ -54,8 +54,8 @@ final class ApplicationPageTransitions {
 
 
 
-    static void showText(AppNavigation owner, boolean history) {
-        owner.page = AppNavigation.Page.TEXT;
+    static void showText(ApplicationNavigationController owner, boolean history) {
+        owner.page = ApplicationNavigationController.Page.TEXT;
         owner.pauseAim();
         owner.clearPages();
         owner.textPage.show(history);
@@ -65,18 +65,18 @@ final class ApplicationPageTransitions {
 
 
 
-    static void showShortcuts(AppNavigation owner) {
-        owner.page = AppNavigation.Page.SHORTCUTS;
+    static void showShortcuts(ApplicationNavigationController owner) {
+        owner.page = ApplicationNavigationController.Page.SHORTCUTS;
         owner.pauseAim();
         owner.clearPages();
-        new ShortcutPage(owner.widgets, owner.mouse, owner::showMouse).show();
+        new KeyboardShortcutsPage(owner.widgets, owner.mouse, owner::showMouse).show();
     }
 
 
 
 
 
-    static void showMouse(AppNavigation owner) {
+    static void showMouse(ApplicationNavigationController owner) {
         if (!owner.mouse.connected()) {
             owner.restoreMouseAfterConnection = true;
             owner.showConnection();
@@ -85,10 +85,10 @@ final class ApplicationPageTransitions {
 
         owner.pauseAim();
         owner.clearPages();
-        owner.page = AppNavigation.Page.MOUSE;
+        owner.page = ApplicationNavigationController.Page.MOUSE;
         owner.session.mousePage(true);
         owner.restoreMouseAfterConnection = false;
-        owner.mousePage = new MousePage(owner.widgets, owner.mouse,
+        owner.mousePage = new MouseControlPage(owner.widgets, owner.mouse,
                 owner::setClutch, owner::showSettings, owner::showHome, owner::showModes,
                 () -> owner.showText(false), () -> owner.showText(true), owner::showShortcuts, owner.session.relative(), owner.settings.trackpadSensitivity);
         owner.mouse.setReportRate(owner.selectedRate());
@@ -102,9 +102,9 @@ final class ApplicationPageTransitions {
 
 
 
-    static void showSettings(AppNavigation owner) {
+    static void showSettings(ApplicationNavigationController owner) {
         String timing = owner.mouse.performanceStatus();
-        owner.page = AppNavigation.Page.SETTINGS;
+        owner.page = ApplicationNavigationController.Page.SETTINGS;
         owner.pauseAim();
         owner.clearPages();
         owner.settingsPage = new SettingsPage(owner.widgets, owner.settings, owner::applySettings,
@@ -116,18 +116,18 @@ final class ApplicationPageTransitions {
 
 
 
-    static boolean back(AppNavigation owner) {
-        if (owner.page == AppNavigation.Page.SETTINGS || owner.page == AppNavigation.Page.TEXT || owner.page == AppNavigation.Page.SHORTCUTS) {
+    static boolean back(ApplicationNavigationController owner) {
+        if (owner.page == ApplicationNavigationController.Page.SETTINGS || owner.page == ApplicationNavigationController.Page.TEXT || owner.page == ApplicationNavigationController.Page.SHORTCUTS) {
             owner.showMouse();
             return true;
         }
 
-        if (owner.page == AppNavigation.Page.CONNECTION) {
+        if (owner.page == ApplicationNavigationController.Page.CONNECTION) {
             owner.endSession();
             return true;
         }
 
-        if (owner.page != AppNavigation.Page.HOME) {
+        if (owner.page != ApplicationNavigationController.Page.HOME) {
             owner.showHome();
             return true;
         }

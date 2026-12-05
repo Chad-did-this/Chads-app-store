@@ -1,4 +1,4 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.bluetooth.BluetoothAdapter;
 import android.content.Intent;

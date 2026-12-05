@@ -1,15 +1,15 @@
-package com.chad.gyromouse.gestures;
+package com.chad.laptopreplacement.gestures;
 
 import android.content.Context;
 import android.view.View;
 import android.view.ViewConfiguration;
-import com.chad.gyromouse.connection.BluetoothMouse;
-import com.chad.gyromouse.movement.CursorMovement;
+import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController;
+import com.chad.laptopreplacement.movement.TrackpadCursorMovementCalculator;
 
 final class TrackpadTouchState {
     final View view;
-    final BluetoothMouse mouse;
-    final CursorMovement cursor;
+    final BluetoothMouseAndKeyboardController mouse;
+    final TrackpadCursorMovementCalculator cursor;
     final float density, movementThreshold, multiThreshold, doubleTapDistance;
     final long doubleTapTimeout;
     static final long TAP_TIMEOUT = 300;
@@ -30,7 +30,7 @@ final class TrackpadTouchState {
 
 
 
-    TrackpadTouchState(Context context, View view, BluetoothMouse mouse) {
+    TrackpadTouchState(Context context, View view, BluetoothMouseAndKeyboardController mouse) {
         this.view = view;
         this.mouse = mouse;
         density = context.getResources().getDisplayMetrics().density;
@@ -38,6 +38,6 @@ final class TrackpadTouchState {
         multiThreshold = Math.max(movementThreshold, ViewConfiguration.get(context).getScaledTouchSlop());
         doubleTapDistance = Math.min(24f*density,ViewConfiguration.get(context).getScaledDoubleTapSlop());
         doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout();
-        cursor = new CursorMovement(mouse, density);
+        cursor = new TrackpadCursorMovementCalculator(mouse, density);
     }
 }

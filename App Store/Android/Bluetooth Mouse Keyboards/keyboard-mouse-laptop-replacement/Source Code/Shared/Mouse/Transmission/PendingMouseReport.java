@@ -1,22 +1,22 @@
-package com.chad.gyromouse.transmission;
+package com.chad.laptopreplacement.transmission;
 
 import java.util.concurrent.TimeUnit;
 
 final class PendingMouseReport {
     private static final long MAX_MOTION_AGE = TimeUnit.MILLISECONDS.toNanos(120);
-    final MouseOutput.Target target;
+    final MouseReportTransmissionController.Target target;
     final int buttons;
     final boolean edge, pan;
     final long created;
     int x, y, wheel;
     long updated;
 
-    PendingMouseReport(MouseOutput.Target target, int buttons, int x, int y, int wheel, boolean edge) {
+    PendingMouseReport(MouseReportTransmissionController.Target target, int buttons, int x, int y, int wheel, boolean edge) {
         this(target,buttons,x,y,wheel,edge,false);
     }
 
 
-    PendingMouseReport(MouseOutput.Target target,int buttons,int x,int y,int wheel,boolean edge,boolean pan) {
+    PendingMouseReport(MouseReportTransmissionController.Target target,int buttons,int x,int y,int wheel,boolean edge,boolean pan) {
         this.target = target;
         this.buttons = buttons;
         this.x = x;

@@ -1,4 +1,4 @@
-package com.chad.gyromouse.gestures;
+package com.chad.laptopreplacement.gestures;
 
 final class TrackpadSingleFingerMovement {
     static void sample(TrackpadTouchState state,float x,float y,long timeMs,int samples) {

@@ -1,9 +1,9 @@
-package com.chad.gyromouse.connection;
+package com.chad.laptopreplacement.connection;
 
 import android.bluetooth.BluetoothDevice;
 
 final class BluetoothFailedReportRecovery {
-    static void recoverFailedTransport(BluetoothMouse owner,long attempt, BluetoothDevice receiver) {
+    static void recoverFailedTransport(BluetoothMouseAndKeyboardController owner,long attempt, BluetoothDevice receiver) {
         if (owner.generation!=attempt || receiver==null || !receiver.equals(owner.host) || !owner.registered || owner.hid==null || owner.recovering) return;
         owner.recovering=true;
         owner.releaseBeforeDisconnect();

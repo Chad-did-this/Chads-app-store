@@ -1,7 +1,7 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 final class ApplyMouseModeSettings {
-    static void applySettings(AppNavigation owner) {
+    static void applySettings(ApplicationNavigationController owner) {
         owner.motionTest.stop();
         owner.gyro.configure(owner.settings.sensitivity, owner.settings.deadZone, owner.settings.topEdge, owner.settings.invertX, owner.settings.invertY);
         owner.gyro.selectSource(owner.settings.sensorType);
@@ -12,5 +12,5 @@ final class ApplyMouseModeSettings {
 
 
 
-    static int selectedRate(AppNavigation owner) { return owner.session.relative() ? owner.settings.reportRate : owner.settings.trackpadRate; }
+    static int selectedRate(ApplicationNavigationController owner) { return owner.session.relative() ? owner.settings.reportRate : owner.settings.trackpadRate; }
 }

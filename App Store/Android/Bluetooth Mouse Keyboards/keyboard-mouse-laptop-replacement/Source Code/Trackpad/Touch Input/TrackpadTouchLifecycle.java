@@ -1,4 +1,4 @@
-package com.chad.gyromouse.gestures;
+package com.chad.laptopreplacement.gestures;
 
 import android.view.MotionEvent;
 

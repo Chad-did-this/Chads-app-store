@@ -1,9 +1,9 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.widget.LinearLayout;
 
 public final class ConnectionPage {
-    private final ScreenWidgets widgets;
+    private final ApplicationPageWidgets widgets;
     private final Runnable home;
     private final Runnable start;
     private final Runnable discover;
@@ -14,7 +14,7 @@ public final class ConnectionPage {
 
 
 
-    public ConnectionPage(ScreenWidgets widgets, Runnable home, Runnable start,
+    public ConnectionPage(ApplicationPageWidgets widgets, Runnable home, Runnable start,
                           Runnable discover, Runnable choose, Runnable cancel) {
         this.widgets = widgets;
         this.home = home;

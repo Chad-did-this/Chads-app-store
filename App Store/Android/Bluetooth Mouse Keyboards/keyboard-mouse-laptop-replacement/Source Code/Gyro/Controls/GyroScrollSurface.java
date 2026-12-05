@@ -1,15 +1,15 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.graphics.Color;
 import android.widget.Button;
-import com.chad.gyromouse.connection.BluetoothMouse;
+import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController;
 
 final class GyroScrollSurface {
-    static Button create(ScreenWidgets widgets, BluetoothMouse mouse) {
+    static Button create(ApplicationPageWidgets widgets, BluetoothMouseAndKeyboardController mouse) {
         Button scroll = widgets.button("Scroll", () -> {});
         scroll.setBackgroundColor(Color.rgb(29,40,55));
         scroll.setTextColor(Color.WHITE);
-        scroll.setOnTouchListener(new NaturalScroll(mouse, widgets.dp(18)));
+        scroll.setOnTouchListener(new GyroVerticalScrollGesture(mouse, widgets.dp(18)));
         return scroll;
     }
 }

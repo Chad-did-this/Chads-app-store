@@ -1,15 +1,15 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.hardware.Sensor;
 import android.widget.LinearLayout;
 
 final class GyroSettingsControls {
-    private final ScreenWidgets widgets;
-    private final SettingWidgets controls;
-    private final AimSettings settings;
+    private final ApplicationPageWidgets widgets;
+    private final SettingsInputWidgets controls;
+    private final MouseModeSettings settings;
     private final Runnable changed;
 
-    GyroSettingsControls(ScreenWidgets widgets, SettingWidgets controls, AimSettings settings, Runnable changed) {
+    GyroSettingsControls(ApplicationPageWidgets widgets, SettingsInputWidgets controls, MouseModeSettings settings, Runnable changed) {
         this.widgets=widgets;
         this.controls=controls;
         this.settings=settings;

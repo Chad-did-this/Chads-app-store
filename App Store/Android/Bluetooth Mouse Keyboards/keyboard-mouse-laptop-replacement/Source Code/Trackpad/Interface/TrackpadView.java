@@ -1,4 +1,4 @@
-package com.chad.gyromouse.touch;
+package com.chad.laptopreplacement.touch;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -6,8 +6,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.view.MotionEvent;
 import android.view.View;
-import com.chad.gyromouse.connection.BluetoothMouse;
-import com.chad.gyromouse.gestures.TrackpadTouchEventHandler;
+import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController;
+import com.chad.laptopreplacement.gestures.TrackpadTouchEventHandler;
 
 public final class TrackpadView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -15,7 +15,7 @@ public final class TrackpadView extends View {
     private final float density;
     private boolean active = true;
 
-    public TrackpadView(Context context, BluetoothMouse mouse) {
+    public TrackpadView(Context context, BluetoothMouseAndKeyboardController mouse) {
         super(context);
         density = getResources().getDisplayMetrics().density;
         gestures = new TrackpadTouchEventHandler(context, this, mouse);

@@ -1,4 +1,4 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.app.Activity;
 import android.Manifest;
@@ -7,20 +7,20 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.Intent;
 import android.os.Handler;
-import com.chad.gyromouse.connection.BluetoothMouse;
-import com.chad.gyromouse.connection.LastComputer;
+import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController;
+import com.chad.laptopreplacement.connection.SavedPairedComputer;
 
 final class BluetoothApplicationSessionController {
     final Activity activity;
     private BluetoothAdapter adapter;
-    BluetoothMouse mouse;
-    private AppNavigation screen;
+    BluetoothMouseAndKeyboardController mouse;
+    private ApplicationNavigationController screen;
     private boolean requestedStart;
     private boolean quickRequested;
     private boolean resumed;
     private boolean previouslyConnected;
     private int recoveryAttempts;
-    private LastComputer lastComputer;
+    private SavedPairedComputer lastComputer;
     final Handler handler = new Handler(android.os.Looper.getMainLooper());
     final Runnable pairingTimeout = () -> {
         mouse.allowPairing(false);
@@ -50,9 +50,9 @@ final class BluetoothApplicationSessionController {
         this.activity=activity;
         BluetoothManager manager = activity.getSystemService(BluetoothManager.class);
         adapter = manager == null ? null : manager.getAdapter();
-        lastComputer = new LastComputer(activity);
-        mouse = new BluetoothMouse(activity, adapter, this::showStatus);
-        screen = new AppNavigation(activity, mouse, this::start, this::stop,
+        lastComputer = new SavedPairedComputer(activity);
+        mouse = new BluetoothMouseAndKeyboardController(activity, adapter, this::showStatus);
+        screen = new ApplicationNavigationController(activity, mouse, this::start, this::stop,
                 this::discover, () -> PairedDevicePicker.show(activity, mouse, this::showStatus), this::quickStart, lastComputer::hasSaved);
         showStatus(adapter == null ? "This device has no Bluetooth adapter." : "Press Start mouse mode, then pair with your computer.");
     }

@@ -1,13 +1,13 @@
-package com.chad.gyromouse.connection;
+package com.chad.laptopreplacement.connection;
 
 import android.bluetooth.BluetoothHidDevice;
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
 import android.bluetooth.BluetoothProfile;
-import com.chad.gyromouse.reports.MouseReport;
-import com.chad.gyromouse.device.BluetoothName;
+import com.chad.laptopreplacement.reports.MouseHidReportEncoder;
+import com.chad.laptopreplacement.device.BluetoothDeviceNameManager;
 
 final class BluetoothHidProfileRegistration {
-    static void start(BluetoothMouse owner) {
+    static void start(BluetoothMouseAndKeyboardController owner) {
         if (owner.running) { if (owner.hid != null && !owner.registered && !owner.registering) register(owner); return; }
         owner.running = true;
         long attempt = ++owner.generation;
@@ -59,24 +59,24 @@ final class BluetoothHidProfileRegistration {
 
 
 
-    static void register(BluetoothMouse owner) {
+    static void register(BluetoothMouseAndKeyboardController owner) {
         if (owner.hid == null || owner.registering || owner.registered) return;
         owner.registering = true;
         final long attempt = owner.generation;
         BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
-            BluetoothName.MOUSE_NAME, "Motion controlled mouse", "Chad",
-            BluetoothHidDevice.SUBCLASS1_COMBO, MouseReport.DESCRIPTOR);
+            BluetoothDeviceNameManager.MOUSE_NAME, "Motion controlled mouse", "Chad",
+            BluetoothHidDevice.SUBCLASS1_COMBO, MouseHidReportEncoder.DESCRIPTOR);
         try {
             boolean requested;
             try {
-                requested = owner.hid.registerApp(sdp, null, MouseQualityOfService.outgoing(), owner.context.getMainExecutor(), new HidCallbacks(owner, attempt));
+                requested = owner.hid.registerApp(sdp, null, BluetoothMouseQualityOfServiceSettings.outgoing(), owner.context.getMainExecutor(), new BluetoothHidEventCallbacks(owner, attempt));
                 owner.lowLatencyRequested = requested;
             } catch (RuntimeException incompatible) {
                 requested = false;
             }
             if (!requested) {
                 owner.lowLatencyRequested = false;
-                requested = owner.hid.registerApp(sdp, null, null, owner.context.getMainExecutor(), new HidCallbacks(owner, attempt));
+                requested = owner.hid.registerApp(sdp, null, null, owner.context.getMainExecutor(), new BluetoothHidEventCallbacks(owner, attempt));
             }
             if (!requested) {
                 owner.registering = false;
@@ -92,7 +92,7 @@ final class BluetoothHidProfileRegistration {
 
 
 
-    static void stop(BluetoothMouse owner) {
+    static void stop(BluetoothMouseAndKeyboardController owner) {
         ++owner.generation;
         owner.connectionEnded();
         owner.running = false;

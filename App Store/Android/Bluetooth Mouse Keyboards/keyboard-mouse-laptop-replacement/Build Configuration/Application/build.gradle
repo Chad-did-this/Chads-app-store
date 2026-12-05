@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android {
-    namespace 'com.chad.gyromouse'
+    namespace 'com.chad.laptopreplacement'
     compileSdk 35
     sourceSets {
         main {

@@ -1,4 +1,4 @@
-package com.chad.gyromouse.gestures;
+package com.chad.laptopreplacement.gestures;
 
 final class TrackpadPinchZoomGesture {
     static void move(TrackpadTouchState state,float span) {

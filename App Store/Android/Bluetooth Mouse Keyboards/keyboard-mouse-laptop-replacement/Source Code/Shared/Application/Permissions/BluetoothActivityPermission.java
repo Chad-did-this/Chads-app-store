@@ -1,4 +1,4 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 import android.Manifest;
 import android.app.Activity;

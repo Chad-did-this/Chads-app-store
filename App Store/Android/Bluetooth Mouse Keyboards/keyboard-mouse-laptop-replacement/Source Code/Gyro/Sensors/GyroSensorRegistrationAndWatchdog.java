@@ -1,13 +1,13 @@
-package com.chad.gyromouse.motion;
+package com.chad.laptopreplacement.motion;
 
 import android.hardware.Sensor;
 import android.os.SystemClock;
 
 final class GyroSensorRegistrationAndWatchdog {
-    static boolean registerNext(GyroAim owner) {
+    static boolean registerNext(GyroMotionController owner) {
         if (owner.sensors == null) return false;
-        while (owner.sourceIndex < SensorSources.TYPES.length) {
-            int type = SensorSources.TYPES[owner.sourceIndex++];
+        while (owner.sourceIndex < AvailableGyroSensorSources.TYPES.length) {
+            int type = AvailableGyroSensorSources.TYPES[owner.sourceIndex++];
             if (owner.requestedSource >= 0 && type != owner.requestedSource) continue;
             Sensor candidate = owner.sensors.getDefaultSensor(type);
             if (candidate == null) continue;
@@ -19,7 +19,7 @@ final class GyroSensorRegistrationAndWatchdog {
             owner.resetMotion();
             try {
                 if (owner.sensors.registerListener(owner, candidate, 7000, 0, owner.worker.handler())) {
-                    owner.publish(SensorSources.name(owner.active) + ": waiting for readings");
+                    owner.publish(AvailableGyroSensorSources.name(owner.active) + ": waiting for readings");
                     return true;
                 }
             } catch (RuntimeException ignored) {}
@@ -31,11 +31,11 @@ final class GyroSensorRegistrationAndWatchdog {
 
 
 
-    static void checkSensors(GyroAim owner) {
+    static void checkSensors(GyroMotionController owner) {
             if (!owner.running) return;
             long now = SystemClock.elapsedRealtime();
             if (owner.active != null && now - owner.lastReading > 2500) {
-                owner.publish(SensorSources.name(owner.active) + ": no readings; trying another sensor");
+                owner.publish(AvailableGyroSensorSources.name(owner.active) + ": no readings; trying another sensor");
                 owner.unregister();
                 owner.registerNext();
             } else if (owner.active == null) {
@@ -47,7 +47,7 @@ final class GyroSensorRegistrationAndWatchdog {
 
 
 
-    static void unregister(GyroAim owner) {
+    static void unregister(GyroMotionController owner) {
         owner.sensorGeneration++;
         if (owner.sensors != null) owner.sensors.unregisterListener(owner);
         owner.active = null;

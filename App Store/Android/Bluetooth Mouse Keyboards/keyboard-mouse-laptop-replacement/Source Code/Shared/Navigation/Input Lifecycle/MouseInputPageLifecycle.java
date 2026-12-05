@@ -1,8 +1,8 @@
-package com.chad.gyromouse.screen;
+package com.chad.laptopreplacement.screen;
 
 final class MouseInputPageLifecycle {
-    static void setClutch(AppNavigation owner, boolean held) {
-        if (owner.page != AppNavigation.Page.MOUSE || !owner.session.foreground() || owner.mousePage == null) return;
+    static void setClutch(ApplicationNavigationController owner, boolean held) {
+        if (owner.page != ApplicationNavigationController.Page.MOUSE || !owner.session.foreground() || owner.mousePage == null) return;
         owner.session.clutch(held);
         owner.updateAim();
         if (owner.mousePage != null) owner.mousePage.showClutch(held);
@@ -12,7 +12,7 @@ final class MouseInputPageLifecycle {
 
 
 
-    static void updateAim(AppNavigation owner) {
+    static void updateAim(ApplicationNavigationController owner) {
         owner.session.connected(owner.mouse.connected());
         owner.gyro.enable(owner.session.aimEnabled());
     }
@@ -21,7 +21,7 @@ final class MouseInputPageLifecycle {
 
 
 
-    static void pauseAim(AppNavigation owner) {
+    static void pauseAim(ApplicationNavigationController owner) {
         owner.motionTest.stop();
         if (owner.mousePage != null) owner.mousePage.deactivate();
         owner.session.mousePage(false);
@@ -33,9 +33,9 @@ final class MouseInputPageLifecycle {
 
 
 
-    static void resumeSensors(AppNavigation owner) {
+    static void resumeSensors(ApplicationNavigationController owner) {
         owner.session.foreground(true);
-        if (owner.page == AppNavigation.Page.MOUSE) owner.showMouse();
+        if (owner.page == ApplicationNavigationController.Page.MOUSE) owner.showMouse();
         else owner.updateAim();
     }
 
@@ -43,7 +43,7 @@ final class MouseInputPageLifecycle {
 
 
 
-    static void suspendSensors(AppNavigation owner) {
+    static void suspendSensors(ApplicationNavigationController owner) {
         owner.session.foreground(false);
         owner.pauseAim();
         owner.mouse.cancelKeyboard();
@@ -53,7 +53,7 @@ final class MouseInputPageLifecycle {
 
 
 
-    static void close(AppNavigation owner) {
+    static void close(ApplicationNavigationController owner) {
         owner.activeSession = false;
         owner.suspendSensors();
         owner.gyro.close();
