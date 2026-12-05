@@ -84,6 +84,7 @@ public final class GyroScreen {
 
 
     private void startSession(boolean quick) {
+        if (!quick && mouse.connected()) stop.run();
         activeSession = true;
         connectionPending = true;
         connectionStatus = "Starting Bluetooth...";
@@ -154,7 +155,7 @@ public final class GyroScreen {
 
     private void resumeSession() {
         activeSession = true;
-        showModes();
+        showMouse();
     }
 
 
@@ -291,6 +292,11 @@ public final class GyroScreen {
     public boolean back() {
         if (page == Page.SETTINGS || page == Page.TEXT || page == Page.SHORTCUTS) {
             showMouse();
+            return true;
+        }
+
+        if (page == Page.CONNECTION) {
+            endSession();
             return true;
         }
 
