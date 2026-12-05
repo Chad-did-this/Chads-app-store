@@ -5,19 +5,15 @@ import android.widget.TextView;
 
 public final class SettingsPage {
 
-    private final ScreenWidgets widgets;
-    private final SettingWidgets controls;
+    final ScreenWidgets widgets;
+    final SettingWidgets controls;
     private final GyroSettingsControls gyroControls;
-    private final AimSettings settings;
+    final AimSettings settings;
     private final Runnable changed;
     private final Runnable back;
     private final Runnable test;
     private TextView diagnostics;
     private TextView timingView;
-
-
-
-
 
     public SettingsPage(ScreenWidgets widgets, AimSettings settings, Runnable changed,
                         Runnable back, Runnable test) {
@@ -30,19 +26,12 @@ public final class SettingsPage {
         this.test = test;
     }
 
-
-
-
-
     public void show(String status, String timing) {
         LinearLayout root = widgets.page(false);
         root.addView(widgets.button("Back to Mouse", back));
         root.addView(widgets.label("Settings", 26));
         gyroControls.addSensitivity(root);
-        controls.slider(root, "Trackpad sensitivity", 47, Math.round(settings.trackpadSensitivity*10)-3, value -> {
-            settings.trackpadSensitivity=(value+3)/10f;
-            save();
-        });
+        TrackpadSettingsControls.addSensitivity(this,root);
         gyroControls.addDirection(root);
         addReportRate(root);
         addTrackpadRate(root);
@@ -55,56 +44,19 @@ public final class SettingsPage {
         root.addView(timingView);
     }
 
+    private void addReportRate(LinearLayout root) { GyroReportRateSettingsControls.addReportRate(this,root); }
 
+    private void addTrackpadRate(LinearLayout root) { TrackpadSettingsControls.addTrackpadRate(this,root); }
 
-
-
-    private void addReportRate(LinearLayout root) {
-        root.addView(widgets.label("Gyro Bluetooth report rate", 18));
-        int[] values = {60, 90, 120, 140, 160, 180, 200, 220, 240};
-        String[] labels = new String[values.length];
-        for (int i = 0; i < values.length; i++) labels[i] = values[i] + " Hz";
-
-        controls.choose(root, labels, values, settings.reportRate, value -> {
-            if (settings.reportRate == value) return;
-            settings.reportRate = value;
-            save();
-        });
-    }
-
-
-
-
-
-    private void addTrackpadRate(LinearLayout root) {
-        root.addView(widgets.label("Trackpad Bluetooth report rate (start at 60 Hz)",18));
-        int[] rates={30,60,90,120,140,160,180,200,220,240};
-        String[] labels=new String[rates.length];
-        for(int i=0;i<rates.length;i++) labels[i]=rates[i]+" Hz";
-        controls.choose(root,labels,rates,settings.trackpadRate,value->{
-            if(settings.trackpadRate==value) return;
-            settings.trackpadRate=value;
-            save();
-        });
-    }
-
-
-
-    private void save() {
+    void save() {
         settings.save();
         changed.run();
     }
-
-
-
-
 
     public void showTiming(String timing) {
         if (timingView != null) timingView.setText(timing);
         showDiagnostics("Movement test finished.");
     }
-
-
 
     public void showDiagnostics(String status) {
         if (diagnostics != null) diagnostics.setText(status);

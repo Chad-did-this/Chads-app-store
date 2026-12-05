@@ -1,0 +1,101 @@
+package com.chad.gyromouse.transmission;
+
+import com.chad.gyromouse.reports.MouseReport;
+
+final class MouseReportTransmissionWorker {
+    static void sendOne(MouseOutput owner) {
+        PendingMouseReport report;
+        long lateness;
+        long selectedGeneration;
+        long selectedReset;
+
+        synchronized (owner.queueLock) {
+            long now = System.nanoTime();
+
+            if (owner.closed) {
+                owner.scheduled = false;
+                return;
+            }
+
+            if (owner.clock.delay(now) > 0) {
+                owner.scheduled = false;
+                owner.schedule();
+                return;
+            }
+
+            while (true) {
+                report=owner.queue.pollFirst();
+                if(report==null) break;
+                if(report.target==owner.target && !report.expired(now) && (report.edge || report.hasMovement())) break;
+                owner.stats.dropped(1);
+            }
+
+            if (report == null) {
+                owner.scheduled = false;
+                return;
+            }
+            lateness = owner.clock.lateness(now);
+            selectedGeneration = owner.motionGeneration;
+            selectedReset = owner.resetGeneration;
+        }
+
+        int x = MouseReport.clamp(report.x);
+        int y = MouseReport.clamp(report.y);
+        int wheel = MouseReport.clamp(report.wheel);
+        boolean sent = false;
+        long started;
+        long finished;
+
+        synchronized (owner.transportLock) {
+            started = System.nanoTime();
+            if (owner.target == report.target && selectedReset == owner.resetGeneration) {
+                sent = report.pan ? ReportSender.submitPan(report.target,wheel) : ReportSender.submit(report.target, report.buttons, x, y, wheel);
+            }
+            finished = System.nanoTime();
+        }
+
+        boolean notifyFailure = false;
+        synchronized (owner.queueLock) {
+            long now = System.nanoTime();
+
+            if (!owner.closed && owner.target == report.target && selectedReset == owner.resetGeneration) {
+                if (sent) {
+                    owner.failures = 0;
+                    report.x -= x;
+                    report.y -= y;
+                    report.wheel -= wheel;
+
+                    if (report.hasMovement() && !report.expired(now) && (report.edge || selectedGeneration == owner.motionGeneration)) {
+                        owner.queue.addFirst(report);
+                    }
+                } else {
+                    if(!report.edge && owner.failures<owner.MAX_FAILURES-1) owner.stats.dropped(1);
+                    owner.failures = Math.min(owner.MAX_FAILURES, owner.failures + 1);
+                    if (owner.failures >= owner.MAX_FAILURES) {
+                        // Stop replaying stale edges. The next fresh event carries the current button mask.
+                        owner.stats.dropped(owner.queue.size()+1);
+                        owner.stats.recovery();
+                        owner.queue.clear();
+                        notifyFailure = true;
+                    } else if (report.edge) {
+                        owner.queue.addFirst(report);
+                    }
+                }
+
+                if (notifyFailure) {
+                    owner.failures = 0;
+                    owner.clock.afterAttempt(started, finished, 0);
+                } else {
+                    // Fresh motion must not wait behind a long exponential retry delay.
+                    // Button transitions still use backoff and ordered retry.
+                    owner.clock.afterAttempt(started, finished, report.edge ? owner.failures : Math.min(1,owner.failures));
+                }
+                owner.stats.record(started, finished, lateness, report.updated, sent, x != 0 || y != 0);
+            }
+
+            owner.scheduled = false;
+            owner.schedule();
+        }
+        if (notifyFailure) owner.failureListener.run();
+    }
+}
