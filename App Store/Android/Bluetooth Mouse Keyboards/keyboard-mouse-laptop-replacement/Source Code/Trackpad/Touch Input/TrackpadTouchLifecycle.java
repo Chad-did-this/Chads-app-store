@@ -39,8 +39,8 @@ final class TrackpadTouchLifecycle {
             TrackpadSingleFingerMovement.sample(state,event.getX(),event.getY(),event.getEventTime(),1);
             if (state.dragging) {
                 state.mouse.setGestureButton(1,false);
-            } else if (!state.moved && duration <= TAP_TIMEOUT) {
-                click(1);
+            } else if (!state.moved && duration <= TrackpadTouchState.TAP_TIMEOUT) {
+                TrackpadTapAndDragGesture.click(state,1);
                 state.lastTap = event.getEventTime();
                 state.lastTapX = event.getX();
                 state.lastTapY = event.getY();
