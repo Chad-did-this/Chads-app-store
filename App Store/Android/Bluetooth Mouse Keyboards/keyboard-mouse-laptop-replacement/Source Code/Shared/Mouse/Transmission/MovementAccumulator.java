@@ -10,9 +10,9 @@ final class MovementAccumulator {
 
 
 
-    static boolean canMerge(PendingMouseReport tail, MouseOutput.Target target, int buttons, long now) {
+    static boolean canMerge(PendingMouseReport tail, MouseOutput.Target target, int buttons, long now, boolean pan) {
         return tail != null && !tail.edge && tail.target == target
-                && tail.buttons == buttons && !tail.expired(now);
+                && tail.buttons == buttons && tail.pan == pan && !tail.expired(now);
     }
 
 

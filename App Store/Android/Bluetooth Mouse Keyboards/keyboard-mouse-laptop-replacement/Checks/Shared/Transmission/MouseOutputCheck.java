@@ -26,6 +26,7 @@ public final class MouseOutputCheck {
         checkButtonStateOrdering();
         checkNavigationReset();
         checkFailureLimit();
+        checkPanQueue();
     }
 
     private static void checkOrdering() throws Exception {
@@ -275,6 +276,32 @@ public final class MouseOutputCheck {
             output.enqueue(0,7,0,0,false);
             require(fresh.await(3,TimeUnit.SECONDS),"Fresh input blocked by failed edge");
             System.out.println("PASS: five-attempt failure limit, fresh movement after failure");
+        } finally { output.close(); }
+    }
+
+    private static void checkPanQueue() throws Exception {
+        MouseOutput output=new MouseOutput();
+        List<String> reports=Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch delivered=new CountDownLatch(3);
+        try {
+            output.setTarget(new MouseOutput.Target() {
+                public boolean send(int buttons,int x,int y,int wheel) {
+                    reports.add("mouse:"+x+":"+wheel);
+                    delivered.countDown();
+                    return true;
+                }
+                public boolean sendPan(int ticks) {
+                    reports.add("pan:"+ticks);
+                    delivered.countDown();
+                    return true;
+                }
+            });
+            output.enqueue(0,3,0,0,false);
+            output.enqueuePan(0,2);
+            output.enqueue(0,0,0,1,false);
+            require(delivered.await(3,TimeUnit.SECONDS),"Pan queue failed");
+            require(reports.equals(Arrays.asList("mouse:3:0","pan:2","mouse:0:1")),"Pan merged with vertical movement");
+            System.out.println("PASS: horizontal pan shares paced output without mixing report types");
         } finally { output.close(); }
     }
 }

@@ -39,7 +39,7 @@ public final class GestureController {
         density = context.getResources().getDisplayMetrics().density;
         movementThreshold = Math.max(1f, 2f * density);
         multiThreshold = Math.max(movementThreshold, ViewConfiguration.get(context).getScaledTouchSlop());
-        doubleTapDistance = ViewConfiguration.get(context).getScaledDoubleTapSlop();
+        doubleTapDistance = Math.min(24f*density,ViewConfiguration.get(context).getScaledDoubleTapSlop());
         doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout();
         cursor = new CursorMovement(mouse, density);
     }
@@ -67,17 +67,24 @@ public final class GestureController {
                 if (touching) {
                     if (multi) MultiFingerGesture.move(this, event);
                     else {
-                        for (int i=0;i<event.getHistorySize();i++) {
-                            sample(event.getHistoricalX(0,i),event.getHistoricalY(0,i),event.getHistoricalEventTime(i));
-                        }
-                        sample(event.getX(),event.getY(),event.getEventTime());
+                        // One net displacement per delivered event. Historical positions
+                        // describe already elapsed time; do not replay them as new reports.
+                        sample(event.getX(),event.getY(),event.getEventTime(),event.getHistorySize()+1);
                     }
                 }
                 break;
             case MotionEvent.ACTION_POINTER_UP:
                 if (touching && multi) {
                     MultiFingerGesture.move(this, event);
-                    multiReleased = true;
+                    if (maxFingers == 2 && multiMoved && event.getPointerCount()==2) {
+                        int remaining=event.getActionIndex()==0?1:0;
+                        multi=false;
+                        multiReleased=false;
+                        moved=true;
+                        lastX=event.getX(remaining);
+                        lastY=event.getY(remaining);
+                        cursor.reset();
+                    } else multiReleased = true;
                 }
                 break;
             case MotionEvent.ACTION_UP:
@@ -92,6 +99,7 @@ public final class GestureController {
 
     private void startTouch(MotionEvent event) {
         view.removeCallbacks(hold);
+        if (dragging) mouse.setGestureButton(1,false);
         touching = true;
         moved = dragging = multi = multiMoved = multiReleased = false;
         maxFingers = 1;
@@ -113,10 +121,10 @@ public final class GestureController {
         mouse.setGestureButton(1, true);
     }
 
-    private void sample(float x,float y,long timeMs) {
+    private void sample(float x,float y,long timeMs,int samples) {
         long started=System.nanoTime();
         moveOne(x,y);
-        mouse.noteInput("Trackpad",timeMs*1_000_000L,System.nanoTime()-started);
+        mouse.noteTouchDispatch(timeMs*1_000_000L,System.nanoTime()-started,samples,Math.max(0,android.os.SystemClock.uptimeMillis()-timeMs));
     }
 
 
@@ -155,7 +163,7 @@ public final class GestureController {
                 }
             }
         } else {
-            sample(event.getX(),event.getY(),event.getEventTime());
+            sample(event.getX(),event.getY(),event.getEventTime(),1);
             if (dragging) {
                 mouse.setGestureButton(1,false);
             } else if (!moved && duration <= TAP_TIMEOUT) {

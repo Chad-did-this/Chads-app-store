@@ -6,23 +6,30 @@ final class PendingMouseReport {
     private static final long MAX_MOTION_AGE = TimeUnit.MILLISECONDS.toNanos(120);
     final MouseOutput.Target target;
     final int buttons;
-    final boolean edge;
+    final boolean edge, pan;
+    final long created;
     int x, y, wheel;
     long updated;
 
     PendingMouseReport(MouseOutput.Target target, int buttons, int x, int y, int wheel, boolean edge) {
+        this(target,buttons,x,y,wheel,edge,false);
+    }
+
+
+    PendingMouseReport(MouseOutput.Target target,int buttons,int x,int y,int wheel,boolean edge,boolean pan) {
         this.target = target;
         this.buttons = buttons;
         this.x = x;
         this.y = y;
         this.wheel = wheel;
         this.edge = edge;
-        updated = System.nanoTime();
+        this.pan = pan;
+        created = updated = System.nanoTime();
     }
 
 
     boolean expired(long now) {
-        return !edge && now - updated > MAX_MOTION_AGE;
+        return !edge && now - created > MAX_MOTION_AGE;
     }
 
 

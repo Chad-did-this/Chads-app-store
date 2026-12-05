@@ -5,6 +5,7 @@ import java.util.Locale;
 final class TransmissionStatistics {
     private long attempts, accepted, rejected, activeIntervals, intervalTotal, durationTotal;
     private long latenessTotal, queueAgeTotal, lastMovement, movementReports, regularIntervals;
+    private long maxDuration, maxQueueAge, maxLateness;
     private long longGaps, maxGap, resets, dropped, expectedPeriod=ReportClock.intervalFor(140);
 
     synchronized void rate(int hz) { expectedPeriod=ReportClock.intervalFor(hz); }
@@ -12,7 +13,7 @@ final class TransmissionStatistics {
     synchronized void reset() {
         attempts=accepted=rejected=activeIntervals=intervalTotal=durationTotal=0;
         latenessTotal=queueAgeTotal=lastMovement=movementReports=regularIntervals=0;
-        longGaps=maxGap=resets=dropped=0;
+        longGaps=maxGap=resets=dropped=maxDuration=maxQueueAge=maxLateness=0;
     }
 
 
@@ -27,6 +28,9 @@ final class TransmissionStatistics {
         attempts++;
         if(success) accepted++; else rejected++;
         durationTotal+=Math.max(0,finished-started);
+        maxDuration=Math.max(maxDuration,finished-started);
+        maxQueueAge=Math.max(maxQueueAge,started-queued);
+        maxLateness=Math.max(maxLateness,lateness);
         latenessTotal+=lateness;
         queueAgeTotal+=Math.max(0,started-queued);
         if(success && movement) {
@@ -51,9 +55,9 @@ final class TransmissionStatistics {
         double hz=intervalTotal==0?0:1e9*activeIntervals/intervalTotal;
         double regular=activeIntervals==0?0:100.0*regularIntervals/activeIntervals;
         return String.format(Locale.US,
-            "Output: %d accepted / %d rejected | %d movement reports\nActive movement: %.1f Hz | %.1f%% within 25%% of target interval (%.2f ms)\nGaps >100 ms: %d (includes pauses) | longest %.2f ms\nDiscarded queued reports: %d | recovery events: %d\nMean submit %.2f ms | latest input queue age %.2f ms | schedule lateness %.2f ms",
+            "Output: %d accepted / %d rejected | %d movement reports\nActive movement: %.1f Hz | %.1f%% within 25%% of target interval (%.2f ms)\nGaps >100 ms: %d (includes pauses) | longest %.2f ms\nDiscarded queued reports: %d | recovery events: %d\nMean submit %.2f ms | latest input queue age %.2f ms | schedule lateness %.2f ms\nMaximum submit %.2f ms | queue age %.2f ms | schedule lateness %.2f ms",
             accepted,rejected,movementReports,hz,regular,expectedPeriod/1e6,longGaps,maxGap/1e6,dropped,resets,
-            ms(durationTotal,attempts),ms(queueAgeTotal,attempts),ms(latenessTotal,attempts));
+            ms(durationTotal,attempts),ms(queueAgeTotal,attempts),ms(latenessTotal,attempts),maxDuration/1e6,maxQueueAge/1e6,maxLateness/1e6);
     }
 
     private static double ms(long sum,long count) { return count==0?0:sum/(count*1e6); }

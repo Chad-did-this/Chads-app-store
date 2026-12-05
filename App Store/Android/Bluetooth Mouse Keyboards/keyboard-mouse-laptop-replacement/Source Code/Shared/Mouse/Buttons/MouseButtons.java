@@ -54,6 +54,12 @@ public final class MouseButtons {
 
 
 
+    public synchronized void pan(int ticks) {
+        if(ticks!=0) output.enqueuePan(current(),ticks);
+    }
+
+
+
     public synchronized void scroll(int ticks) {
         if (ticks != 0) output.enqueue(current(),0,0,ticks,false);
     }

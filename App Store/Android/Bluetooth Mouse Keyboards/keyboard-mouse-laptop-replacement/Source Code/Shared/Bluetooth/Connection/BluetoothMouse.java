@@ -377,11 +377,7 @@ public final class BluetoothMouse {
 
 
     public void horizontalScroll(int ticks) {
-        BluetoothDevice receiver=host;
-        BluetoothHidDevice device=hid;
-        if (receiver != null && device != null && registered && !boot && !recovering && ticks != 0) {
-            transport.send(device,receiver,3,MouseReport.encodePan(ticks));
-        }
+        if (host != null && registered && !boot && !recovering && ticks != 0) buttons.pan(ticks);
     }
 
 
@@ -391,6 +387,22 @@ public final class BluetoothMouse {
     }
 
 
+
+
+
+    public void noteTouchDispatch(long timestamp,long processing,int samples,long ageMs) {
+        inputStats.recordTouch(timestamp,processing,samples,ageMs);
+    }
+
+
+
+    private long lastZoom;
+    public void zoomStep(boolean in) {
+        long now=android.os.SystemClock.uptimeMillis();
+        if(now-lastZoom<70) return;
+        lastZoom=now;
+        keyboard.shortcut(1,in?46:45);
+    }
 
 
 
@@ -431,16 +443,19 @@ public final class BluetoothMouse {
             output.setTarget(null);
             return;
         }
-        output.setTarget((mask,x,y,wheel) -> {
-            boolean sent = false;
-            try {
-                sent = transport.send(device,receiver,bootMode ? 0 : 1,MouseReport.encode(mask,x,y,wheel,bootMode));
-            } catch (RuntimeException ignored) {}
-            if (x != 0 || y != 0) {
-                if (sent) acceptedReports.incrementAndGet();
-                else failedReports.incrementAndGet();
+        output.setTarget(new MouseOutput.Target() {
+            public boolean send(int mask,int x,int y,int wheel) {
+                boolean sent=transport.send(device,receiver,bootMode?0:1,MouseReport.encode(mask,x,y,wheel,bootMode));
+                if(x!=0 || y!=0) {
+                    if(sent) acceptedReports.incrementAndGet();
+                    else failedReports.incrementAndGet();
+                }
+                return sent;
             }
-            return sent;
+
+            public boolean sendPan(int ticks) {
+                return !bootMode && transport.send(device,receiver,3,MouseReport.encodePan(ticks));
+            }
         });
         output.enqueue(buttons.current(),0,0,0,true);
     }

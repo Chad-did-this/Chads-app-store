@@ -69,7 +69,7 @@ final class MultiFingerGesture {
         if(state.twoFingerMode==2) {
             state.zoomCarry+=(span-state.previousSpan)/(32f*state.density);
             if(Math.abs(state.zoomCarry)>=1) {
-                state.mouse.shortcut(1,state.zoomCarry>0?46:45);
+                state.mouse.zoomStep(state.zoomCarry>0);
                 state.zoomCarry-=Math.signum(state.zoomCarry);
             }
         } else {

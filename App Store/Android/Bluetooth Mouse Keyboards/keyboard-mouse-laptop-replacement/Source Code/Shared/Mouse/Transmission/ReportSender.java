@@ -8,4 +8,8 @@ final class ReportSender {
             return false;
         }
     }
+    static boolean submitPan(MouseOutput.Target target,int ticks) {
+        try { return target.sendPan(ticks); }
+        catch(RuntimeException failure) { return false; }
+    }
 }

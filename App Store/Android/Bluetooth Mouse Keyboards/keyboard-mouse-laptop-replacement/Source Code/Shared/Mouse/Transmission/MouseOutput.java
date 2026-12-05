@@ -8,6 +8,7 @@ public final class MouseOutput {
 
     public interface Target {
         boolean send(int buttons, int x, int y, int wheel);
+        default boolean sendPan(int ticks) { return false; }
     }
 
 
@@ -64,6 +65,18 @@ public final class MouseOutput {
 
 
     public void enqueue(int buttons, int x, int y, int wheel, boolean edge) {
+        enqueueReport(buttons,x,y,wheel,edge,false);
+    }
+
+
+
+    public void enqueuePan(int buttons,int ticks) {
+        if(ticks!=0) enqueueReport(buttons,0,0,ticks,false,true);
+    }
+
+
+
+    private void enqueueReport(int buttons,int x,int y,int wheel,boolean edge,boolean pan) {
         synchronized (queueLock) {
             Target current = target;
             if (closed || current == null) return;
@@ -79,13 +92,13 @@ public final class MouseOutput {
                 tail = queue.peekLast();
             }
 
-            if (!edge && MovementAccumulator.canMerge(tail, current, buttons, now)) {
+            if (!edge && MovementAccumulator.canMerge(tail, current, buttons, now, pan)) {
                 MovementAccumulator.add(tail, x, y, wheel, now);
             } else {
                 queue.addLast(new PendingMouseReport(current, buttons,
                         edge ? x : MovementAccumulator.bounded(0, x),
                         edge ? y : MovementAccumulator.bounded(0, y),
-                        edge ? wheel : MovementAccumulator.bounded(0, wheel), edge));
+                        edge ? wheel : MovementAccumulator.bounded(0, wheel), edge, pan));
             }
 
             if (queue.size() > MAX_QUEUE_REPORTS) {
@@ -156,7 +169,7 @@ public final class MouseOutput {
         synchronized (transportLock) {
             started = System.nanoTime();
             if (target == report.target && selectedReset == resetGeneration) {
-                sent = ReportSender.submit(report.target, report.buttons, x, y, wheel);
+                sent = report.pan ? ReportSender.submitPan(report.target,wheel) : ReportSender.submit(report.target, report.buttons, x, y, wheel);
             }
             finished = System.nanoTime();
         }
@@ -193,7 +206,9 @@ public final class MouseOutput {
                     failures = 0;
                     clock.afterAttempt(started, finished, 0);
                 } else {
-                    clock.afterAttempt(started, finished, failures);
+                    // Fresh motion must not wait behind a long exponential retry delay.
+                    // Button transitions still use backoff and ordered retry.
+                    clock.afterAttempt(started, finished, report.edge ? failures : Math.min(1,failures));
                 }
                 stats.record(started, finished, lateness, report.updated, sent, x != 0 || y != 0);
             }
