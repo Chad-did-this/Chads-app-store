@@ -144,8 +144,8 @@ public final class BluetoothMouseAndKeyboardController {
         if (host != null && !boot) buttons.scroll(ticks);
     }
 
-    public void noteTouchDispatch(long timestamp,long processing,int samples,long ageMs) {
-        inputStats.recordTouch(timestamp,processing,samples,ageMs);
+    public void noteTouchDispatch(long timestamp,long processing,int samples,long oldestAgeMs,long newestAgeMs) {
+        inputStats.recordTouch(timestamp,processing,samples,oldestAgeMs,newestAgeMs);
     }
 
     private final BluetoothKeyboardZoomShortcutRateLimiter zoomShortcut = new BluetoothKeyboardZoomShortcutRateLimiter();

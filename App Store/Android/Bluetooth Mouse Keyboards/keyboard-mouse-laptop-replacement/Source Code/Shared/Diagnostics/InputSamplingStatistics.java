@@ -5,12 +5,18 @@ import java.util.Locale;
 public final class InputSamplingStatistics {
     private String source="";
     private long count, intervals, intervalTotal, processingTotal, lastTimestamp, longGaps, maxGap;
-    private long touchSamples, touchDispatches, touchAgeTotal, touchAgeMax;
+    private long touchSamples, touchDispatches;
+    private final ReportLatencyMeasurement oldestTouchDelivery = new ReportLatencyMeasurement();
+    private final ReportLatencyMeasurement newestTouchDelivery = new ReportLatencyMeasurement();
+    private final ReportLatencyMeasurement touchProcessing = new ReportLatencyMeasurement();
 
     public synchronized void reset() {
         source="";
         count=intervals=intervalTotal=processingTotal=lastTimestamp=longGaps=maxGap=0;
-        touchSamples=touchDispatches=touchAgeTotal=touchAgeMax=0;
+        touchSamples=touchDispatches=0;
+        oldestTouchDelivery.reset();
+        newestTouchDelivery.reset();
+        touchProcessing.reset();
     }
 
 
@@ -33,12 +39,13 @@ public final class InputSamplingStatistics {
 
 
 
-    public synchronized void recordTouch(long timestamp,long processing,int samples,long ageMs) {
+    public synchronized void recordTouch(long timestamp,long processing,int samples,long oldestAgeMs,long newestAgeMs) {
         record("Trackpad",timestamp,processing);
         touchSamples+=Math.max(1,samples);
         touchDispatches++;
-        touchAgeTotal+=ageMs;
-        touchAgeMax=Math.max(touchAgeMax,ageMs);
+        oldestTouchDelivery.record(oldestAgeMs*1_000_000L);
+        newestTouchDelivery.record(newestAgeMs*1_000_000L);
+        touchProcessing.record(processing);
     }
 
 
@@ -48,7 +55,12 @@ public final class InputSamplingStatistics {
         double ms=count==0?0:processingTotal/(count*1e6);
         String result=String.format(Locale.US,"%s input: %d samples | %.1f Hz active | %.3f ms mean processing | gaps >100 ms: %d (includes pauses) | longest %.2f ms",
                 source.isEmpty()?"No":source,count,hz,ms,longGaps,maxGap/1e6);
-        if(touchDispatches>0) result+=String.format(Locale.US,"\nTouch samples: %d in %d callbacks | delivery age mean %.2f ms, max %d ms",touchSamples,touchDispatches,(double)touchAgeTotal/touchDispatches,touchAgeMax);
+        if (touchDispatches>0) {
+            result += String.format(Locale.US,"\nTouch MOVE samples: %d in %d callbacks",touchSamples,touchDispatches)
+                    + "\n" + oldestTouchDelivery.summary("Oldest touch sample delivery age")
+                    + "\n" + newestTouchDelivery.summary("Newest touch sample delivery age")
+                    + "\n" + touchProcessing.summary("Touch MOVE processing");
+        }
         return result;
     }
 }

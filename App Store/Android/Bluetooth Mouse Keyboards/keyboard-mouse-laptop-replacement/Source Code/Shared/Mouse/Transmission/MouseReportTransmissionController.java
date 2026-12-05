@@ -22,6 +22,7 @@ public final class MouseReportTransmissionController {
     volatile Target target;
     int failures;
     long motionGeneration;
+    long statisticsGeneration;
     volatile long resetGeneration;
     boolean scheduled, closed;
 
@@ -38,7 +39,13 @@ public final class MouseReportTransmissionController {
 
     public String statistics() { return stats.summary(); }
 
-    public void resetStatistics() { stats.reset(); }
+    public void resetStatistics() {
+        synchronized (queueLock) {
+            statisticsGeneration++;
+            stats.reset();
+            stats.observeQueueDepth(queue.size());
+        }
+    }
 
     public void setTarget(Target next) {
         synchronized (queueLock) {
@@ -63,6 +70,7 @@ public final class MouseReportTransmissionController {
     private void enqueueReport(int buttons,int x,int y,int wheel,boolean edge,boolean pan) { PendingMouseReportQueue.enqueueReport(this,buttons,x,y,wheel,edge,pan); }
 
     void schedule() {
+        stats.observeQueueDepth(queue.size());
         if (scheduled || closed || queue.isEmpty()) return;
 
         scheduled = true;

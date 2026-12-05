@@ -36,7 +36,7 @@ final class TrackpadTouchLifecycle {
                 TrackpadSwipeGesture.send(state);
             }
         } else {
-            TrackpadSingleFingerMovement.sample(state,event.getX(),event.getY(),event.getEventTime(),1);
+            TrackpadSingleFingerMovement.sample(state,event.getX(),event.getY());
             if (state.isDragging) {
                 state.bluetoothController.setGestureButton(1,false);
             } else if (!state.hasSingleFingerMoved && duration <= TrackpadTouchState.MAXIMUM_TAP_DURATION_MILLISECONDS) {

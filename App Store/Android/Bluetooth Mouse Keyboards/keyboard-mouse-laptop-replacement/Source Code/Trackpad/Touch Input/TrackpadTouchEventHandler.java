@@ -34,12 +34,7 @@ public final class TrackpadTouchEventHandler {
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (state.isTouchActive) {
-                    if (state.isMultiFingerGesture) TrackpadMultiFingerGesture.move(state, event);
-                    else {
-                        // One net displacement per delivered event. Historical positions
-                        // describe already elapsed time; do not replay them as new reports.
-                        TrackpadSingleFingerMovement.sample(state,event.getX(),event.getY(),event.getEventTime(),event.getHistorySize()+1);
-                    }
+                    TrackpadTouchMoveTimingRecorder.process(state,event);
                 }
                 break;
             case MotionEvent.ACTION_POINTER_UP:

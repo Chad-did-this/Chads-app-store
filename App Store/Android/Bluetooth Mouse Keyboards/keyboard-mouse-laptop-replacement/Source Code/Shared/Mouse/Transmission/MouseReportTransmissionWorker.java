@@ -8,6 +8,8 @@ final class MouseReportTransmissionWorker {
         long lateness;
         long selectedGeneration;
         long selectedReset;
+        long selectedAt;
+        long selectedStatisticsGeneration;
 
         synchronized (owner.queueLock) {
             long now = System.nanoTime();
@@ -35,6 +37,8 @@ final class MouseReportTransmissionWorker {
                 return;
             }
             AdjacentMouseMovementReportCombiner.combine(owner,report,now);
+            selectedAt = now;
+            selectedStatisticsGeneration = owner.statisticsGeneration;
             lateness = owner.clock.lateness(now);
             selectedGeneration = owner.motionGeneration;
             selectedReset = owner.resetGeneration;
@@ -47,6 +51,7 @@ final class MouseReportTransmissionWorker {
         long started;
         long finished;
 
+        long lockRequested = System.nanoTime();
         synchronized (owner.transportLock) {
             started = System.nanoTime();
             if (owner.target == report.target && selectedReset == owner.resetGeneration) {
@@ -102,7 +107,10 @@ final class MouseReportTransmissionWorker {
                     owner.clock.afterAttempt(started, finished,
                             report.edge ? 0 : Math.min(1,owner.failures));
                 }
-                owner.stats.record(started, finished, lateness, report.updated, sent, x != 0 || y != 0);
+                if (selectedStatisticsGeneration == owner.statisticsGeneration) {
+                    owner.stats.record(selectedAt,lockRequested,started,finished,lateness,
+                            report.created,report.updated,sent,x != 0 || y != 0);
+                }
             }
 
             owner.scheduled = false;
