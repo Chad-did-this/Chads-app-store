@@ -3,7 +3,6 @@ package com.chad.laptopreplacement.connection;
 import android.bluetooth.BluetoothHidDevice;
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
 import android.bluetooth.BluetoothProfile;
-import com.chad.laptopreplacement.reports.MouseHidReportEncoder;
 import com.chad.laptopreplacement.device.BluetoothDeviceNameManager;
 
 final class BluetoothHidProfileRegistration {
@@ -65,7 +64,7 @@ final class BluetoothHidProfileRegistration {
         final long attempt = owner.generation;
         BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
             BluetoothDeviceNameManager.MOUSE_NAME, "Motion controlled mouse", "Chad",
-            BluetoothHidDevice.SUBCLASS1_COMBO, MouseHidReportEncoder.DESCRIPTOR);
+            BluetoothHidDevice.SUBCLASS1_COMBO, CombinedMouseKeyboardHidDescriptor.DESCRIPTOR);
         try {
             boolean requested;
             try {

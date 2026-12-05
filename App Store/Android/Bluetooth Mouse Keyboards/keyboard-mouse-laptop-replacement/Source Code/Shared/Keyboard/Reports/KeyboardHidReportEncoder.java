@@ -2,10 +2,10 @@ package com.chad.laptopreplacement.connection;
 
 final class KeyboardHidReportEncoder {
     static byte[] encode(int modifiers,int... keys) {
-        byte[] b=new byte[8];
-        b[0]=(byte)modifiers;
-        for(int i=0;i<Math.min(keys.length,6);i++) b[2+i]=(byte)keys[i];
-        return b;
+        byte[] reportBytes=new byte[8];
+        reportBytes[0]=(byte)modifiers;
+        for(int i=0;i<Math.min(keys.length,6);i++) reportBytes[2+i]=(byte)keys[i];
+        return reportBytes;
     }
 
 

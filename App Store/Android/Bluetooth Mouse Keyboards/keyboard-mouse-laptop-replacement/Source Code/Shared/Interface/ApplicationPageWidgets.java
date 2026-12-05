@@ -88,18 +88,4 @@ public final class ApplicationPageWidgets {
         view.setOnClickListener(v -> action.run());
         return view;
     }
-
-
-
-
-
-    public void row(LinearLayout root, Button... buttons) {
-        LinearLayout row = new LinearLayout(activity);
-
-        for (Button button : buttons) {
-            row.addView(button, new LinearLayout.LayoutParams(0, dp(60), 1));
-        }
-
-        root.addView(row);
-    }
 }

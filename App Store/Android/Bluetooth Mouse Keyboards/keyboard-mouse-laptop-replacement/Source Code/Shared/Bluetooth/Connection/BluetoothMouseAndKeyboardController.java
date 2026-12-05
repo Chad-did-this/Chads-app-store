@@ -147,13 +147,9 @@ public final class BluetoothMouseAndKeyboardController {
         inputStats.recordTouch(timestamp,processing,samples,ageMs);
     }
 
-    private long lastZoom;
-    public void zoomStep(boolean in) {
-        long now=android.os.SystemClock.uptimeMillis();
-        if(now-lastZoom<70) return;
-        lastZoom=now;
-        keyboard.shortcut(1,in?46:45);
-    }
+    private final BluetoothKeyboardZoomShortcutRateLimiter zoomShortcut = new BluetoothKeyboardZoomShortcutRateLimiter();
+
+    public void zoomStep(boolean zoomIn) { zoomShortcut.send(keyboard,zoomIn); }
 
     public void noteInput(String source,long timestamp,long processing) { BluetoothInputPerformanceReporting.noteInput(this,source,timestamp,processing); }
 
