@@ -15,10 +15,10 @@ public final class TrackpadView extends View {
     private final float density;
     private boolean active = true;
 
-    public TrackpadView(Context context, BluetoothMouseAndKeyboardController mouse) {
+    public TrackpadView(Context context, BluetoothMouseAndKeyboardController bluetoothController) {
         super(context);
         density = getResources().getDisplayMetrics().density;
-        gestures = new TrackpadTouchEventHandler(context, this, mouse);
+        gestures = new TrackpadTouchEventHandler(context, this, bluetoothController);
         setContentDescription("Trackpad. Slide to move, tap to click, double tap and hold to drag, two-finger tap to right-click, two-finger slide to scroll.");
         setBackgroundColor(Color.rgb(29,40,55));
         setClickable(true);

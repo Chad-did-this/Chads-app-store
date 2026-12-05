@@ -7,37 +7,37 @@ import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController
 import com.chad.laptopreplacement.movement.TrackpadCursorMovementCalculator;
 
 final class TrackpadTouchState {
-    final View view;
-    final BluetoothMouseAndKeyboardController mouse;
-    final TrackpadCursorMovementCalculator cursor;
-    final float density, movementThreshold, multiThreshold, doubleTapDistance;
-    final long doubleTapTimeout;
-    static final long TAP_TIMEOUT = 300;
-    static final long HOLD_TIMEOUT = 350;
+    final View touchView;
+    final BluetoothMouseAndKeyboardController bluetoothController;
+    final TrackpadCursorMovementCalculator cursorMovementCalculator;
+    final float density, singleFingerMovementThreshold, multiFingerMovementThreshold, maximumDoubleTapDistance;
+    final long doubleTapTimeoutMilliseconds;
+    static final long MAXIMUM_TAP_DURATION_MILLISECONDS = 300;
+    static final long HOLD_TO_DRAG_DELAY_MILLISECONDS = 350;
 
-    float lastX, lastY, downX, downY, scrollCarry;
-    float lastTapX, lastTapY, multiX, multiY, previousMultiY, swipeX, swipeY;
-    final int[] multiIds = new int[4];
-    final float[] multiStartX = new float[4], multiStartY = new float[4];
-    float previousMultiX, spanStart, previousSpan, horizontalCarry, zoomCarry;
-    int twoFingerMode;
-    boolean touching, moved, dragging, multi, multiMoved, multiReleased;
-    int maxFingers, trackedFingers;
-    long started, lastTap = -1;
-    final Runnable hold = () -> TrackpadTapAndDragGesture.holdStill(this);
-
-
+    float previousTouchX, previousTouchY, initialTouchX, initialTouchY, remainingVerticalScroll;
+    float previousTapX, previousTapY, initialMultiFingerCenterX, initialMultiFingerCenterY, previousMultiFingerCenterY, horizontalSwipeDistance, verticalSwipeDistance;
+    final int[] trackedFingerIds = new int[4];
+    final float[] initialFingerX = new float[4], initialFingerY = new float[4];
+    float previousMultiFingerCenterX, initialFingerSeparation, previousFingerSeparation, remainingHorizontalScroll, remainingZoomMovement;
+    int twoFingerGestureType;
+    boolean isTouchActive, hasSingleFingerMoved, isDragging, isMultiFingerGesture, hasMultiFingerMoved, hasMultiFingerReleased;
+    int maximumFingerCount, trackedFingerCount;
+    long touchStartedMilliseconds, previousTapMilliseconds = -1;
+    final Runnable holdToDragCallback = () -> TrackpadPressAndHoldDragGesture.holdStill(this);
 
 
 
-    TrackpadTouchState(Context context, View view, BluetoothMouseAndKeyboardController mouse) {
-        this.view = view;
-        this.mouse = mouse;
+
+
+    TrackpadTouchState(Context context, View touchView, BluetoothMouseAndKeyboardController bluetoothController) {
+        this.touchView = touchView;
+        this.bluetoothController = bluetoothController;
         density = context.getResources().getDisplayMetrics().density;
-        movementThreshold = Math.max(1f, 2f * density);
-        multiThreshold = Math.max(movementThreshold, ViewConfiguration.get(context).getScaledTouchSlop());
-        doubleTapDistance = Math.min(24f*density,ViewConfiguration.get(context).getScaledDoubleTapSlop());
-        doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout();
-        cursor = new TrackpadCursorMovementCalculator(mouse, density);
+        singleFingerMovementThreshold = Math.max(1f, 2f * density);
+        multiFingerMovementThreshold = Math.max(singleFingerMovementThreshold, ViewConfiguration.get(context).getScaledTouchSlop());
+        maximumDoubleTapDistance = Math.min(24f*density,ViewConfiguration.get(context).getScaledDoubleTapSlop());
+        doubleTapTimeoutMilliseconds = ViewConfiguration.getDoubleTapTimeout();
+        cursorMovementCalculator = new TrackpadCursorMovementCalculator(bluetoothController, density);
     }
 }

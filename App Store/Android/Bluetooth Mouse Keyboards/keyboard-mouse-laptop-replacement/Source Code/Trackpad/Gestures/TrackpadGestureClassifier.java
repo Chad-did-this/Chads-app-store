@@ -1,16 +1,41 @@
 package com.chad.laptopreplacement.gestures;
 
 public final class TrackpadGestureClassifier {
-    public static int classifyTwoFinger(float travel, float spanChange, float threshold) {
-        if (Math.abs(spanChange) >= threshold && Math.abs(spanChange) > 1.3f*travel) return 2;
-        if (travel >= threshold) return 1;
-        return 0;
+    public static final int UNDECIDED = 0;
+    public static final int TWO_FINGER_SCROLL = 1;
+    public static final int TWO_FINGER_PINCH = 2;
+
+    public static final int SWIPE_NONE = 0;
+    public static final int SWIPE_LEFT = 1;
+    public static final int SWIPE_RIGHT = 2;
+    public static final int SWIPE_UP = 3;
+    public static final int SWIPE_DOWN = 4;
+
+
+
+    public static int classifyTwoFinger(float centerTravel,float separationChange,float threshold) {
+        if (Math.abs(separationChange) >= threshold && Math.abs(separationChange) > 1.3f * centerTravel) {
+            return TWO_FINGER_PINCH;
+        }
+
+        if (centerTravel >= threshold) {
+            return TWO_FINGER_SCROLL;
+        }
+
+        return UNDECIDED;
     }
 
 
 
-    public static int direction(float dx,float dy,float threshold) {
-        if (Math.max(Math.abs(dx),Math.abs(dy)) < threshold) return 0;
-        return Math.abs(dx)>Math.abs(dy) ? (dx<0?1:2) : (dy<0?3:4);
+    public static int direction(float horizontalDistance,float verticalDistance,float threshold) {
+        if (Math.max(Math.abs(horizontalDistance),Math.abs(verticalDistance)) < threshold) {
+            return SWIPE_NONE;
+        }
+
+        if (Math.abs(horizontalDistance) > Math.abs(verticalDistance)) {
+            return horizontalDistance < 0 ? SWIPE_LEFT : SWIPE_RIGHT;
+        }
+
+        return verticalDistance < 0 ? SWIPE_UP : SWIPE_DOWN;
     }
 }

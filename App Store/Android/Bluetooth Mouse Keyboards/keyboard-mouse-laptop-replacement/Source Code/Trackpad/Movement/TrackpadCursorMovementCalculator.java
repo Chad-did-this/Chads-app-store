@@ -3,13 +3,13 @@ package com.chad.laptopreplacement.movement;
 import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController;
 
 public final class TrackpadCursorMovementCalculator {
-    private final BluetoothMouseAndKeyboardController mouse;
+    private final BluetoothMouseAndKeyboardController bluetoothController;
     private final float density;
     private float sensitivity = 1.5f;
-    private float carryX, carryY;
+    private float remainingHorizontalMovement, remainingVerticalMovement;
 
-    public TrackpadCursorMovementCalculator(BluetoothMouseAndKeyboardController mouse, float density) {
-        this.mouse = mouse;
+    public TrackpadCursorMovementCalculator(BluetoothMouseAndKeyboardController bluetoothController, float density) {
+        this.bluetoothController = bluetoothController;
         this.density = density;
     }
 
@@ -20,19 +20,19 @@ public final class TrackpadCursorMovementCalculator {
 
 
     public void move(float deltaX, float deltaY) {
-        carryX += deltaX * sensitivity / density;
-        carryY += deltaY * sensitivity / density;
+        remainingHorizontalMovement += deltaX * sensitivity / density;
+        remainingVerticalMovement += deltaY * sensitivity / density;
 
-        int dx = (int)carryX;
-        int dy = (int)carryY;
-        carryX -= dx;
-        carryY -= dy;
+        int dx = (int)remainingHorizontalMovement;
+        int dy = (int)remainingVerticalMovement;
+        remainingHorizontalMovement -= dx;
+        remainingVerticalMovement -= dy;
 
-        if (dx != 0 || dy != 0) mouse.move(dx, dy);
+        if (dx != 0 || dy != 0) bluetoothController.move(dx, dy);
     }
 
 
     public void reset() {
-        carryX = carryY = 0;
+        remainingHorizontalMovement = remainingVerticalMovement = 0;
     }
 }
