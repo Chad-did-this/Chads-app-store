@@ -20,5 +20,6 @@ public final class HomePage {
         if (resume != null) root.addView(widgets.button("Resume", resume));
         if (hasSaved) root.addView(widgets.button("Quick Start", quickStart));
         root.addView(widgets.button("Start Mouse", start));
+        root.addView(widgets.button("Kill and Restart App", () -> AppProcessRestartActivity.request(widgets.activity())));
     }
 }

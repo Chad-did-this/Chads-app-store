@@ -30,6 +30,7 @@ public final class SettingsPage {
         LinearLayout root = widgets.page(false);
         root.addView(widgets.button("Back to Mouse", back));
         root.addView(widgets.label("Settings", 26));
+        root.addView(widgets.button("Kill and Restart App", () -> AppProcessRestartActivity.request(widgets.activity())));
         gyroControls.addSensitivity(root);
         TrackpadSettingsControls.addSensitivity(this,root);
         gyroControls.addDirection(root);

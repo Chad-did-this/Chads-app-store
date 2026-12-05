@@ -94,7 +94,11 @@ final class ApplicationPageTransitions {
         owner.mouse.setReportRate(owner.selectedRate());
         owner.mouse.resetPerformance();
         owner.mousePage.show();
-        if (owner.session.foreground() && owner.session.relative()) owner.gyro.start();
+        if (owner.session.foreground() && owner.session.relative()) {
+            owner.motionStatus = "Gyroscope: waiting for readings";
+            owner.mousePage.showGyroStatus(owner.motionStatus);
+            owner.gyro.start();
+        }
         owner.updateAim();
     }
 

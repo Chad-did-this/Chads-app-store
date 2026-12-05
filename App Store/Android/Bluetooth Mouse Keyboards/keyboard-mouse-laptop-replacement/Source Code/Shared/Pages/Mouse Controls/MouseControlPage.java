@@ -5,6 +5,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import com.chad.laptopreplacement.connection.BluetoothMouseAndKeyboardController;
 import com.chad.laptopreplacement.touch.TrackpadView;
 
@@ -17,6 +18,7 @@ public final class MouseControlPage {
     private final boolean relative;
     private final float trackpadSensitivity;
     private Button reposition;
+    private TextView gyroStatus;
     private View pad;
     private boolean active;
 
@@ -51,6 +53,10 @@ public final class MouseControlPage {
         if (pad instanceof TrackpadView) ((TrackpadView)pad).sensitivity(trackpadSensitivity);
         root.addView(pad, new LinearLayout.LayoutParams(-1,0,relative ? 5 : 7));
         if (relative) {
+            gyroStatus = widgets.label("Gyroscope: waiting for readings",12);
+            gyroStatus.setMinLines(3);
+            gyroStatus.setMaxLines(3);
+            root.addView(gyroStatus,new LinearLayout.LayoutParams(-1,widgets.dp(76)));
             reposition = PressAndHoldButton.create(widgets, "Hold to reposition", held -> { if (active) clutch.changed(held); });
             root.addView(reposition, new LinearLayout.LayoutParams(-1,widgets.dp(52)));
         }
@@ -62,6 +68,7 @@ public final class MouseControlPage {
         nav.addView(widgets.button("Home",home), new LinearLayout.LayoutParams(0,-1,1));
         nav.addView(widgets.button("Mode",modes), new LinearLayout.LayoutParams(0,-1,1));
         nav.addView(widgets.button("Settings",settings), new LinearLayout.LayoutParams(0,-1,1));
+        nav.addView(widgets.button("Restart",() -> AppProcessRestartActivity.request(widgets.activity())),new LinearLayout.LayoutParams(0,-1,1));
         root.addView(nav,new LinearLayout.LayoutParams(-1,widgets.dp(56)));
         VoiceAndKeyboardShortcutButtons.add(frame, widgets, voice, history, shortcuts);
         widgets.activity().setContentView(frame);
@@ -74,6 +81,14 @@ public final class MouseControlPage {
         if (pad instanceof TrackpadView) ((TrackpadView)pad).deactivate();
         else if (pad != null) pad.setOnTouchListener((v,e) -> true);
     }
+
+
+
+    public void showGyroStatus(String status) {
+        if (active && gyroStatus != null) gyroStatus.setText(status);
+    }
+
+
 
 
 

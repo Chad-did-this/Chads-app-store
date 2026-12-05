@@ -20,8 +20,6 @@ public final class GyroMotionController implements SensorEventListener {
     final Handler handler = new Handler(Looper.getMainLooper());
     final GyroSensorProcessingThread worker = new GyroSensorProcessingThread();
     final GyroAngularVelocityToCursorMovement aim = new GyroAngularVelocityToCursorMovement();
-    final GravityBasedTiltMotionFallback tilt = new GravityBasedTiltMotionFallback();
-    final RotationVectorToAngularVelocity rotation = new RotationVectorToAngularVelocity();
     Sensor active;
     boolean running, enabled, topEdge, invertX, invertY;
     double sensitivity = 900;
@@ -29,10 +27,9 @@ public final class GyroMotionController implements SensorEventListener {
     long lastReading, lastStatus;
     long registrationTime;
     volatile long sensorGeneration;
-    int sourceIndex;
+    long lastRegistrationAttempt;
     int sensorReadings;
     int generatedMoves;
-    int requestedSource = -1;
     final Runnable watchdog = new Runnable() {
         @Override public void run() {
             checkSensors();
@@ -50,23 +47,12 @@ public final class GyroMotionController implements SensorEventListener {
     public synchronized void start() {
         if (running) return;
         running = true;
-        sourceIndex = 0;
         sensorReadings = generatedMoves = 0;
-        registerNext();
+        registerGyroscope();
         handler.postDelayed(watchdog, 500);
     }
 
-    boolean registerNext() { return GyroSensorRegistrationAndWatchdog.registerNext(this); }
-
-    public synchronized void selectSource(int type) {
-        if (requestedSource == type && active != null) return;
-        requestedSource = type;
-        if (!running) return;
-        unregister();
-        sourceIndex = 0;
-        sensorReadings = generatedMoves = 0;
-        registerNext();
-    }
+    boolean registerGyroscope() { return GyroSensorRegistrationAndWatchdog.registerGyroscope(this); }
 
     public synchronized void enable(boolean value) {
         if (enabled == value) return;
@@ -77,8 +63,6 @@ public final class GyroMotionController implements SensorEventListener {
     void resetMotion() {
         aim.reset();
 
-        tilt.reset();
-        rotation.reset();
         mouse.discardMotion();
     }
 

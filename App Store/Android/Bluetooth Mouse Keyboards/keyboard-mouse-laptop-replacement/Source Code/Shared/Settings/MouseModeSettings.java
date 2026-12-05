@@ -10,7 +10,6 @@ public final class MouseModeSettings {
     public boolean topEdge;
     public boolean invertX;
     public boolean invertY;
-    public int sensorType;
     public int reportRate;
     public int trackpadRate;
     public float trackpadSensitivity;
@@ -26,7 +25,6 @@ public final class MouseModeSettings {
         topEdge = preferences.getBoolean("top_v2", true);
         invertX = preferences.getBoolean("invert_x", false);
         invertY = preferences.getBoolean("invert_y", false);
-        sensorType = preferences.getInt("sensor_type", -1);
         reportRate = preferences.getInt("rate", 140);
         if (reportRate != 60 && reportRate != 90 && (reportRate < 120 || reportRate > 240 || reportRate % 20 != 0)) reportRate = 140;
         trackpadRate = preferences.getInt("trackpad_rate",60);
@@ -46,7 +44,7 @@ public final class MouseModeSettings {
                 .putBoolean("invert_x", invertX)
                 .putBoolean("invert_y", invertY)
 
-                .putInt("sensor_type", sensorType)
+                .remove("sensor_type")
                 .putInt("rate", reportRate)
                 .putInt("trackpad_rate",trackpadRate)
                 .putFloat("trackpad_sensitivity",trackpadSensitivity)

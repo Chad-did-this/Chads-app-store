@@ -1,6 +1,5 @@
 package com.chad.laptopreplacement.screen;
 
-import android.hardware.Sensor;
 import android.widget.LinearLayout;
 
 final class GyroSettingsControls {
@@ -54,19 +53,7 @@ final class GyroSettingsControls {
 
 
     void addSensor(LinearLayout root) {
-        root.addView(widgets.label("Motion sensor", 18));
-
-        int[] types = {-1, Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GYROSCOPE_UNCALIBRATED,
-                Sensor.TYPE_GAME_ROTATION_VECTOR, Sensor.TYPE_ROTATION_VECTOR,
-                Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER};
-
-        String[] labels = {"Automatic", "Gyroscope", "Raw gyroscope", "Game rotation",
-                "Rotation vector", "Gravity (tilt only)", "Accelerometer (tilt only)"};
-
-        controls.choose(root, labels, types, settings.sensorType, value -> {
-            if (settings.sensorType == value) return;
-            settings.sensorType = value;
-            changed.run();
-        });
+        root.addView(widgets.label("Motion sensor: Gyroscope only",18));
+        root.addView(widgets.label("Relative Aim uses Android TYPE_GYROSCOPE. No rotation-vector or tilt fallback.",13));
     }
 }

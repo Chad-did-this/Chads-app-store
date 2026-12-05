@@ -16,6 +16,7 @@ final class MovementTestPageController {
 
     static void showMotion(ApplicationNavigationController owner, String message) {
         owner.motionStatus = message;
+        if (owner.mousePage != null) owner.mousePage.showGyroStatus(message);
         if (owner.settingsPage != null) owner.settingsPage.showDiagnostics(message);
     }
 }
