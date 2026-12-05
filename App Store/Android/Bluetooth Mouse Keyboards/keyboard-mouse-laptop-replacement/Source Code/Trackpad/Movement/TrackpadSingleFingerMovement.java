@@ -5,6 +5,7 @@ final class TrackpadSingleFingerMovement {
         if (!state.hasSingleFingerMoved && !state.isDragging) {
             if (Math.hypot(x-state.initialTouchX,y-state.initialTouchY) < state.singleFingerMovementThreshold) return;
             state.hasSingleFingerMoved = true;
+            state.gesture.markMovement();
             state.touchView.removeCallbacks(state.holdToDragCallback);
         }
         state.cursorMovementCalculator.move(x - state.previousTouchX, y - state.previousTouchY);

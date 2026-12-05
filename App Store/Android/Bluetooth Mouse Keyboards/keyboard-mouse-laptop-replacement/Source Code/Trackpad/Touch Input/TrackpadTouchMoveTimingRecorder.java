@@ -11,8 +11,7 @@ final class TrackpadTouchMoveTimingRecorder {
         long oldest = historyCount == 0 ? newest : event.getHistoricalEventTime(0);
         long started = System.nanoTime();
 
-        if (state.isMultiFingerGesture) TrackpadMultiFingerGesture.move(state,event);
-        else TrackpadSingleFingerMovement.sample(state,event.getX(),event.getY());
+        TrackpadActiveGestureMovement.process(state,event);
 
         long processing = System.nanoTime()-started;
         state.bluetoothController.noteTouchDispatch(newest*1_000_000L,processing,

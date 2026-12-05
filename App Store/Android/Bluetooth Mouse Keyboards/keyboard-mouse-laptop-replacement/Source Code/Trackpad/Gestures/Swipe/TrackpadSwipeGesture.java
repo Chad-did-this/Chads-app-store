@@ -21,7 +21,9 @@ final class TrackpadSwipeGesture {
                 state.verticalSwipeDistance,
                 MINIMUM_SWIPE_DISTANCE_DP * state.density);
 
-        if (state.maximumFingerCount == 3) {
+        if (direction == SWIPE_NONE || !state.gesture.consumeSwipe()) return;
+
+        if (state.gesture.mode() == TrackpadGestureState.Mode.THREE) {
             sendThreeFingerShortcut(state,direction);
         } else {
             sendFourFingerShortcut(state,direction);

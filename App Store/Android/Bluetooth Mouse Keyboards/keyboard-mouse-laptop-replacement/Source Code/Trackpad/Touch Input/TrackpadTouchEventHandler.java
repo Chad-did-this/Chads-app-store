@@ -30,29 +30,18 @@ public final class TrackpadTouchEventHandler {
                 TrackpadTouchLifecycle.startTouch(state,event);
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
-                if (state.isTouchActive) TrackpadMultiFingerGesture.add(state, event);
+                TrackpadFingerTransitionController.addFinger(state,event);
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (state.isTouchActive) {
+                if (state.gesture.mode() != TrackpadGestureState.Mode.IDLE) {
                     TrackpadTouchMoveTimingRecorder.process(state,event);
                 }
                 break;
             case MotionEvent.ACTION_POINTER_UP:
-                if (state.isTouchActive && state.isMultiFingerGesture) {
-                    TrackpadMultiFingerGesture.move(state, event);
-                    if (state.maximumFingerCount == 2 && state.hasMultiFingerMoved && event.getPointerCount()==2) {
-                        int remaining=event.getActionIndex()==0?1:0;
-                        state.isMultiFingerGesture=false;
-                        state.hasMultiFingerReleased=false;
-                        state.hasSingleFingerMoved=true;
-                        state.previousTouchX=event.getX(remaining);
-                        state.previousTouchY=event.getY(remaining);
-                        state.cursorMovementCalculator.reset();
-                    } else state.hasMultiFingerReleased = true;
-                }
+                TrackpadFingerTransitionController.removeFinger(state,event);
                 break;
             case MotionEvent.ACTION_UP:
-                if (state.isTouchActive) TrackpadTouchLifecycle.finishTouch(state,event);
+                if (state.gesture.mode() != TrackpadGestureState.Mode.IDLE) TrackpadTouchLifecycle.finishTouch(state,event);
                 break;
             case MotionEvent.ACTION_CANCEL:
                 cancelGesture();

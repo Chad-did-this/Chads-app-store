@@ -21,8 +21,9 @@ final class TrackpadTouchState {
     final float[] initialFingerX = new float[4], initialFingerY = new float[4];
     float previousMultiFingerCenterX, initialFingerSeparation, previousFingerSeparation, remainingHorizontalScroll, remainingZoomMovement;
     int twoFingerGestureType;
-    boolean isTouchActive, hasSingleFingerMoved, isDragging, isMultiFingerGesture, hasMultiFingerMoved, hasMultiFingerReleased;
-    int maximumFingerCount, trackedFingerCount;
+    final TrackpadGestureState gesture = new TrackpadGestureState();
+    boolean hasSingleFingerMoved, isDragging;
+    int trackedFingerCount;
     long touchStartedMilliseconds, previousTapMilliseconds = -1;
     final Runnable holdToDragCallback = () -> TrackpadPressAndHoldDragGesture.holdStill(this);
 
