@@ -24,11 +24,10 @@ public final class AppNavigation {
     private ConnectionPage connectionPage;
     private MousePage mousePage;
     private SettingsPage settingsPage;
-    private boolean foreground;
-    private boolean clutch;
+    private final SessionLifecycle session = new SessionLifecycle();
     private boolean activeSession;
     private boolean connectionPending;
-    private boolean relative = true;
+    private boolean restoreMouseAfterConnection;
     private final java.util.function.BooleanSupplier hasSaved;
     private final TextPage textPage;
     private final ConstantMotionTest motionTest;
@@ -73,6 +72,7 @@ public final class AppNavigation {
 
     private void showHome() {
         activeSession = false;
+        restoreMouseAfterConnection = false;
         page = Page.HOME;
         connectionPending = false;
         pauseAim();
@@ -87,6 +87,7 @@ public final class AppNavigation {
     private void startSession(boolean quick) {
         if (!quick && mouse.connected()) stop.run();
         activeSession = true;
+        restoreMouseAfterConnection = false;
         connectionPending = true;
         connectionStatus = "Starting Bluetooth...";
         showConnection();
@@ -123,7 +124,6 @@ public final class AppNavigation {
     private void showConnection() {
         page = Page.CONNECTION;
         pauseAim();
-        gyro.stop();
         clearPages();
         connectionPage = new ConnectionPage(widgets, this::endSession, this::retryBluetooth, discover, choose,
                 this::cancelConnection);
@@ -170,8 +170,8 @@ public final class AppNavigation {
         gyro.stop();
         clearPages();
         android.widget.LinearLayout root = widgets.page(true);
-        root.addView(widgets.button("Relative Aim", () -> { relative = true; showMouse(); }));
-        root.addView(widgets.button("Trackpad", () -> { relative = false; showMouse(); }));
+        root.addView(widgets.button("Relative Aim", () -> { session.mode(true); showMouse(); }));
+        root.addView(widgets.button("Trackpad", () -> { session.mode(false); showMouse(); }));
         root.addView(widgets.button("Home", this::showHome));
     }
 
@@ -202,6 +202,7 @@ public final class AppNavigation {
 
     private void showMouse() {
         if (!mouse.connected()) {
+            restoreMouseAfterConnection = true;
             showConnection();
             return;
         }
@@ -209,13 +210,14 @@ public final class AppNavigation {
         pauseAim();
         clearPages();
         page = Page.MOUSE;
-        clutch = false;
+        session.mousePage(true);
+        restoreMouseAfterConnection = false;
         mousePage = new MousePage(widgets, mouse,
                 this::setClutch, this::showSettings, this::showHome, this::showModes,
-                () -> showText(false), () -> showText(true), this::showShortcuts, relative);
+                () -> showText(false), () -> showText(true), this::showShortcuts, session.relative());
         mouse.resetPerformance();
         mousePage.show();
-        if (foreground && relative) gyro.start();
+        if (session.foreground() && session.relative()) gyro.start();
         updateAim();
     }
 
@@ -248,8 +250,8 @@ public final class AppNavigation {
 
 
     private void setClutch(boolean held) {
-        if (page != Page.MOUSE || !foreground || mousePage == null) return;
-        clutch = held;
+        if (page != Page.MOUSE || !session.foreground() || mousePage == null) return;
+        session.clutch(held);
         updateAim();
         if (mousePage != null) mousePage.showClutch(held);
     }
@@ -259,7 +261,8 @@ public final class AppNavigation {
 
 
     private void updateAim() {
-        gyro.enable(foreground && page == Page.MOUSE && relative && !clutch && mouse.connected());
+        session.connected(mouse.connected());
+        gyro.enable(session.aimEnabled());
     }
 
 
@@ -269,7 +272,7 @@ public final class AppNavigation {
     public void pauseAim() {
         motionTest.stop();
         if (mousePage != null) mousePage.deactivate();
-        clutch = false;
+        session.mousePage(false);
         gyro.stop();
         mouse.releaseMouse();
     }
@@ -279,7 +282,7 @@ public final class AppNavigation {
 
 
     public void resumeSensors() {
-        foreground = true;
+        session.foreground(true);
         if (page == Page.MOUSE) showMouse();
         else updateAim();
     }
@@ -290,7 +293,7 @@ public final class AppNavigation {
 
     public void suspendSensors() {
         motionTest.stop();
-        foreground = false;
+        session.foreground(false);
         pauseAim();
         mouse.cancelKeyboard();
     }
@@ -344,17 +347,20 @@ public final class AppNavigation {
     public void showStatus(String message) {
         connectionStatus = message;
         if (!activeSession) {
-            if (page == Page.HOME && foreground && !mouse.connected()) showHome();
+            if (page == Page.HOME && session.foreground() && !mouse.connected()) showHome();
             return;
         }
 
         if (mouse.connected()) {
             connectionPending = false;
-            if (page == Page.CONNECTION) showModes();
+            if (page == Page.CONNECTION) {
+                if (restoreMouseAfterConnection) showMouse(); else showModes();
+            }
             return;
         }
 
         if (page != Page.CONNECTION) {
+            restoreMouseAfterConnection = page != Page.MODE;
             connectionPending = false;
             showConnection();
             return;

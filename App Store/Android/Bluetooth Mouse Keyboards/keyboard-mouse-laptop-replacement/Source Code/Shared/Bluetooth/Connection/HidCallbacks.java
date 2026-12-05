@@ -19,6 +19,7 @@ final class HidCallbacks extends BluetoothHidDevice.Callback {
     @Override public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean active) {
         if (!owner.running || owner.generation != attempt) return;
         owner.registering = false;
+        if (!active) owner.connectionEnded();
         owner.registered = active;
         if (!active) {
             owner.host = null;
@@ -38,6 +39,7 @@ final class HidCallbacks extends BluetoothHidDevice.Callback {
     @Override public void onConnectionStateChanged(BluetoothDevice device, int state) {
         if (!owner.running || owner.generation != attempt) return;
         if (state == BluetoothProfile.STATE_CONNECTED) {
+            owner.connectionEnded();
             if (device.getBondState() != BluetoothDevice.BOND_BONDED ||
                 (owner.host != null && !owner.host.equals(device)) ||
                 (!owner.discoverable && !device.equals(owner.selected))) {
@@ -54,6 +56,7 @@ final class HidCallbacks extends BluetoothHidDevice.Callback {
             owner.refreshOutput();
             owner.listener.changed("Connected to " + owner.hostName());
         } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
+            if (device.equals(owner.host) || device.equals(owner.selected)) owner.connectionEnded();
             if (device.equals(owner.host)) {
                 owner.host = null;
                 owner.clearOutput();
@@ -90,6 +93,7 @@ final class HidCallbacks extends BluetoothHidDevice.Callback {
 
     @Override public void onVirtualCableUnplug(BluetoothDevice device) {
         if (owner.running && owner.generation == attempt && device.equals(owner.host)) {
+            owner.connectionEnded();
             owner.host = null;
             owner.selected = null;
             owner.clearOutput();

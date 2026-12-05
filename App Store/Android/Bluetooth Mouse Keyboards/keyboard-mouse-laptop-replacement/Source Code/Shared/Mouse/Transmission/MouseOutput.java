@@ -13,6 +13,10 @@ public final class MouseOutput {
 
 
 
+    private static final int MAX_QUEUE_REPORTS = 64;
+    private static final int MAX_FAILURES = 5;
+    private volatile Runnable failureListener = () -> {};
+    private int latestButtons;
     private final Object queueLock = new Object();
     private final Object transportLock = new Object();
     private final ArrayDeque<PendingMouseReport> queue = new ArrayDeque<>();
@@ -34,6 +38,12 @@ public final class MouseOutput {
 
 
 
+    public void onRepeatedFailure(Runnable listener) {
+        failureListener = listener == null ? () -> {} : listener;
+    }
+
+
+
     public String statistics() { return stats.summary(); }
 
     public void resetStatistics() { stats.reset(); }
@@ -42,6 +52,7 @@ public final class MouseOutput {
     public void setTarget(Target next) {
         synchronized (queueLock) {
             target = next;
+            latestButtons = 0;
             resetGeneration++;
             motionGeneration++;
             queue.clear();
@@ -56,6 +67,7 @@ public final class MouseOutput {
             Target current = target;
             if (closed || current == null) return;
 
+            latestButtons = buttons;
             long now = System.nanoTime();
             if (!scheduled && queue.isEmpty() && clock.delay(now) == 0) clock.reset(now);
             PendingMouseReport tail = queue.peekLast();
@@ -74,6 +86,12 @@ public final class MouseOutput {
                         edge ? wheel : MovementAccumulator.bounded(0, wheel), edge));
             }
 
+            if (queue.size() > MAX_QUEUE_REPORTS) {
+                resetGeneration++;
+                motionGeneration++;
+                queue.clear();
+                queue.addLast(new PendingMouseReport(current,latestButtons,0,0,0,true));
+            }
             schedule();
         }
     }
@@ -137,6 +155,7 @@ public final class MouseOutput {
             finished = System.nanoTime();
         }
 
+        boolean notifyFailure = false;
         synchronized (queueLock) {
             long now = System.nanoTime();
 
@@ -151,9 +170,12 @@ public final class MouseOutput {
                         queue.addFirst(report);
                     }
                 } else {
-                    failures = Math.min(5, failures + 1);
-
-                    if (report.edge) {
+                    failures = Math.min(MAX_FAILURES, failures + 1);
+                    if (failures >= MAX_FAILURES) {
+                        // Stop replaying stale edges. The next fresh event carries the current button mask.
+                        queue.clear();
+                        notifyFailure = true;
+                    } else if (report.edge) {
                         queue.addFirst(report);
                     }
                 }
@@ -165,6 +187,7 @@ public final class MouseOutput {
             scheduled = false;
             schedule();
         }
+        if (notifyFailure) failureListener.run();
     }
 
 
@@ -180,6 +203,7 @@ public final class MouseOutput {
         synchronized (queueLock) {
             resetGeneration++;
             motionGeneration++;
+            latestButtons = 0;
             queue.clear();
             failures = 0;
             clock.reset(System.nanoTime());

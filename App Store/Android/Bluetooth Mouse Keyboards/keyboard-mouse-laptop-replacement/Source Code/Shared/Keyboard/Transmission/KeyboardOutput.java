@@ -13,6 +13,8 @@ public final class KeyboardOutput {
     private Target target;
     private byte[] held = new byte[8];
     private int failures;
+    private long failedBatches;
+    public long failedBatches() { return failedBatches; }
     private final Runnable drain = this::sendNext;
 
     public void setTarget(Target next) {
@@ -43,6 +45,7 @@ public final class KeyboardOutput {
             queue.remove();
             failures=0;
         } else if(++failures>=5) {
+            failedBatches++;
             cancel();
             return;
         }

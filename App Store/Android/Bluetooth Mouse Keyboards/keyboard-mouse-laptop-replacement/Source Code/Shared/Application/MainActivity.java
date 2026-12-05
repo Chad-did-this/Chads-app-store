@@ -21,11 +21,21 @@ public final class MainActivity extends Activity {
     private AppNavigation screen;
     private boolean requestedStart;
     private boolean quickRequested;
+    private boolean resumed;
+    private boolean previouslyConnected;
+    private int recoveryAttempts;
     private LastComputer lastComputer;
     private final Handler handler = new Handler(android.os.Looper.getMainLooper());
     private final Runnable pairingTimeout = () -> {
         mouse.allowPairing(false);
         if (!mouse.connected() && mouse.ready()) showStatus("Pairing window ended. Select a paired device or retry.");
+    };
+    private final Runnable reconnect = () -> {
+        if (!resumed || !requestedStart || mouse.connected()) return;
+        if (recoveryAttempts >= 2) return;
+        recoveryAttempts++;
+        quickRequested = true;
+        start();
     };
     private final Runnable quickTimeout = () -> {
         if (quickRequested && !mouse.connected()) {
@@ -61,6 +71,9 @@ public final class MainActivity extends Activity {
     private void stop() {
         requestedStart = false;
         quickRequested = false;
+        previouslyConnected = false;
+        recoveryAttempts = 0;
+        handler.removeCallbacks(reconnect);
         handler.removeCallbacks(quickTimeout);
         handler.removeCallbacks(pairingTimeout);
         if (screen != null) screen.pauseAim();
@@ -74,12 +87,19 @@ public final class MainActivity extends Activity {
 
     private void showStatus(String message) {
         if (mouse != null && mouse.connected()) {
+            previouslyConnected = true;
+            recoveryAttempts = 0;
+            handler.removeCallbacks(reconnect);
             quickRequested = false;
             handler.removeCallbacks(quickTimeout);
             lastComputer.remember(mouse.connectedAddress());
         }
 
         if (screen != null) screen.showStatus(message);
+        if (previouslyConnected && resumed && requestedStart && !mouse.connected() && !quickRequested && !mouse.connecting() && recoveryAttempts < 2) {
+            handler.removeCallbacks(reconnect);
+            handler.postDelayed(reconnect, 500);
+        }
 
         if (quickRequested && mouse != null && mouse.ready() && !mouse.connected()
                 && message.startsWith("Mouse ready")) {
@@ -102,7 +122,7 @@ public final class MainActivity extends Activity {
 
 
     private void connectLastComputer() {
-        if (!quickRequested || !requestedStart || !mouse.ready() || mouse.connected()) return;
+        if (!quickRequested || !requestedStart || !mouse.ready() || mouse.connected() || mouse.connecting()) return;
         BluetoothDevice device = lastComputer.find(mouse.paired());
         if (device == null) {
             quickRequested = false;
@@ -110,6 +130,7 @@ public final class MainActivity extends Activity {
             return;
         }
 
+        handler.removeCallbacks(quickTimeout);
         handler.postDelayed(quickTimeout, 15000);
         mouse.connect(device);
     }
@@ -203,7 +224,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
         if (screen != null) screen.resumeSensors();
+        if (previouslyConnected && requestedStart && !mouse.connected()) handler.postDelayed(reconnect,500);
         if (requestedStart && permission() && adapter != null && adapter.isEnabled() && !mouse.ready()) mouse.start();
     }
 
@@ -213,6 +236,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
+        resumed = false;
+        handler.removeCallbacks(reconnect);
         if (screen != null) screen.suspendSensors();
         else if (mouse != null) mouse.release();
     }

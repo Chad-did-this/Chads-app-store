@@ -31,6 +31,7 @@ public final class BluetoothMouse {
     volatile BluetoothDevice host;
     BluetoothDevice selected;
     boolean running, registered, registering, discoverable, boot;
+    private final HidTransport transport = new HidTransport();
     final KeyboardOutput keyboard = new KeyboardOutput();
     private final MouseOutput output = new MouseOutput();
     private final InputStatistics inputStats = new InputStatistics();
@@ -48,6 +49,7 @@ public final class BluetoothMouse {
         this.adapter = adapter;
         this.bluetoothName = new BluetoothName(context, adapter);
         this.listener = listener;
+        output.onRepeatedFailure(() -> handler.post(this::recoverFailedTransport));
     }
 
 
@@ -55,6 +57,9 @@ public final class BluetoothMouse {
 
 
     public boolean ready() { return registered; }
+
+    public boolean connecting() { return connecting; }
+    private boolean connecting;
     public String connectedAddress() {
         return host == null ? null : host.getAddress();
     }
@@ -105,6 +110,7 @@ public final class BluetoothMouse {
                     hid = null;
                     registered = false;
                     registering = false;
+                    connecting = false;
                     host = null;
                     clearOutput();
                     running = false;
@@ -179,14 +185,35 @@ public final class BluetoothMouse {
     public void connect(BluetoothDevice device) {
         if (!registered || hid == null) { listener.changed("Start mouse mode first."); return; }
         if (host != null) { listener.changed("Disconnect the current device first."); return; }
+        if (connecting) return;
         selected = device;
         discoverable = false;
-        if (hid.connect(device)) listener.changed("Connecting... Accept any prompt on the receiving device.");
+        connecting = hid.connect(device);
+        if (connecting) listener.changed("Connecting... Accept any prompt on the receiving device.");
         else listener.changed("Connection could not start. Pair from the receiving device first.");
+        if (connecting) {
+            long attempt = generation;
+            handler.postDelayed(() -> {
+                if (generation == attempt && connecting && host == null) {
+                    connecting = false;
+                    listener.changed("Connection timed out. Choose a paired device to retry.");
+                }
+            }, 15000);
+        }
     }
 
 
 
+
+
+    void connectionEnded() { connecting = false; }
+
+
+    private void recoverFailedTransport() {
+        if (host == null || !registered || hid == null) return;
+        listener.changed("Bluetooth reports repeatedly rejected; reconnecting...");
+        try { hid.disconnect(host); } catch (RuntimeException ignored) {}
+    }
 
 
     public void disconnect() {
@@ -204,6 +231,7 @@ public final class BluetoothMouse {
 
     public void stop() {
         ++generation;
+        connecting = false;
         running = false;
         lowLatencyRequested = false;
         discoverable = false;
@@ -366,7 +394,7 @@ public final class BluetoothMouse {
         final BluetoothDevice receiver = host;
         final boolean bootMode = boot;
         keyboard.setTarget(!bootMode && registered && device != null && receiver != null
-                ? bytes -> device.sendReport(receiver, 2, bytes) : null);
+                ? bytes -> transport.send(device, receiver, 2, bytes) : null);
         if (!registered || device == null || receiver == null) {
             output.setTarget(null);
             return;
@@ -374,7 +402,7 @@ public final class BluetoothMouse {
         output.setTarget((mask,x,y,wheel) -> {
             boolean sent = false;
             try {
-                sent = device.sendReport(receiver,bootMode ? 0 : 1,MouseReport.encode(mask,x,y,wheel,bootMode));
+                sent = transport.send(device,receiver,bootMode ? 0 : 1,MouseReport.encode(mask,x,y,wheel,bootMode));
             } catch (RuntimeException ignored) {}
             if (x != 0 || y != 0) {
                 if (sent) acceptedReports.incrementAndGet();
