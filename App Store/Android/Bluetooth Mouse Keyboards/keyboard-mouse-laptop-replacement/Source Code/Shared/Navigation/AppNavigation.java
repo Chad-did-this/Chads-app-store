@@ -290,7 +290,6 @@ public final class AppNavigation {
 
 
     public void suspendSensors() {
-        motionTest.stop();
         session.foreground(false);
         pauseAim();
         mouse.cancelKeyboard();
@@ -346,7 +345,7 @@ public final class AppNavigation {
     public void showStatus(String message) {
         connectionStatus = message;
         if (!activeSession) {
-            if (page == Page.HOME && session.foreground() && !mouse.connected()) showHome();
+            if (page == Page.HOME && session.foreground()) showHome();
             return;
         }
 

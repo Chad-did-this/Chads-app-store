@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
         if (!mouse.connected() && mouse.ready()) showStatus("Pairing window ended. Select a paired device or retry.");
     };
     private final Runnable reconnect = () -> {
-        if (!resumed || !requestedStart || mouse.connected()) return;
+        if (!resumed || !requestedStart || mouse.connected() || mouse.connecting() || quickRequested) return;
         if (recoveryAttempts >= 2) return;
         recoveryAttempts++;
         quickRequested = true;
@@ -40,9 +40,13 @@ public final class MainActivity extends Activity {
     private final Runnable quickTimeout = () -> {
         if (quickRequested && !mouse.connected()) {
             quickRequested = false;
-            requestedStart = false;
             mouse.stop();
-            showStatus("Quick Start timed out. Start Bluetooth and choose a device again.");
+            if (previouslyConnected && recoveryAttempts < 2 && resumed) {
+                showStatus("Connection timed out. Retrying the saved computer.");
+            } else {
+                requestedStart = false;
+                showStatus("Quick Start timed out. Start Bluetooth and choose a device again.");
+            }
         }
     };
 
@@ -126,6 +130,7 @@ public final class MainActivity extends Activity {
         BluetoothDevice device = lastComputer.find(mouse.paired());
         if (device == null) {
             quickRequested = false;
+            previouslyConnected = false;
             showStatus("No saved paired computer. Choose a device or make discoverable.");
             return;
         }
@@ -160,6 +165,10 @@ public final class MainActivity extends Activity {
             return;
         }
         requestedStart = true;
+        if (quickRequested) {
+            handler.removeCallbacks(quickTimeout);
+            handler.postDelayed(quickTimeout, 30000);
+        }
         mouse.start();
         if (quickRequested && mouse.ready()) handler.post(this::connectLastComputer);
     }

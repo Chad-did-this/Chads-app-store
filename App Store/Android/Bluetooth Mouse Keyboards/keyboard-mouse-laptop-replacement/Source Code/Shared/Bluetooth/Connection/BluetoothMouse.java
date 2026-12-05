@@ -36,7 +36,7 @@ public final class BluetoothMouse {
     private final MouseOutput output = new MouseOutput();
     private final InputStatistics inputStats = new InputStatistics();
     final MouseButtons buttons = new MouseButtons(output);
-    long generation;
+    volatile long generation;
     final AtomicLong acceptedReports = new AtomicLong();
     final AtomicLong failedReports = new AtomicLong();
 
@@ -49,7 +49,11 @@ public final class BluetoothMouse {
         this.adapter = adapter;
         this.bluetoothName = new BluetoothName(context, adapter);
         this.listener = listener;
-        output.onRepeatedFailure(() -> handler.post(this::recoverFailedTransport));
+        output.onRepeatedFailure(() -> {
+            long attempt=generation;
+            BluetoothDevice receiver=host;
+            handler.post(() -> recoverFailedTransport(attempt,receiver));
+        });
     }
 
 
@@ -60,6 +64,8 @@ public final class BluetoothMouse {
 
     public boolean connecting() { return connecting; }
     private boolean connecting;
+    private long connectionAttempt;
+    private boolean recovering;
     public String connectedAddress() {
         return host == null ? null : host.getAddress();
     }
@@ -110,7 +116,7 @@ public final class BluetoothMouse {
                     hid = null;
                     registered = false;
                     registering = false;
-                    connecting = false;
+                    connectionEnded();
                     host = null;
                     clearOutput();
                     running = false;
@@ -188,14 +194,16 @@ public final class BluetoothMouse {
         if (connecting) return;
         selected = device;
         discoverable = false;
-        connecting = hid.connect(device);
+        try { connecting = hid.connect(device); }
+        catch (RuntimeException failure) { connecting=false; }
         if (connecting) listener.changed("Connecting... Accept any prompt on the receiving device.");
         else listener.changed("Connection could not start. Pair from the receiving device first.");
         if (connecting) {
-            long attempt = generation;
+            long attempt = ++connectionAttempt;
             handler.postDelayed(() -> {
-                if (generation == attempt && connecting && host == null) {
+                if (connectionAttempt == attempt && connecting && host == null) {
                     connecting = false;
+                    try { if(hid!=null) hid.disconnect(device); } catch(RuntimeException ignored) {}
                     listener.changed("Connection timed out. Choose a paired device to retry.");
                 }
             }, 15000);
@@ -206,13 +214,27 @@ public final class BluetoothMouse {
 
 
 
-    void connectionEnded() { connecting = false; }
+    void connectionEnded() { connecting = false; recovering = false; connectionAttempt++; }
 
 
-    private void recoverFailedTransport() {
-        if (host == null || !registered || hid == null) return;
+    private void recoverFailedTransport(long attempt, BluetoothDevice receiver) {
+        if (generation!=attempt || receiver==null || !receiver.equals(host) || !registered || hid==null || recovering) return;
+        recovering=true;
+        releaseBeforeDisconnect();
+        boolean disconnected=false;
+        try { disconnected=hid.disconnect(receiver); } catch(RuntimeException ignored) {}
+        if (!disconnected) {
+            stop();
+            listener.changed("Bluetooth transport failed. Reconnecting to the saved computer.");
+            return;
+        }
         listener.changed("Bluetooth reports repeatedly rejected; reconnecting...");
-        try { hid.disconnect(host); } catch (RuntimeException ignored) {}
+        handler.postDelayed(() -> {
+            if(generation==attempt && recovering && receiver.equals(host)) {
+                stop();
+                listener.changed("Bluetooth transport recovery timed out. Reconnecting.");
+            }
+        },3000);
     }
 
 
@@ -231,7 +253,7 @@ public final class BluetoothMouse {
 
     public void stop() {
         ++generation;
-        connecting = false;
+        connectionEnded();
         running = false;
         lowLatencyRequested = false;
         discoverable = false;
@@ -294,7 +316,6 @@ public final class BluetoothMouse {
 
 
     private void releaseBeforeDisconnect() {
-        keyboard.cancel();
         keyboard.setTarget(null);
         buttons.clear();
         output.releaseAndClear();
@@ -305,6 +326,7 @@ public final class BluetoothMouse {
 
 
     public void close() {
+        handler.removeCallbacksAndMessages(null);
         stop();
         output.close();
     }
@@ -357,7 +379,7 @@ public final class BluetoothMouse {
     public void horizontalScroll(int ticks) {
         BluetoothDevice receiver=host;
         BluetoothHidDevice device=hid;
-        if (receiver != null && device != null && registered && !boot && ticks != 0) {
+        if (receiver != null && device != null && registered && !boot && !recovering && ticks != 0) {
             transport.send(device,receiver,3,MouseReport.encodePan(ticks));
         }
     }

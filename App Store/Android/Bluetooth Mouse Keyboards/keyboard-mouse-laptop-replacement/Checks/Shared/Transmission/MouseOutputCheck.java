@@ -25,6 +25,7 @@ public final class MouseOutputCheck {
         checkDiscardInFlightRemainder();
         checkButtonStateOrdering();
         checkNavigationReset();
+        checkFailureLimit();
     }
 
     private static void checkOrdering() throws Exception {
@@ -251,5 +252,29 @@ public final class MouseOutputCheck {
             require(attempts.equals(Arrays.asList("1:0","0:0","0:7")),"Old input survived page reset: "+attempts);
             System.out.println("PASS: page transition clears stale clicks, failed press retries and movement");
         } finally { unblock.countDown(); output.close(); }
+    }
+
+    private static void checkFailureLimit() throws Exception {
+        MouseOutput output=new MouseOutput();
+        java.util.concurrent.atomic.AtomicInteger attempts=new java.util.concurrent.atomic.AtomicInteger();
+        CountDownLatch failure=new CountDownLatch(1), fresh=new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean recovered=new java.util.concurrent.atomic.AtomicBoolean();
+        try {
+            output.setReportRate(240);
+            output.onRepeatedFailure(failure::countDown);
+            output.setTarget((mask,x,y,wheel)->{
+                if(recovered.get()) { if(mask==0 && x==7) fresh.countDown(); return true; }
+                attempts.incrementAndGet();
+                return false;
+            });
+            output.enqueue(1,0,0,0,true);
+            output.enqueue(0,0,0,0,true);
+            require(failure.await(3,TimeUnit.SECONDS),"Recovery was not notified");
+            require(attempts.get()==5,"Failed edge was not bounded");
+            recovered.set(true);
+            output.enqueue(0,7,0,0,false);
+            require(fresh.await(3,TimeUnit.SECONDS),"Fresh input blocked by failed edge");
+            System.out.println("PASS: five-attempt failure limit, fresh movement after failure");
+        } finally { output.close(); }
     }
 }

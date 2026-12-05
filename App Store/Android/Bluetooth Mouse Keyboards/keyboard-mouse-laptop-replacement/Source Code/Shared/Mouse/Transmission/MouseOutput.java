@@ -130,10 +130,12 @@ public final class MouseOutput {
                 return;
             }
 
-            do {
-                report = queue.pollFirst();
-            } while (report != null && (report.target != target
-                    || report.expired(now) || (!report.edge && !report.hasMovement())));
+            while (true) {
+                report=queue.pollFirst();
+                if(report==null) break;
+                if(report.target==target && !report.expired(now) && (report.edge || report.hasMovement())) break;
+                stats.dropped(1);
+            }
 
             if (report == null) {
                 scheduled = false;
@@ -174,6 +176,7 @@ public final class MouseOutput {
                         queue.addFirst(report);
                     }
                 } else {
+                    if(!report.edge && failures<MAX_FAILURES-1) stats.dropped(1);
                     failures = Math.min(MAX_FAILURES, failures + 1);
                     if (failures >= MAX_FAILURES) {
                         // Stop replaying stale edges. The next fresh event carries the current button mask.

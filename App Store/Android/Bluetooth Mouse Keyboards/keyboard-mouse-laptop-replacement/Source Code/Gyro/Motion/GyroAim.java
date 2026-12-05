@@ -50,7 +50,8 @@ public final class GyroAim implements SensorEventListener {
                 unregister();
                 registerNext();
             } else if (active == null) {
-                publish("No motion readings. Check Sensors off or select a different source.");
+                sourceIndex=0;
+                registerNext();
             }
             handler.postDelayed(watchdog, 500);
     }

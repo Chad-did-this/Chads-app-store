@@ -34,13 +34,19 @@ jobs:
         working-directory: "App Store/Android/Bluetooth Mouse Keyboards/keyboard-mouse-laptop-replacement"
         run: |
           mkdir -p /tmp/mouse-checks
-          javac -d /tmp/mouse-checks "Source Code/Shared/Mouse/Reports/MouseReport.java" "Source Code/Shared/Mouse/Buttons/MouseButtons.java" "Source Code/Shared/Mouse/Transmission/"*.java "Source Code/Shared/Diagnostics/TransmissionStatistics.java" "Source Code/Shared/Diagnostics/InputStatistics.java" Checks/Shared/Transmission/ReportClockCheck.java Checks/Shared/Reports/MouseReportCheck.java Checks/Shared/Transmission/MouseOutputCheck.java "Source Code/Gyro/Motion/AimMath.java" "Source Code/Gyro/Motion/RotationVectorMotion.java" Checks/Gyro/Motion/AimMathCheck.java
+          javac -d /tmp/mouse-checks "Source Code/Shared/Mouse/Reports/MouseReport.java" "Source Code/Shared/Mouse/Buttons/MouseButtons.java" "Source Code/Shared/Mouse/Transmission/"*.java "Source Code/Shared/Diagnostics/TransmissionStatistics.java" "Source Code/Shared/Diagnostics/InputStatistics.java" Checks/Shared/Transmission/ReportClockCheck.java Checks/Shared/Reports/MouseReportCheck.java Checks/Shared/Transmission/MouseOutputCheck.java "Source Code/Gyro/Motion/AimMath.java" "Source Code/Gyro/Motion/RotationVectorMotion.java" Checks/Gyro/Motion/AimMathCheck.java "Source Code/Shared/Navigation/SessionLifecycle.java" "Source Code/Trackpad/Gestures/GestureMath.java" "Source Code/Shared/Keyboard/Reports/KeyboardReport.java" Checks/Shared/Navigation/SessionLifecycleCheck.java Checks/Trackpad/Gestures/GestureMathCheck.java Checks/Shared/Keyboard/KeyboardReportCheck.java
           java -cp /tmp/mouse-checks MouseReportCheck
           java -cp /tmp/mouse-checks com.chad.gyromouse.transmission.ReportClockCheck
           java -cp /tmp/mouse-checks MouseOutputCheck
           java -cp /tmp/mouse-checks AimMathCheck
+          java -cp /tmp/mouse-checks SessionLifecycleCheck
+          java -cp /tmp/mouse-checks GestureMathCheck
+          java -cp /tmp/mouse-checks com.chad.gyromouse.connection.KeyboardReportCheck
       - name: Build Android app
         run: gradle -p "App Store/Android/Bluetooth Mouse Keyboards/keyboard-mouse-laptop-replacement/Build Configuration" --no-daemon :app:assembleRelease
+      - name: Android static lint (report)
+        continue-on-error: true
+        run: gradle -p "App Store/Android/Bluetooth Mouse Keyboards/keyboard-mouse-laptop-replacement/Build Configuration" --no-daemon :app:lintRelease
       - name: Sign with developer key
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}

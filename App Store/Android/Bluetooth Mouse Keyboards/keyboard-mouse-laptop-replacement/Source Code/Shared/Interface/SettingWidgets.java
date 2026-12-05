@@ -1,6 +1,5 @@
 package com.chad.gyromouse.screen;
 
-import android.hardware.Sensor;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;

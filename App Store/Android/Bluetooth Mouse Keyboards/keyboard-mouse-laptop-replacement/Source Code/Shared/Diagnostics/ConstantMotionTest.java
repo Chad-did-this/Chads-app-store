@@ -57,8 +57,8 @@ final class ConstantMotionTest {
     synchronized void stop() {
         generation++;
         if(pending!=null) pending.cancel(false);
+        if(finished!=null || pending!=null) mouse.discardMotion();
         pending=null;
-        if(finished!=null) mouse.discardMotion();
         finished=null;
     }
 

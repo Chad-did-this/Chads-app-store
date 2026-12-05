@@ -1,13 +1,7 @@
 package com.chad.gyromouse.screen;
 
 import android.hardware.Sensor;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
-import android.widget.Spinner;
-import android.widget.Switch;
-import android.widget.TextView;
 
 final class GyroSettingsControls {
     private final ScreenWidgets widgets;
