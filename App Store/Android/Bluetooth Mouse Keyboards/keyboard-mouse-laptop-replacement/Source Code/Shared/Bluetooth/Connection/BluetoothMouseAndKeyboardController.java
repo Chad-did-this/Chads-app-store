@@ -112,6 +112,7 @@ public final class BluetoothMouseAndKeyboardController {
     public void close() {
         handler.removeCallbacksAndMessages(null);
         stop();
+        keyboard.close();
         output.close();
     }
 

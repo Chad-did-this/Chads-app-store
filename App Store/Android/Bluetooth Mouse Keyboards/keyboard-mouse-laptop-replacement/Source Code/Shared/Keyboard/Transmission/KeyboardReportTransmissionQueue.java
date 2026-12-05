@@ -1,83 +1,182 @@
 package com.chad.laptopreplacement.connection;
 
-import android.os.Handler;
-import android.os.Looper;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledFuture;
 
 public final class KeyboardReportTransmissionQueue {
-    public interface Target { boolean send(byte[] data); }
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private final ArrayDeque<byte[]> queue = new ArrayDeque<>();
-    private Target target;
-    private byte[] held = new byte[8];
-    private int failures;
-    private long failedBatches;
-    public long failedBatches() { return failedBatches; }
-    private final Runnable drain = this::sendNext;
+    public interface Target {
+        boolean send(byte[] data);
+    }
+
+    static final int MAXIMUM_PENDING_REPORTS = 12000;
+    static final int MAXIMUM_FAILURES = 5;
+    static final long REPORT_INTERVAL_MILLISECONDS = 14;
+
+    final Object stateLock = new Object();
+    final ArrayDeque<byte[]> queue = new ArrayDeque<>();
+    final KeyboardReportWorkerScheduler scheduler = new KeyboardReportWorkerScheduler();
+
+    Target target;
+    byte[] held = new byte[8];
+    ScheduledFuture<?> pending;
+    long generation;
+    long failedBatches;
+    int failures;
+    boolean neutralRequired;
+    boolean closed;
+
+
+
+
+
+    public long failedBatches() {
+        synchronized (stateLock) {
+            return failedBatches;
+        }
+    }
+
+
+
+
+
+    public byte[] current() {
+        synchronized (stateLock) {
+            return Arrays.copyOf(held,held.length);
+        }
+    }
+
+
+
+
 
     public void setTarget(Target next) {
-        cancel();
-        target = next;
+        synchronized (stateLock) {
+            if (!closed) replaceTarget(next);
+        }
     }
 
-    public byte[] current() { return Arrays.copyOf(held,8); }
+
+
+
+
+    private Future<?> replaceTarget(Target next) {
+        Target previous = target;
+        invalidatePending();
+        target = next;
+        held = new byte[8];
+        neutralRequired = next != null;
+
+        Future<?> release = previous == null ? null
+                : scheduler.releaseRetiredTarget(previous);
+
+        schedule(0);
+        return release;
+    }
+
+
+
+
 
     public void cancel() {
-        handler.removeCallbacks(drain);
-        queue.clear();
-        failures=0;
-        held=new byte[8];
-        send(held);
-    }
+        synchronized (stateLock) {
+            if (closed) return;
 
-    private boolean send(byte[] data) {
-        try { return target!=null && target.send(data); }
-        catch(RuntimeException e) { return false; }
-    }
-
-    private void sendNext() {
-        byte[] next=queue.peek();
-        if(next==null || target==null) return;
-        if(send(next)) {
-            held=next;
-            queue.remove();
-            failures=0;
-        } else if(++failures>=5) {
-            failedBatches++;
-            cancel();
-            return;
+            invalidatePending();
+            neutralRequired = target != null;
+            schedule(0);
         }
-        if(!queue.isEmpty()) handler.postDelayed(drain,14);
     }
 
-    private boolean add(ArrayList<byte[]> reports) {
-        if(target==null || queue.size()+reports.size()>12000) return false;
-        boolean idle=queue.isEmpty();
-        queue.addAll(reports);
-        if(idle) handler.post(drain);
-        return true;
+
+
+
+
+    private void invalidatePending() {
+        generation++;
+
+        if (pending != null) pending.cancel(false);
+
+        pending = null;
+        queue.clear();
+        failures = 0;
     }
+
+
+
+
+
+    void schedule(long delayMilliseconds) {
+        if (closed || target == null || pending != null
+                || (!neutralRequired && queue.isEmpty())) return;
+
+        long scheduledGeneration = generation;
+        pending = scheduler.schedule(
+                () -> KeyboardReportTransmissionWorker.sendNext(this,scheduledGeneration),
+                delayMilliseconds);
+    }
+
+
+
+
+
+    private boolean add(List<byte[]> reports) {
+        if (reports == null || reports.isEmpty()) return false;
+
+        synchronized (stateLock) {
+            if (closed || target == null
+                    || queue.size()+reports.size() > MAXIMUM_PENDING_REPORTS) return false;
+
+            queue.addAll(reports);
+            schedule(0);
+            return true;
+        }
+    }
+
+
+
 
 
     public boolean shortcut(int modifiers,int... keys) {
-        ArrayList<byte[]> batch=new ArrayList<>();
-        batch.add(KeyboardHidReportEncoder.encode(modifiers,keys));
-        batch.add(new byte[8]);
-        return add(batch);
+        return add(KeyboardReportBatchEncoder.shortcut(modifiers,keys));
     }
+
+
+
+
 
     public boolean type(String value) {
-        ArrayList<byte[]> batch=new ArrayList<>();
-        if(value.isEmpty() || value.length()>5000) return false;
-        for(char c:value.toCharArray()) {
-            int[] code=KeyboardHidReportEncoder.key(c);
-            if(code==null) return false;
-            batch.add(KeyboardHidReportEncoder.encode(code[0],code[1]));
-            batch.add(new byte[8]);
-        }
-        return add(batch);
+        return add(KeyboardReportBatchEncoder.text(value));
     }
 
+
+
+
+
+    void releaseBeforeDisconnect() {
+        Future<?> release;
+
+        synchronized (stateLock) {
+            if (closed) return;
+            release = replaceTarget(null);
+        }
+
+        KeyboardReportWorkerScheduler.awaitDisconnectRelease(release);
+    }
+
+
+
+
+
+    public void close() {
+        synchronized (stateLock) {
+            if (closed) return;
+
+            replaceTarget(null);
+            closed = true;
+            scheduler.close();
+        }
+    }
 }

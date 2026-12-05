@@ -48,7 +48,7 @@ final class BluetoothHidReportRouting {
 
 
     static void releaseBeforeDisconnect(BluetoothMouseAndKeyboardController owner) {
-        owner.keyboard.setTarget(null);
+        owner.keyboard.releaseBeforeDisconnect();
         owner.buttons.clear();
         owner.output.releaseAndClear();
     }
