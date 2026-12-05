@@ -36,7 +36,10 @@ final class MouseInputPageLifecycle {
     static void resumeSensors(ApplicationNavigationController owner) {
         owner.session.foreground(true);
         if (owner.page == ApplicationNavigationController.Page.MOUSE) owner.showMouse();
-        else owner.updateAim();
+        else {
+            if (owner.page == ApplicationNavigationController.Page.TEXT) owner.textPage.resume();
+            owner.updateAim();
+        }
     }
 
 
@@ -45,6 +48,7 @@ final class MouseInputPageLifecycle {
 
     static void suspendSensors(ApplicationNavigationController owner) {
         owner.session.foreground(false);
+        owner.textPage.suspend();
         owner.pauseAim();
         owner.mouse.cancelKeyboard();
     }
@@ -56,6 +60,7 @@ final class MouseInputPageLifecycle {
     static void close(ApplicationNavigationController owner) {
         owner.activeSession = false;
         owner.suspendSensors();
+        owner.textPage.deactivate();
         owner.gyro.close();
         owner.motionTest.close();
     }

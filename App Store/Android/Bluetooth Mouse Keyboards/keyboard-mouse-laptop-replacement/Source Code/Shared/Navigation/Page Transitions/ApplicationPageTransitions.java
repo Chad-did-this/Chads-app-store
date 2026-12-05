@@ -17,6 +17,7 @@ final class ApplicationPageTransitions {
 
     static void clearPages(ApplicationNavigationController owner) {
         owner.motionTest.stop();
+        owner.textPage.deactivate();
         if (owner.mousePage != null) owner.mousePage.deactivate();
         owner.connectionPage = null;
         owner.mousePage = null;
@@ -121,6 +122,8 @@ final class ApplicationPageTransitions {
 
 
     static boolean back(ApplicationNavigationController owner) {
+        if (owner.page == ApplicationNavigationController.Page.TEXT && owner.textPage.backFromHistory()) return true;
+
         if (owner.page == ApplicationNavigationController.Page.SETTINGS || owner.page == ApplicationNavigationController.Page.TEXT || owner.page == ApplicationNavigationController.Page.SHORTCUTS) {
             owner.showMouse();
             return true;

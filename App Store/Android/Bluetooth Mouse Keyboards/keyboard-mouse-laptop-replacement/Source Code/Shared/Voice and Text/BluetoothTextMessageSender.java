@@ -14,9 +14,10 @@ final class BluetoothTextMessageSender {
 
 
 
-    void type(String value) {
+    boolean type(String value) {
         String text=value.replace('’','\'').replace('‘','\'').replace('“','"').replace('”','"').replace('—','-').replace('–','-');
         boolean accepted=mouse.typeText(text);
-        Toast.makeText(widgets.activity(),accepted?"Typing on computer":"Unable to type: reconnect or use US keyboard characters",Toast.LENGTH_LONG).show();
+        Toast.makeText(widgets.activity(),accepted?"Typing queued":"Unable to type: check connection, queue capacity or US keyboard characters",Toast.LENGTH_LONG).show();
+        return accepted;
     }
 }
