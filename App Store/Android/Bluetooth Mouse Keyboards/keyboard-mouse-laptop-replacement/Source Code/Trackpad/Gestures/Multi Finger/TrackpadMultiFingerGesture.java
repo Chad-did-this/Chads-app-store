@@ -2,8 +2,8 @@ package com.chad.gyromouse.gestures;
 
 import android.view.MotionEvent;
 
-final class MultiFingerGesture {
-    static void add(GestureController state, MotionEvent event) {
+final class TrackpadMultiFingerGesture {
+    static void add(TrackpadTouchState state, MotionEvent event) {
         state.view.removeCallbacks(state.hold);
         if (!state.multi) {
             state.multiMoved = state.moved || state.dragging;
@@ -34,7 +34,7 @@ final class MultiFingerGesture {
 
 
 
-    static void move(GestureController state, MotionEvent event) {
+    static void move(TrackpadTouchState state, MotionEvent event) {
         if (state.multiReleased || event.getPointerCount() < 2) return;
         int first = event.findPointerIndex(state.multiIds[0]);
         int second = event.findPointerIndex(state.multiIds[1]);
@@ -67,19 +67,9 @@ final class MultiFingerGesture {
             state.multiMoved=true;
         }
         if(state.twoFingerMode==2) {
-            state.zoomCarry+=(span-state.previousSpan)/(32f*state.density);
-            if(Math.abs(state.zoomCarry)>=1) {
-                state.mouse.zoomStep(state.zoomCarry>0);
-                state.zoomCarry-=Math.signum(state.zoomCarry);
-            }
+            TrackpadPinchZoomGesture.move(state,span);
         } else {
-            state.scrollCarry+=(y-state.previousMultiY)/(16f*state.density);
-            state.horizontalCarry+=(x-state.previousMultiX)/(16f*state.density);
-            int vertical=(int)state.scrollCarry, horizontal=(int)state.horizontalCarry;
-            state.scrollCarry-=vertical;
-            state.horizontalCarry-=horizontal;
-            if(vertical!=0) state.mouse.scroll(vertical);
-            if(horizontal!=0) state.mouse.horizontalScroll(-horizontal);
+            TrackpadTwoFingerScrollGesture.move(state,x,y);
         }
         state.previousMultiX=x;
         state.previousMultiY=y;

@@ -6,7 +6,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import com.chad.gyromouse.connection.BluetoothMouse;
-import com.chad.gyromouse.touch.Trackpad;
+import com.chad.gyromouse.touch.TrackpadView;
 
 public final class MousePage {
     public interface HoldAction { void changed(boolean held); }
@@ -47,8 +47,8 @@ public final class MousePage {
         LinearLayout root = new LinearLayout(widgets.activity());
         root.setOrientation(LinearLayout.VERTICAL);
         frame.addView(root, new FrameLayout.LayoutParams(-1,-1));
-        pad = relative ? GyroScrollSurface.create(widgets, mouse) : new Trackpad(widgets.activity(), mouse);
-        if (pad instanceof Trackpad) ((Trackpad)pad).sensitivity(trackpadSensitivity);
+        pad = relative ? GyroScrollSurface.create(widgets, mouse) : new TrackpadView(widgets.activity(), mouse);
+        if (pad instanceof TrackpadView) ((TrackpadView)pad).sensitivity(trackpadSensitivity);
         root.addView(pad, new LinearLayout.LayoutParams(-1,0,relative ? 5 : 7));
         if (relative) {
             reposition = HoldButton.create(widgets, "Hold to reposition", held -> { if (active) clutch.changed(held); });
@@ -71,7 +71,7 @@ public final class MousePage {
     public void deactivate() {
         if (!active) return;
         active = false;
-        if (pad instanceof Trackpad) ((Trackpad)pad).deactivate();
+        if (pad instanceof TrackpadView) ((TrackpadView)pad).deactivate();
         else if (pad != null) pad.setOnTouchListener((v,e) -> true);
     }
 

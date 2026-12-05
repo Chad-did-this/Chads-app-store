@@ -7,18 +7,18 @@ import android.graphics.Paint;
 import android.view.MotionEvent;
 import android.view.View;
 import com.chad.gyromouse.connection.BluetoothMouse;
-import com.chad.gyromouse.gestures.GestureController;
+import com.chad.gyromouse.gestures.TrackpadTouchEventHandler;
 
-public final class Trackpad extends View {
+public final class TrackpadView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final GestureController gestures;
+    private final TrackpadTouchEventHandler gestures;
     private final float density;
     private boolean active = true;
 
-    public Trackpad(Context context, BluetoothMouse mouse) {
+    public TrackpadView(Context context, BluetoothMouse mouse) {
         super(context);
         density = getResources().getDisplayMetrics().density;
-        gestures = new GestureController(context, this, mouse);
+        gestures = new TrackpadTouchEventHandler(context, this, mouse);
         setContentDescription("Trackpad. Slide to move, tap to click, double tap and hold to drag, two-finger tap to right-click, two-finger slide to scroll.");
         setBackgroundColor(Color.rgb(29,40,55));
         setClickable(true);
