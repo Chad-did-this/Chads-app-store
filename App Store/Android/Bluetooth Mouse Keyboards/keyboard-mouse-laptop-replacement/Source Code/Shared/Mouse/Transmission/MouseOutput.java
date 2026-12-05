@@ -189,7 +189,12 @@ public final class MouseOutput {
                     }
                 }
 
-                clock.afterAttempt(started, finished, failures);
+                if (notifyFailure) {
+                    failures = 0;
+                    clock.afterAttempt(started, finished, 0);
+                } else {
+                    clock.afterAttempt(started, finished, failures);
+                }
                 stats.record(started, finished, lateness, report.updated, sent, x != 0 || y != 0);
             }
 
