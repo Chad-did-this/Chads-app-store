@@ -19,6 +19,7 @@ public final class SettingsPage {
     private final Runnable back;
     private final Runnable test;
     private TextView diagnostics;
+    private TextView timingView;
 
 
 
@@ -49,9 +50,10 @@ public final class SettingsPage {
         gyroControls.addSensor(root);
         diagnostics = widgets.label(status, 13);
         root.addView(diagnostics);
-        root.addView(widgets.button("Test cursor movement", test));
+        root.addView(widgets.button("Run 8-second Bluetooth movement test", test));
         root.addView(widgets.label("Last movement session — phone-side timing", 18));
-        root.addView(widgets.label(timing, 14));
+        timingView = widgets.label(timing, 14);
+        root.addView(timingView);
     }
 
 
@@ -111,6 +113,13 @@ public final class SettingsPage {
     }
 
 
+
+
+
+    public void showTiming(String timing) {
+        if (timingView != null) timingView.setText(timing);
+        showDiagnostics("Movement test finished.");
+    }
 
 
 

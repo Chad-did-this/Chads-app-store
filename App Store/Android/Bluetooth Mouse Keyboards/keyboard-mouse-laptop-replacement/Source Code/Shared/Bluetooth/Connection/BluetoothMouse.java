@@ -29,7 +29,7 @@ public final class BluetoothMouse {
     final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     BluetoothHidDevice hid;
-    BluetoothDevice host;
+    volatile BluetoothDevice host;
     BluetoothDevice selected;
     boolean running, registered, registering, discoverable, boot;
     final KeyboardOutput keyboard = new KeyboardOutput();
@@ -134,6 +134,8 @@ public final class BluetoothMouse {
 
 
 
+    private boolean lowLatencyRequested;
+
     private void register() {
         if (hid == null || registering || registered) return;
         registering = true;
@@ -142,7 +144,17 @@ public final class BluetoothMouse {
             BluetoothName.MOUSE_NAME, "Motion controlled mouse", "Chad",
             BluetoothHidDevice.SUBCLASS1_COMBO, MouseReport.DESCRIPTOR);
         try {
-            boolean requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new HidCallbacks(this, attempt));
+            boolean requested;
+            try {
+                requested = hid.registerApp(sdp, null, MouseQualityOfService.outgoing(), context.getMainExecutor(), new HidCallbacks(this, attempt));
+                lowLatencyRequested = requested;
+            } catch (RuntimeException incompatible) {
+                requested = false;
+            }
+            if (!requested) {
+                lowLatencyRequested = false;
+                requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new HidCallbacks(this, attempt));
+            }
             if (!requested) {
                 registering = false;
                 listener.changed("Android rejected HID registration. Close other Bluetooth mouse apps and retry.");
@@ -326,7 +338,7 @@ public final class BluetoothMouse {
 
 
     public String performanceStatus() {
-        return inputStats.summary() + "\n" + output.statistics();
+        return (lowLatencyRequested ? "Low-latency QoS requested (not verified)" : "Default Bluetooth QoS") + "\n" + inputStats.summary() + "\n" + output.statistics();
     }
 
 

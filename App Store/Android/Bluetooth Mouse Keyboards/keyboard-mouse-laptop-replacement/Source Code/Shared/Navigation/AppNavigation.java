@@ -31,6 +31,7 @@ public final class AppNavigation {
     private boolean relative = true;
     private final java.util.function.BooleanSupplier hasSaved;
     private final TextPage textPage;
+    private final ConstantMotionTest motionTest;
 
 
 
@@ -49,6 +50,7 @@ public final class AppNavigation {
         SharedPreferences preferences = activity.getSharedPreferences("aim_settings", 0);
         settings = new AimSettings(preferences);
         widgets = new ScreenWidgets(activity);
+        motionTest = new ConstantMotionTest(mouse);
         textPage = new TextPage(widgets, mouse, this::showMouse);
         gyro = new GyroAim(activity, mouse, this::showMotion);
         applySettings();
@@ -108,6 +110,7 @@ public final class AppNavigation {
 
 
     private void clearPages() {
+        motionTest.stop();
         connectionPage = null;
         mousePage = null;
         settingsPage = null;
@@ -225,11 +228,22 @@ public final class AppNavigation {
         pauseAim();
         clearPages();
         settingsPage = new SettingsPage(widgets, settings, this::applySettings,
-                this::showMouse, () -> mouse.move(80, 0));
+                this::showMouse, this::runMotionTest);
         settingsPage.show(motionStatus, timing);
     }
 
 
+
+
+
+    private void runMotionTest() {
+        if (settingsPage == null || !mouse.connected()) return;
+        gyro.stop();
+        settingsPage.showDiagnostics("Testing fixed motion for about 8 seconds. Keep the computer recorder running.");
+        motionTest.start(settings.reportRate, () -> {
+            if (settingsPage != null) settingsPage.showTiming(mouse.performanceStatus());
+        });
+    }
 
 
 
@@ -273,6 +287,7 @@ public final class AppNavigation {
 
 
     public void suspendSensors() {
+        motionTest.stop();
         foreground = false;
         pauseAim();
         gyro.stop();
@@ -285,6 +300,7 @@ public final class AppNavigation {
     public void close() {
         activeSession = false;
         suspendSensors();
+        gyro.close();
     }
 
 

@@ -4,8 +4,8 @@ import com.chad.gyromouse.transmission.MouseOutput;
 
 public final class MouseButtons {
     private final MouseOutput output;
-    private int pressedButtons;
-    private int gestureButtons;
+    private volatile int pressedButtons;
+    private volatile int gestureButtons;
 
 
 

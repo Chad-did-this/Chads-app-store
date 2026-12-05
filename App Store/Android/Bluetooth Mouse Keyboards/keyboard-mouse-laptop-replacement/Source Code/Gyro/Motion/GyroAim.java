@@ -21,6 +21,7 @@ public final class GyroAim implements SensorEventListener {
     private final BluetoothMouse mouse;
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final SensorWorker worker = new SensorWorker();
     private final AimMath aim = new AimMath();
     private final TiltFallback tilt = new TiltFallback();
     private final RotationVectorMotion rotation = new RotationVectorMotion();
@@ -35,18 +36,22 @@ public final class GyroAim implements SensorEventListener {
     private int requestedSource = -1;
     private final Runnable watchdog = new Runnable() {
         @Override public void run() {
+            checkSensors();
+        }
+    };
+
+    private synchronized void checkSensors() {
             if (!running) return;
             long now = SystemClock.elapsedRealtime();
             if (active != null && now - lastReading > 2500) {
-                listener.changed(SensorSources.name(active) + ": no readings; trying another sensor");
+                publish(SensorSources.name(active) + ": no readings; trying another sensor");
                 unregister();
                 registerNext();
             } else if (active == null) {
-                listener.changed("No motion readings. Check Sensors off or select a different source.");
+                publish("No motion readings. Check Sensors off or select a different source.");
             }
-            handler.postDelayed(this, 500);
-        }
-    };
+            handler.postDelayed(watchdog, 500);
+    }
 
 
 
@@ -62,7 +67,7 @@ public final class GyroAim implements SensorEventListener {
 
 
 
-    public void start() {
+    public synchronized void start() {
         if (running) return;
         running = true;
         sourceIndex = 0;
@@ -87,14 +92,14 @@ public final class GyroAim implements SensorEventListener {
             lastStatus = 0;
             resetMotion();
             try {
-                if (sensors.registerListener(this, candidate, 7000, 0, handler)) {
-                    listener.changed(SensorSources.name(active) + ": waiting for readings");
+                if (sensors.registerListener(this, candidate, 7000, 0, worker.handler())) {
+                    publish(SensorSources.name(active) + ": waiting for readings");
                     return true;
                 }
             } catch (RuntimeException ignored) {}
             active = null;
         }
-        listener.changed("No supported sensor delivering readings");
+        publish("No supported sensor delivering readings");
         return false;
     }
 
@@ -102,7 +107,7 @@ public final class GyroAim implements SensorEventListener {
 
 
 
-    public void selectSource(int type) {
+    public synchronized void selectSource(int type) {
         if (requestedSource == type && active != null) return;
         requestedSource = type;
         if (!running) return;
@@ -121,7 +126,7 @@ public final class GyroAim implements SensorEventListener {
 
 
 
-    public void enable(boolean value) {
+    public synchronized void enable(boolean value) {
         enabled = value;
         resetMotion();
     }
@@ -152,7 +157,7 @@ public final class GyroAim implements SensorEventListener {
 
 
 
-    public void stop() {
+    public synchronized void stop() {
         running = false;
         enabled = false;
         handler.removeCallbacks(watchdog);
@@ -163,7 +168,7 @@ public final class GyroAim implements SensorEventListener {
 
 
 
-    public void configure(double speed, double threshold, boolean top, boolean x, boolean y) {
+    public synchronized void configure(double speed, double threshold, boolean top, boolean x, boolean y) {
         sensitivity = speed;
         deadZone = threshold;
         topEdge = top;
@@ -176,7 +181,7 @@ public final class GyroAim implements SensorEventListener {
 
 
 
-    @Override public void onSensorChanged(SensorEvent event) {
+    @Override public synchronized void onSensorChanged(SensorEvent event) {
         if (!running || active == null || event.sensor.getType() != active.getType()
                 || event.values.length < 3) return;
 
@@ -213,15 +218,30 @@ public final class GyroAim implements SensorEventListener {
 
         if (enabled && mouse.connected()) mouse.noteInput("Gyro", event.timestamp, System.nanoTime()-processingStarted);
 
-        if (lastReading - lastStatus >= 250) {
+        if (lastReading - lastStatus >= 1000) {
             lastStatus = lastReading;
-            listener.changed(String.format(java.util.Locale.US,
+            publish(String.format(java.util.Locale.US,
                 "%s | %d readings | %d moves\nX %.3f  Y %.3f  Z %.3f\n%s",
                 SensorSources.name(active), sensorReadings, generatedMoves, x, y, z, mouse.reportStatus()));
         }
     }
 
 
+
+
+
+    private void publish(String message) {
+        if (Looper.myLooper()==Looper.getMainLooper()) listener.changed(message);
+        else handler.post(() -> listener.changed(message));
+    }
+
+
+
+    public synchronized void close() {
+        stop();
+        handler.removeCallbacksAndMessages(null);
+        worker.close();
+    }
 
 
 
