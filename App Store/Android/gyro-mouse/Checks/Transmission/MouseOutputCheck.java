@@ -23,6 +23,7 @@ public final class MouseOutputCheck {
         checkRejectedRelease();
         checkRejectedMotion();
         checkSendTimeDoesNotAddToInterval();
+        checkDiscardDuringSend();
     }
 
     private static void checkOrdering() throws Exception {
@@ -169,6 +170,40 @@ public final class MouseOutputCheck {
         } finally { output.close(); }
     }
 
+    private static void checkDiscardDuringSend() throws Exception {
+        MouseOutput output = new MouseOutput();
+        List<Integer> reports = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        CountDownLatch finished = new CountDownLatch(1);
+        try {
+            output.setTarget((buttons,x,y,wheel) -> {
+                reports.add(x);
+                started.countDown();
+                try {
+                    if (!resume.await(2, TimeUnit.SECONDS)) return false;
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                } finally {
+                    finished.countDown();
+                }
+                return true;
+            });
+            output.enqueue(0,200,0,0,false);
+            require(started.await(2,TimeUnit.SECONDS), "Movement did not start");
+            output.discardMotion();
+            resume.countDown();
+            require(finished.await(2,TimeUnit.SECONDS), "Movement did not finish");
+            Thread.sleep(100);
+            require(reports.equals(Arrays.asList(127)), "Discarded movement was sent again");
+            System.out.println("PASS: discard during send prevents stale movement retry");
+        } finally {
+            resume.countDown();
+            output.close();
+        }
+    }
+
     private static void checkSendTimeDoesNotAddToInterval() throws Exception {
         MouseOutput output = new MouseOutput();
         output.setReportRate(20);
@@ -189,4 +224,5 @@ public final class MouseOutputCheck {
         } finally { output.close(); }
     }
 }
+
 

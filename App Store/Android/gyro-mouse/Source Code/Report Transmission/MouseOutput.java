@@ -21,6 +21,7 @@ public final class MouseOutput {
     private long interval = ReportTiming.intervalFor(120);
     private long nextSend = System.nanoTime();
     private int failures;
+    private long motionGeneration;
     private boolean scheduled, closed;
 
 
@@ -69,6 +70,7 @@ public final class MouseOutput {
 
     private void sendOne() {
         PendingReport report;
+        long reportGeneration;
 
         synchronized (queueLock) {
             long now = System.nanoTime();
@@ -85,6 +87,7 @@ public final class MouseOutput {
             }
 
             report = queue.next(target, now);
+            reportGeneration = motionGeneration;
 
             if (report == null) {
                 scheduled = false;
@@ -118,13 +121,14 @@ public final class MouseOutput {
                     report.y -= y;
                     report.wheel -= wheel;
 
-                    if (report.hasMovement() && !report.expired(now)) {
+                    if (report.hasMovement() && !report.expired(now)
+                            && (report.edge || reportGeneration == motionGeneration)) {
                         queue.retry(report);
                     }
                 } else {
                     failures = Math.min(5, failures + 1);
 
-                    if (report.edge || !report.expired(now)) {
+                    if (report.edge || (reportGeneration == motionGeneration && !report.expired(now))) {
                         queue.retry(report);
                     }
                 }
@@ -140,6 +144,7 @@ public final class MouseOutput {
 
     public void discardMotion() {
         synchronized (queueLock) {
+            motionGeneration++;
             queue.discardMotion();
         }
     }
@@ -174,5 +179,6 @@ public final class MouseOutput {
         worker.shutdownNow();
     }
 }
+
 
 
