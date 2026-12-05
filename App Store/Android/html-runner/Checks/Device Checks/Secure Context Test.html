@@ -1,0 +1,8 @@
+<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><title>HTML Runner checks</title><h1>Device checks</h1><p id="status"></p><button onclick="camera()">Camera</button><button onclick="mic()">Microphone</button><button onclick="gps()">GPS</button><input type="file" accept="image/*"><button onclick="save()">Download</button><video id="video" autoplay playsinline style="width:100%"></video><pre id="result"></pre><script>
+status=document.getElementById('status');status.textContent='Secure context: '+window.isSecureContext+' | '+location.origin;
+const report=v=>document.getElementById('result').textContent=v;
+async function camera(){try{let s=await navigator.mediaDevices.getUserMedia({video:true});document.getElementById('video').srcObject=s;report('Camera works');setTimeout(()=>s.getTracks().forEach(t=>t.stop()),5000)}catch(e){report(e.message)}}
+async function mic(){try{let s=await navigator.mediaDevices.getUserMedia({audio:true});report('Microphone works');s.getTracks().forEach(t=>t.stop())}catch(e){report(e.message)}}
+function gps(){navigator.geolocation.getCurrentPosition(()=>report('GPS works'),e=>report(e.message))}
+function save(){let a=document.createElement('a');a.href='data:text/plain;base64,SGVsbG8=';a.download='test.txt';a.click()}
+</script></html>

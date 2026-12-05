@@ -148,5 +148,15 @@
     "releasePrefix": "keyboard-mouse-laptop-replacement-v",
     "asset": "keyboard-mouse-laptop-replacement.apk",
     "packageId": "com.chad.laptopreplacement"
+  },
+  {
+    "id": "html-runner",
+    "platform": "android",
+    "name": "HTML Runner",
+    "description": "Run local HTML with a secure HTTPS-style origin, camera and microphone permissions, location, file picker, and downloads. Open a file from Google Drive or a local website folder. Android 8+.",
+    "category": "File Tools",
+    "releasePrefix": "html-runner-v",
+    "asset": "html-runner.apk",
+    "packageId": "com.chad.htmlrunner"
   }
 ]

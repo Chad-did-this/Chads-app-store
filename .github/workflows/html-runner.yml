@@ -1,0 +1,83 @@
+name: HTML Runner APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/html-runner/**'
+      - '.github/workflows/html-runner.yml'
+      - 'distribution/sign_android_apk.py'
+  pull_request:
+    paths:
+      - 'App Store/Android/html-runner/**'
+      - '.github/workflows/html-runner.yml'
+      - 'distribution/sign_android_apk.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: html-runner-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build HTML Runner
+        run: |
+          root="App Store/Android/html-runner"
+          gradle -p "$root/Build Configuration" :app:lintRelease :app:assembleRelease
+      - name: Upload checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-runner-checks
+          path: |
+            App Store/Android/html-runner/Build Configuration/Android App/build/reports/tests/testReleaseUnitTest/
+            App Store/Android/html-runner/Build Configuration/Android App/build/reports/lint-results-release.*
+          if-no-files-found: ignore
+      - name: Sign APK with the permanent developer key
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/html-runner/Build Configuration/Android App/build/outputs/apk/release/app-release-unsigned.apk" dist/html-runner.apk
+      - name: Verify release package and checksum
+        if: github.event_name != 'pull_request'
+        run: |
+          apkanalyzer manifest print dist/html-runner.apk > "$RUNNER_TEMP/html-runner-manifest.xml"
+          grep -q 'package="com.chad.htmlrunner"' "$RUNNER_TEMP/html-runner-manifest.xml"
+          (cd dist && sha256sum html-runner.apk > html-runner.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: html-runner
+          path: dist/html-runner.apk
+      - name: Publish HTML Runner in the store
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="1.0.$GITHUB_RUN_NUMBER"
+          tag="html-runner-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; preserving original."
+          else
+            gh release create "$tag" dist/html-runner.apk dist/html-runner.apk.sha256 --target "$GITHUB_SHA" --title "HTML Runner $version" --notes "Local HTTPS-style HTML runner with file and folder import, camera, microphone, location and download support."
+          fi
