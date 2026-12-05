@@ -27,7 +27,6 @@ public final class TrackpadTouchEventHandler {
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                state.touchView.requestUnbufferedDispatch(event);
                 TrackpadTouchLifecycle.startTouch(state,event);
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:

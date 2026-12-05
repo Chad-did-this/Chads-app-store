@@ -22,7 +22,7 @@ The Bluetooth registration requests outgoing best-effort QoS with 7000 microseco
 
 ## Trackpad
 
-One net displacement is processed per delivered touch callback, retaining fractional movement. Two-finger scrolling uses vertical wheel and horizontal AC Pan reports. Pinch sends keyboard zoom shortcuts; three- and four-finger swipes send Windows shortcuts. These emulate mouse and keyboard inputs rather than native Windows Precision Touchpad behavior. Windows may need to forget and re-pair after descriptor changes; the current refactor does not change the descriptor.
+Android's default buffered touch dispatch is retained; the trackpad does not request unbuffered delivery. One net displacement is processed per delivered touch callback, retaining fractional movement. Two-finger scrolling uses vertical wheel and horizontal AC Pan reports. Pinch sends keyboard zoom shortcuts; three- and four-finger swipes send Windows shortcuts. These emulate mouse and keyboard inputs rather than native Windows Precision Touchpad behavior. Windows may need to forget and re-pair after descriptor changes; the current refactor does not change the descriptor.
 
 ## Diagnostics
 
