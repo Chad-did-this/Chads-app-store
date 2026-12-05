@@ -17,6 +17,7 @@ public final class GyroScreen {
     private final ScreenWidgets widgets;
 
     private final ScreenState state = new ScreenState();
+    private final AimSession aimSession;
     private String connectionStatus = "";
     private String motionStatus = "Waiting for sensor readings";
     private ConnectionPage connectionPage;
@@ -39,6 +40,7 @@ public final class GyroScreen {
         settings = new AimSettings(preferences);
         widgets = new ScreenWidgets(activity);
         gyro = new GyroAim(activity, mouse, this::showMotion);
+        aimSession = new AimSession(state, gyro, mouse);
         applySettings();
         showHome();
     }
@@ -191,7 +193,7 @@ public final class GyroScreen {
 
 
     private void updateAim() {
-        gyro.enable(state.foreground && state.page == ScreenState.Page.MOUSE && !state.clutch && mouse.connected());
+        aimSession.update();
     }
 
 
@@ -199,9 +201,7 @@ public final class GyroScreen {
 
 
     public void pauseAim() {
-        state.clutch = false;
-        gyro.enable(false);
-        mouse.release();
+        aimSession.pause();
     }
 
 
@@ -209,9 +209,7 @@ public final class GyroScreen {
 
 
     public void resumeSensors() {
-        state.foreground = true;
-        if (state.page == ScreenState.Page.MOUSE || state.page == ScreenState.Page.SETTINGS) gyro.start();
-        updateAim();
+        aimSession.resume();
         if (mousePage != null) mousePage.showClutch(false);
     }
 
@@ -220,9 +218,7 @@ public final class GyroScreen {
 
 
     public void suspendSensors() {
-        state.foreground = false;
-        pauseAim();
-        gyro.stop();
+        aimSession.suspend();
     }
 
 

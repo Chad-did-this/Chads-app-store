@@ -13,7 +13,6 @@ import com.chad.gyromouse.transmission.MouseOutput;
 import com.chad.gyromouse.buttons.MouseButtons;
 import com.chad.gyromouse.device.BluetoothName;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public final class BluetoothMouse {
@@ -23,17 +22,17 @@ public final class BluetoothMouse {
 
     private final Context context;
     private final BluetoothAdapter adapter;
-    private final BluetoothName bluetoothName;
-    private final Listener listener;
+    final BluetoothName bluetoothName;
+    final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private BluetoothHidDevice hid;
-    private BluetoothDevice host;
-    private BluetoothDevice selected;
-    private boolean running, registered, registering, discoverable, boot;
+    BluetoothHidDevice hid;
+    BluetoothDevice host;
+    BluetoothDevice selected;
+    boolean running, registered, registering, discoverable, boot;
     private final MouseOutput output = new MouseOutput();
-    private final MouseButtons buttons = new MouseButtons(output);
-    private long generation;
-    private final BluetoothReportSender reportSender = new BluetoothReportSender();
+    final MouseButtons buttons = new MouseButtons(output);
+    long generation;
+    final BluetoothReportSender reportSender = new BluetoothReportSender();
 
 
 
@@ -129,82 +128,7 @@ public final class BluetoothMouse {
             BluetoothName.MOUSE_NAME, "Motion controlled mouse", "Chad",
             BluetoothHidDevice.SUBCLASS1_MOUSE, MouseReport.DESCRIPTOR);
         try {
-            boolean requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new BluetoothHidDevice.Callback() {
-                @Override public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean active) {
-                    if (!running || generation != attempt) return;
-                    registering = false;
-                    registered = active;
-                    if (!active) {
-                        host = null;
-                        selected = null;
-                        clearOutput();
-                        discoverable = false;
-                        bluetoothName.restore();
-                        listener.changed("Mouse mode stopped by Android. Press Start to register again.");
-                    } else {
-                        boolean named = bluetoothName.apply();
-                        listener.changed(named
-                            ? "Mouse ready as " + BluetoothName.MOUSE_NAME + ". Make discoverable or connect a paired device."
-                            : "Mouse ready, but Android rejected the name change. Look for your phone's Bluetooth name.");
-                    }
-                }
-
-                @Override public void onConnectionStateChanged(BluetoothDevice device, int state) {
-                    if (!running || generation != attempt) return;
-                    if (state == BluetoothProfile.STATE_CONNECTED) {
-                        if (device.getBondState() != BluetoothDevice.BOND_BONDED ||
-                            (host != null && !host.equals(device)) ||
-                            (!discoverable && !device.equals(selected))) {
-                            hid.disconnect(device);
-                            return;
-                        }
-                        host = device;
-                        reportSender.reset();
-                        selected = device;
-                        discoverable = false;
-                        clearOutput();
-                        boot = false;
-                        refreshOutput();
-                        listener.changed("Connected to " + hostName());
-                    } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
-                        if (device.equals(host)) {
-                            host = null;
-                            clearOutput();
-                            boot = false;
-                            listener.changed("Disconnected. Choose a paired device to reconnect.");
-                        } else if (host == null && device.equals(selected)) {
-                            listener.changed("Connection ended. Select the paired device again.");
-                        }
-                    }
-                }
-
-                @Override public void onSetProtocol(BluetoothDevice device, byte protocol) {
-                    if (device.equals(host)) {
-                        boot = protocol == BluetoothHidDevice.PROTOCOL_BOOT_MODE;
-                        refreshOutput();
-                    }
-                }
-
-                @Override public void onGetReport(BluetoothDevice device, byte type, byte id, int bufferSize) {
-                    if (hid == null || !device.equals(host)) return;
-                    if (type != BluetoothHidDevice.REPORT_TYPE_INPUT || id != 0) {
-                        hid.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
-                        return;
-                    }
-                    byte[] report = MouseReport.encode(buttons.current(), 0, 0, 0, boot);
-                    if (bufferSize > 0 && bufferSize < report.length) report = Arrays.copyOf(report, bufferSize);
-                    hid.replyReport(device, type, id, report);
-                }
-
-                @Override public void onVirtualCableUnplug(BluetoothDevice device) {
-                    if (device.equals(host)) {
-                        host = null;
-                        selected = null;
-                        clearOutput();
-                        listener.changed("Mouse unplugged by the receiving device.");
-                    }
-                }
-            });
+            boolean requested = hid.registerApp(sdp, null, null, context.getMainExecutor(), new BluetoothCallbacks(this, attempt));
             if (!requested) {
                 registering = false;
                 listener.changed("Android rejected HID registration. Close other Bluetooth mouse apps and retry.");
@@ -294,7 +218,7 @@ public final class BluetoothMouse {
 
 
 
-    private void clearOutput() {
+    void clearOutput() {
         buttons.clear();
         output.setTarget(null);
     }
@@ -361,7 +285,7 @@ public final class BluetoothMouse {
 
 
 
-    private void refreshOutput() {
+    void refreshOutput() {
         final BluetoothHidDevice device = hid;
         final BluetoothDevice receiver = host;
         final boolean bootMode = boot;
