@@ -64,10 +64,14 @@ public final class AppNavigation {
         motionTest.stop();
         gyro.configure(settings.sensitivity, settings.deadZone, settings.topEdge, settings.invertX, settings.invertY);
         gyro.selectSource(settings.sensorType);
-        mouse.setReportRate(settings.reportRate);
+        mouse.setReportRate(selectedRate());
     }
 
 
+
+
+
+    private int selectedRate() { return session.relative() ? settings.reportRate : settings.trackpadRate; }
 
 
 
@@ -213,6 +217,7 @@ public final class AppNavigation {
         mousePage = new MousePage(widgets, mouse,
                 this::setClutch, this::showSettings, this::showHome, this::showModes,
                 () -> showText(false), () -> showText(true), this::showShortcuts, session.relative(), settings.trackpadSensitivity);
+        mouse.setReportRate(selectedRate());
         mouse.resetPerformance();
         mousePage.show();
         if (session.foreground() && session.relative()) gyro.start();
@@ -239,9 +244,10 @@ public final class AppNavigation {
 
     private void runMotionTest() {
         if (settingsPage == null || !mouse.connected()) return;
-        settingsPage.showDiagnostics("Testing fixed motion for about 8 seconds. Keep the computer recorder running.");
-        motionTest.start(settings.reportRate, () -> {
-            if (settingsPage != null) settingsPage.showTiming(mouse.performanceStatus());
+        settingsPage.showDiagnostics("Testing fixed motion for 30 seconds at "+selectedRate()+" Hz. Watch for lag after the first few seconds.");
+        mouse.setReportRate(selectedRate());
+        motionTest.start(selectedRate(), result -> {
+            if (settingsPage != null) settingsPage.showTiming(result);
         });
     }
 
