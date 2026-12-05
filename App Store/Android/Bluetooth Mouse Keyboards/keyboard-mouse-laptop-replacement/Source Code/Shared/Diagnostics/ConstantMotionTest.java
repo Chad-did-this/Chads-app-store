@@ -10,7 +10,7 @@ final class ConstantMotionTest {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::step;
     private long started, next;
-    private int period, count, limit;
+    private int rate, count;
     private Runnable finished;
 
     ConstantMotionTest(BluetoothMouse mouse) { this.mouse=mouse; }
@@ -22,8 +22,7 @@ final class ConstantMotionTest {
         if (!mouse.connected()) return;
         mouse.discardMotion();
         mouse.resetPerformance();
-        period=Math.max(1,Math.round(1000f/rate));
-        limit=rate*8;
+        this.rate=rate;
         count=0;
         finished=completed;
         started=next=SystemClock.uptimeMillis();
@@ -33,7 +32,7 @@ final class ConstantMotionTest {
 
 
     private void step() {
-        if(!mouse.connected() || count>=limit || SystemClock.uptimeMillis()-started>=8500) {
+        if(!mouse.connected() || SystemClock.uptimeMillis()-started>=8000) {
             Runnable callback=finished;
             stop();
             if(callback!=null) callback.run();
@@ -45,7 +44,9 @@ final class ConstantMotionTest {
         mouse.move(dx,0);
         mouse.noteInput("Synthetic test",now,System.nanoTime()-now);
         count++;
-        next=Math.max(next+period,SystemClock.uptimeMillis()+1);
+        long elapsed=SystemClock.uptimeMillis()-started;
+        long slot=Math.max(count,(elapsed*rate)/1000+1);
+        next=Math.max(started+(slot*1000+rate-1)/rate,SystemClock.uptimeMillis()+1);
         main.postAtTime(tick,next);
     }
 

@@ -1,12 +1,6 @@
 package com.chad.gyromouse.screen;
 
-import android.hardware.Sensor;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
-import android.widget.Spinner;
-import android.widget.Switch;
 import android.widget.TextView;
 
 public final class SettingsPage {
@@ -60,16 +54,6 @@ public final class SettingsPage {
 
 
 
-
-
-
-
-
-
-
-
-
-
     private void addReportRate(LinearLayout root) {
         root.addView(widgets.label("Bluetooth report rate", 18));
         int[] values = {60, 90, 120, 140, 160, 180, 200, 220, 240};
@@ -82,26 +66,6 @@ public final class SettingsPage {
             save();
         });
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

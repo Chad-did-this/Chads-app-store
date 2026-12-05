@@ -4,8 +4,8 @@ import com.chad.gyromouse.transmission.MouseOutput;
 
 public final class MouseButtons {
     private final MouseOutput output;
-    private volatile int pressedButtons;
-    private volatile int gestureButtons;
+    private int pressedButtons;
+    private int gestureButtons;
 
 
 
@@ -19,7 +19,7 @@ public final class MouseButtons {
 
 
 
-    public int current() {
+    public synchronized int current() {
         return pressedButtons | gestureButtons;
     }
 
@@ -27,7 +27,7 @@ public final class MouseButtons {
 
 
 
-    public void setPressed(int mask, boolean pressed) {
+    public synchronized void setPressed(int mask, boolean pressed) {
         int previous = current();
         if (pressed) pressedButtons |= mask;
         else pressedButtons &= ~mask;
@@ -38,13 +38,25 @@ public final class MouseButtons {
 
 
 
-    public void setGesture(int mask, boolean pressed) {
+    public synchronized void setGesture(int mask, boolean pressed) {
         int previous = current();
         if (pressed) gestureButtons |= mask;
         else gestureButtons &= ~mask;
         sendChange(previous);
     }
 
+
+
+
+    public synchronized void move(int x,int y) {
+        if (x != 0 || y != 0) output.enqueue(current(),x,y,0,false);
+    }
+
+
+
+    public synchronized void scroll(int ticks) {
+        if (ticks != 0) output.enqueue(current(),0,0,ticks,false);
+    }
 
 
 
@@ -57,7 +69,7 @@ public final class MouseButtons {
 
 
 
-    public void clear() {
+    public synchronized void clear() {
         pressedButtons = 0;
         gestureButtons = 0;
     }
@@ -66,7 +78,7 @@ public final class MouseButtons {
 
 
 
-    public void release() {
+    public synchronized void release() {
         clear();
         output.enqueue(0, 0, 0, 0, true);
     }

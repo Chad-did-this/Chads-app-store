@@ -121,12 +121,8 @@ public final class GyroAim implements SensorEventListener {
 
 
 
-
-
-
-
-
     public synchronized void enable(boolean value) {
+        if (enabled == value) return;
         enabled = value;
         resetMotion();
     }
@@ -182,7 +178,7 @@ public final class GyroAim implements SensorEventListener {
 
 
     @Override public synchronized void onSensorChanged(SensorEvent event) {
-        if (!running || active == null || event.sensor.getType() != active.getType()
+        if (!running || active == null || event.sensor != active
                 || event.values.length < 3) return;
 
         long processingStarted = System.nanoTime();
@@ -213,7 +209,6 @@ public final class GyroAim implements SensorEventListener {
             }
         } else {
             aim.reset();
-
         }
 
         if (enabled && mouse.connected()) mouse.noteInput("Gyro", event.timestamp, System.nanoTime()-processingStarted);

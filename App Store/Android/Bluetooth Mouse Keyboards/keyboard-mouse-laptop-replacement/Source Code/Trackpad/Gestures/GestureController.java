@@ -17,7 +17,7 @@ public final class GestureController {
     private static final long HOLD_TIMEOUT = 350;
 
     float lastX, lastY, downX, downY, scrollCarry;
-    float lastTapX, lastTapY, multiX, multiY, previousMultiY;
+    float lastTapX, lastTapY, multiX, multiY, previousMultiY, swipeX, swipeY;
     final int[] multiIds = new int[3];
     final float[] multiStartX = new float[3], multiStartY = new float[3];
     boolean touching, moved, dragging, multi, multiMoved, multiReleased;
@@ -94,7 +94,7 @@ public final class GestureController {
         moved = dragging = multi = multiMoved = multiReleased = false;
         maxFingers = 1;
         trackedFingers = 0;
-        scrollCarry = 0;
+        scrollCarry = swipeX = swipeY = 0;
         cursor.reset();
         downX = lastX = event.getX();
         downY = lastY = event.getY();
@@ -140,7 +140,7 @@ public final class GestureController {
             if (!multiMoved && duration <= TAP_TIMEOUT && (maxFingers == 2 || maxFingers == 3)) {
                 click(maxFingers == 2 ? 2 : 4);
             } else if (maxFingers == 3 && multiMoved) {
-                float dx = event.getX() - downX, dy = event.getY() - downY;
+                float dx = swipeX, dy = swipeY;
                 if (Math.max(Math.abs(dx),Math.abs(dy)) > 45*density) {
                     if (Math.abs(dx)>Math.abs(dy)) mouse.shortcut(4 | (dx<0 ? 2 : 0),43);
                     else if (dy<0) mouse.shortcut(8,43);
@@ -170,7 +170,7 @@ public final class GestureController {
     public void cancelGesture() {
         view.removeCallbacks(hold);
         if (dragging) mouse.setGestureButton(1,false);
-        touching = dragging = false;
+        touching = dragging = multi = multiMoved = multiReleased = false;
         cursor.reset();
         scrollCarry = 0;
         lastTap = -1;

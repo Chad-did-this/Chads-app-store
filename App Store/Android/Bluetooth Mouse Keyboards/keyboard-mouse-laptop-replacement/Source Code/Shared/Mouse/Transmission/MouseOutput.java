@@ -21,6 +21,7 @@ public final class MouseOutput {
     private final TransmissionStatistics stats = new TransmissionStatistics();
     private volatile Target target;
     private int failures;
+    private long motionGeneration;
     private boolean scheduled, closed;
 
 
@@ -40,6 +41,7 @@ public final class MouseOutput {
     public void setTarget(Target next) {
         synchronized (queueLock) {
             target = next;
+            motionGeneration++;
             queue.clear();
             failures = 0;
             clock.reset(System.nanoTime());
@@ -87,6 +89,7 @@ public final class MouseOutput {
     private void sendOne() {
         PendingMouseReport report;
         long lateness;
+        long selectedGeneration;
 
         synchronized (queueLock) {
             long now = System.nanoTime();
@@ -112,6 +115,7 @@ public final class MouseOutput {
                 return;
             }
             lateness = clock.lateness(now);
+            selectedGeneration = motionGeneration;
         }
 
         int x = MouseReport.clamp(report.x);
@@ -139,7 +143,7 @@ public final class MouseOutput {
                     report.y -= y;
                     report.wheel -= wheel;
 
-                    if (report.hasMovement() && !report.expired(now)) {
+                    if (report.hasMovement() && !report.expired(now) && (report.edge || selectedGeneration == motionGeneration)) {
                         queue.addFirst(report);
                     }
                 } else {
@@ -162,6 +166,7 @@ public final class MouseOutput {
 
     public void discardMotion() {
         synchronized (queueLock) {
+            motionGeneration++;
             queue.removeIf(report -> !report.edge);
         }
     }
@@ -173,6 +178,7 @@ public final class MouseOutput {
         synchronized (queueLock) {
             previous = target;
             target = null;
+            motionGeneration++;
             queue.clear();
             failures = 0;
         }

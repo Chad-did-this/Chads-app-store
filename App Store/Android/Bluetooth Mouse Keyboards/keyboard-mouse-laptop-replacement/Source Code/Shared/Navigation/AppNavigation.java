@@ -229,6 +229,7 @@ public final class AppNavigation {
         clearPages();
         settingsPage = new SettingsPage(widgets, settings, this::applySettings,
                 this::showMouse, this::runMotionTest);
+        gyro.stop();
         settingsPage.show(motionStatus, timing);
     }
 
@@ -268,7 +269,7 @@ public final class AppNavigation {
     public void pauseAim() {
         clutch = false;
         gyro.enable(false);
-        mouse.release();
+        mouse.releaseMouse();
     }
 
 
@@ -277,7 +278,7 @@ public final class AppNavigation {
 
     public void resumeSensors() {
         foreground = true;
-        if (relative && (page == Page.MOUSE || page == Page.SETTINGS)) gyro.start();
+        if (relative && page == Page.MOUSE) gyro.start();
         updateAim();
         if (mousePage != null) mousePage.showClutch(false);
     }
@@ -290,6 +291,7 @@ public final class AppNavigation {
         motionTest.stop();
         foreground = false;
         pauseAim();
+        mouse.release();
         gyro.stop();
     }
 
@@ -341,7 +343,10 @@ public final class AppNavigation {
 
     public void showStatus(String message) {
         connectionStatus = message;
-        if (!activeSession) return;
+        if (!activeSession) {
+            if (page == Page.HOME && foreground && !mouse.connected()) showHome();
+            return;
+        }
 
         if (mouse.connected()) {
             connectionPending = false;

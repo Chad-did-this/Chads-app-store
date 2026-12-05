@@ -1,24 +1,20 @@
 package com.chad.gyromouse.screen;
 
-import android.content.SharedPreferences;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 import org.json.JSONArray;
 import com.chad.gyromouse.connection.BluetoothMouse;
 
 public final class TextPage {
     private final ScreenWidgets widgets;
-    private final BluetoothMouse mouse;
     private final Runnable back;
     private final SavedMessages saved;
     private final TextSender sender;
 
     public TextPage(ScreenWidgets widgets,BluetoothMouse mouse,Runnable back) {
         this.widgets=widgets;
-        this.mouse=mouse;
         this.back=back;
         saved=new SavedMessages(widgets.activity());
         sender=new TextSender(widgets, mouse);
@@ -48,7 +44,7 @@ public final class TextPage {
             input.requestFocus();
             input.postDelayed(()-> {
                 InputMethodManager ime=(InputMethodManager)widgets.activity().getSystemService(Context.INPUT_METHOD_SERVICE);
-                if(ime!=null) ime.showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);
+                if(ime!=null && input.isAttachedToWindow() && input.hasFocus()) ime.showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);
             },200);
         }
         root.addView(widgets.button(historyOnly?"New text":"Saved messages",()->show(!historyOnly)));

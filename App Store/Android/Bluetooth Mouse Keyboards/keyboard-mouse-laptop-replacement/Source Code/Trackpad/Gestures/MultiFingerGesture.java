@@ -26,6 +26,7 @@ final class MultiFingerGesture {
         state.multiX = (event.getX(0)+event.getX(1))/2f;
         state.multiY = state.previousMultiY = (event.getY(0)+event.getY(1))/2f;
         state.scrollCarry = 0;
+        state.swipeX = state.swipeY = 0;
     }
 
 
@@ -38,12 +39,24 @@ final class MultiFingerGesture {
         if (first < 0 || second < 0) return;
         float x = (event.getX(first)+event.getX(second))/2f;
         float y = (event.getY(first)+event.getY(second))/2f;
+        float totalX=0,totalY=0;
+        int available=0;
         for (int i = 0; i < state.trackedFingers; i++) {
             int index = event.findPointerIndex(state.multiIds[i]);
-            if (index >= 0 && Math.hypot(event.getX(index)-state.multiStartX[i],
-                    event.getY(index)-state.multiStartY[i]) >= state.multiThreshold) state.multiMoved = true;
+            if (index >= 0) {
+                float dx=event.getX(index)-state.multiStartX[i];
+                float dy=event.getY(index)-state.multiStartY[i];
+                totalX+=dx;
+                totalY+=dy;
+                available++;
+                if (Math.hypot(dx,dy)>=state.multiThreshold) state.multiMoved=true;
+            }
         }
         if (Math.hypot(x-state.multiX,y-state.multiY) >= state.multiThreshold) state.multiMoved = true;
+        if (state.maxFingers == 3 && available == 3) {
+            state.swipeX=totalX/available;
+            state.swipeY=totalY/available;
+        }
         if (state.maxFingers != 2 || !state.multiMoved) return;
         state.scrollCarry += (y-state.previousMultiY)/(16f*state.density);
         state.previousMultiY = y;

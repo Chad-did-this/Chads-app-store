@@ -14,7 +14,6 @@ import com.chad.gyromouse.transmission.InputStatistics;
 import com.chad.gyromouse.buttons.MouseButtons;
 import com.chad.gyromouse.device.BluetoothName;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.List;
 
@@ -206,6 +205,7 @@ public final class BluetoothMouse {
     public void stop() {
         ++generation;
         running = false;
+        lowLatencyRequested = false;
         discoverable = false;
         selected = null;
         try {
@@ -236,7 +236,15 @@ public final class BluetoothMouse {
 
 
 
+    public void releaseMouse() {
+        output.discardMotion();
+        buttons.release();
+    }
+
+
+
     public void release() {
+        output.discardMotion();
         buttons.release();
         keyboard.cancel();
     }
@@ -292,7 +300,7 @@ public final class BluetoothMouse {
 
 
     public void move(int x, int y) {
-        if (x != 0 || y != 0) output.enqueue(buttons.current(),x,y,0,false);
+        if (host != null) buttons.move(x,y);
     }
 
 
@@ -317,7 +325,7 @@ public final class BluetoothMouse {
 
 
     public void scroll(int ticks) {
-        if (!boot && ticks != 0) output.enqueue(buttons.current(),0,0,ticks,false);
+        if (host != null && !boot) buttons.scroll(ticks);
     }
 
 
