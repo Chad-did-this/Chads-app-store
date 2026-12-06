@@ -40,6 +40,8 @@ jobs:
         with:
           packages: 'platform-tools'
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check folder imports and error reporting
+        run: python3 "App Store/Android/html-runner/Checks/run_checks.py"
       - name: Build HTML Runner
         run: |
           root="App Store/Android/html-runner"

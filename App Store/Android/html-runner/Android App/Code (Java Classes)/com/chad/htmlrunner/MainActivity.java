@@ -3,8 +3,11 @@ package com.chad.htmlrunner;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -16,6 +19,7 @@ import com.chad.htmlrunner.browser.DevicePermissions;
 import com.chad.htmlrunner.browser.LocalHttpsOrigin;
 import com.chad.htmlrunner.browser.WebsiteChromeClient;
 import com.chad.htmlrunner.browser.WebsiteDownloads;
+import com.chad.htmlrunner.browser.WebsiteProblems;
 import com.chad.htmlrunner.storage.WebsiteImporter;
 import java.io.File;
 import java.util.List;
@@ -34,6 +38,9 @@ public final class MainActivity extends Activity {
     private WebsiteChromeClient chrome;
     private WebsiteDownloads downloads;
     private File project;
+    private CancellationSignal importCancellation;
+    private WebsiteProblems problems;
+    private TextView problemSummary;
     private boolean importing;
     private boolean destroyed;
 
@@ -114,12 +121,19 @@ public final class MainActivity extends Activity {
         loading.setTextSize(20);
         layout.addView(loading);
         File destination = new File(getCacheDir(), "html-runner-" + UUID.randomUUID());
+        CancellationSignal cancellation = new CancellationSignal();
+        importCancellation = cancellation;
         worker.execute(() -> {
             try {
-                List<String> entries = new WebsiteImporter(getContentResolver()).copy(uri, folder, destination);
+                List<String> entries = new WebsiteImporter(getContentResolver(), cancellation).copy(uri, folder, destination);
                 runOnUiThread(() -> {
                     importing = false;
-                    if (destroyed) { WebsiteImporter.remove(destination); return; }
+                    if (importCancellation == cancellation) importCancellation = null;
+                    if (destroyed || cancellation.isCanceled()) {
+                        WebsiteImporter.remove(destination);
+                        if (!destroyed) showHome();
+                        return;
+                    }
                     project = destination;
                     if (entries.size() == 1) runWebsite(entries.get(0));
                     else new AlertDialog.Builder(this).setTitle("Choose the starting HTML file")
@@ -130,7 +144,14 @@ public final class MainActivity extends Activity {
                 WebsiteImporter.remove(destination);
                 runOnUiThread(() -> {
                     importing = false;
-                    if (!destroyed) { showHome(); message("Import failed: " + e.getMessage()); }
+                    if (importCancellation == cancellation) importCancellation = null;
+                    if (!destroyed) {
+                        showHome();
+                        if (!cancellation.isCanceled()) new AlertDialog.Builder(this)
+                            .setTitle("Website import failed")
+                            .setMessage(e.getMessage())
+                            .setPositiveButton("OK", null).show();
+                    }
                 });
             }
         });
@@ -148,6 +169,15 @@ public final class MainActivity extends Activity {
         toolbar.addView(button("Back", v -> { if (web.canGoBack()) web.goBack(); }));
         toolbar.addView(button("Reload", v -> web.reload()));
         layout.addView(toolbar);
+        problemSummary = new TextView(this);
+        problemSummary.setTextColor(0xff9c2525);
+        problemSummary.setBackgroundColor(0xffffefee);
+        problemSummary.setPadding(dp(10), dp(8), dp(10), dp(8));
+        problemSummary.setMaxLines(3);
+        problemSummary.setVisibility(View.GONE);
+        problemSummary.setOnClickListener(view -> showProblems());
+        layout.addView(problemSummary);
+        problems = new WebsiteProblems(() -> runOnUiThread(this::refreshProblems));
         web = new WebView(this);
         web.setKeepScreenOn(true);
         WebSettings settings = web.getSettings();
@@ -162,10 +192,10 @@ public final class MainActivity extends Activity {
         settings.setGeolocationEnabled(true);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
-        origin = new LocalHttpsOrigin(project);
+        origin = new LocalHttpsOrigin(project, problems, worker);
         web.setWebViewClient(origin);
         permissions = new DevicePermissions(this, web, origin);
-        chrome = new WebsiteChromeClient(this, permissions, origin);
+        chrome = new WebsiteChromeClient(this, permissions, origin, problems);
         web.setWebChromeClient(chrome);
         downloads = new WebsiteDownloads(this, web, origin);
         web.setDownloadListener(downloads::download);
@@ -195,7 +225,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (importing) return;
+        if (importing) {
+            if (importCancellation != null) importCancellation.cancel();
+            return;
+        }
         if (web != null && web.canGoBack()) web.goBack();
         else if (web != null) showHome();
         else super.onBackPressed();
@@ -217,7 +250,24 @@ public final class MainActivity extends Activity {
 
 
 
+    private void refreshProblems() {
+        if (problems == null || problemSummary == null || problems.count() == 0) return;
+        problemSummary.setText("Website problems (" + problems.count() + ") — tap for details\n" + problems.first());
+        problemSummary.setVisibility(View.VISIBLE);
+    }
+
+    private void showProblems() {
+        if (problems == null || problems.count() == 0) return;
+        String details = problems.details();
+        new AlertDialog.Builder(this).setTitle("Website problems").setMessage(details)
+            .setPositiveButton("Copy details", (dialog, which) -> {
+                ClipboardManager clipboard = (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("HTML Runner website problems", details));
+            }).setNegativeButton("Close", null).show();
+    }
+
     private void closeWebsite() {
+        if (problems != null) problems.close();
         if (chrome != null) chrome.close();
         if (permissions != null) permissions.cancel();
         if (downloads != null) downloads.close();
@@ -227,6 +277,8 @@ public final class MainActivity extends Activity {
             web.destroy();
         }
         web = null;
+        problems = null;
+        problemSummary = null;
         origin = null;
         permissions = null;
         chrome = null;
@@ -237,6 +289,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        if (importCancellation != null) importCancellation.cancel();
         worker.shutdownNow();
         closeWebsite();
         super.onDestroy();

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.webkit.GeolocationPermissions;
+import android.webkit.ConsoleMessage;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -15,11 +16,23 @@ public final class WebsiteChromeClient extends WebChromeClient {
     private final DevicePermissions permissions;
     private final LocalHttpsOrigin origin;
     private ValueCallback<Uri[]> chooser;
+    private final WebsiteProblems problems;
 
-    public WebsiteChromeClient(Activity activity, DevicePermissions permissions, LocalHttpsOrigin origin) {
+    public WebsiteChromeClient(Activity activity, DevicePermissions permissions, LocalHttpsOrigin origin, WebsiteProblems problems) {
         this.activity = activity;
         this.permissions = permissions;
         this.origin = origin;
+        this.problems = problems;
+    }
+
+    @Override
+    public boolean onConsoleMessage(ConsoleMessage message) {
+        if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+            Uri source = Uri.parse(message.sourceId() == null ? "" : message.sourceId());
+            String location = origin.owns(source) ? source.getPath() : "page script";
+            problems.record(message.message() + "\n" + location + ":" + message.lineNumber());
+        }
+        return super.onConsoleMessage(message);
     }
 
     @Override
