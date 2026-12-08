@@ -1,0 +1,25 @@
+<section id="microphoneTestScreen" hidden>
+    <div class="top">
+        <h2>Microphone test</h2>
+        <button id="microphoneTestHome">Back to Home</button>
+    </div>
+    <p class="small">Play one piano key at a time. This uses the same microphone and note recognition as Play. No score or timing rules.</p>
+    <div class="group microphone-test-reading">
+        <div class="small">Last confirmed note</div>
+        <div id="microphoneTestNote" class="microphone-test-note">—</div>
+        <div id="microphoneTestRaw" class="small">No audio received</div>
+        <div class="microphone-test-meter" aria-hidden="true"><div id="microphoneTestLevel"></div></div>
+        <div id="microphoneTestSignal" class="small">Microphone level: —</div>
+        <div id="microphoneTestStatus" role="status">Tap Start test.</div>
+    </div>
+    <div class="microphone-test-actions">
+        <button id="microphoneTestStart" class="primary">Start test</button>
+        <button id="microphoneTestStop" disabled>Stop</button>
+        <button id="microphoneTestClear" disabled>Clear</button>
+    </div>
+    <div class="group">
+        <h3 id="microphoneTestCount">0 confirmed notes</h3>
+        <p class="small">Newest first. Times are measured from the start of the test. The latest 500 events are retained until you start again or clear them.</p>
+        <pre id="microphoneTestHistory" class="microphone-test-history">No notes recorded.</pre>
+    </div>
+</section>

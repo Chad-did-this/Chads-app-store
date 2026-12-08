@@ -9,7 +9,8 @@
         "Study Tools/Note Guide/styles.css",
         "Play/Choose a Game Mode/styles.css",
         "Play/Game Modes/Modern (Falling Notes)/styles.css",
-        "Record Songs/styles.css"
+        "Record Songs/styles.css",
+        "Microphone Test/styles.css"
     ],
     "screens": [
         "Home Screen/screen.html",
@@ -20,7 +21,8 @@
         "Study Tools/Note Guide/screen.html",
         "Play/Choose a Game Mode/screen.html",
         "Play/Game Modes/Modern (Falling Notes)/screen.html",
-        "Record Songs/screen.html"
+        "Record Songs/screen.html",
+        "Microphone Test/screen.html"
     ],
     "scripts": [
         "Shared Functions/Screen Helpers and Styles/dom.js",
@@ -51,6 +53,9 @@
         "Play/Game Modes/Modern (Falling Notes)/controller.js",
         "Play/Choose a Game Mode/controller.js",
         "Record Songs/controller.js",
+        "Microphone Test/note-history.js",
+        "Microphone Test/view.js",
+        "Microphone Test/controller.js",
         "Home Screen/controller.js",
         "App Startup and Navigation/start.js"
     ]

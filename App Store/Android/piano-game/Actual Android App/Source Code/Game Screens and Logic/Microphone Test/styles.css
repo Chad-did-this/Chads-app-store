@@ -1,0 +1,42 @@
+.microphone-test-reading {
+    text-align: center;
+}
+.microphone-test-note {
+    font-size: clamp(42px, 12vw, 76px);
+    color: var(--accent);
+    font-weight: 750;
+    line-height: 1.2;
+}
+.microphone-test-meter {
+    height: 12px;
+    background: var(--bg);
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 12px 0 6px;
+}
+#microphoneTestLevel {
+    width: 0;
+    height: 100%;
+    background: var(--accent);
+}
+#microphoneTestStatus {
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+}
+.microphone-test-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.microphone-test-actions button {
+    flex: 1;
+    min-width: 80px;
+}
+.microphone-test-history {
+    max-height: 40dvh;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 14px/1.6 system-ui, sans-serif;
+    margin: 0;
+}

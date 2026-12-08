@@ -14,7 +14,8 @@ function showScreen(id) {
         'noteGuideScreen',
         'modeChooser',
         'modernScreen',
-        'songsScreen'
+        'songsScreen',
+        'microphoneTestScreen'
     ]) {
         $(screenId).hidden = screenId !== id;
     }

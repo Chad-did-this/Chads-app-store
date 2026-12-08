@@ -230,7 +230,8 @@ public final class MainActivity extends Activity {
                 "if (typeof starting !== 'undefined' && (starting || mic)) " +
                     "audioInterrupted('Recording stopped. Tap Play to restart.');" +
                     "if (typeof ModernPractice !== 'undefined') ModernPractice.background();" +
-                    "if (typeof SongBook !== 'undefined') SongBook.background();",
+                    "if (typeof SongBook !== 'undefined') SongBook.background();" +
+                    "if (typeof MicrophoneTest !== 'undefined') MicrophoneTest.background();",
                 null
             );
         }

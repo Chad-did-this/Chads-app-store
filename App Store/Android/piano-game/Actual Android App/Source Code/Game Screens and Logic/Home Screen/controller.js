@@ -7,3 +7,5 @@ $('openFlashcards').onclick = NoteStudy.openFlashcards;
 $('openNoteGuide').onclick = () => {
     return NoteStudy.openGuide('home');
 };
+
+$('openMicrophoneTest').onclick = MicrophoneTest.open;
