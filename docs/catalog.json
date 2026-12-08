@@ -158,5 +158,15 @@
     "releasePrefix": "html-runner-v",
     "asset": "html-runner.apk",
     "packageId": "com.chad.htmlrunner"
+  },
+  {
+    "id": "local-vpn",
+    "platform": "android",
+    "name": "Local VPN (Experimental)",
+    "description": "On-device VPN with experimental TCP/UDP forwarding, DNS and destination blocking, connection logs, and a separate app firewall mode. Not a remote VPN or verified security product.",
+    "category": "Networking",
+    "releasePrefix": "local-vpn-v",
+    "asset": "local-vpn.apk",
+    "packageId": "com.chads.localvpn"
   }
 ]

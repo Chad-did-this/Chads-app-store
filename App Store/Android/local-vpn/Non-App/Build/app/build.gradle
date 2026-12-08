@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.chads.localvpn'
+    compileSdk 35
+    sourceSets {
+        main {
+            def sourceRoot = rootProject.file('../../App/src/main')
+            manifest.srcFile new File(sourceRoot, 'AndroidManifest.xml')
+            java.srcDirs = [new File(sourceRoot, 'java')]
+            res.srcDirs = [new File(sourceRoot, 'res')]
+        }
+    }
+    defaultConfig {
+        applicationId 'com.chads.localvpn'
+        minSdk 29
+        targetSdk 35
+        versionCode 2
+        versionName '2.0'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation files(rootProject.file("Dependencies/hev-socks5-tunnel.aar")) }

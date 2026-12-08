@@ -1,0 +1,57 @@
+name: Local VPN APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/local-vpn/**'
+      - '.github/workflows/local-vpn.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-vpn
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check logic
+        run: bash "App Store/Android/local-vpn/Non-App/Checks/run.sh"
+      - name: Fetch verified packet engine
+        run: bash "App Store/Android/local-vpn/Non-App/Build/Dependencies/fetch-engine.sh"
+      - name: Build
+        run: gradle -p "App Store/Android/local-vpn/Non-App/Build" --no-daemon :app:assembleRelease
+      - name: Sign
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/local-vpn/Non-App/Build/app/build/outputs/apk/release/app-release-unsigned.apk" dist/local-vpn.apk
+      - name: Verify
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/local-vpn.apk
+          (cd dist && sha256sum local-vpn.apk > local-vpn.apk.sha256)
+      - name: Upload signed test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-vpn-apk
+          path: dist/local-vpn.apk
+      - name: Publish experimental build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="local-vpn-v2.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/local-vpn.apk dist/local-vpn.apk.sha256 --target "$GITHUB_SHA" --title "Local VPN 2.0.$GITHUB_RUN_NUMBER (Experimental)" --notes "Signed experimental APK for device testing. Android tunnel and security properties not verified on a phone. Do not rely on it as a security firewall."
