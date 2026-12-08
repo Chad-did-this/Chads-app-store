@@ -43,11 +43,11 @@ jobs:
       - name: Verify
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/local-vpn.apk
-          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/local-vpn.apk | head -n 1)
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/local-vpn.apk)
           echo "$badging"
-          [[ "$badging" == *"name=\x27com.chads.localvpn\x27"* ]] || exit 1
-          [[ "$badging" == *"versionCode=\x27${GITHUB_RUN_NUMBER}\x27"* ]] || exit 1
-          [[ "$badging" == *"versionName=\x272.0.${GITHUB_RUN_NUMBER}\x27"* ]] || exit 1
+          [[ "$badging" == *"name='com.chads.localvpn'"* ]] || exit 1
+          [[ "$badging" == *"versionCode='${GITHUB_RUN_NUMBER}'"* ]] || exit 1
+          [[ "$badging" == *"versionName='2.0.${GITHUB_RUN_NUMBER}'"* ]] || exit 1
           (cd dist && sha256sum local-vpn.apk > local-vpn.apk.sha256)
       - name: Upload signed test artifact
         uses: actions/upload-artifact@v4
