@@ -1,0 +1,15 @@
+package com.chads.localvpn.features.fulltraffic;
+
+import com.chads.localvpn.shared.pages.FeaturePage;
+import com.chads.localvpn.ui.MainActivity;
+
+public final class FullTrafficPage extends FeaturePage {
+    public FullTrafficPage(MainActivity host) { super(host); }
+    @Override public String title() { return "Full Traffic / Local Proxy"; }
+
+    @Override protected void build() {
+        label("Experimental full mode uses one local authenticated SOCKS5 proxy for TCP/UDP forwarding. It does not connect to an external VPN provider.", 16);
+        label("Domain, IP and port rules operate together in this mode. App Firewall remains separate. Encrypted DNS and HTTPS are not decrypted. UDP and device interoperability require testing.", 16);
+        label("The proxy is internal to the VPN; there is no user-configurable external proxy in this version. Select Full Traffic on Home and start the VPN there.", 16);
+    }
+}
