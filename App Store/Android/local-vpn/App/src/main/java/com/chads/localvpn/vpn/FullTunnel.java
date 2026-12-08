@@ -18,7 +18,7 @@ public final class FullTunnel implements AutoCloseable {
 
     public FullTunnel(VpnService service) { this.service=service; }
 
-    public void start(Settings settings) throws IOException {
+    public void start(Settings settings) throws IOException, android.content.pm.PackageManager.NameNotFoundException {
         SocketProtection protection=new SocketProtection() {
             public boolean protect(Socket socket) { return service.protect(socket); }
             public boolean protect(DatagramSocket socket) { return service.protect(socket); }
