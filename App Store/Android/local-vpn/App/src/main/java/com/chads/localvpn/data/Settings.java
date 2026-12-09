@@ -9,6 +9,7 @@ public final class Settings {
     private final SharedPreferences prefs;
     public Settings(Context context) { prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE); }
     public String mode() { return prefs.getString("mode", "full"); }
+    public VpnConfiguration snapshot() { return new VpnConfiguration(prefs.getAll()); }
     public String domains() { return prefs.getString("domains", ""); }
     public String destinations() { return prefs.getString("destinations", ""); }
     public void saveDestinations(String rules) { prefs.edit().putString("destinations",rules).apply(); }

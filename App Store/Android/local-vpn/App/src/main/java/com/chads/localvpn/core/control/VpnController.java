@@ -6,12 +6,15 @@ import android.net.VpnService;
 import android.widget.Toast;
 import com.chads.localvpn.data.ActivityLog;
 import com.chads.localvpn.data.Settings;
+import com.chads.localvpn.data.VpnMode;
+import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.vpn.LocalVpnService;
 
 public final class VpnController {
     private static final int VPN_PERMISSION = 10;
     private final Activity activity;
     private final Settings settings;
+    private boolean permissionPending;
 
     public VpnController(Activity activity, Settings settings) {
         this.activity = activity;
@@ -23,10 +26,13 @@ public final class VpnController {
     }
 
     public void start() {
-        if (!ActivityLog.status.equals("Stopped")) {
-            message("Stop VPN before restarting");
+        if (permissionPending || !VpnRuntimeStatus.canStart()) {
+            message("Wait for the current VPN session to stop");
             return;
         }
+
+        try { VpnMode.parse(settings.mode()); }
+        catch (IllegalArgumentException invalidMode) { message(invalidMode.getMessage()); return; }
 
         if (settings.mode().equals("firewall") && settings.apps().isEmpty()) {
             message("Choose apps in App Firewall first");
@@ -34,7 +40,10 @@ public final class VpnController {
         }
 
         Intent request = VpnService.prepare(activity);
-        if (request != null) activity.startActivityForResult(request, VPN_PERMISSION);
+        if (request != null) {
+            permissionPending = true;
+            activity.startActivityForResult(request, VPN_PERMISSION);
+        }
         else launch();
     }
 
@@ -43,7 +52,10 @@ public final class VpnController {
     }
 
     public void permissionResult(int request, int result) {
-        if (request == VPN_PERMISSION && result == Activity.RESULT_OK) launch();
+        if (request != VPN_PERMISSION) return;
+        permissionPending = false;
+        if (result == Activity.RESULT_OK) launch();
+        else { ActivityLog.add("PERMISSION_DENIED", "VPN consent denied"); message("VPN permission denied"); }
     }
 
     private void launch() {

@@ -10,6 +10,9 @@ import checks.proxy.ProxyAdmissionBaseline;
 import checks.proxy.ProxyAuthenticationChecks;
 import checks.proxy.ProxyDiagnosticChecks;
 import checks.proxy.NetworkDiagnosticChecks;
+import checks.lifecycle.LifecycleChecks;
+import checks.lifecycle.ObservationChecks;
+import checks.lifecycle.WorkerTerminationChecks;
 import checks.tcp.TcpForwardingChecks;
 import checks.udp.UdpForwardingChecks;
 import java.net.BindException;
@@ -53,6 +56,20 @@ public final class VerificationSuite {
         check("Socket protection failure diagnostic", ProxyDiagnosticChecks::protectionFailureReason);
         check("Repeated failure log bound", NetworkDiagnosticChecks::boundedRepeatedEvents);
         check("Diagnostic callback isolation", NetworkDiagnosticChecks::failedLogCallback);
+        check("Duplicate/canceled start", LifecycleChecks::duplicateAndCanceledStart);
+        check("Startup rollback and retained failure", LifecycleChecks::startupRollbackAndFailureRetention);
+        check("Cleanup residue blocks restart", LifecycleChecks::cleanupResidueBlocksRestart);
+        check("Late old-session completion", LifecycleChecks::staleCompletionCannotFailNewSession);
+        check("Revoke during startup", LifecycleChecks::revokeDuringBlockedStartup);
+        check("Generation metrics and independent clear", ObservationChecks::retiredMetricsAndIndependentLogClear);
+        check("Dated bounded session log", ObservationChecks::boundedDatedSessionLog);
+        check("Immutable configuration and mode", ObservationChecks::immutableConfigAndUnknownMode);
+        check("Independent resource cleanup", ObservationChecks::independentCleanup);
+        check("Process-wide resource lease", LifecycleChecks::processResourceLease);
+        check("Health failure and bounded poll", LifecycleChecks::healthFailureAndBoundedPoll);
+        check("Stale service status rejected", ObservationChecks::staleServiceStatusRejected);
+        check("Uncooperative pool termination", WorkerTerminationChecks::uncooperativePool);
+        check("Uncooperative reader termination", WorkerTerminationChecks::uncooperativeThread);
     }
 
     private void baseline() throws Exception {

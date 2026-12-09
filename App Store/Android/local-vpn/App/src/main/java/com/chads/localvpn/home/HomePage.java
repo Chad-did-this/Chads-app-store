@@ -3,7 +3,8 @@ package com.chads.localvpn.home;
 import android.content.Intent;
 import android.view.View;
 import android.widget.*;
-import com.chads.localvpn.data.ActivityLog;
+import com.chads.localvpn.data.SessionMetrics;
+import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
 import com.chads.localvpn.features.domainblocking.DomainBlockingPage;
@@ -32,8 +33,10 @@ public final class HomePage extends FeaturePage {
         RadioButton firewall = mode(modes, "App firewall");
         root.addView(modes);
         String selected = settings.mode();
-        modes.check("firewall".equals(selected) ? firewall.getId()
-            : "dns".equals(selected) ? dns.getId() : full.getId());
+        if ("firewall".equals(selected)) modes.check(firewall.getId());
+        else if ("dns".equals(selected)) modes.check(dns.getId());
+        else if ("full".equals(selected)) modes.check(full.getId());
+        else label("Saved mode is invalid. Choose a mode before starting.", 14);
         modes.setOnCheckedChangeListener((group, id) -> {
             host.controller().selectMode(id == firewall.getId() ? "firewall"
                 : id == dns.getId() ? "dns" : "full");
@@ -70,8 +73,8 @@ public final class HomePage extends FeaturePage {
     }
 
     @Override public void refresh() {
-        status.setText(ActivityLog.status + "\nConfigured mode: " + settings.mode()
-            + "\nAllowed DNS: " + ActivityLog.allowed.get()
-            + " | Blocked DNS: " + ActivityLog.blocked.get());
+        status.setText(VpnRuntimeStatus.snapshot().message + "\nConfigured mode: " + settings.mode()
+            + "\nAllowed events: " + SessionMetrics.allowed.get()
+            + " | Blocked events: " + SessionMetrics.blocked.get());
     }
 }

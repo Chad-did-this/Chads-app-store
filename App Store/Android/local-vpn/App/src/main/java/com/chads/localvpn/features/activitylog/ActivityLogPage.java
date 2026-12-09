@@ -8,6 +8,7 @@ import com.chads.localvpn.ui.MainActivity;
 
 public final class ActivityLogPage extends FeaturePage {
     private TextView log;
+    private long renderedRevision = -1;
     public ActivityLogPage(MainActivity host) { super(host); }
     @Override public String title() { return "Activity Log"; }
 
@@ -23,5 +24,11 @@ public final class ActivityLogPage extends FeaturePage {
         log.setTextIsSelectable(true);
     }
 
-    @Override public void refresh() { log.setText(ActivityLog.snapshot()); }
+    @Override public void refresh() {
+        long revision = ActivityLog.revision();
+        if (revision != renderedRevision) {
+            log.setText(ActivityLog.snapshot());
+            renderedRevision = revision;
+        }
+    }
 }

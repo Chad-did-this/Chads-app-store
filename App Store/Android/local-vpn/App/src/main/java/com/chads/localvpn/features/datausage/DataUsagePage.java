@@ -1,7 +1,8 @@
 package com.chads.localvpn.features.datausage;
 
 import android.widget.TextView;
-import com.chads.localvpn.data.ActivityLog;
+import com.chads.localvpn.data.SessionMetrics;
+import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
 
@@ -16,12 +17,12 @@ public final class DataUsagePage extends FeaturePage {
     }
 
     @Override public void refresh() {
-        totals.setText("Status: " + ActivityLog.status
-            + "\nSent bytes: " + ActivityLog.sentBytes
-            + "\nReceived bytes: " + ActivityLog.receivedBytes
-            + "\nAllowed DNS: " + ActivityLog.allowed.get()
-            + "\nBlocked DNS: " + ActivityLog.blocked.get()
-            + "\nDNS errors: " + ActivityLog.errors.get()
-            + "\nDropped packets: " + ActivityLog.dropped.get());
+        totals.setText("Status: " + VpnRuntimeStatus.snapshot().message
+            + "\nSent bytes: " + SessionMetrics.sentBytes
+            + "\nReceived bytes: " + SessionMetrics.receivedBytes
+            + "\nAllowed events: " + SessionMetrics.allowed.get()
+            + "\nBlocked events: " + SessionMetrics.blocked.get()
+            + "\nError events: " + SessionMetrics.errors.get()
+            + "\nDropped packets: " + SessionMetrics.dropped.get());
     }
 }

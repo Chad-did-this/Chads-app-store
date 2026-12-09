@@ -1,5 +1,7 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.core.concurrency.WorkerTermination;
+import com.chads.localvpn.core.resources.CleanupFailures;
 import java.io.*;
 import java.net.*;
 import java.util.*;
@@ -32,6 +34,7 @@ public final class LocalSocksServer implements AutoCloseable {
 
     public int port() { return listener.getLocalPort(); }
     public String password() { return password; }
+    public boolean healthy() { return active && !listener.isClosed() && acceptor.isAlive(); }
 
     private void accept() {
         while (active) {
@@ -85,11 +88,14 @@ public final class LocalSocksServer implements AutoCloseable {
         } finally { clients.remove(client); slots.release(); }
     }
 
-    public void close() {
-        active=false;
-        try { listener.close(); } catch(IOException ignored) {}
-        for(Socket client:clients) try { client.close(); } catch(IOException ignored) {}
-        controls.shutdownNow();
-        workers.shutdownNow();
+    public void close() throws IOException {
+        active = false;
+        CleanupFailures cleanup = new CleanupFailures();
+        cleanup.attempt(listener::close);
+        cleanup.attempt(() -> WorkerTermination.await(acceptor, 2000));
+        for (Socket client : clients) cleanup.attempt(client::close);
+        cleanup.attempt(() -> WorkerTermination.shutdown(controls, 2000));
+        cleanup.attempt(() -> WorkerTermination.shutdown(workers, 2000));
+        cleanup.throwIfAny();
     }
 }

@@ -6,7 +6,10 @@ trap 'rm -rf "$OUT"' EXIT
 SOURCE=App/src/main/java/com/chads/localvpn
 mapfile -d '' CHECK_FILES < <(find Non-App/Checks -name '*.java' -print0 | sort -z)
 javac -d "$OUT" "$SOURCE/dns/DomainRules.java" "$SOURCE/dns/DnsMessage.java" \
-    "$SOURCE/dns/Ipv4DnsPacket.java" "$SOURCE/forward/"*.java "${CHECK_FILES[@]}"
+    "$SOURCE/dns/Ipv4DnsPacket.java" "$SOURCE/forward/"*.java \
+    "$SOURCE/vpn/lifecycle/"*.java "$SOURCE/core/concurrency/"*.java "$SOURCE/core/resources/"*.java "$SOURCE/data/VpnMode.java" \
+    "$SOURCE/data/VpnConfiguration.java" "$SOURCE/data/SessionMetrics.java" \
+    "$SOURCE/data/ActivityLog.java" "${CHECK_FILES[@]}"
 
 case "${JAVA_ASSERTION_MODE:-both}" in
     both) ASSERTION_MODES=(-ea -da) ;;
