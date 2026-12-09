@@ -6,7 +6,7 @@ import checks.support.SocksTestClient;
 import checks.support.TestExpectations;
 import com.chads.localvpn.forward.ForwardingPolicy;
 import com.chads.localvpn.forward.LocalSocksServer;
-import com.chads.localvpn.forward.SocketProtection;
+import com.chads.localvpn.core.resources.SocketProtection;
 import java.net.DatagramSocket;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -71,7 +71,7 @@ public final class ProxyDiagnosticChecks {
         try (LocalSocksServer server = new LocalSocksServer(rejected, policy("PROTECT_FAILED", observed));
              SocksTestClient client = new SocksTestClient(server)) {
             TestExpectations.equal(0, client.authenticate(server.password()), "Authenticated control");
-            client.request(1, 12345, 5);
+            client.request(1, 12345, 1);
             await(observed, "PROTECT_FAILED");
         }
     }

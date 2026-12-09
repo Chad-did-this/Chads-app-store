@@ -5,8 +5,8 @@ OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 SOURCE=App
 mapfile -d '' CHECK_FILES < <(find Non-App/Checks -name '*.java' -print0 | sort -z)
-javac -d "$OUT" "$SOURCE/dns/DomainRules.java" "$SOURCE/dns/DnsMessage.java" \
-    "$SOURCE/dns/Ipv4DnsPacket.java" "$SOURCE/forward/"*.java \
+mapfile -d '' DNS_FILES < <(find "$SOURCE/dns" -name '*.java' ! -name 'DnsResolver.java' -print0 | sort -z)
+javac -d "$OUT" "${DNS_FILES[@]}" "$SOURCE/forward/"*.java \
     "$SOURCE/vpn/lifecycle/"*.java "$SOURCE/core/concurrency/"*.java "$SOURCE/core/resources/"*.java "$SOURCE/data/VpnMode.java" \
     "$SOURCE/data/VpnConfiguration.java" "$SOURCE/data/SessionMetrics.java" \
     "$SOURCE/data/ActivityLog.java" "${CHECK_FILES[@]}"

@@ -5,6 +5,7 @@ import checks.dns.DnsMessageChecks;
 import checks.dns.Ipv4DnsPacketChecks;
 import checks.dns.DnsPolicyChecks;
 import checks.dns.DnsUpstreamChecks;
+import checks.dns.DnsRepairChecks;
 import checks.policy.DestinationRuleChecks;
 import checks.proxy.ProxyAdmissionBaseline;
 import checks.proxy.ProxyAuthenticationChecks;
@@ -14,7 +15,11 @@ import checks.lifecycle.LifecycleChecks;
 import checks.lifecycle.ObservationChecks;
 import checks.lifecycle.WorkerTerminationChecks;
 import checks.tcp.TcpForwardingChecks;
+import checks.tcp.TcpProgressChecks;
 import checks.udp.UdpForwardingChecks;
+import checks.udp.UdpRepairChecks;
+import checks.udp.UdpNetworkChecks;
+import checks.lifecycle.ConnectionOwnershipChecks;
 import java.net.BindException;
 
 public final class VerificationSuite {
@@ -70,6 +75,31 @@ public final class VerificationSuite {
         check("Stale service status rejected", ObservationChecks::staleServiceStatusRejected);
         check("Uncooperative pool termination", WorkerTerminationChecks::uncooperativePool);
         check("Uncooperative reader termination", WorkerTerminationChecks::uncooperativeThread);
+        check("DNS root question", DnsMessageChecks::rootQuestionRequirement);
+        check("DNS name bounds and escaped labels", DnsRepairChecks::nameBoundsAndBinaryLabels);
+        check("DNS response correlation and structure", DnsRepairChecks::responseCorrelationAndStructure);
+        check("Shared DNS transport parity", DnsRepairChecks::sharedResolverParity);
+        check("DNS UDP truncation retries TCP", DnsRepairChecks::tcpRetryUsesSameQuery);
+        check("DNS malformed TCP retry rejected", DnsRepairChecks::malformedTcpRetryRejected);
+        check("DNS absolute slow-stream deadline", DnsRepairChecks::slowTcpCannotResetDeadline);
+        check("DNS stop cancels outstanding query", DnsRepairChecks::closeCancelsOutstandingQuery);
+        check("SOCKS actual upstream bound endpoint", TcpForwardingChecks::boundEndpointRequirement);
+        check("Owned resource failure and retry", ConnectionOwnershipChecks::failedCloseRetainedAndRetried);
+        check("Stop closes blocked upstream TCP", ConnectionOwnershipChecks::stopClosesBlockedTcp);
+        check("Stop during upstream acquisition", ConnectionOwnershipChecks::stopDuringSocketAcquisition);
+        check("UDP frame bounds and fragmentation", UdpRepairChecks::codecBoundsAndFragmentation);
+        check("UDP inbound lifetime and bounded history", UdpRepairChecks::inboundActivityRefreshesLifetime);
+        check("UDP oversized reply not counted", UdpRepairChecks::oversizedReplyNotCounted);
+        check("UDP fatal receive terminates", UdpRepairChecks::fatalReadTerminatesWithoutSpin);
+        check("UDP invalid client and fragment isolation", UdpNetworkChecks::rejectsBadClientAndContinues);
+        check("UDP unexpected upstream rejected", UdpNetworkChecks::rejectsUnexpectedUpstream);
+        check("UDP protection failure reply and cleanup", UdpNetworkChecks::protectionFailureRepliesAndCloses);
+        check("UDP stop closes association sockets", UdpNetworkChecks::stopClosesAssociationSockets);
+        check("TCP one-way progress survives quiet reverse", TcpProgressChecks::oneWayProgressSurvivesQuietReverse);
+        check("TCP idle flow closes both sockets", TcpProgressChecks::idleFlowClosesBothSockets);
+        check("TCP blocked write is canceled", TcpProgressChecks::blockedWriteIsCanceled);
+        check("DNS large TCP response preserved", DnsRepairChecks::largeTcpResponsePreserved);
+        check("DNS persistent large TCP framing", DnsRepairChecks::persistentLargeTcpRequests);
     }
 
     private void baseline() throws Exception {

@@ -17,3 +17,5 @@ Three existing modes are preserved. Full Traffic combines domain, IP and port ru
 Future pages (not implemented): live connections, historical persistent logs, packet capture, per-app usage, speed limiter, scheduling, external proxy settings, split tunneling, kill switch, latency, packet loss, outage, jitter and security monitoring. Add them only when their engine support and tests exist. No fake controls.
 
 Device acceptance: open each page, save settings, navigate home and reopen; verify IP and port edits preserve each other; verify mode persists, consent and start/stop work, counters/log update, and page changes do not interrupt routing. Repeat the existing networking acceptance tests. Build and physical device verification are separate.
+
+Current shared DNS, connection ownership, TCP progress and UDP component contracts are in Networking-Repair-Contract.txt. Those subsequent networking repairs preserve the feature-page structure described here.

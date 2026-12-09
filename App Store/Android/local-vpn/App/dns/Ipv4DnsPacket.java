@@ -9,7 +9,8 @@ public final class Ipv4DnsPacket {
     public final byte[] payload;
     private Ipv4DnsPacket(byte[] request, int header, byte[] payload) { this.request = request; this.header = header; this.payload = payload; }
     public static Ipv4DnsPacket parse(byte[] packet, int length) {
-        if (length < 28 || (packet[0] >>> 4 & 15) != 4 || (packet[9] & 255) != 17) return null;
+        if (packet == null || length < 28 || length > packet.length
+                || (packet[0] >>> 4 & 15) != 4 || (packet[9] & 255) != 17) return null;
         int h = (packet[0] & 15) * 4, total = u16(packet, 2);
         if (h < 20 || h + 8 > length || total > length || (u16(packet, 6) & 0x3fff) != 0) return null;
         if ((packet[16]&255)!=10 || (packet[17]&255)!=77 || (packet[18]&255)!=0 || (packet[19]&255)!=2) return null;

@@ -17,12 +17,14 @@ public final class DnsReplyFixture implements AutoCloseable {
 
     public DnsReplyFixture(boolean mismatchedType) throws IOException {
         this.mismatchedType = mismatchedType;
-        socket = new DatagramSocket(53, ProxyFixture.loopback());
+        socket = new DatagramSocket(0, ProxyFixture.loopback());
         socket.setSoTimeout(4000);
         worker = new Thread(this::reply, "test-dns-response");
         worker.setDaemon(true);
         worker.start();
     }
+
+    public int port() { return socket.getLocalPort(); }
 
     private void reply() {
         try {

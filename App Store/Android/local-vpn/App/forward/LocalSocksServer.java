@@ -1,7 +1,10 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.core.resources.SocketProtection;
+
 import com.chads.localvpn.core.concurrency.WorkerTermination;
 import com.chads.localvpn.core.resources.CleanupFailures;
+import com.chads.localvpn.core.resources.OwnedResources;
 import java.io.*;
 import java.net.*;
 import java.util.*;
@@ -17,6 +20,8 @@ public final class LocalSocksServer implements AutoCloseable {
     private final String password = UUID.randomUUID().toString().replace("-", "");
     private final SocksAuthenticator authenticator = new SocksAuthenticator(password);
     private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
+    private final OwnedResources upstreams = new OwnedResources();
+    private final int tcpIdleMillis;
     private final ExecutorService workers = Executors.newFixedThreadPool(32);
     private final ExecutorService controls = Executors.newFixedThreadPool(16);
     private final Semaphore slots = new Semaphore(16);
@@ -25,8 +30,14 @@ public final class LocalSocksServer implements AutoCloseable {
     private volatile boolean active = true;
 
     public LocalSocksServer(SocketProtection protection, ForwardingPolicy policy) throws IOException {
+        this(protection, policy, 120000);
+    }
+
+    public LocalSocksServer(SocketProtection protection, ForwardingPolicy policy, int tcpIdleMillis) throws IOException {
+        if (tcpIdleMillis <= 0) throw new IllegalArgumentException("Positive TCP idle budget required");
         this.protection = protection;
         this.policy = policy;
+        this.tcpIdleMillis = tcpIdleMillis;
         listener = new ServerSocket(0,32,LOOPBACK);
         acceptor = new Thread(this::accept,"local-socks-listener");
         acceptor.start();
@@ -40,6 +51,7 @@ public final class LocalSocksServer implements AutoCloseable {
         while (active) {
             try {
                 Socket client = listener.accept();
+                if (!active) { client.close(); break; }
                 if (!slots.tryAcquire()) {
                     policy.failure(FailureReason.ADMISSION_FULL);
                     client.close();
@@ -73,11 +85,15 @@ public final class LocalSocksServer implements AutoCloseable {
             SocksAddress target=SocksAddress.read(in);
             if(command==1) {
                 if(!policy.allows(target)) { reply(out,2,new SocksAddress(LOOPBACK,0)); return; }
-                if(target.port==53) { reply(out,0,new SocksAddress(LOOPBACK,0)); DnsTcpSession.run(in,out,policy); }
-                else new TcpRelay(protection,policy,workers,sent,received).run(client,target,out);
+                if(target.port==53) {
+                    client.setSoTimeout(120000);
+                    reply(out,0,new SocksAddress(LOOPBACK,0));
+                    DnsTcpSession.run(in,out,policy);
+                }
+                else new TcpRelay(protection,policy,workers,sent,received,upstreams,tcpIdleMillis).run(client,target,out);
             } else if(command==3) {
                 client.setSoTimeout(0);
-                new UdpRelay(protection,policy,workers,sent,received).run(client,out,target.port);
+                new UdpRelay(protection,policy,workers,sent,received,upstreams).run(client,out,target.port);
             } else reply(out,7,new SocksAddress(LOOPBACK,0));
         } catch (EOFException expectedClose) {
             if (active) policy.failure(FailureReason.EXPECTED_EOF);
@@ -88,14 +104,25 @@ public final class LocalSocksServer implements AutoCloseable {
         } finally { clients.remove(client); slots.release(); }
     }
 
-    public void close() throws IOException {
+    public void cancel() throws IOException {
         active = false;
         CleanupFailures cleanup = new CleanupFailures();
         cleanup.attempt(listener::close);
+        for (Socket client : clients) cleanup.attempt(client::close);
+        cleanup.attempt(upstreams);
+        cleanup.attempt(policy);
+        cleanup.throwIfAny();
+    }
+
+    public void close() throws IOException {
+        CleanupFailures cleanup = new CleanupFailures();
+        cleanup.attempt(this::cancel);
         cleanup.attempt(() -> WorkerTermination.await(acceptor, 2000));
         for (Socket client : clients) cleanup.attempt(client::close);
         cleanup.attempt(() -> WorkerTermination.shutdown(controls, 2000));
         cleanup.attempt(() -> WorkerTermination.shutdown(workers, 2000));
+        cleanup.attempt(upstreams);
+        cleanup.attempt(policy);
         cleanup.throwIfAny();
     }
 }

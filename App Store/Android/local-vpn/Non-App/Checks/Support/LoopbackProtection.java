@@ -1,6 +1,6 @@
 package checks.support;
 
-import com.chads.localvpn.forward.SocketProtection;
+import com.chads.localvpn.core.resources.SocketProtection;
 import java.net.DatagramSocket;
 import java.net.Socket;
 

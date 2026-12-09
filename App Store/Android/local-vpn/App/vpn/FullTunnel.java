@@ -7,7 +7,7 @@ import com.chads.localvpn.data.SessionMetrics;
 import com.chads.localvpn.data.VpnConfiguration;
 import com.chads.localvpn.forward.ForwardingPolicy;
 import com.chads.localvpn.forward.LocalSocksServer;
-import com.chads.localvpn.forward.SocketProtection;
+import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.core.resources.CleanupFailures;
 import com.chads.localvpn.vpn.lifecycle.ManagedSession;
 import com.chads.localvpn.vpn.lifecycle.SessionToken;
@@ -78,6 +78,8 @@ public final class FullTunnel implements ManagedSession {
 
     public void close() throws Exception {
         token.cancel();
+        CleanupFailures cleanup = new CleanupFailures();
+        if (proxy != null) cleanup.attempt(proxy::cancel);
         if (nativeCleanupUncertain) {
             IOException unconfirmed = new IOException("Native termination remains unconfirmed; TUN retained");
             if (proxy != null) {
@@ -97,7 +99,6 @@ public final class FullTunnel implements ManagedSession {
                 throw new IOException("Native termination not confirmed; TUN retained", error);
             }
         }
-        CleanupFailures cleanup = new CleanupFailures();
         if (proxy != null) cleanup.attempt(() -> {
             proxy.close();
             SessionMetrics.bytes(token, proxy.sent.get(), proxy.received.get(), true);

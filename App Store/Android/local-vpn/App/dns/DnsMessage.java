@@ -5,26 +5,24 @@ import java.util.Arrays;
 public final class DnsMessage {
     public final String name;
     public final int questionEnd;
-    private DnsMessage(String name, int questionEnd) { this.name = name; this.questionEnd = questionEnd; }
+    public final int type;
+    public final int questionClass;
+    final DnsName questionName;
+
+    private DnsMessage(DnsName name, int type, int questionClass) {
+        this.name = name.text;
+        questionName = name;
+        questionEnd = name.end + 4;
+        this.type = type;
+        this.questionClass = questionClass;
+    }
+
     public static DnsMessage parse(byte[] data) {
-        if (data.length < 17 || (data[2] & 0xf8) != 0 || u16(data, 4) != 1) return null;
-        int p = 12;
-        StringBuilder name = new StringBuilder();
-        while (p < data.length) {
-            int n = data[p++] & 255;
-            if (n == 0) {
-                if (p + 4 > data.length || name.length() == 0 || name.length() > 253) return null;
-                return new DnsMessage(name.toString(), p + 4);
-            }
-            if (n > 63 || p + n > data.length || name.length() + n > 253) return null;
-            if (name.length() > 0) name.append('.');
-            for (int i = 0; i < n; i++) {
-                int ch = data[p++] & 255;
-                if (ch < 33 || ch > 126 || ch == '.') return null;
-                name.append((char) ch);
-            }
-        }
-        return null;
+        if (data == null || data.length < 17 || data.length > 65535
+                || (data[2] & 0xf8) != 0 || u16(data, 4) != 1) return null;
+        DnsName name = DnsName.read(data, 12);
+        if (name == null || name.end + 4 > data.length) return null;
+        return new DnsMessage(name, u16(data, name.end), u16(data, name.end + 2));
     }
     public byte[] failure(byte[] query, int code) {
         byte[] reply = Arrays.copyOf(query, questionEnd);

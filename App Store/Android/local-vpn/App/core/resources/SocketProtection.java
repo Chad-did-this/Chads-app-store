@@ -1,4 +1,4 @@
-package com.chads.localvpn.forward;
+package com.chads.localvpn.core.resources;
 
 import java.net.Socket;
 import java.net.DatagramSocket;
