@@ -8,6 +8,8 @@ import checks.dns.DnsUpstreamChecks;
 import checks.policy.DestinationRuleChecks;
 import checks.proxy.ProxyAdmissionBaseline;
 import checks.proxy.ProxyAuthenticationChecks;
+import checks.proxy.ProxyDiagnosticChecks;
+import checks.proxy.NetworkDiagnosticChecks;
 import checks.tcp.TcpForwardingChecks;
 import checks.udp.UdpForwardingChecks;
 import java.net.BindException;
@@ -46,6 +48,11 @@ public final class VerificationSuite {
         check("Proxy destination denial", ProxyAuthenticationChecks::destinationDenial);
         check("TCP payload and half-close", TcpForwardingChecks::payloadAndHalfClose);
         check("UDP payload round trip", UdpForwardingChecks::payloadRoundTrip);
+        check("Authentication failure diagnostic", ProxyDiagnosticChecks::rejectedPasswordReason);
+        check("Admission saturation diagnostic", ProxyDiagnosticChecks::admissionReason);
+        check("Socket protection failure diagnostic", ProxyDiagnosticChecks::protectionFailureReason);
+        check("Repeated failure log bound", NetworkDiagnosticChecks::boundedRepeatedEvents);
+        check("Diagnostic callback isolation", NetworkDiagnosticChecks::failedLogCallback);
     }
 
     private void baseline() throws Exception {

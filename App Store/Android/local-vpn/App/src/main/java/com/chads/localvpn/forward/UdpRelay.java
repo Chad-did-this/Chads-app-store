@@ -47,7 +47,8 @@ public final class UdpRelay {
                 SocksAddress target=SocksAddress.read(in);
                 if(!policy.allows(target)) continue;
                 clientPort.compareAndSet(0,packet.getPort());
-                byte[] payload=in.readAllBytes();
+                byte[] payload = new byte[in.available()];
+                in.readFully(payload);
                 if(target.port==53) {
                     reply(relay,clientPort.get(),target,policy.dns(payload));
                     continue;

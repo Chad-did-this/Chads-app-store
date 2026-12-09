@@ -11,7 +11,7 @@ public final class ForwardingPolicy {
     private final InetAddress resolver;
     private final SocketProtection protection;
     public interface Events { void event(String kind, String detail); }
-    private final Events events;
+    private final NetworkDiagnostics diagnostics;
 
     public ForwardingPolicy(String domains, String destinations, String resolver, SocketProtection protection, Events events) throws IOException {
         this.domains = new DomainRules(domains);
@@ -20,12 +20,12 @@ public final class ForwardingPolicy {
         for (String part : resolver.split("\\.")) if (Integer.parseInt(part)>255) throw new IOException("Invalid resolver");
         this.resolver = InetAddress.getByName(resolver);
         this.protection = protection;
-        this.events = events;
+        this.diagnostics = new NetworkDiagnostics(events);
     }
 
     public boolean allows(SocksAddress target) {
         if (target.port == 0 || destinations.blocks(target.address, target.port)) {
-            events.event("BLOCK", target.toString());
+            diagnostics.event("BLOCK", target.toString());
             return false;
         }
         return true;
@@ -35,7 +35,7 @@ public final class ForwardingPolicy {
         DnsMessage question = DnsMessage.parse(request);
         if (question == null) throw new IOException("Invalid DNS query");
         if (domains.blocks(question.name)) {
-            events.event("DNS BLOCK", question.name);
+            diagnostics.event("DNS BLOCK", question.name);
             return question.failure(request,3);
         }
         try (DatagramSocket socket = new DatagramSocket(null)) {
@@ -47,13 +47,15 @@ public final class ForwardingPolicy {
             DatagramPacket reply = new DatagramPacket(buffer,buffer.length);
             socket.receive(reply);
             if (reply.getLength()<12 || buffer[0]!=request[0] || buffer[1]!=request[1] || (buffer[2]&128)==0) throw new IOException("Invalid DNS reply");
-            events.event("DNS ALLOW",question.name);
+            diagnostics.event("DNS ALLOW",question.name);
             return Arrays.copyOf(buffer,reply.getLength());
         } catch (IOException e) {
-            events.event("DNS ERROR",question.name);
+            diagnostics.event("DNS ERROR",question.name);
             return question.failure(request,2);
         }
     }
 
-    public void event(String kind, String detail) { events.event(kind,detail); }
+    public void event(String kind, String detail) { diagnostics.event(kind,detail); }
+
+    public void failure(FailureReason reason) { diagnostics.failure(reason); }
 }

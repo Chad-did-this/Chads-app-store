@@ -2,8 +2,6 @@ package com.chads.localvpn.forward;
 
 import java.io.*;
 import java.net.*;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -15,6 +13,7 @@ public final class LocalSocksServer implements AutoCloseable {
     private final SocketProtection protection;
     private final ForwardingPolicy policy;
     private final String password = UUID.randomUUID().toString().replace("-", "");
+    private final SocksAuthenticator authenticator = new SocksAuthenticator(password);
     private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
     private final ExecutorService workers = Executors.newFixedThreadPool(32);
     private final ExecutorService controls = Executors.newFixedThreadPool(16);
@@ -38,27 +37,16 @@ public final class LocalSocksServer implements AutoCloseable {
         while (active) {
             try {
                 Socket client = listener.accept();
-                if (!slots.tryAcquire()) { client.close(); continue; }
+                if (!slots.tryAcquire()) {
+                    policy.failure(FailureReason.ADMISSION_FULL);
+                    client.close();
+                    continue;
+                }
                 clients.add(client);
                 try { controls.execute(() -> handle(client)); }
                 catch (RejectedExecutionException e) { clients.remove(client); client.close(); slots.release(); }
-            } catch (IOException e) { if (active) policy.event("ERROR","Local proxy listener failed"); break; }
+            } catch (IOException e) { if (active) policy.failure(FailureReason.PROXY_LISTENER_FAILED); break; }
         }
-    }
-
-    private void authenticate(DataInputStream in, DataOutputStream out) throws IOException {
-        if (in.readUnsignedByte()!=5) throw new IOException("Invalid SOCKS version");
-        int count=in.readUnsignedByte();
-        boolean supported=false;
-        for (int i=0;i<count;i++) if(in.readUnsignedByte()==2) supported=true;
-        out.write(new byte[]{5,(byte)(supported?2:255)});
-        out.flush();
-        if (!supported || in.readUnsignedByte()!=1) throw new IOException("Authentication required");
-        byte[] user=new byte[in.readUnsignedByte()]; in.readFully(user);
-        byte[] pass=new byte[in.readUnsignedByte()]; in.readFully(pass);
-        boolean ok=MessageDigest.isEqual(user,"localvpn".getBytes(StandardCharsets.US_ASCII)) && MessageDigest.isEqual(pass,password.getBytes(StandardCharsets.US_ASCII));
-        out.write(new byte[]{1,(byte)(ok?0:1)}); out.flush();
-        if (!ok) throw new IOException("Authentication failed");
     }
 
     static void reply(DataOutputStream out,int code,SocksAddress address) throws IOException {
@@ -66,11 +54,16 @@ public final class LocalSocksServer implements AutoCloseable {
     }
 
     private void handle(Socket client) {
+        boolean authenticated = false;
         try (Socket ignored=client) {
             client.setSoTimeout(10000);
             DataInputStream in=new DataInputStream(client.getInputStream());
             DataOutputStream out=new DataOutputStream(client.getOutputStream());
-            authenticate(in,out);
+            if (!authenticator.authenticate(in, out)) {
+                policy.failure(FailureReason.AUTH_REJECTED);
+                return;
+            }
+            authenticated = true;
             if(in.readUnsignedByte()!=5) throw new IOException("Invalid request");
             int command=in.readUnsignedByte();
             if(in.readUnsignedByte()!=0) throw new IOException("Invalid reserved byte");
@@ -83,7 +76,12 @@ public final class LocalSocksServer implements AutoCloseable {
                 client.setSoTimeout(0);
                 new UdpRelay(protection,policy,workers,sent,received).run(client,out,target.port);
             } else reply(out,7,new SocksAddress(LOOPBACK,0));
-        } catch(IOException | RuntimeException ignored) {
+        } catch (EOFException expectedClose) {
+            if (active) policy.failure(FailureReason.EXPECTED_EOF);
+        } catch (SocketTimeoutException timeout) {
+            if (active) policy.failure(authenticated ? FailureReason.CONNECTION_IO_FAILED : FailureReason.HANDSHAKE_TIMEOUT);
+        } catch (IOException | RuntimeException failure) {
+            if (active) policy.failure(authenticated ? FailureReason.CONNECTION_IO_FAILED : FailureReason.MALFORMED_REQUEST);
         } finally { clients.remove(client); slots.release(); }
     }
 

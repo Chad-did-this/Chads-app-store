@@ -16,9 +16,19 @@ public final class TcpRelay {
     public void run(Socket client,SocksAddress target,DataOutputStream response) throws IOException {
         try(Socket upstream=new Socket()) {
             try {
-                if(!protection.protect(upstream)) throw new IOException("VPN bypass failed");
+                if (!protection.protect(upstream)) {
+                    policy.failure(FailureReason.PROTECT_FAILED);
+                    LocalSocksServer.reply(response,5,new SocksAddress(LocalSocksServer.LOOPBACK,0));
+                    return;
+                }
                 upstream.connect(new InetSocketAddress(target.address,target.port),10000);
-            } catch(IOException e) { LocalSocksServer.reply(response,5,new SocksAddress(LocalSocksServer.LOOPBACK,0)); return; }
+            } catch (IOException error) {
+                FailureReason reason = error instanceof SocketTimeoutException
+                    ? FailureReason.UPSTREAM_CONNECT_TIMEOUT : FailureReason.UPSTREAM_CONNECT_FAILED;
+                policy.failure(reason);
+                LocalSocksServer.reply(response,5,new SocksAddress(LocalSocksServer.LOOPBACK,0));
+                return;
+            }
             client.setSoTimeout(120000); upstream.setSoTimeout(120000);
             LocalSocksServer.reply(response,0,new SocksAddress(LocalSocksServer.LOOPBACK,0));
             policy.event("TCP",target.toString());
