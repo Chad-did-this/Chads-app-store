@@ -5,6 +5,7 @@ on:
     paths:
       - 'App Store/Android/local-vpn/**'
       - '.github/workflows/local-vpn.yml'
+      - 'distribution/sign_android_apk.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +35,8 @@ jobs:
         run: bash "App Store/Android/local-vpn/Non-App/Checks/run.sh"
       - name: Fetch verified packet engine
         run: bash "App Store/Android/local-vpn/Non-App/Build/Dependencies/fetch-engine.sh"
+      - name: Android lint
+        run: gradle -p "App Store/Android/local-vpn/Non-App/Build" --no-daemon :app:lintRelease
       - name: Build
         run: gradle -p "App Store/Android/local-vpn/Non-App/Build" --no-daemon :app:assembleRelease
       - name: Sign
