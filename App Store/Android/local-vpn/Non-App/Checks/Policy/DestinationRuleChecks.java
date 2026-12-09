@@ -1,0 +1,26 @@
+package checks.policy;
+
+import checks.support.ProxyFixture;
+import checks.support.TestExpectations;
+import com.chads.localvpn.forward.DestinationRules;
+import java.net.InetAddress;
+
+public final class DestinationRuleChecks {
+    private DestinationRuleChecks() {}
+
+    public static void exactDestinationRules() throws Exception {
+        DestinationRules rules = new DestinationRules("port:443 192.0.2.1 ::1");
+        TestExpectations.require(rules.blocks(ProxyFixture.loopback(), 443), "Blocked port");
+        TestExpectations.require(!rules.blocks(ProxyFixture.loopback(), 80), "Allowed control port");
+        TestExpectations.require(rules.blocks(InetAddress.getByName("192.0.2.1"), 80), "Blocked IPv4");
+        TestExpectations.require(rules.blocks(InetAddress.getByName("::1"), 80), "Blocked IPv6");
+
+        boolean rejected = false;
+        try {
+            new DestinationRules("port:99999");
+        } catch (IllegalArgumentException expected) {
+            rejected = true;
+        }
+        TestExpectations.require(rejected, "Out-of-range port must be rejected");
+    }
+}
