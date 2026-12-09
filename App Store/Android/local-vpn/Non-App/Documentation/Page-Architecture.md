@@ -2,7 +2,8 @@
 
 Home is the entry point for starting/stopping the VPN, selecting the operating mode, and opening individual feature pages. Navigation does not start, stop, or switch the VPN. Rules are explicitly saved and take effect on VPN restart.
 
-The Java source root is App/src/main/java/com/chads/localvpn:
+The Java source root is App. Feature and engine folders are directly inside App; the package identity remains com.chads.localvpn. The manifest is App/AndroidManifest.xml. Gradle sourceSets and the host check runner use this shallow layout:
+
 - ui/MainActivity.java: Android activity and page navigation.
 - home/HomePage.java: home controls and feature entry points.
 - features/domainblocking, ipblocking, portblocking, appfirewall, dnsmanager, datausage, activitylog, fulltraffic: separate pages.

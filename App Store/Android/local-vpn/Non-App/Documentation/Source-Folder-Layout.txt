@@ -1,0 +1,13 @@
+LOCAL VPN — SHALLOW SOURCE FOLDER CONTRACT
+
+Browse application source directly under App. Existing feature and engine folder names remain; App/AndroidManifest.xml is the application manifest. The former src/main/java/com/chads/localvpn directory chain is removed from tracked source. All 49 Java files retain their original packages and contents; the manifest retains its original contents. Android applicationId and namespace remain com.chads.localvpn.
+
+App contains core, data, dns, features, forward, home, shared, ui and vpn. Non-App contains Build, Checks and Documentation. Feature folders and one-primary-job-per-file responsibilities remain intact.
+
+Non-App/Checks/run.sh compiles its controlled host fixture directly from App. Gradle's stageReadableAppSources Sync task stages only Java files into the ignored build output under generated/readable-app-sources/com/chads/localvpn. Compilation and Android lint use that package-shaped generated source root; the manifest is read from App. preBuild depends on staging, and Sync removes stale staged files. There is one tracked application source copy. Generated output must never be committed or edited as the source of truth.
+
+A direct flat Java source root compiled, but Android lint could not locate the activity/service classes referenced in the manifest. The staging step resolves that source lookup without adding wrapper directories to GitHub. checkGeneratedSources is explicitly enabled so staged application code is analyzed. No lint issue is suppressed and no baseline is introduced to hide failures. A clean build is required to verify that staging does not depend on old compiled output.
+
+When adding Java files, keep their package suffix consistent with their existing feature/engine folder and place them in App. When changing source layout, update the stage/host paths and check all moved files, clean Android assembly, both lint variants and the host suite. Old path references in historical Drive transcripts/patches remain historical evidence.
+
+This is a folder/build-path change. It does not close known networking defects, phone/native test gaps or release gates. Publication and installed-device verification remain separate.

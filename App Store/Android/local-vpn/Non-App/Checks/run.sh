@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-SOURCE=App/src/main/java/com/chads/localvpn
+SOURCE=App
 mapfile -d '' CHECK_FILES < <(find Non-App/Checks -name '*.java' -print0 | sort -z)
 javac -d "$OUT" "$SOURCE/dns/DomainRules.java" "$SOURCE/dns/DnsMessage.java" \
     "$SOURCE/dns/Ipv4DnsPacket.java" "$SOURCE/forward/"*.java \
