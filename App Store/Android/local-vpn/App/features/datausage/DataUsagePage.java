@@ -21,8 +21,8 @@ public final class DataUsagePage extends FeaturePage {
 
     @Override
     protected void buildPageContent() {
-        addTextLabel("Full Traffic mode reports forwarded payload bytes, not total device or per-app usage. DNS counters are in memory.", 16);
-        displayedTrafficStatistics = addTextLabel("", 18);
+        addTextLabel("Full Traffic mode reports forwarded payload bytes, not total device or per-app usage. DNS counters are in memory.", BODY_TEXT_SIZE_SP);
+        displayedTrafficStatistics = addTextLabel("", STATUS_TEXT_SIZE_SP);
     }
 
     @Override

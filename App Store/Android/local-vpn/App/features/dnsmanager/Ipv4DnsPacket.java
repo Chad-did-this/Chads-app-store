@@ -8,9 +8,14 @@ public final class Ipv4DnsPacket {
 
     private static final int IPV4_HEADER_BYTES = 20;
     private static final int UDP_HEADER_BYTES = 8;
-    private static final int MIN_PACKET_BYTES = IPV4_HEADER_BYTES + UDP_HEADER_BYTES;
-    private static final int UDP_PROTOCOL = 17;
-    private static final int DNS_PORT = 53;
+    private static final int MINIMUM_IPV4_UDP_PACKET_BYTES = IPV4_HEADER_BYTES + UDP_HEADER_BYTES;
+    private static final int UDP_PROTOCOL_NUMBER = 17;
+    private static final int DNS_DESTINATION_PORT = 53;
+
+    private static final int CHECKSUM_WORD_BITS = 16;
+    private static final int CHECKSUM_WORD_BYTES = 2;
+    private static final int CHECKSUM_WORD_MASK = 65535;
+    private static final int IPV4_VERSION_AND_LENGTH_OFFSET = 0;
 
     private static final int IPV4_VERSION = 4;
     private static final int IPV4_VERSION_SHIFT = 4;
@@ -83,19 +88,19 @@ public final class Ipv4DnsPacket {
     private static boolean hasValidPacketSize(byte[] packetBytes, int packetByteCount) {
 
         return packetBytes != null
-            && packetByteCount >= MIN_PACKET_BYTES
+            && packetByteCount >= MINIMUM_IPV4_UDP_PACKET_BYTES
             && packetByteCount <= packetBytes.length;
     }
 
     private static boolean isIpv4UdpPacket(byte[] packetBytes) {
 
-        return (packetBytes[0] >>> IPV4_VERSION_SHIFT & IPV4_HEADER_WORD_MASK) == IPV4_VERSION
-            && (packetBytes[IPV4_PROTOCOL_OFFSET] & UNSIGNED_BYTE_MASK) == UDP_PROTOCOL;
+        return (packetBytes[IPV4_VERSION_AND_LENGTH_OFFSET] >>> IPV4_VERSION_SHIFT & IPV4_HEADER_WORD_MASK) == IPV4_VERSION
+            && (packetBytes[IPV4_PROTOCOL_OFFSET] & UNSIGNED_BYTE_MASK) == UDP_PROTOCOL_NUMBER;
     }
 
     private static int readIpv4HeaderLength(byte[] packetBytes) {
 
-        return (packetBytes[0] & IPV4_HEADER_WORD_MASK) * IPV4_HEADER_WORD_BYTES;
+        return (packetBytes[IPV4_VERSION_AND_LENGTH_OFFSET] & IPV4_HEADER_WORD_MASK) * IPV4_HEADER_WORD_BYTES;
     }
 
     private static boolean hasValidIpv4HeaderAndLength(int headerLength, int totalLength, int packetByteCount) {
@@ -124,20 +129,20 @@ public final class Ipv4DnsPacket {
 
     private static boolean hasValidDnsDatagram(byte[] packetBytes, int headerLength, int totalLength, int datagramLength) {
 
-        return readUnsigned16BitValue(packetBytes, headerLength + UDP_DESTINATION_PORT_OFFSET) == DNS_PORT
+        return readUnsigned16BitValue(packetBytes, headerLength + UDP_DESTINATION_PORT_OFFSET) == DNS_DESTINATION_PORT
             && datagramLength >= UDP_HEADER_BYTES
             && headerLength + datagramLength == totalLength;
     }
 
     public byte[] createIpv4UdpDnsResponsePacket(byte[] dnsResponsePayload) {
 
-        byte[] outgoingIpv4ResponseBytes = new byte[MIN_PACKET_BYTES + dnsResponsePayload.length];
+        byte[] outgoingIpv4ResponseBytes = new byte[MINIMUM_IPV4_UDP_PACKET_BYTES + dnsResponsePayload.length];
 
         writeIpv4ResponseHeader(outgoingIpv4ResponseBytes);
 
         writeUdpResponseHeader(outgoingIpv4ResponseBytes, dnsResponsePayload.length);
 
-        System.arraycopy(dnsResponsePayload, 0, outgoingIpv4ResponseBytes, MIN_PACKET_BYTES, dnsResponsePayload.length);
+        System.arraycopy(dnsResponsePayload, 0, outgoingIpv4ResponseBytes, MINIMUM_IPV4_UDP_PACKET_BYTES, dnsResponsePayload.length);
 
         writeUnsigned16BitValue(outgoingIpv4ResponseBytes, IPV4_CHECKSUM_OFFSET,
             calculateIpv4HeaderChecksum(outgoingIpv4ResponseBytes, 0, IPV4_HEADER_BYTES));
@@ -147,9 +152,9 @@ public final class Ipv4DnsPacket {
 
     private void writeIpv4ResponseHeader(byte[] responseBytes) {
 
-        responseBytes[0] = IPV4_VERSION_AND_HEADER_LENGTH;
+        responseBytes[IPV4_VERSION_AND_LENGTH_OFFSET] = IPV4_VERSION_AND_HEADER_LENGTH;
         responseBytes[IPV4_TTL_OFFSET] = DEFAULT_RESPONSE_TTL;
-        responseBytes[IPV4_PROTOCOL_OFFSET] = UDP_PROTOCOL;
+        responseBytes[IPV4_PROTOCOL_OFFSET] = UDP_PROTOCOL_NUMBER;
 
         writeUnsigned16BitValue(responseBytes, IPV4_TOTAL_LENGTH_OFFSET, responseBytes.length);
 
@@ -162,7 +167,7 @@ public final class Ipv4DnsPacket {
 
     private void writeUdpResponseHeader(byte[] responseBytes, int dnsPayloadLength) {
 
-        writeUnsigned16BitValue(responseBytes, IPV4_HEADER_BYTES, DNS_PORT);
+        writeUnsigned16BitValue(responseBytes, IPV4_HEADER_BYTES, DNS_DESTINATION_PORT);
 
         writeUnsigned16BitValue(responseBytes, IPV4_HEADER_BYTES + UDP_DESTINATION_PORT_OFFSET,
             readUnsigned16BitValue(originalRequestPacketBytes, ipv4HeaderLength));
@@ -174,14 +179,35 @@ public final class Ipv4DnsPacket {
     private static int calculateIpv4HeaderChecksum(byte[] packetBytes, int checksumStartOffset, int packetByteCount) {
         long checksumSum = 0;
 
-        for (int checksumByteOffset = checksumStartOffset; checksumByteOffset < checksumStartOffset + packetByteCount; checksumByteOffset += 2) {
+        int checksumEndOffset = checksumStartOffset + packetByteCount;
+
+        for (int checksumByteOffset = checksumStartOffset;
+                checksumByteOffset < checksumEndOffset;
+                checksumByteOffset += CHECKSUM_WORD_BYTES) {
+
             checksumSum += readUnsigned16BitValue(packetBytes, checksumByteOffset);
         }
 
-        while ((checksumSum >>> 16) != 0) {
-            checksumSum = (checksumSum & 65535) + (checksumSum >>> 16);
+        while (hasChecksumCarryBits(checksumSum)) {
+
+            checksumSum = foldCarryBitsIntoChecksum(checksumSum);
         }
 
-        return (int) (~checksumSum) & 65535;
+        return invertChecksumWord(checksumSum);
+    }
+
+    private static boolean hasChecksumCarryBits(long checksumSum) {
+
+        return (checksumSum >>> CHECKSUM_WORD_BITS) != 0;
+    }
+
+    private static long foldCarryBitsIntoChecksum(long checksumSum) {
+
+        return (checksumSum & CHECKSUM_WORD_MASK) + (checksumSum >>> CHECKSUM_WORD_BITS);
+    }
+
+    private static int invertChecksumWord(long checksumSum) {
+
+        return (int) (~checksumSum) & CHECKSUM_WORD_MASK;
     }
 }

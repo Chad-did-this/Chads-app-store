@@ -19,6 +19,7 @@ public final class DnsQueryMessage {
     private static final int ANSWER_COUNT_OFFSET = 6;
     private static final int UNSIGNED_BYTE_MASK = 255;
     private static final int BITS_PER_BYTE = 8;
+    private static final int EXPECTED_QUESTION_COUNT = 1;
 
     public final String requestedDomainName;
     public final int questionEndByteOffset;
@@ -61,7 +62,7 @@ public final class DnsQueryMessage {
             && dnsQueryBytes.length >= MINIMUM_QUERY_BYTES
             && dnsQueryBytes.length <= MAXIMUM_DNS_MESSAGE_BYTES
             && hasStandardQueryFlags(dnsQueryBytes)
-            && readUnsigned16BitValue(dnsQueryBytes, QUESTION_COUNT_OFFSET) == 1;
+            && readUnsigned16BitValue(dnsQueryBytes, QUESTION_COUNT_OFFSET) == EXPECTED_QUESTION_COUNT;
     }
 
     private static boolean hasStandardQueryFlags(byte[] dnsQueryBytes) {

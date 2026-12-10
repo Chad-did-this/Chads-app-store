@@ -9,25 +9,25 @@ import java.util.function.Consumer;
 public final class VpnSessionLifecycleManager {
     private static final AtomicLong SERVICE_OWNER_ID_SEQUENCE = new AtomicLong();
     private static final AtomicReference<VpnSessionLifecycleManager> CURRENT_VPN_RESOURCE_OWNER = new AtomicReference<>();
-    private final long ownerId = SERVICE_OWNER_ID_SEQUENCE.incrementAndGet();
+    private final long serviceOwnerId = SERVICE_OWNER_ID_SEQUENCE.incrementAndGet();
     private final Executor sessionLifecycleWorker;
     private final Consumer<VpnLifecycleStatusSnapshot> lifecycleStatusObserver;
-    private final AtomicBoolean healthCheckQueued = new AtomicBoolean();
-    private long revision;
-    private long generation;
+    private final AtomicBoolean isHealthCheckQueued = new AtomicBoolean();
+    private long lifecycleStatusRevision;
+    private long sessionGenerationId;
     private VpnSessionCancellationToken sessionCancellationToken;
     private ManagedVpnSession managedVpnSession;
     private boolean serviceDestroyed;
     private boolean sessionFailed;
     private boolean sessionCleanupFailed;
     private String sessionStopReason = "Stopped";
-    private VpnLifecycleStatusSnapshot snapshot;
+    private VpnLifecycleStatusSnapshot currentLifecycleStatus;
 
     public VpnSessionLifecycleManager(Executor sessionLifecycleWorker, Consumer<VpnLifecycleStatusSnapshot> lifecycleStatusObserver) {
         this.sessionLifecycleWorker = sessionLifecycleWorker;
         this.lifecycleStatusObserver = lifecycleStatusObserver;
-        snapshot = createAndStoreLifecycleStatus(VpnLifecycleState.STOPPED, "Stopped", true);
-        notifyLifecycleStatusObserver(snapshot);
+        currentLifecycleStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STOPPED, "Stopped", true);
+        notifyLifecycleStatusObserver(currentLifecycleStatus);
     }
 
     public static boolean areVpnResourcesAvailable() {
@@ -37,19 +37,20 @@ public final class VpnSessionLifecycleManager {
 
     public synchronized VpnLifecycleStatusSnapshot getCurrentLifecycleStatus() {
 
-        return snapshot;
+        return currentLifecycleStatus;
     }
 
-    private VpnLifecycleStatusSnapshot createAndStoreLifecycleStatus(VpnLifecycleState state, String reason, boolean released) {
-        snapshot = new VpnLifecycleStatusSnapshot(ownerId, generation,
-            ++revision, state, reason, released);
-        return snapshot;
+    private VpnLifecycleStatusSnapshot createAndStoreLifecycleStatus(VpnLifecycleState newLifecycleState,
+            String statusMessage, boolean areSessionResourcesReleased) {
+        currentLifecycleStatus = new VpnLifecycleStatusSnapshot(serviceOwnerId, sessionGenerationId,
+            ++lifecycleStatusRevision, newLifecycleState, statusMessage, areSessionResourcesReleased);
+        return currentLifecycleStatus;
     }
 
-    private void notifyLifecycleStatusObserver(VpnLifecycleStatusSnapshot nextStatus) {
+    private void notifyLifecycleStatusObserver(VpnLifecycleStatusSnapshot nextLifecycleStatus) {
         try {
 
-            lifecycleStatusObserver.accept(nextStatus);
+            lifecycleStatusObserver.accept(nextLifecycleStatus);
 
         } catch (RuntimeException ignoredObserver) {
         }
@@ -57,7 +58,7 @@ public final class VpnSessionLifecycleManager {
 
     public boolean requestVpnSessionStart(String sessionDisplayLabel, ManagedVpnSession.Factory sessionFactory) {
         VpnSessionCancellationToken requestedSessionToken;
-        VpnLifecycleStatusSnapshot nextStatus;
+        VpnLifecycleStatusSnapshot nextLifecycleStatus;
         synchronized (this) {
             if (!canAcceptNewSessionStart()) {
                 return false;
@@ -65,16 +66,16 @@ public final class VpnSessionLifecycleManager {
 
             requestedSessionToken = prepareNewSessionState();
 
-            nextStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STARTING, "Starting " + sessionDisplayLabel, false);
+            nextLifecycleStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STARTING, "Starting " + sessionDisplayLabel, false);
         }
-        notifyLifecycleStatusObserver(nextStatus);
+        notifyLifecycleStatusObserver(nextLifecycleStatus);
         sessionLifecycleWorker.execute(() -> startSessionWithExclusiveResourceOwnership(requestedSessionToken, sessionFactory));
         return true;
     }
 
     private boolean canAcceptNewSessionStart() {
 
-        return !serviceDestroyed && snapshot.canStartFromLifecycleSnapshot() && areVpnResourcesAvailable();
+        return !serviceDestroyed && currentLifecycleStatus.canStartFromLifecycleSnapshot() && areVpnResourcesAvailable();
     }
 
     private VpnSessionCancellationToken prepareNewSessionState() {
@@ -82,7 +83,7 @@ public final class VpnSessionLifecycleManager {
         VpnSessionCancellationToken newSessionToken = new VpnSessionCancellationToken();
 
         sessionCancellationToken = newSessionToken;
-        generation = newSessionToken.sessionGenerationId;
+        sessionGenerationId = newSessionToken.sessionGenerationId;
         sessionFailed = false;
         sessionCleanupFailed = false;
         sessionStopReason = "Stopped";
@@ -136,40 +137,40 @@ public final class VpnSessionLifecycleManager {
         notifyLifecycleStatusObserver(runningStatus);
     }
 
-    public void requestVpnSessionStop(String reason) {
+    public void requestVpnSessionStop(String shutdownReason) {
 
-        requestSessionShutdown(null, reason, false);
+        requestSessionShutdown(null, shutdownReason, false);
     }
 
-    public void reportSessionFailureAndRequestShutdown(VpnSessionCancellationToken expectedSessionToken, String reason) {
+    public void reportSessionFailureAndRequestShutdown(VpnSessionCancellationToken expectedSessionToken, String shutdownReason) {
 
-        requestSessionShutdown(expectedSessionToken, reason, true);
+        requestSessionShutdown(expectedSessionToken, shutdownReason, true);
     }
 
-    private void requestSessionShutdown(VpnSessionCancellationToken expectedSessionToken, String reason, boolean failure) {
+    private void requestSessionShutdown(VpnSessionCancellationToken expectedSessionToken, String shutdownReason, boolean isFailureTriggeredShutdown) {
         VpnSessionCancellationToken closingSessionToken;
-        VpnLifecycleStatusSnapshot nextStatus;
+        VpnLifecycleStatusSnapshot nextLifecycleStatus;
         synchronized (this) {
             if (expectedSessionToken != null && sessionCancellationToken != expectedSessionToken) {
                 return;
             }
             closingSessionToken = sessionCancellationToken;
             if (closingSessionToken == null) {
-                nextStatus = createAndStoreLifecycleStatus(sessionFailed ? VpnLifecycleState.FAILED : VpnLifecycleState.STOPPED,
-                    sessionFailed ? sessionStopReason : reason, true);
+                nextLifecycleStatus = createAndStoreLifecycleStatus(sessionFailed ? VpnLifecycleState.FAILED : VpnLifecycleState.STOPPED,
+                    sessionFailed ? sessionStopReason : shutdownReason, true);
             } else {
-                if (snapshot.lifecycleState == VpnLifecycleState.STOPPING) {
+                if (currentLifecycleStatus.lifecycleState == VpnLifecycleState.STOPPING) {
                     return;
                 }
                 closingSessionToken.cancel();
-                sessionFailed |= failure;
-                if (!sessionFailed || failure) {
-                    sessionStopReason = reason;
+                sessionFailed |= isFailureTriggeredShutdown;
+                if (!sessionFailed || isFailureTriggeredShutdown) {
+                    sessionStopReason = shutdownReason;
                 }
-                nextStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STOPPING, "Stopping: " + sessionStopReason, false);
+                nextLifecycleStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STOPPING, "Stopping: " + sessionStopReason, false);
             }
         }
-        notifyLifecycleStatusObserver(nextStatus);
+        notifyLifecycleStatusObserver(nextLifecycleStatus);
         if (closingSessionToken != null) {
 
             sessionLifecycleWorker.execute(() -> closeSessionAndReleaseResourceOwnership(closingSessionToken));
@@ -215,7 +216,7 @@ public final class VpnSessionLifecycleManager {
 
     private void releaseResourcesAndPublishTerminalStatus(VpnSessionCancellationToken closingSessionToken) {
 
-        VpnLifecycleStatusSnapshot nextStatus;
+        VpnLifecycleStatusSnapshot nextLifecycleStatus;
 
         synchronized (this) {
 
@@ -228,20 +229,20 @@ public final class VpnSessionLifecycleManager {
             if (sessionCleanupFailed) {
                 sessionStopReason = "Cleanup recovered; previous failure recorded";
             }
-            nextStatus = createAndStoreLifecycleStatus(sessionFailed ? VpnLifecycleState.FAILED : VpnLifecycleState.STOPPED, sessionStopReason, true);
+            nextLifecycleStatus = createAndStoreLifecycleStatus(sessionFailed ? VpnLifecycleState.FAILED : VpnLifecycleState.STOPPED, sessionStopReason, true);
         }
-        notifyLifecycleStatusObserver(nextStatus);
+        notifyLifecycleStatusObserver(nextLifecycleStatus);
     }
 
     public void scheduleSessionHealthCheck() {
         VpnSessionCancellationToken expectedSessionToken;
         synchronized (this) {
-            if (snapshot.lifecycleState != VpnLifecycleState.RUNNING_UNVERIFIED || sessionCancellationToken == null) {
+            if (currentLifecycleStatus.lifecycleState != VpnLifecycleState.RUNNING_UNVERIFIED || sessionCancellationToken == null) {
                 return;
             }
             expectedSessionToken = sessionCancellationToken;
         }
-        if (!healthCheckQueued.compareAndSet(false, true)) {
+        if (!isHealthCheckQueued.compareAndSet(false, true)) {
             return;
         }
         sessionLifecycleWorker.execute(() -> checkSessionHealthAndUpdateStatistics(expectedSessionToken));
@@ -273,7 +274,7 @@ public final class VpnSessionLifecycleManager {
 
         } finally {
 
-            healthCheckQueued.set(false);
+            isHealthCheckQueued.set(false);
         }
     }
 

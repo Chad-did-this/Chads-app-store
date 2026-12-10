@@ -21,9 +21,9 @@ public final class DomainBlockingPage extends FeaturePage {
     @Override
     protected void buildPageContent() {
 
-        addTextLabel("Applies in Full Traffic and DNS Filter modes. Ordinary DNS only; encrypted DNS may bypass these rules.", 16);
+        addTextLabel("Applies in Full Traffic and DNS Filter modes. Ordinary DNS only; encrypted DNS may bypass these rules.", BODY_TEXT_SIZE_SP);
 
-        addTextLabel("Blocked domains (one per line; includes subdomains)", 14);
+        addTextLabel("Blocked domains (one per line; includes subdomains)", HELP_TEXT_SIZE_SP);
 
         EditText domainBlockingRulesInput = addEditableTextField(savedVpnSettings.getSavedDomainBlockingRules(), false);
 

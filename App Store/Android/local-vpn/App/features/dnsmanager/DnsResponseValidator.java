@@ -26,6 +26,9 @@ public final class DnsResponseValidator {
     private static final int NAME_SERVER_RECORD = 2;
     private static final int CANONICAL_NAME_RECORD = 5;
     private static final int POINTER_RECORD = 12;
+    private static final int IPV4_ADDRESS_RECORD_BYTES = 4;
+    private static final int IPV6_ADDRESS_RECORD_BYTES = 16;
+    private static final int EXPECTED_QUESTION_COUNT = 1;
 
     private DnsResponseValidator() {}
 
@@ -69,7 +72,7 @@ public final class DnsResponseValidator {
             && (dnsResponseBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK) == (dnsQueryBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK)
             && DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, TRANSACTION_ID_OFFSET)
                 == DnsQueryMessage.readUnsigned16BitValue(dnsQueryBytes, TRANSACTION_ID_OFFSET)
-            && DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, QUESTION_COUNT_OFFSET) == 1;
+            && DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, QUESTION_COUNT_OFFSET) == EXPECTED_QUESTION_COUNT;
     }
 
     private static void validateMatchingQuestion(DnsQueryMessage parsedDnsQuery,
@@ -156,11 +159,15 @@ public final class DnsResponseValidator {
     private static void validateAddressRecordLength(int recordClass, int recordType,
             int recordDataLength) throws IOException {
 
-        if (recordClass == INTERNET_RECORD_CLASS
-                && ((recordType == IPV4_ADDRESS_RECORD && recordDataLength != 4)
-                    || (recordType == IPV6_ADDRESS_RECORD && recordDataLength != 16))) {
+        if (recordClass == INTERNET_RECORD_CLASS && hasInvalidAddressRecordLength(recordType, recordDataLength)) {
             throw new IOException("Invalid DNS address record size");
         }
+    }
+
+    private static boolean hasInvalidAddressRecordLength(int recordType, int recordDataLength) {
+
+        return (recordType == IPV4_ADDRESS_RECORD && recordDataLength != IPV4_ADDRESS_RECORD_BYTES)
+            || (recordType == IPV6_ADDRESS_RECORD && recordDataLength != IPV6_ADDRESS_RECORD_BYTES);
     }
 
     private static void validateNameRecordData(byte[] dnsResponseBytes, int recordType,

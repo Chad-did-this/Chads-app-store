@@ -15,6 +15,14 @@ public final class DnsWireFormatName {
     private static final int END_OF_DOMAIN_NAME = 0;
     private static final int UNKNOWN_ENCODED_NAME_END = -1;
     private static final int BITS_PER_BYTE = 8;
+    private static final int INVALID_COMPRESSION_POINTER_TARGET = -1;
+    private static final int DOMAIN_NAME_TERMINATOR_BYTES = 1;
+    private static final int LABEL_LENGTH_FIELD_BYTES = 1;
+    private static final int ASCII_LOWERCASE_OFFSET = 'a' - 'A';
+    private static final int FIRST_PRINTABLE_NONSPACE_ASCII_BYTE = 33;
+    private static final int LAST_PRINTABLE_ASCII_BYTE = 126;
+    private static final int DECIMAL_RADIX = 10;
+    private static final int DECIMAL_HUNDREDS_PLACE = 100;
 
     public final String decodedDomainName;
     public final int encodedDomainNameEndOffset;
@@ -41,7 +49,7 @@ public final class DnsWireFormatName {
 
         int currentPacketByteOffset = nameStartOffset;
         int encodedNameEndOffset = UNKNOWN_ENCODED_NAME_END;
-        int decodedNameWireLength = 1;
+        int decodedNameWireLength = DOMAIN_NAME_TERMINATOR_BYTES;
 
         StringBuilder decodedDomainName = new StringBuilder();
         ByteArrayOutputStream canonicalNameBytes = new ByteArrayOutputStream();
@@ -59,11 +67,11 @@ public final class DnsWireFormatName {
                 int compressionPointerTargetOffset = findValidCompressionPointerTarget(
                     dnsPacket, currentPacketByteOffset, labelLengthOrPointer);
 
-                if (compressionPointerTargetOffset < 0) {
+                if (compressionPointerTargetOffset == INVALID_COMPRESSION_POINTER_TARGET) {
                     return null;
                 }
 
-                if (encodedNameEndOffset < 0) {
+                if (encodedNameEndOffset == UNKNOWN_ENCODED_NAME_END) {
                     encodedNameEndOffset = currentPacketByteOffset + 1;
                 }
 
@@ -81,7 +89,7 @@ public final class DnsWireFormatName {
                     currentPacketByteOffset, encodedNameEndOffset);
             }
 
-            decodedNameWireLength += labelLengthOrPointer + 1;
+            decodedNameWireLength += labelLengthOrPointer + LABEL_LENGTH_FIELD_BYTES;
 
             if (decodedNameWireLength > MAXIMUM_ENCODED_NAME_BYTES) {
                 return null;
@@ -100,13 +108,13 @@ public final class DnsWireFormatName {
             int firstPointerByte) {
 
         if (secondPointerByteOffset >= dnsPacket.length) {
-            return -1;
+            return INVALID_COMPRESSION_POINTER_TARGET;
         }
 
         int pointerTargetOffset = readCompressionPointerTarget(dnsPacket, secondPointerByteOffset, firstPointerByte);
 
         if (pointerTargetOffset < DNS_HEADER_BYTES || pointerTargetOffset >= secondPointerByteOffset - 1) {
-            return -1;
+            return INVALID_COMPRESSION_POINTER_TARGET;
         }
 
         return pointerTargetOffset;
@@ -125,7 +133,7 @@ public final class DnsWireFormatName {
 
         String domainName = decodedDomainName.length() == 0 ? "." : decodedDomainName.toString();
 
-        int finalEncodedNameEndOffset = encodedNameEndOffset < 0 ? currentPacketByteOffset : encodedNameEndOffset;
+        int finalEncodedNameEndOffset = encodedNameEndOffset == UNKNOWN_ENCODED_NAME_END ? currentPacketByteOffset : encodedNameEndOffset;
 
         return new DnsWireFormatName(domainName, finalEncodedNameEndOffset, canonicalNameBytes.toByteArray());
     }
@@ -170,21 +178,29 @@ public final class DnsWireFormatName {
     private static void appendCanonicalLabelByte(ByteArrayOutputStream canonicalNameBytes,
             int labelByte) {
 
-        canonicalNameBytes.write(labelByte >= 'A' && labelByte <= 'Z' ? labelByte + 32 : labelByte);
+        canonicalNameBytes.write(labelByte >= 'A' && labelByte <= 'Z' ? labelByte + ASCII_LOWERCASE_OFFSET : labelByte);
+    }
+
+    private static boolean isUnescapedDisplayLabelByte(int labelByte) {
+
+        return labelByte >= FIRST_PRINTABLE_NONSPACE_ASCII_BYTE
+            && labelByte <= LAST_PRINTABLE_ASCII_BYTE
+            && labelByte != '.'
+            && labelByte != '\\';
     }
 
     private static void appendDisplayLabelByte(StringBuilder decodedDomainName, int labelByte) {
 
-        if (labelByte >= 33 && labelByte <= 126 && labelByte != '.' && labelByte != '\\') {
+        if (isUnescapedDisplayLabelByte(labelByte)) {
 
             decodedDomainName.append((char) labelByte);
 
         } else {
 
             decodedDomainName.append('\\')
-                .append((char) ('0' + labelByte / 100))
-                .append((char) ('0' + labelByte / 10 % 10))
-                .append((char) ('0' + labelByte % 10));
+                .append((char) ('0' + labelByte / DECIMAL_HUNDREDS_PLACE))
+                .append((char) ('0' + labelByte / DECIMAL_RADIX % DECIMAL_RADIX))
+                .append((char) ('0' + labelByte % DECIMAL_RADIX));
         }
     }
 }

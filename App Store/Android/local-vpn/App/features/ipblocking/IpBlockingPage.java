@@ -22,9 +22,9 @@ public final class IpBlockingPage extends FeaturePage {
     @Override
     protected void buildPageContent() {
 
-        addTextLabel("Applies in Full Traffic mode only.", 16);
+        addTextLabel("Applies in Full Traffic mode only.", BODY_TEXT_SIZE_SP);
 
-        addTextLabel("Destination IP addresses (one per line)", 14);
+        addTextLabel("Destination IP addresses (one per line)", HELP_TEXT_SIZE_SP);
 
         EditText ipBlockingRulesInput = createIpBlockingRulesInput();
 

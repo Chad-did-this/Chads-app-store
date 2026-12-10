@@ -15,7 +15,9 @@ public final class VpnInterfaceFactory {
     public static ParcelFileDescriptor establishPacketVpnInterface(VpnService vpnService, VpnConfiguration vpnConfiguration) throws IOException,
             PackageManager.NameNotFoundException {
         VpnService.Builder vpnInterfaceBuilder = vpnService.new Builder().setSession("Local VPN")
-            .setMtu(NetworkLimits.TUN_MTU).setBlocking(true).addAddress("10.77.0.1", 32);
+            .setMtu(NetworkLimits.TUN_MTU)
+            .setBlocking(true)
+            .addAddress(VpnVirtualNetworkAddresses.VPN_IPV4_ADDRESS, VpnVirtualNetworkAddresses.IPV4_HOST_PREFIX_BITS);
 
         if (vpnConfiguration.operatingMode == VpnOperatingMode.FIREWALL) {
 
@@ -53,14 +55,18 @@ public final class VpnInterfaceFactory {
         if (numberOfIncludedApplications == 0) {
             throw new IOException("Select at least one installed app");
         }
-        vpnInterfaceBuilder.addRoute("0.0.0.0", 0).addAddress("fd77::1", 128)
-            .addRoute("::", 0).addDnsServer("10.77.0.2");
+        vpnInterfaceBuilder.addRoute(VpnVirtualNetworkAddresses.ALL_IPV4_DESTINATIONS, VpnVirtualNetworkAddresses.DEFAULT_ROUTE_PREFIX_BITS)
+            .addAddress(VpnVirtualNetworkAddresses.VPN_IPV6_ADDRESS, VpnVirtualNetworkAddresses.IPV6_HOST_PREFIX_BITS)
+            .addRoute(VpnVirtualNetworkAddresses.ALL_IPV6_DESTINATIONS, VpnVirtualNetworkAddresses.DEFAULT_ROUTE_PREFIX_BITS)
+            .addDnsServer(VpnVirtualNetworkAddresses.VIRTUAL_DNS_IPV4_ADDRESS);
     }
 
     private static void configureDnsFilterInterface(VpnService vpnService,
             VpnService.Builder vpnInterfaceBuilder) throws PackageManager.NameNotFoundException {
 
-        vpnInterfaceBuilder.addRoute("10.77.0.2", 32).addDnsServer("10.77.0.2")
-            .allowFamily(OsConstants.AF_INET6).addDisallowedApplication(vpnService.getPackageName());
+        vpnInterfaceBuilder.addRoute(VpnVirtualNetworkAddresses.VIRTUAL_DNS_IPV4_ADDRESS, VpnVirtualNetworkAddresses.IPV4_HOST_PREFIX_BITS)
+            .addDnsServer(VpnVirtualNetworkAddresses.VIRTUAL_DNS_IPV4_ADDRESS)
+            .allowFamily(OsConstants.AF_INET6)
+            .addDisallowedApplication(vpnService.getPackageName());
     }
 }
