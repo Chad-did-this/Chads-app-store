@@ -37,7 +37,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
             if (monitorClosed) {
                 return;
             }
-            long remainingIdleTimeNanoseconds = idleTimeoutNanoseconds - (System.nanoTime() - lastSuccessfulTransferNanoseconds);
+            long remainingIdleTimeNanoseconds = calculateRemainingIdleTimeNanoseconds();
             if (remainingIdleTimeNanoseconds > 0) {
                 scheduledIdleCheck = NetworkDeadlineScheduler.schedule(this::checkConnectionIdleDeadline, remainingIdleTimeNanoseconds, TimeUnit.NANOSECONDS);
                 return;
@@ -45,6 +45,11 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
             monitorClosed = true;
         }
         onConnectionIdleTimeout.run();
+    }
+
+    private long calculateRemainingIdleTimeNanoseconds() {
+
+        return idleTimeoutNanoseconds - (System.nanoTime() - lastSuccessfulTransferNanoseconds);
     }
 
     public synchronized void close() {

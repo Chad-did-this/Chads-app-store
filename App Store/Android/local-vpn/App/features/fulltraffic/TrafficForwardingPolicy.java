@@ -7,6 +7,8 @@ import java.io.Closeable;
 import java.io.IOException;
 
 public final class TrafficForwardingPolicy implements Closeable {
+    private static final int INVALID_DESTINATION_PORT = 0;
+
     private final IpAndPortBlockingRules destinationBlockingRules;
     private final DnsForwardingPolicy dnsForwardingPolicy;
     private final NetworkDiagnostics networkDiagnostics;
@@ -17,14 +19,14 @@ public final class TrafficForwardingPolicy implements Closeable {
     }
 
 
-    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRules, String upstreamDnsResolver,
+    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, String upstreamDnsResolver,
             SocketProtection socketProtection, Events networkEventListener) throws IOException {
-        this(domainBlockingRulesText, destinationBlockingRules, new UpstreamDnsTransport(upstreamDnsResolver, socketProtection), networkEventListener);
+        this(domainBlockingRulesText, destinationBlockingRulesText, new UpstreamDnsTransport(upstreamDnsResolver, socketProtection), networkEventListener);
     }
 
-    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRules, UpstreamDnsTransport upstreamDnsResolver, Events networkEventListener) {
+    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, UpstreamDnsTransport upstreamDnsResolver, Events networkEventListener) {
         DomainBlockingRules domainBlockingRules = new DomainBlockingRules(domainBlockingRulesText);
-        this.destinationBlockingRules = new IpAndPortBlockingRules(destinationBlockingRules);
+        this.destinationBlockingRules = new IpAndPortBlockingRules(destinationBlockingRulesText);
         networkDiagnostics = new NetworkDiagnostics(networkEventListener);
         dnsForwardingPolicy = new DnsForwardingPolicy(domainBlockingRules, upstreamDnsResolver, networkDiagnostics);
     }
@@ -39,7 +41,7 @@ public final class TrafficForwardingPolicy implements Closeable {
 
     private boolean isInvalidOrBlockedDestination(SocksEndpointAddress destinationEndpoint) {
 
-        return destinationEndpoint.endpointPortNumber == 0
+        return destinationEndpoint.endpointPortNumber == INVALID_DESTINATION_PORT
             || destinationBlockingRules.isDestinationBlockedByIpOrPort(destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber);
     }
 

@@ -10,41 +10,45 @@ public final class IpAndPortBlockingRuleEditor {
 
     private IpAndPortBlockingRuleEditor() {}
 
-    public static String extractRulesForSelectedBlockingType(String savedRules, boolean isPortRuleEditor) {
+    public static String extractRulesForSelectedBlockingType(String savedCombinedBlockingRules, boolean isPortRuleEditor) {
 
         List<String> rulesForSelectedType = new ArrayList<>();
 
-        for (String ruleEntry : savedRules.split("[\\s,]+")) {
+        for (String ruleEntry : savedCombinedBlockingRules.split("[\\s,]+")) {
 
             if (!ruleEntry.isEmpty() && isPortRule(ruleEntry) == isPortRuleEditor) {
 
-                rulesForSelectedType.add(isPortRuleEditor
-                    ? ruleEntry.substring(PORT_RULE_PREFIX.length()) : ruleEntry);
+                rulesForSelectedType.add(formatRuleForEditor(ruleEntry, isPortRuleEditor));
             }
         }
 
         return String.join("\n", rulesForSelectedType);
     }
 
-    public static String replaceRulesForSelectedBlockingType(String savedRules,
-            String editedRules, boolean isPortRuleEditor) {
+    private static String formatRuleForEditor(String ruleEntry, boolean isPortRuleEditor) {
 
-        List<String> combinedRules = preserveRulesOfOtherType(savedRules, isPortRuleEditor);
-
-        appendEditedRules(combinedRules, editedRules, isPortRuleEditor);
-
-        String updatedRules = String.join("\n", combinedRules);
-
-        new IpAndPortBlockingRules(updatedRules);
-
-        return updatedRules;
+        return isPortRuleEditor ? ruleEntry.substring(PORT_RULE_PREFIX.length()) : ruleEntry;
     }
 
-    private static List<String> preserveRulesOfOtherType(String savedRules, boolean isPortRuleEditor) {
+    public static String replaceRulesForSelectedBlockingType(String savedCombinedBlockingRules,
+            String editedBlockingRules, boolean isPortRuleEditor) {
+
+        List<String> combinedRules = preserveRulesOfOtherType(savedCombinedBlockingRules, isPortRuleEditor);
+
+        appendEditedRules(combinedRules, editedBlockingRules, isPortRuleEditor);
+
+        String updatedCombinedBlockingRules = String.join("\n", combinedRules);
+
+        new IpAndPortBlockingRules(updatedCombinedBlockingRules);
+
+        return updatedCombinedBlockingRules;
+    }
+
+    private static List<String> preserveRulesOfOtherType(String savedCombinedBlockingRules, boolean isPortRuleEditor) {
 
         List<String> preservedRules = new ArrayList<>();
 
-        for (String ruleEntry : savedRules.split("[\\s,]+")) {
+        for (String ruleEntry : savedCombinedBlockingRules.split("[\\s,]+")) {
 
             if (!ruleEntry.isEmpty() && isPortRule(ruleEntry) != isPortRuleEditor) {
 
@@ -55,10 +59,10 @@ public final class IpAndPortBlockingRuleEditor {
         return preservedRules;
     }
 
-    private static void appendEditedRules(List<String> combinedRules, String editedRules,
+    private static void appendEditedRules(List<String> combinedRules, String editedBlockingRules,
             boolean isPortRuleEditor) {
 
-        for (String ruleEntry : editedRules.split("[\\s,]+")) {
+        for (String ruleEntry : editedBlockingRules.split("[\\s,]+")) {
 
             if (ruleEntry.isEmpty()) {
                 continue;
