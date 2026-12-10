@@ -7,18 +7,24 @@ import java.util.Set;
 
 final class IpAddressBlockingRules {
 
-    private final Set<InetAddress> blockedAddresses = new HashSet<>();
+    private final Set<InetAddress> blockedIpAddresses = new HashSet<>();
 
-    void add(String address) throws UnknownHostException {
-        if (!address.matches("[0-9.]+|[0-9a-fA-F:]+")
-                || (!address.contains(".") && !address.contains(":"))) {
+    void add(String ipAddressText) throws UnknownHostException {
+        if (!looksLikeNumericIpAddress(ipAddressText)) {
             throw new IllegalArgumentException();
         }
 
-        blockedAddresses.add(InetAddress.getByName(address));
+        blockedIpAddresses.add(InetAddress.getByName(ipAddressText));
     }
 
-    boolean blocks(InetAddress address) {
-        return blockedAddresses.contains(address);
+    boolean blocks(InetAddress destinationIpAddress) {
+
+        return blockedIpAddresses.contains(destinationIpAddress);
+    }
+
+    private boolean looksLikeNumericIpAddress(String ipAddressText) {
+
+        return ipAddressText.matches("[0-9.]+|[0-9a-fA-F:]+")
+            && (ipAddressText.contains(".") || ipAddressText.contains(":"));
     }
 }

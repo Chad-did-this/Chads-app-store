@@ -11,54 +11,91 @@ import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.vpn.LocalVpnService;
 
 public final class VpnController {
-    private static final int VPN_PERMISSION = 10;
-    private final Activity activity;
-    private final SavedVpnSettings settings;
+    private static final int VPN_PERMISSION_REQUEST_CODE = 10;
+    private final Activity hostActivity;
+    private final SavedVpnSettings savedVpnSettings;
     private boolean isVpnPermissionRequestPending;
 
-    public VpnController(Activity activity, SavedVpnSettings settings) {
-        this.activity = activity;
-        this.settings = settings;
+    public VpnController(Activity hostActivity, SavedVpnSettings savedVpnSettings) {
+        this.hostActivity = hostActivity;
+        this.savedVpnSettings = savedVpnSettings;
     }
 
-    public void selectMode(String mode) {
-        settings.saveVpnSettings(mode, settings.getSavedDomainBlockingRules(), settings.getSavedDnsResolverAddress(), settings.getSavedBlockedApplicationPackages());
+    public void selectMode(String selectedOperatingMode) {
+        savedVpnSettings.saveVpnSettings(selectedOperatingMode, savedVpnSettings.getSavedDomainBlockingRules(), savedVpnSettings.getSavedDnsResolverAddress(), savedVpnSettings.getSavedBlockedApplicationPackages());
     }
 
     public void start() {
+
         if (isVpnPermissionRequestPending || !VpnRuntimeStatus.canStart()) {
+
             showUserMessage("Wait for the current VPN session to stop");
+
             return;
         }
+
+        if (!isSavedOperatingModeValid()) {
+            return;
+        }
+
+        if (!hasRequiredAppFirewallSelection()) {
+            return;
+        }
+
+        requestVpnPermissionOrStartService();
+    }
+
+    private boolean isSavedOperatingModeValid() {
 
         try {
-            VpnOperatingMode.parse(settings.getSavedOperatingMode());
+
+            VpnOperatingMode.parse(savedVpnSettings.getSavedOperatingMode());
+
+            return true;
+
         } catch (IllegalArgumentException invalidMode) {
+
             showUserMessage(invalidMode.getMessage());
-            return;
-        }
 
-        if (settings.getSavedOperatingMode().equals("firewall") && settings.getSavedBlockedApplicationPackages().isEmpty()) {
+            return false;
+        }
+    }
+
+    private boolean hasRequiredAppFirewallSelection() {
+
+        if (savedVpnSettings.getSavedOperatingMode().equals("firewall")
+                && savedVpnSettings.getSavedBlockedApplicationPackages().isEmpty()) {
+
             showUserMessage("Choose apps in App Firewall first");
-            return;
+
+            return false;
         }
 
-        Intent permissionRequest = VpnService.prepare(activity);
-        if (permissionRequest != null) {
+        return true;
+    }
+
+    private void requestVpnPermissionOrStartService() {
+
+        Intent vpnPermissionRequest = VpnService.prepare(hostActivity);
+
+        if (vpnPermissionRequest != null) {
+
             isVpnPermissionRequestPending = true;
-            activity.startActivityForResult(permissionRequest, VPN_PERMISSION);
-        }
-        else {
+
+            hostActivity.startActivityForResult(vpnPermissionRequest, VPN_PERMISSION_REQUEST_CODE);
+
+        } else {
+
             launchVpnForegroundService();
         }
     }
 
     public void stop() {
-        activity.startService(new Intent(activity, LocalVpnService.class).setAction("stop"));
+        hostActivity.startService(new Intent(hostActivity, LocalVpnService.class).setAction("stop"));
     }
 
-    public void permissionResult(int permissionRequest, int permissionResultCode) {
-        if (permissionRequest != VPN_PERMISSION) {
+    public void permissionResult(int vpnPermissionRequest, int permissionResultCode) {
+        if (vpnPermissionRequest != VPN_PERMISSION_REQUEST_CODE) {
             return;
         }
         isVpnPermissionRequestPending = false;
@@ -71,10 +108,10 @@ public final class VpnController {
     }
 
     private void launchVpnForegroundService() {
-        activity.startForegroundService(new Intent(activity, LocalVpnService.class).setAction("start"));
+        hostActivity.startForegroundService(new Intent(hostActivity, LocalVpnService.class).setAction("start"));
     }
 
     private void showUserMessage(String messageText) {
-        Toast.makeText(activity, messageText, Toast.LENGTH_SHORT).show();
+        Toast.makeText(hostActivity, messageText, Toast.LENGTH_SHORT).show();
     }
 }

@@ -5,19 +5,22 @@ import java.util.Set;
 
 final class PortBlockingRules {
 
+    private static final int MINIMUM_PORT_NUMBER = 1;
+    private static final int MAXIMUM_PORT_NUMBER = 65535;
+
     private final Set<Integer> blockedPorts = new HashSet<>();
 
-    void add(String number) {
-        int port = Integer.parseInt(number);
+    void add(String portNumberText) {
+        int portNumber = Integer.parseInt(portNumberText);
 
-        if (port < 1 || port > 65535) {
+        if (portNumber < MINIMUM_PORT_NUMBER || portNumber > MAXIMUM_PORT_NUMBER) {
             throw new IllegalArgumentException();
         }
 
-        blockedPorts.add(port);
+        blockedPorts.add(portNumber);
     }
 
-    boolean blocks(int port) {
-        return blockedPorts.contains(port);
+    boolean blocks(int portNumber) {
+        return blockedPorts.contains(portNumber);
     }
 }

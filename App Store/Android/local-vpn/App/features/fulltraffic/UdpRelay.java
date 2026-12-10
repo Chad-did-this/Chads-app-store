@@ -44,34 +44,69 @@ public final class UdpRelay {
             AtomicInteger clientPort = new AtomicInteger(requestedClientPort);
             UdpDestinationHistory destinationHistory = new UdpDestinationHistory();
             UdpReplyWriter replyWriter = new UdpReplyWriter(clientRelaySocket, clientPort, trafficForwardingPolicy);
-            Runnable handleRelayFailure = () -> {
-                clientRelaySocket.close();
-                upstreamSocket.close();
-                try {
-                    clientControlSocket.close();
-                }
-                catch (IOException closeFailure) { trafficForwardingPolicy.failure(NetworkFailureReason.CONNECTION_IO_FAILED); }
-            };
+            Runnable handleRelayFailure = () -> closeSocketsAfterRelayFailure(
+                clientRelaySocket, upstreamSocket, clientControlSocket);
+
             LocalSocksServer.reply(clientResponseOutput, 0, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, clientRelaySocket.getLocalPort()));
-            Future<?> outgoingPacketTask = null;
-            Future<?> incomingPacketTask = null;
-            try {
-                outgoingPacketTask = trafficRelayWorkers.submit(new UdpOutgoingPacketHandler(clientRelaySocket, upstreamSocket, clientPort,
-                    destinationHistory, trafficForwardingPolicy, replyWriter, sentByteCounter, handleRelayFailure));
-                incomingPacketTask = trafficRelayWorkers.submit(new UdpIncomingPacketHandler(upstreamSocket, destinationHistory, trafficForwardingPolicy, replyWriter, receivedByteCounter, handleRelayFailure));
-                waitForClientControlConnectionToClose(clientControlSocket);
-            } finally {
-                clientRelaySocket.close();
-                upstreamSocket.close();
-                if (outgoingPacketTask != null) {
-                    outgoingPacketTask.cancel(true);
-                }
-                if (incomingPacketTask != null) {
-                    incomingPacketTask.cancel(true);
-                }
+            runPacketRelayWorkersUntilControlConnectionCloses(clientControlSocket,
+                clientRelaySocket, upstreamSocket, clientPort, destinationHistory,
+                replyWriter, handleRelayFailure);
+        }
+    }
+
+    private void closeSocketsAfterRelayFailure(DatagramSocket clientRelaySocket,
+            DatagramSocket upstreamSocket, Socket clientControlSocket) {
+
+        clientRelaySocket.close();
+
+        upstreamSocket.close();
+
+        try {
+
+            clientControlSocket.close();
+
+        } catch (IOException controlSocketCloseFailure) {
+
+            trafficForwardingPolicy.failure(NetworkFailureReason.CONNECTION_IO_FAILED);
+        }
+    }
+
+    private void runPacketRelayWorkersUntilControlConnectionCloses(Socket clientControlSocket,
+            DatagramSocket clientRelaySocket, DatagramSocket upstreamSocket,
+            AtomicInteger clientPort, UdpDestinationHistory destinationHistory,
+            UdpReplyWriter replyWriter, Runnable handleRelayFailure) throws IOException {
+
+        Future<?> outgoingPacketTask = null;
+        Future<?> incomingPacketTask = null;
+
+        try {
+
+            outgoingPacketTask = trafficRelayWorkers.submit(new UdpOutgoingPacketHandler(
+                clientRelaySocket, upstreamSocket, clientPort, destinationHistory,
+                trafficForwardingPolicy, replyWriter, sentByteCounter, handleRelayFailure));
+
+            incomingPacketTask = trafficRelayWorkers.submit(new UdpIncomingPacketHandler(
+                upstreamSocket, destinationHistory, trafficForwardingPolicy, replyWriter,
+                receivedByteCounter, handleRelayFailure));
+
+            waitForClientControlConnectionToClose(clientControlSocket);
+
+        } finally {
+
+            clientRelaySocket.close();
+
+            upstreamSocket.close();
+
+            if (outgoingPacketTask != null) {
+                outgoingPacketTask.cancel(true);
+            }
+
+            if (incomingPacketTask != null) {
+                incomingPacketTask.cancel(true);
             }
         }
     }
+
     private void waitForClientControlConnectionToClose(Socket clientControlSocket) throws IOException {
 
         while (clientControlSocket.getInputStream().read() != -1) {

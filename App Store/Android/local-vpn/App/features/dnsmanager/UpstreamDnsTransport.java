@@ -15,13 +15,22 @@ import java.net.Socket;
 import java.util.Arrays;
 
 public final class UpstreamDnsTransport implements Closeable {
+
+    private static final int DNS_RESOLVER_PORT = 53;
+    private static final int MAXIMUM_UDP_PAYLOAD_BYTES = 65507;
+    private static final int MAXIMUM_DNS_MESSAGE_BYTES = 65535;
+    private static final int MINIMUM_DNS_MESSAGE_BYTES = 17;
+    private static final int TCP_MESSAGE_LENGTH_PREFIX_BYTES = 2;
+    private static final int DNS_FLAGS_BYTE_OFFSET = 2;
+    private static final int DNS_TRUNCATED_RESPONSE_FLAG = 2;
+
     private final InetSocketAddress upstreamResolverEndpoint;
     private final SocketProtection socketProtection;
     private final int queryTimeoutMilliseconds;
     private final SessionResourceRegistry activeDnsQueryResources = new SessionResourceRegistry();
 
     public UpstreamDnsTransport(String resolverAddress, SocketProtection socketProtection) throws IOException {
-        this(new InetSocketAddress(DnsResolverAddressParser.parse(resolverAddress), 53), socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
+        this(new InetSocketAddress(DnsResolverAddressParser.parse(resolverAddress), DNS_RESOLVER_PORT), socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
     }
 
     public UpstreamDnsTransport(InetSocketAddress upstreamResolverEndpoint, SocketProtection socketProtection, int queryTimeoutMilliseconds) {
@@ -39,7 +48,7 @@ public final class UpstreamDnsTransport implements Closeable {
         }
         try (SessionResourceRegistry.Lease<SessionResourceRegistry> registeredQueryResources = activeDnsQueryResources.registerOwnedSessionResource(new SessionResourceRegistry());
              DnsQueryDeadline queryDeadline = new DnsQueryDeadline(queryTimeoutMilliseconds, registeredQueryResources.get())) {
-            if (dnsQueryBytes.length > 65507) {
+            if (dnsQueryBytes.length > MAXIMUM_UDP_PAYLOAD_BYTES) {
                 return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
             }
             try (SessionResourceRegistry.Lease<DatagramSocket> registeredSocket = registeredQueryResources.get().registerOwnedSessionResource(new DatagramSocket(null))) {
@@ -49,16 +58,12 @@ public final class UpstreamDnsTransport implements Closeable {
                 }
                 resolverSocket.connect(upstreamResolverEndpoint);
 
-                resolverSocket.setSoTimeout(queryDeadline.remainingMillis());
-                resolverSocket.send(new DatagramPacket(dnsQueryBytes, dnsQueryBytes.length));
+                sendUdpDnsQuery(resolverSocket, dnsQueryBytes, queryDeadline);
 
-                byte[] responseBuffer = new byte[65535];
-                DatagramPacket responseDatagram = new DatagramPacket(responseBuffer, responseBuffer.length);
-                resolverSocket.receive(responseDatagram);
-                byte[] dnsResponseBytes = Arrays.copyOf(responseBuffer, responseDatagram.getLength());
+                byte[] dnsResponseBytes = receiveUdpDnsResponse(resolverSocket);
 
                 DnsResponseValidator.validateResponseQuestion(dnsQueryBytes, dnsResponseBytes);
-                if ((dnsResponseBytes[2] & 2) != 0) {
+                if (isTruncatedDnsResponse(dnsResponseBytes)) {
                     return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
                 }
                 DnsResponseValidator.validateCompleteResponse(dnsQueryBytes, dnsResponseBytes);
@@ -81,14 +86,11 @@ public final class UpstreamDnsTransport implements Closeable {
             }
             resolverSocket.connect(upstreamResolverEndpoint, queryDeadline.remainingMillis());
 
-            DataOutputStream resolverOutputStream = new DataOutputStream(resolverSocket.getOutputStream());
-            resolverOutputStream.writeShort(dnsQueryBytes.length);
-            resolverOutputStream.write(dnsQueryBytes);
-            resolverOutputStream.flush();
+            sendTcpDnsQuery(resolverSocket, dnsQueryBytes);
 
-            byte[] responseLengthPrefix = readExactNumberOfBytes(resolverSocket, 2, queryDeadline);
+            byte[] responseLengthPrefix = readExactNumberOfBytes(resolverSocket, TCP_MESSAGE_LENGTH_PREFIX_BYTES, queryDeadline);
             int responseLength = DnsQueryMessage.readUnsigned16BitValue(responseLengthPrefix, 0);
-            if (responseLength < 17) {
+            if (responseLength < MINIMUM_DNS_MESSAGE_BYTES) {
                 throw new IOException("Invalid DNS TCP response size");
             }
             byte[] dnsResponseBytes = readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline);
@@ -116,5 +118,40 @@ public final class UpstreamDnsTransport implements Closeable {
     public void close() throws IOException {
 
         activeDnsQueryResources.close();
+    }
+
+    private void sendUdpDnsQuery(DatagramSocket resolverSocket, byte[] dnsQueryBytes,
+            DnsQueryDeadline queryDeadline) throws IOException {
+
+        resolverSocket.setSoTimeout(queryDeadline.remainingMillis());
+
+        resolverSocket.send(new DatagramPacket(dnsQueryBytes, dnsQueryBytes.length));
+    }
+
+    private byte[] receiveUdpDnsResponse(DatagramSocket resolverSocket) throws IOException {
+
+        byte[] responseBuffer = new byte[MAXIMUM_DNS_MESSAGE_BYTES];
+
+        DatagramPacket responseDatagram = new DatagramPacket(responseBuffer, responseBuffer.length);
+
+        resolverSocket.receive(responseDatagram);
+
+        return Arrays.copyOf(responseBuffer, responseDatagram.getLength());
+    }
+
+    private boolean isTruncatedDnsResponse(byte[] dnsResponseBytes) {
+
+        return (dnsResponseBytes[DNS_FLAGS_BYTE_OFFSET] & DNS_TRUNCATED_RESPONSE_FLAG) != 0;
+    }
+
+    private void sendTcpDnsQuery(Socket resolverSocket, byte[] dnsQueryBytes) throws IOException {
+
+        DataOutputStream resolverOutputStream = new DataOutputStream(resolverSocket.getOutputStream());
+
+        resolverOutputStream.writeShort(dnsQueryBytes.length);
+
+        resolverOutputStream.write(dnsQueryBytes);
+
+        resolverOutputStream.flush();
     }
 }

@@ -39,8 +39,7 @@ final class SocksConnectionAcceptor implements Runnable {
                 }
 
                 if (!connectionAdmission.tryAdmitClientConnection(clientSocket)) {
-                    trafficForwardingPolicy.failure(NetworkFailureReason.ADMISSION_FULL);
-                    clientSocket.close();
+                    rejectConnectionBecauseAdmissionIsFull(clientSocket);
                     continue;
                 }
 
@@ -80,5 +79,12 @@ final class SocksConnectionAcceptor implements Runnable {
 
             connectionAdmission.releaseAdmittedClientConnection(clientSocket);
         }
+    }
+
+    private void rejectConnectionBecauseAdmissionIsFull(Socket clientSocket) throws IOException {
+
+        trafficForwardingPolicy.failure(NetworkFailureReason.ADMISSION_FULL);
+
+        clientSocket.close();
     }
 }

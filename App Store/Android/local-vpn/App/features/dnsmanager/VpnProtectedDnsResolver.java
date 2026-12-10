@@ -7,24 +7,33 @@ import java.net.DatagramSocket;
 import java.net.Socket;
 
 public final class VpnProtectedDnsResolver implements AutoCloseable {
-    private final UpstreamDnsTransport transport;
+    private final UpstreamDnsTransport upstreamDnsTransport;
 
-    public VpnProtectedDnsResolver(VpnService service, String address) throws IOException {
-        transport = new UpstreamDnsTransport(address, new SocketProtection() {
+    public VpnProtectedDnsResolver(VpnService vpnService, String dnsResolverAddress) throws IOException {
+        upstreamDnsTransport = new UpstreamDnsTransport(dnsResolverAddress, createVpnSocketProtection(vpnService));
+    }
+
+    private SocketProtection createVpnSocketProtection(VpnService vpnService) {
+
+        return new SocketProtection() {
             public boolean protect(Socket socket) {
 
-                return service.protect(socket);
+                return vpnService.protect(socket);
             }
             public boolean protect(DatagramSocket socket) {
 
-                return service.protect(socket);
+                return vpnService.protect(socket);
             }
-        });
+        };
     }
 
-    public byte[] resolve(byte[] query) throws IOException {
+    public byte[] resolve(byte[] dnsQueryBytes) throws IOException {
 
-        return transport.resolve(query);
+        return upstreamDnsTransport.resolve(dnsQueryBytes);
     }
-    public void close() throws IOException { transport.close(); }
+    @Override
+    public void close() throws IOException {
+
+        upstreamDnsTransport.close();
+    }
 }

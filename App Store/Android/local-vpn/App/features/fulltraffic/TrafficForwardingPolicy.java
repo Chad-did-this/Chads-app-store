@@ -9,10 +9,13 @@ import java.io.IOException;
 public final class TrafficForwardingPolicy implements Closeable {
     private final IpAndPortBlockingRules destinationBlockingRules;
     private final DnsForwardingPolicy dnsForwardingPolicy;
+    private final NetworkDiagnostics networkDiagnostics;
+
     public interface Events {
+
         void event(String eventType, String eventDetails);
     }
-    private final NetworkDiagnostics networkDiagnostics;
+
 
     public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRules, String upstreamDnsResolver,
             SocketProtection socketProtection, Events networkEventListener) throws IOException {
@@ -27,11 +30,17 @@ public final class TrafficForwardingPolicy implements Closeable {
     }
 
     public boolean isDestinationConnectionAllowed(SocksEndpointAddress destinationEndpoint) {
-        if (destinationEndpoint.port == 0 || destinationBlockingRules.blocks(destinationEndpoint.address, destinationEndpoint.port)) {
+        if (isInvalidOrBlockedDestination(destinationEndpoint)) {
             networkDiagnostics.event("BLOCK", destinationEndpoint.toString());
             return false;
         }
         return true;
+    }
+
+    private boolean isInvalidOrBlockedDestination(SocksEndpointAddress destinationEndpoint) {
+
+        return destinationEndpoint.port == 0
+            || destinationBlockingRules.blocks(destinationEndpoint.address, destinationEndpoint.port);
     }
 
     public byte[] resolveDnsQueryWithBlockingRules(byte[] dnsQueryBytes) throws IOException {

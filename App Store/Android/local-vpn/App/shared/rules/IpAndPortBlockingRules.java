@@ -4,28 +4,38 @@ import java.net.InetAddress;
 
 public final class IpAndPortBlockingRules {
 
-    private final PortBlockingRules ports = new PortBlockingRules();
-    private final IpAddressBlockingRules addresses = new IpAddressBlockingRules();
+    private static final String PORT_RULE_PREFIX = "port:";
 
-    public IpAndPortBlockingRules(String text) {
-        for (String entry : text.split("[\\s,]+")) {
-            if (entry.isEmpty()) {
+    private final PortBlockingRules portBlockingRules = new PortBlockingRules();
+    private final IpAddressBlockingRules ipAddressBlockingRules = new IpAddressBlockingRules();
+
+    public IpAndPortBlockingRules(String destinationRulesText) {
+        for (String destinationRuleEntry : destinationRulesText.split("[\\s,]+")) {
+            if (destinationRuleEntry.isEmpty()) {
                 continue;
             }
 
             try {
-                if (entry.startsWith("port:")) {
-                    ports.add(entry.substring(5));
-                } else {
-                    addresses.add(entry);
-                }
+                addDestinationBlockingRule(destinationRuleEntry);
             } catch (Exception error) {
-                throw new IllegalArgumentException("Invalid IP or port rule: " + entry, error);
+                throw new IllegalArgumentException("Invalid IP or port rule: " + destinationRuleEntry, error);
             }
         }
     }
 
-    public boolean blocks(InetAddress address, int port) {
-        return ports.blocks(port) || addresses.blocks(address);
+    public boolean blocks(InetAddress destinationIpAddress, int destinationPort) {
+        return portBlockingRules.blocks(destinationPort) || ipAddressBlockingRules.blocks(destinationIpAddress);
+    }
+
+    private void addDestinationBlockingRule(String destinationRuleEntry) throws java.net.UnknownHostException {
+
+        if (destinationRuleEntry.startsWith(PORT_RULE_PREFIX)) {
+
+            portBlockingRules.add(destinationRuleEntry.substring(PORT_RULE_PREFIX.length()));
+
+        } else {
+
+            ipAddressBlockingRules.add(destinationRuleEntry);
+        }
     }
 }

@@ -5,86 +5,143 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.widget.*;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import com.chads.localvpn.core.control.VpnController;
 import com.chads.localvpn.data.SavedVpnSettings;
 import com.chads.localvpn.home.HomePage;
 import com.chads.localvpn.shared.pages.FeaturePage;
 
 public final class MainActivity extends Activity {
-    private SavedVpnSettings settings;
-    private VpnController controller;
-    private FeaturePage current;
-    private final Handler timer = new Handler(Looper.getMainLooper());
-    private final Runnable refresh = new Runnable() {
+
+    private static final int PAGE_REFRESH_INTERVAL_MILLISECONDS = 1000;
+
+    private SavedVpnSettings savedVpnSettings;
+    private VpnController vpnController;
+    private FeaturePage currentFeaturePage;
+
+    private final Handler pageRefreshHandler = new Handler(Looper.getMainLooper());
+
+    private final Runnable periodicPageRefresh = new Runnable() {
+
         @Override
         public void run() {
-            if (current != null) current.refresh();
-            timer.postDelayed(this, 1000);
+
+            if (currentFeaturePage != null) {
+
+                currentFeaturePage.refresh();
+            }
+
+            pageRefreshHandler.postDelayed(this, PAGE_REFRESH_INTERVAL_MILLISECONDS);
         }
     };
 
     @Override
-    public void onCreate(Bundle state) {
-        super.onCreate(state);
-        settings = new SavedVpnSettings(this);
-        controller = new VpnController(this, settings);
+    public void onCreate(Bundle savedActivityState) {
+
+        super.onCreate(savedActivityState);
+
+        savedVpnSettings = new SavedVpnSettings(this);
+
+        vpnController = new VpnController(this, savedVpnSettings);
+
         home();
     }
 
     public SavedVpnSettings settings() {
 
-        return settings;
+        return savedVpnSettings;
     }
+
     public VpnController controller() {
 
-        return controller;
+        return vpnController;
     }
 
-    public void home() { open(new HomePage(this)); }
+    public void home() {
 
-    public void open(FeaturePage page) {
-        current = page;
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 28, 24, 28);
-        scroll.addView(root);
-        setContentView(scroll);
+        open(new HomePage(this));
+    }
 
-        if (!(page instanceof HomePage)) {
-            Button back = new Button(this);
-            back.setText("Back to Home");
-            back.setOnClickListener(view -> home());
-            root.addView(back);
+    public void open(FeaturePage pageToDisplay) {
+
+        currentFeaturePage = pageToDisplay;
+
+        LinearLayout pageContentLayout = createScrollablePageLayout();
+
+        if (!(pageToDisplay instanceof HomePage)) {
+
+            addReturnToHomeButton(pageContentLayout);
         }
 
-        page.attach(root);
-        page.refresh();
+        pageToDisplay.attach(pageContentLayout);
+
+        pageToDisplay.refresh();
+    }
+
+    private LinearLayout createScrollablePageLayout() {
+
+        ScrollView pageScrollView = new ScrollView(this);
+
+        LinearLayout pageContentLayout = new LinearLayout(this);
+        pageContentLayout.setOrientation(LinearLayout.VERTICAL);
+        pageContentLayout.setPadding(24, 28, 24, 28);
+
+        pageScrollView.addView(pageContentLayout);
+
+        setContentView(pageScrollView);
+
+        return pageContentLayout;
+    }
+
+    private void addReturnToHomeButton(LinearLayout pageContentLayout) {
+
+        Button returnToHomeButton = new Button(this);
+
+        returnToHomeButton.setText("Back to Home");
+
+        returnToHomeButton.setOnClickListener(clickedView -> home());
+
+        pageContentLayout.addView(returnToHomeButton);
     }
 
     @Override
     public void onBackPressed() {
-        if (current instanceof HomePage) super.onBackPressed();
-        else home();
+
+        if (currentFeaturePage instanceof HomePage) {
+
+            super.onBackPressed();
+
+        } else {
+
+            home();
+        }
     }
 
     @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        controller.permissionResult(request, result);
+    protected void onActivityResult(int requestCode, int resultCode, Intent resultData) {
+
+        super.onActivityResult(requestCode, resultCode, resultData);
+
+        vpnController.permissionResult(requestCode, resultCode);
     }
 
     @Override
     protected void onResume() {
+
         super.onResume();
-        timer.removeCallbacks(refresh);
-        timer.post(refresh);
+
+        pageRefreshHandler.removeCallbacks(periodicPageRefresh);
+
+        pageRefreshHandler.post(periodicPageRefresh);
     }
 
     @Override
     protected void onPause() {
-        timer.removeCallbacks(refresh);
+
+        pageRefreshHandler.removeCallbacks(periodicPageRefresh);
+
         super.onPause();
     }
 }
