@@ -26,13 +26,13 @@ public final class VpnSessionStatistics {
     }
 
     public static synchronized void recordNetworkEventStatistics(VpnSessionCancellationToken sessionCancellationToken, String networkEventType) {
-        if (currentSessionGeneration != sessionCancellationToken.id || !sessionCancellationToken.isActive()) {
+        if (!isCurrentSession(sessionCancellationToken) || !sessionCancellationToken.isActive()) {
             return;
         }
 
-        if (networkEventType.equals("BLOCK") || networkEventType.equals("DNS BLOCK")) {
+        if (isBlockedTrafficEvent(networkEventType)) {
             blockedEventCount.incrementAndGet();
-        } else if (networkEventType.equals("ALLOW") || networkEventType.equals("DNS ALLOW")) {
+        } else if (isAllowedTrafficEvent(networkEventType)) {
             allowedEventCount.incrementAndGet();
         } else if (networkEventType.equals("DROP")) {
             droppedPacketCount.incrementAndGet();
@@ -42,11 +42,27 @@ public final class VpnSessionStatistics {
     }
 
     public static synchronized void updateTransferredByteTotals(VpnSessionCancellationToken sessionCancellationToken, long totalSentBytes, long totalReceivedBytes, boolean isFinalByteCountSample) {
-        if (currentSessionGeneration != sessionCancellationToken.id || (!isFinalByteCountSample && !sessionCancellationToken.isActive())) {
+        if (!isCurrentSession(sessionCancellationToken)
+                || (!isFinalByteCountSample && !sessionCancellationToken.isActive())) {
             return;
         }
 
         sentBytes = totalSentBytes;
         receivedBytes = totalReceivedBytes;
+    }
+
+    private static boolean isCurrentSession(VpnSessionCancellationToken sessionCancellationToken) {
+
+        return currentSessionGeneration == sessionCancellationToken.id;
+    }
+
+    private static boolean isBlockedTrafficEvent(String networkEventType) {
+
+        return networkEventType.equals("BLOCK") || networkEventType.equals("DNS BLOCK");
+    }
+
+    private static boolean isAllowedTrafficEvent(String networkEventType) {
+
+        return networkEventType.equals("ALLOW") || networkEventType.equals("DNS ALLOW");
     }
 }

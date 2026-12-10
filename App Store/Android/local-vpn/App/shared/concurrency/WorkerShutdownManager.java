@@ -7,27 +7,30 @@ import java.util.concurrent.TimeUnit;
 public final class WorkerShutdownManager {
     private WorkerShutdownManager() {}
 
-    public static void await(Thread thread, long budgetMillis) throws IOException {
-        if (budgetMillis <= 0) {
+    public static void await(Thread workerThread, long shutdownTimeoutMilliseconds) throws IOException {
+        if (shutdownTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive termination budget required");
         }
-        try { thread.join(budgetMillis); }
-        catch (InterruptedException interrupted) {
+        try {
+
+            workerThread.join(shutdownTimeoutMilliseconds);
+
+        } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while awaiting worker termination", interrupted);
         }
-        if (thread.isAlive()) {
-            throw new IOException("Worker termination unconfirmed: " + thread.getName());
+        if (workerThread.isAlive()) {
+            throw new IOException("Worker termination unconfirmed: " + workerThread.getName());
         }
     }
 
-    public static void shutdown(ExecutorService pool, long budgetMillis) throws IOException {
-        if (budgetMillis <= 0) {
+    public static void shutdown(ExecutorService workerExecutor, long shutdownTimeoutMilliseconds) throws IOException {
+        if (shutdownTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive termination budget required");
         }
-        pool.shutdownNow();
+        workerExecutor.shutdownNow();
         try {
-            if (!pool.awaitTermination(budgetMillis, TimeUnit.MILLISECONDS)) {
+            if (!workerExecutor.awaitTermination(shutdownTimeoutMilliseconds, TimeUnit.MILLISECONDS)) {
                 throw new IOException("Worker pool termination unconfirmed");
             }
         } catch (InterruptedException interrupted) {

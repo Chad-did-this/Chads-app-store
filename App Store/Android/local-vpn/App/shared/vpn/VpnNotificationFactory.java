@@ -9,17 +9,50 @@ import android.net.VpnService;
 import com.chads.localvpn.ui.MainActivity;
 
 public final class VpnNotificationFactory {
+
+    private static final String VPN_NOTIFICATION_CHANNEL_ID = "vpn";
+    private static final int OPEN_APPLICATION_REQUEST_CODE = 0;
+    private static final int STOP_VPN_REQUEST_CODE = 1;
+
     private VpnNotificationFactory() {}
 
-    public static Notification create(VpnService service) {
-        NotificationManager manager = service.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel("vpn", "Local VPN", NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open = PendingIntent.getActivity(service, 0, new Intent(service, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent stop = PendingIntent.getService(service, 1,
-            new Intent(service, LocalVpnService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(service, "vpn").setSmallIcon(android.R.drawable.ic_lock_lock)
-            .setContentTitle("Local VPN").setContentText("Local VPN session active; connectivity unverified")
-            .setContentIntent(open).setOngoing(true)
-            .addAction(new Notification.Action.Builder(null, "Stop", stop).build()).build();
+    public static Notification create(VpnService vpnService) {
+
+        createVpnNotificationChannel(vpnService);
+
+        PendingIntent openApplicationAction = createOpenApplicationAction(vpnService);
+
+        PendingIntent stopVpnAction = createStopVpnAction(vpnService);
+
+        return new Notification.Builder(vpnService, VPN_NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("Local VPN")
+            .setContentText("Local VPN session active; connectivity unverified")
+            .setContentIntent(openApplicationAction)
+            .setOngoing(true)
+            .addAction(new Notification.Action.Builder(null, "Stop", stopVpnAction).build())
+            .build();
+    }
+
+    private static void createVpnNotificationChannel(VpnService vpnService) {
+
+        NotificationManager notificationManager =
+            vpnService.getSystemService(NotificationManager.class);
+
+        notificationManager.createNotificationChannel(new NotificationChannel(
+            VPN_NOTIFICATION_CHANNEL_ID, "Local VPN", NotificationManager.IMPORTANCE_LOW));
+    }
+
+    private static PendingIntent createOpenApplicationAction(VpnService vpnService) {
+
+        return PendingIntent.getActivity(vpnService, OPEN_APPLICATION_REQUEST_CODE,
+            new Intent(vpnService, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent createStopVpnAction(VpnService vpnService) {
+
+        return PendingIntent.getService(vpnService, STOP_VPN_REQUEST_CODE,
+            new Intent(vpnService, LocalVpnService.class).setAction("stop"),
+            PendingIntent.FLAG_IMMUTABLE);
     }
 }

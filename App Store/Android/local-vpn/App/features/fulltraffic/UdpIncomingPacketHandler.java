@@ -26,22 +26,19 @@ public final class UdpIncomingPacketHandler implements Runnable {
         this.handleRelayFailure = handleRelayFailure;
     }
 
+    private static final int UDP_RECEIVE_BUFFER_BYTES = 65535;
+
+    @Override
     public void run() {
-        byte[] receiveBuffer = new byte[65535];
+
+        byte[] receiveBuffer = new byte[UDP_RECEIVE_BUFFER_BYTES];
+
         while (!upstreamSocket.isClosed() && !Thread.currentThread().isInterrupted()) {
             try {
                 DatagramPacket upstreamDatagram = new DatagramPacket(receiveBuffer, receiveBuffer.length);
                 upstreamSocket.receive(upstreamDatagram);
 
-                if (!destinationHistory.acceptReply((InetSocketAddress) upstreamDatagram.getSocketAddress())) {
-                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
-                    continue;
-                }
-
-                byte[] receivedPayload = Arrays.copyOf(receiveBuffer, upstreamDatagram.getLength());
-                if (replyWriter.send(new SocksEndpointAddress(upstreamDatagram.getAddress(), upstreamDatagram.getPort()), receivedPayload)) {
-                    receivedByteCounter.addAndGet(receivedPayload.length);
-                }
+                forwardReplyFromKnownDestination(upstreamDatagram, receiveBuffer);
             } catch (PortUnreachableException unreachable) {
                 trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
             } catch (IOException | RuntimeException socketFailure) {
@@ -51,6 +48,29 @@ public final class UdpIncomingPacketHandler implements Runnable {
                 }
                 return;
             }
+        }
+    }
+
+    private void forwardReplyFromKnownDestination(DatagramPacket upstreamDatagram,
+            byte[] receiveBuffer) throws IOException {
+
+        InetSocketAddress replySourceEndpoint = (InetSocketAddress) upstreamDatagram.getSocketAddress();
+
+        if (!destinationHistory.acceptReply(replySourceEndpoint)) {
+
+            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
+
+            return;
+        }
+
+        byte[] receivedPayload = Arrays.copyOf(receiveBuffer, upstreamDatagram.getLength());
+
+        SocksEndpointAddress sourceEndpoint = new SocksEndpointAddress(
+            upstreamDatagram.getAddress(), upstreamDatagram.getPort());
+
+        if (replyWriter.send(sourceEndpoint, receivedPayload)) {
+
+            receivedByteCounter.addAndGet(receivedPayload.length);
         }
     }
 }

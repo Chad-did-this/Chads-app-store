@@ -7,8 +7,12 @@ import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
 
 public final class DataUsagePage extends FeaturePage {
-    private TextView totals;
-    public DataUsagePage(MainActivity host) { super(host); }
+    private TextView displayedTrafficStatistics;
+    public DataUsagePage(MainActivity host) {
+
+        super(host);
+    }
+
     @Override
     public String title() {
 
@@ -18,17 +22,22 @@ public final class DataUsagePage extends FeaturePage {
     @Override
     protected void build() {
         label("Full Traffic mode reports forwarded payload bytes, not total device or per-app usage. DNS counters are in memory.", 16);
-        totals = label("", 18);
+        displayedTrafficStatistics = label("", 18);
     }
 
     @Override
     public void refresh() {
-        totals.setText("Status: " + VpnRuntimeStatus.snapshot().message
+        displayedTrafficStatistics.setText(formatTrafficStatistics());
+    }
+
+    private String formatTrafficStatistics() {
+
+        return "Status: " + VpnRuntimeStatus.snapshot().message
             + "\nSent bytes: " + VpnSessionStatistics.sentBytes
             + "\nReceived bytes: " + VpnSessionStatistics.receivedBytes
             + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()
             + "\nBlocked events: " + VpnSessionStatistics.blockedEventCount.get()
             + "\nError events: " + VpnSessionStatistics.errorEventCount.get()
-            + "\nDropped packets: " + VpnSessionStatistics.droppedPacketCount.get());
+            + "\nDropped packets: " + VpnSessionStatistics.droppedPacketCount.get();
     }
 }
