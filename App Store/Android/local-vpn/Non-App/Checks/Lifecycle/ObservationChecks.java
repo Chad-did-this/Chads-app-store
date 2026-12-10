@@ -32,7 +32,7 @@ public final class ObservationChecks {
         VpnActivityLog.recordActivityLogEvent(current, "TEST", "synthetic");
         VpnActivityLog.clearActivityLog();
         TestExpectations.equal(1, VpnSessionStatistics.allowedEventCount.get(), "Old session and log clear cannot corrupt current count");
-        TestExpectations.equal(0, VpnSessionStatistics.sentBytes, "Old final sample rejected");
+        TestExpectations.equal(0, VpnSessionStatistics.totalForwardedSentBytes, "Old final sample rejected");
         current.cancel();
     }
 

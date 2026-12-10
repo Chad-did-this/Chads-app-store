@@ -1,6 +1,7 @@
 package com.chads.localvpn.dns;
 
 import java.util.Arrays;
+import com.chads.localvpn.vpn.VpnVirtualNetworkAddresses;
 import static com.chads.localvpn.dns.DnsQueryMessage.writeUnsigned16BitValue;
 import static com.chads.localvpn.dns.DnsQueryMessage.readUnsigned16BitValue;
 
@@ -35,7 +36,6 @@ public final class Ipv4DnsPacket {
     private static final int UDP_LENGTH_OFFSET = 4;
     private static final int DEFAULT_RESPONSE_TTL = 64;
     private static final byte IPV4_VERSION_AND_HEADER_LENGTH = 0x45;
-    private static final byte[] VIRTUAL_DNS_ADDRESS = {10, 77, 0, 2};
 
     private final byte[] originalRequestPacketBytes;
     private final int ipv4HeaderLength;
@@ -117,14 +117,8 @@ public final class Ipv4DnsPacket {
 
     private static boolean isAddressedToVirtualDnsServer(byte[] packetBytes) {
 
-        for (int addressByteIndex = 0; addressByteIndex < IPV4_ADDRESS_BYTES; addressByteIndex++) {
-
-            if (packetBytes[IPV4_DESTINATION_ADDRESS_OFFSET + addressByteIndex] != VIRTUAL_DNS_ADDRESS[addressByteIndex]) {
-                return false;
-            }
-        }
-
-        return true;
+        return VpnVirtualNetworkAddresses.matchesVirtualDnsIpv4Address(
+            packetBytes, IPV4_DESTINATION_ADDRESS_OFFSET);
     }
 
     private static boolean hasValidDnsDatagram(byte[] packetBytes, int headerLength, int totalLength, int datagramLength) {

@@ -14,7 +14,7 @@ public final class SavedVpnSettings {
     }
 
     public String getSavedOperatingMode() {
-        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.OPERATING_MODE_KEY, VpnSettingsPreferenceKeys.DEFAULT_MODE);
+        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.OPERATING_MODE_KEY, VpnSettingsPreferenceKeys.DEFAULT_VPN_OPERATING_MODE);
     }
 
     public VpnConfiguration loadSavedVpnConfiguration() {
@@ -22,11 +22,11 @@ public final class SavedVpnSettings {
     }
 
     public String getSavedDomainBlockingRules() {
-        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.DOMAIN_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_RULES);
+        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.DOMAIN_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_BLOCKING_RULES_TEXT);
     }
 
     public String getSavedIpAndPortBlockingRules() {
-        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.IP_AND_PORT_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_RULES);
+        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.IP_AND_PORT_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_BLOCKING_RULES_TEXT);
     }
 
     public void saveIpAndPortBlockingRules(String ipAndPortBlockingRules) {
@@ -36,7 +36,7 @@ public final class SavedVpnSettings {
     }
 
     public String getSavedDnsResolverAddress() {
-        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.DNS_RESOLVER_ADDRESS_KEY, VpnSettingsPreferenceKeys.DEFAULT_RESOLVER);
+        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.DNS_RESOLVER_ADDRESS_KEY, VpnSettingsPreferenceKeys.DEFAULT_DNS_RESOLVER_ADDRESS);
     }
 
     public Set<String> getSavedBlockedApplicationPackages() {

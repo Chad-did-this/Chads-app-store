@@ -19,6 +19,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class LocalVpnService extends VpnService {
+
+    public static final String START_VPN_SERVICE_ACTION = "start";
+    public static final String STOP_VPN_SERVICE_ACTION = "stop";
+
     private static final ExecutorService VPN_SESSION_LIFECYCLE_WORKER = Executors.newSingleThreadExecutor();
     private static final int SESSION_HEALTH_CHECK_INTERVAL_MILLISECONDS = 1000;
     private static final int VPN_FOREGROUND_NOTIFICATION_ID = 1;
@@ -98,7 +102,7 @@ public final class LocalVpnService extends VpnService {
 
     private boolean isStopServiceCommand(Intent serviceCommandIntent) {
 
-        return serviceCommandIntent == null || "stop".equals(serviceCommandIntent.getAction());
+        return serviceCommandIntent == null || STOP_VPN_SERVICE_ACTION.equals(serviceCommandIntent.getAction());
     }
 
     private void startVpnSessionIfAllowed() {

@@ -15,7 +15,7 @@ public final class VpnInterfaceFactory {
     public static ParcelFileDescriptor establishPacketVpnInterface(VpnService vpnService, VpnConfiguration vpnConfiguration) throws IOException,
             PackageManager.NameNotFoundException {
         VpnService.Builder vpnInterfaceBuilder = vpnService.new Builder().setSession("Local VPN")
-            .setMtu(NetworkLimits.TUN_MTU)
+            .setMtu(NetworkLimits.VPN_INTERFACE_MAXIMUM_TRANSMISSION_UNIT_BYTES)
             .setBlocking(true)
             .addAddress(VpnVirtualNetworkAddresses.VPN_IPV4_ADDRESS, VpnVirtualNetworkAddresses.IPV4_HOST_PREFIX_BITS);
 

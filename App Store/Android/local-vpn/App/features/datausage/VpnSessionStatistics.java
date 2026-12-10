@@ -16,20 +16,20 @@ public final class VpnSessionStatistics {
     public static final AtomicLong blockedEventCount = new AtomicLong();
     public static final AtomicLong errorEventCount = new AtomicLong();
     public static final AtomicLong droppedPacketCount = new AtomicLong();
-    public static volatile long sentBytes;
-    public static volatile long receivedBytes;
-    private static long currentSessionGeneration;
+    public static volatile long totalForwardedSentBytes;
+    public static volatile long totalForwardedReceivedBytes;
+    private static long currentSessionGenerationId;
 
     private VpnSessionStatistics() {}
 
     public static synchronized void resetStatisticsForNewSession(VpnSessionCancellationToken sessionCancellationToken) {
-        currentSessionGeneration = sessionCancellationToken.sessionGenerationId;
+        currentSessionGenerationId = sessionCancellationToken.sessionGenerationId;
         allowedEventCount.set(0);
         blockedEventCount.set(0);
         errorEventCount.set(0);
         droppedPacketCount.set(0);
-        sentBytes = 0;
-        receivedBytes = 0;
+        totalForwardedSentBytes = 0;
+        totalForwardedReceivedBytes = 0;
     }
 
     public static synchronized void recordNetworkEventStatistics(VpnSessionCancellationToken sessionCancellationToken, String networkEventType) {
@@ -53,8 +53,8 @@ public final class VpnSessionStatistics {
             return;
         }
 
-        sentBytes = totalSentBytes;
-        receivedBytes = totalReceivedBytes;
+        totalForwardedSentBytes = totalSentBytes;
+        totalForwardedReceivedBytes = totalReceivedBytes;
     }
 
     private static boolean canRecordByteCountSample(VpnSessionCancellationToken sessionCancellationToken,
@@ -66,7 +66,7 @@ public final class VpnSessionStatistics {
 
     private static boolean isCurrentSession(VpnSessionCancellationToken sessionCancellationToken) {
 
-        return currentSessionGeneration == sessionCancellationToken.sessionGenerationId;
+        return currentSessionGenerationId == sessionCancellationToken.sessionGenerationId;
     }
 
     private static boolean isBlockedTrafficEvent(String networkEventType) {

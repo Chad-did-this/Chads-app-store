@@ -15,6 +15,7 @@ HOST_SOURCES=(
     "App/features/dnsmanager/DnsResponseValidator.java"
     "App/features/dnsmanager/UpstreamDnsTransport.java"
     "App/features/dnsmanager/Ipv4DnsPacket.java"
+    "App/shared/vpn/VpnVirtualNetworkAddresses.java"
     "App/features/dnsmanager/DnsResolverAddressParser.java"
     "App/features/domainblocking/DomainBlockingRules.java"
     "App/features/fulltraffic/SocksDnsOverTcpSession.java"

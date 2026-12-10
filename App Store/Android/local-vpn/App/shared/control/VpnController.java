@@ -67,7 +67,7 @@ public final class VpnController {
 
     private boolean hasRequiredAppFirewallSelection() {
 
-        if (savedVpnSettings.getSavedOperatingMode().equals("firewall")
+        if (savedVpnSettings.getSavedOperatingMode().equals(VpnOperatingMode.FIREWALL.savedModeValue)
                 && savedVpnSettings.getSavedBlockedApplicationPackages().isEmpty()) {
 
             showUserMessage("Choose apps in App Firewall first");
@@ -95,7 +95,7 @@ public final class VpnController {
     }
 
     public void requestVpnStop() {
-        hostActivity.startService(new Intent(hostActivity, LocalVpnService.class).setAction("stop"));
+        hostActivity.startService(new Intent(hostActivity, LocalVpnService.class).setAction(LocalVpnService.STOP_VPN_SERVICE_ACTION));
     }
 
     public void handleVpnPermissionResult(int vpnPermissionRequest, int permissionResultCode) {
@@ -112,7 +112,7 @@ public final class VpnController {
     }
 
     private void launchVpnForegroundService() {
-        hostActivity.startForegroundService(new Intent(hostActivity, LocalVpnService.class).setAction("start"));
+        hostActivity.startForegroundService(new Intent(hostActivity, LocalVpnService.class).setAction(LocalVpnService.START_VPN_SERVICE_ACTION));
     }
 
     private void showUserMessage(String messageText) {

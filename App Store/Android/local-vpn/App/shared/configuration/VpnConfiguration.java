@@ -13,10 +13,10 @@ public final class VpnConfiguration {
     public final Set<String> blockedApplicationPackages;
 
     public VpnConfiguration(Map<String, ?> savedPreferences) {
-        operatingMode = VpnOperatingMode.parseSavedOperatingMode(readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.OPERATING_MODE_KEY, VpnSettingsPreferenceKeys.DEFAULT_MODE));
-        domainBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DOMAIN_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_RULES);
-        ipAndPortBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.IP_AND_PORT_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_RULES);
-        dnsResolverAddress = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DNS_RESOLVER_ADDRESS_KEY, VpnSettingsPreferenceKeys.DEFAULT_RESOLVER);
+        operatingMode = VpnOperatingMode.parseSavedOperatingMode(readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.OPERATING_MODE_KEY, VpnSettingsPreferenceKeys.DEFAULT_VPN_OPERATING_MODE));
+        domainBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DOMAIN_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_BLOCKING_RULES_TEXT);
+        ipAndPortBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.IP_AND_PORT_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_BLOCKING_RULES_TEXT);
+        dnsResolverAddress = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DNS_RESOLVER_ADDRESS_KEY, VpnSettingsPreferenceKeys.DEFAULT_DNS_RESOLVER_ADDRESS);
 
         blockedApplicationPackages = loadSavedBlockedApplicationPackages(savedPreferences);
     }

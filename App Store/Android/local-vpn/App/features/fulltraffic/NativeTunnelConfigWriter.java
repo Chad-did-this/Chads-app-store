@@ -24,7 +24,7 @@ final class NativeTunnelConfigWriter {
     private static String createTunnelAddressConfiguration() {
 
         return "tunnel:\n"
-            + "  mtu: " + NetworkLimits.TUN_MTU + "\n"
+            + "  mtu: " + NetworkLimits.VPN_INTERFACE_MAXIMUM_TRANSMISSION_UNIT_BYTES + "\n"
             + "  ipv4: " + VpnVirtualNetworkAddresses.VPN_IPV4_ADDRESS + "\n"
             + "  ipv6: '" + VpnVirtualNetworkAddresses.VPN_IPV6_ADDRESS + "'\n";
     }

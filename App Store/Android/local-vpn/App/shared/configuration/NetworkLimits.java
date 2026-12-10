@@ -16,7 +16,7 @@ public final class NetworkLimits {
 
     public static final int NATIVE_SESSION_LIMIT = 128;
     public static final int NATIVE_UDP_IDLE_TIMEOUT_MS = 60_000;
-    public static final int TUN_MTU = 1_500;
+    public static final int VPN_INTERFACE_MAXIMUM_TRANSMISSION_UNIT_BYTES = 1_500;
 
     public static final int DNS_QUERY_TIMEOUT_MS = 2_500;
     public static final int DNS_WORKERS = 4;
