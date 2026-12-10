@@ -24,10 +24,10 @@ public final class UdpRepairChecks {
     public static void codecBoundsAndFragmentation() throws Exception {
         for (byte[] address : new byte[][] {{127,0,0,1}, {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1}}) {
             SocksEndpointAddress target = new SocksEndpointAddress(InetAddress.getByAddress(address), 12345);
-            byte[] payload = new byte[SocksUdpPacket.MAX_FRAME - 6 - address.length];
+            byte[] payload = new byte[SocksUdpPacket.MAXIMUM_SOCKS_UDP_FRAME_BYTES - 6 - address.length];
             payload[0] = 9; payload[payload.length - 1] = 7;
             byte[] frame = SocksUdpPacket.encodeSocksUdpFrame(target, payload);
-            TestExpectations.equal(SocksUdpPacket.MAX_FRAME, frame.length, "Largest encodable UDP frame");
+            TestExpectations.equal(SocksUdpPacket.MAXIMUM_SOCKS_UDP_FRAME_BYTES, frame.length, "Largest encodable UDP frame");
             SocksUdpPacket decoded = SocksUdpPacket.decodeSocksUdpFrame(frame, frame.length);
             TestExpectations.require(decoded.destinationEndpoint.endpointIpAddress.equals(target.endpointIpAddress), "Address form preserved");
             TestExpectations.equal(target.endpointPortNumber, decoded.destinationEndpoint.endpointPortNumber, "Destination port preserved");
@@ -54,16 +54,16 @@ public final class UdpRepairChecks {
         InetSocketAddress first = new InetSocketAddress(ProxyFixture.loopback(), 10001);
         InetSocketAddress second = new InetSocketAddress(ProxyFixture.loopback(), 10002);
         InetSocketAddress third = new InetSocketAddress(ProxyFixture.loopback(), 10003);
-        TestExpectations.require(history.registerOutgoingUdpDestination(first) == UdpDestinationHistory.Admission.NEW, "First destination admitted");
+        TestExpectations.require(history.registerOutgoingUdpDestination(first) == UdpDestinationHistory.UdpDestinationAdmissionResult.NEW, "First destination admitted");
         history.registerOutgoingUdpDestination(second);
-        TestExpectations.require(history.registerOutgoingUdpDestination(third) == UdpDestinationHistory.Admission.FULL, "History capacity bounded");
+        TestExpectations.require(history.registerOutgoingUdpDestination(third) == UdpDestinationHistory.UdpDestinationAdmissionResult.FULL, "History capacity bounded");
         clock.set(90);
         TestExpectations.require(history.acceptReplyFromTrackedDestination(first), "Authorized incoming packet accepted");
         clock.set(180);
         TestExpectations.require(history.acceptReplyFromTrackedDestination(first), "Inbound activity survives outbound silence");
         TestExpectations.require(!history.acceptReplyFromTrackedDestination(second), "Unrefreshed endpoint expires");
         TestExpectations.require(!history.acceptReplyFromTrackedDestination(third), "Unsolicited endpoint remains rejected");
-        TestExpectations.require(history.registerOutgoingUdpDestination(third) == UdpDestinationHistory.Admission.NEW, "Expired slot reclaimed");
+        TestExpectations.require(history.registerOutgoingUdpDestination(third) == UdpDestinationHistory.UdpDestinationAdmissionResult.NEW, "Expired slot reclaimed");
         clock.set(280);
         TestExpectations.require(!history.acceptReplyFromTrackedDestination(first), "Exact idle boundary expires");
     }

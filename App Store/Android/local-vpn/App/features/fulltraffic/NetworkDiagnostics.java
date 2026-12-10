@@ -4,11 +4,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongArray;
 
 public final class NetworkDiagnostics {
-    private final TrafficForwardingPolicy.Events networkEventListener;
+    private final TrafficForwardingPolicy.NetworkEventListener networkEventListener;
     private final AtomicLongArray failureOccurrenceCounts = new AtomicLongArray(NetworkFailureReason.values().length);
     private final AtomicLong eventCallbackFailureCount = new AtomicLong();
 
-    public NetworkDiagnostics(TrafficForwardingPolicy.Events networkEventListener) {
+    public NetworkDiagnostics(TrafficForwardingPolicy.NetworkEventListener networkEventListener) {
         this.networkEventListener = networkEventListener;
     }
 

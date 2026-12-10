@@ -66,7 +66,7 @@ final class SocksClientHandler {
     private boolean authenticateClientConnection(DataInputStream clientRequestInput,
             DataOutputStream clientResponseOutput) throws IOException {
 
-        if (!usernamePasswordAuthenticator.authenticate(clientRequestInput, clientResponseOutput)) {
+        if (!usernamePasswordAuthenticator.authenticateSocksClientCredentials(clientRequestInput, clientResponseOutput)) {
 
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.AUTH_REJECTED);
 

@@ -38,7 +38,7 @@ public final class UdpRelay {
             int requestedClientPort) throws IOException {
 
         try (SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredLocalSocket =
-                upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(AUTOMATIC_UDP_PORT, LocalSocksServer.LOOPBACK));
+                upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(AUTOMATIC_UDP_PORT, LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS));
              SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredRemoteSocket =
                 upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
 
@@ -62,7 +62,7 @@ public final class UdpRelay {
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
 
             LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_GENERAL_FAILURE,
-                new SocksEndpointAddress(LocalSocksServer.LOOPBACK, AUTOMATIC_UDP_PORT));
+                new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, AUTOMATIC_UDP_PORT));
 
             return false;
         }
@@ -85,7 +85,7 @@ public final class UdpRelay {
             clientRelaySocket, upstreamSocket, clientControlSocket);
 
         LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_ASSOCIATION_SUCCEEDED,
-            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, clientRelaySocket.getLocalPort()));
+            new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, clientRelaySocket.getLocalPort()));
 
         runPacketRelayWorkersUntilControlConnectionCloses(clientControlSocket,
             clientRelaySocket, upstreamSocket, selectedClientUdpPortNumber, destinationHistory,

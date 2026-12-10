@@ -13,18 +13,18 @@ public final class TrafficForwardingPolicy implements Closeable {
     private final DnsForwardingPolicy dnsForwardingPolicy;
     private final NetworkDiagnostics networkDiagnostics;
 
-    public interface Events {
+    public interface NetworkEventListener {
 
         void recordNetworkEvent(String eventType, String eventDetails);
     }
 
 
     public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, String upstreamDnsResolver,
-            SocketProtection socketProtection, Events networkEventListener) throws IOException {
+            SocketProtection socketProtection, NetworkEventListener networkEventListener) throws IOException {
         this(domainBlockingRulesText, destinationBlockingRulesText, new UpstreamDnsTransport(upstreamDnsResolver, socketProtection), networkEventListener);
     }
 
-    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, UpstreamDnsTransport upstreamDnsResolver, Events networkEventListener) {
+    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, UpstreamDnsTransport upstreamDnsResolver, NetworkEventListener networkEventListener) {
         DomainBlockingRules domainBlockingRules = new DomainBlockingRules(domainBlockingRulesText);
         this.destinationBlockingRules = new IpAndPortBlockingRules(destinationBlockingRulesText);
         networkDiagnostics = new NetworkDiagnostics(networkEventListener);

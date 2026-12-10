@@ -109,7 +109,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
     private boolean isExpectedClientDatagramSource(DatagramPacket clientDatagram) {
 
-        return clientDatagram.getAddress().equals(LocalSocksServer.LOOPBACK)
+        return clientDatagram.getAddress().equals(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS)
             && (selectedClientUdpPortNumber.get() == CLIENT_PORT_NOT_SELECTED
                 || clientDatagram.getPort() == selectedClientUdpPortNumber.get());
     }
@@ -153,10 +153,10 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         InetSocketAddress upstreamDestinationAddress = new InetSocketAddress(
             destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber);
 
-        UdpDestinationHistory.Admission destinationAdmissionResult =
+        UdpDestinationHistory.UdpDestinationAdmissionResult destinationAdmissionResult =
             destinationHistory.registerOutgoingUdpDestination(upstreamDestinationAddress);
 
-        if (destinationAdmissionResult == UdpDestinationHistory.Admission.FULL) {
+        if (destinationAdmissionResult == UdpDestinationHistory.UdpDestinationAdmissionResult.FULL) {
 
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_DESTINATION_FULL);
 
@@ -165,7 +165,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
             return;
         }
 
-        if (destinationAdmissionResult == UdpDestinationHistory.Admission.NEW) {
+        if (destinationAdmissionResult == UdpDestinationHistory.UdpDestinationAdmissionResult.NEW) {
 
             trafficForwardingPolicy.recordNetworkEvent("UDP", destinationEndpoint.toString());
         }

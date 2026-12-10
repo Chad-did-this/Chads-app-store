@@ -120,6 +120,6 @@ final class SocksRequestDispatcher {
             throws IOException {
 
         LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, replyCode,
-            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, NO_BOUND_PORT));
+            new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, NO_BOUND_PORT));
     }
 }

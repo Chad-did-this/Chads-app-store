@@ -21,10 +21,10 @@ public final class LocalSocksServer implements AutoCloseable {
     private static final int SOCKS_RESERVED_REPLY_BYTE = 0;
     private static final int AUTOMATIC_LISTENING_PORT = 0;
 
-    static final InetAddress LOOPBACK;
+    static final InetAddress LOCAL_SOCKS_PROXY_IPV4_ADDRESS;
     static {
         try {
-            LOOPBACK = InetAddress.getByName("127.0.0.1");
+            LOCAL_SOCKS_PROXY_IPV4_ADDRESS = InetAddress.getByName("127.0.0.1");
         } catch (IOException error) {
             throw new ExceptionInInitializerError(error);
         }
@@ -54,7 +54,7 @@ public final class LocalSocksServer implements AutoCloseable {
         this.trafficForwardingPolicy = trafficForwardingPolicy;
 
         clientConnectionListener = new ServerSocket(
-            AUTOMATIC_LISTENING_PORT, NetworkLimits.SOCKS_LISTENER_BACKLOG, LOOPBACK);
+            AUTOMATIC_LISTENING_PORT, NetworkLimits.SOCKS_LISTENER_BACKLOG, LOCAL_SOCKS_PROXY_IPV4_ADDRESS);
 
         SocksClientHandler clientConnectionHandler = createClientConnectionHandler(socketProtection, tcpIdleTimeoutMilliseconds);
 

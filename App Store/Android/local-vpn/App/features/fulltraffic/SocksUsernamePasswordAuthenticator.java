@@ -10,8 +10,8 @@ public final class SocksUsernamePasswordAuthenticator {
     private final byte[] expectedUsername = "localvpn".getBytes(StandardCharsets.US_ASCII);
     private final byte[] expectedPassword;
 
-    public SocksUsernamePasswordAuthenticator(String password) {
-        expectedPassword = password.getBytes(StandardCharsets.US_ASCII);
+    public SocksUsernamePasswordAuthenticator(String proxyAuthenticationPassword) {
+        expectedPassword = proxyAuthenticationPassword.getBytes(StandardCharsets.US_ASCII);
     }
 
     private static final int SOCKS_PROTOCOL_VERSION = 5;
@@ -21,7 +21,7 @@ public final class SocksUsernamePasswordAuthenticator {
     private static final int AUTHENTICATION_SUCCEEDED = 0;
     private static final int AUTHENTICATION_REJECTED = 1;
 
-    public boolean authenticate(DataInputStream clientRequestInput,
+    public boolean authenticateSocksClientCredentials(DataInputStream clientRequestInput,
             DataOutputStream clientResponseOutput) throws IOException {
 
         if (clientRequestInput.readUnsignedByte() != SOCKS_PROTOCOL_VERSION) {
