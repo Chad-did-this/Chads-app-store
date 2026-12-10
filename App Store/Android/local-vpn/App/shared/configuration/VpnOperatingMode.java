@@ -6,20 +6,20 @@ public enum VpnOperatingMode {
     DNS("dns", "DNS filter"),
     FIREWALL("firewall", "App firewall");
 
-    public final String value;
-    public final String label;
+    public final String savedModeValue;
+    public final String displayLabel;
 
     VpnOperatingMode(String savedModeValue, String displayLabel) {
 
-        this.value = savedModeValue;
-        this.label = displayLabel;
+        this.savedModeValue = savedModeValue;
+        this.displayLabel = displayLabel;
     }
 
-    public static VpnOperatingMode parse(String savedOperatingMode) {
+    public static VpnOperatingMode parseSavedOperatingMode(String savedOperatingMode) {
 
         for (VpnOperatingMode availableMode : values()) {
 
-            if (availableMode.value.equals(savedOperatingMode)) {
+            if (availableMode.savedModeValue.equals(savedOperatingMode)) {
 
                 return availableMode;
             }

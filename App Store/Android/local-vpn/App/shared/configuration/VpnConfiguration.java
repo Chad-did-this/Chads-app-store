@@ -13,11 +13,17 @@ public final class VpnConfiguration {
     public final Set<String> blockedApplicationPackages;
 
     public VpnConfiguration(Map<String, ?> savedPreferences) {
-        operatingMode = VpnOperatingMode.parse(readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.MODE, VpnSettingsPreferenceKeys.DEFAULT_MODE));
-        domainBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DOMAINS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
-        ipAndPortBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DESTINATIONS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
-        dnsResolverAddress = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.RESOLVER, VpnSettingsPreferenceKeys.DEFAULT_RESOLVER);
-        Object savedApplicationSelection = savedPreferences.get(VpnSettingsPreferenceKeys.APPS);
+        operatingMode = VpnOperatingMode.parseSavedOperatingMode(readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.OPERATING_MODE_KEY, VpnSettingsPreferenceKeys.DEFAULT_MODE));
+        domainBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DOMAIN_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_RULES);
+        ipAndPortBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.IP_AND_PORT_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_RULES);
+        dnsResolverAddress = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DNS_RESOLVER_ADDRESS_KEY, VpnSettingsPreferenceKeys.DEFAULT_RESOLVER);
+
+        blockedApplicationPackages = loadSavedBlockedApplicationPackages(savedPreferences);
+    }
+
+    private static Set<String> loadSavedBlockedApplicationPackages(Map<String, ?> savedPreferences) {
+
+        Object savedApplicationSelection = savedPreferences.get(VpnSettingsPreferenceKeys.BLOCKED_APPLICATION_PACKAGES_KEY);
         Set<String> selectedApplicationPackages = new HashSet<>();
         if (savedApplicationSelection != null) {
             if (!(savedApplicationSelection instanceof Set<?>)) {
@@ -30,7 +36,7 @@ public final class VpnConfiguration {
                 selectedApplicationPackages.add((String) savedPackageEntry);
             }
         }
-        blockedApplicationPackages = Collections.unmodifiableSet(selectedApplicationPackages);
+        return Collections.unmodifiableSet(selectedApplicationPackages);
     }
 
     private static String readSavedTextPreference(Map<String, ?> savedPreferences, String preferenceKey, String defaultPreferenceValue) {

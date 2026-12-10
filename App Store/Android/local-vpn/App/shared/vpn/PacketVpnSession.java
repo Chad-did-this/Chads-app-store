@@ -53,7 +53,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
             return;
         }
 
-        vpnInterfaceDescriptor = VpnInterfaceFactory.open(vpnService, vpnConfiguration);
+        vpnInterfaceDescriptor = VpnInterfaceFactory.establishPacketVpnInterface(vpnService, vpnConfiguration);
 
         if (!sessionCancellationToken.isActive()) {
             return;
@@ -115,7 +115,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
     }
     public String getSessionDisplayName() {
 
-        return vpnConfiguration.operatingMode.label;
+        return vpnConfiguration.operatingMode.displayLabel;
     }
     public void updateSessionTrafficStatistics() {}
 

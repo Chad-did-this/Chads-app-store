@@ -6,6 +6,7 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import com.chads.localvpn.data.VpnSessionStatistics;
+import com.chads.localvpn.data.VpnOperatingMode;
 import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
@@ -60,15 +61,15 @@ public final class HomePage extends FeaturePage {
 
         String savedOperatingMode = savedVpnSettings.getSavedOperatingMode();
 
-        if ("firewall".equals(savedOperatingMode)) {
+        if (VpnOperatingMode.FIREWALL.savedModeValue.equals(savedOperatingMode)) {
 
             operatingModeChoices.check(appFirewallChoice.getId());
 
-        } else if ("dns".equals(savedOperatingMode)) {
+        } else if (VpnOperatingMode.DNS.savedModeValue.equals(savedOperatingMode)) {
 
             operatingModeChoices.check(dnsFilterChoice.getId());
 
-        } else if ("full".equals(savedOperatingMode)) {
+        } else if (VpnOperatingMode.FULL.savedModeValue.equals(savedOperatingMode)) {
 
             operatingModeChoices.check(fullTrafficChoice.getId());
 
@@ -79,13 +80,26 @@ public final class HomePage extends FeaturePage {
 
         operatingModeChoices.setOnCheckedChangeListener((radioGroup, selectedButtonId) -> {
 
-            String selectedOperatingMode = selectedButtonId == appFirewallChoice.getId()
-                ? "firewall" : selectedButtonId == dnsFilterChoice.getId() ? "dns" : "full";
+            String selectedOperatingMode = getSelectedOperatingModeValue(
+                selectedButtonId, appFirewallChoice.getId(), dnsFilterChoice.getId());
 
             hostActivity.getVpnController().saveSelectedOperatingMode(selectedOperatingMode);
 
             refreshDisplayedPageData();
         });
+    }
+
+    private String getSelectedOperatingModeValue(int selectedButtonId, int firewallButtonId, int dnsFilterButtonId) {
+
+        if (selectedButtonId == firewallButtonId) {
+            return VpnOperatingMode.FIREWALL.savedModeValue;
+        }
+
+        if (selectedButtonId == dnsFilterButtonId) {
+            return VpnOperatingMode.DNS.savedModeValue;
+        }
+
+        return VpnOperatingMode.FULL.savedModeValue;
     }
 
     private void addVpnStartAndStopControls() {

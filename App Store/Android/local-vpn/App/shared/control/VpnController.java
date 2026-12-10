@@ -53,7 +53,7 @@ public final class VpnController {
 
         try {
 
-            VpnOperatingMode.parse(savedVpnSettings.getSavedOperatingMode());
+            VpnOperatingMode.parseSavedOperatingMode(savedVpnSettings.getSavedOperatingMode());
 
             return true;
 
