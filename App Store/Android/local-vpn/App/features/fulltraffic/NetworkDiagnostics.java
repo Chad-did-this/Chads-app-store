@@ -4,15 +4,18 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongArray;
 
 public final class NetworkDiagnostics {
+
     private final TrafficForwardingPolicy.NetworkEventListener networkEventListener;
     private final AtomicLongArray failureOccurrenceCounts = new AtomicLongArray(NetworkFailureReason.values().length);
     private final AtomicLong eventCallbackFailureCount = new AtomicLong();
 
     public NetworkDiagnostics(TrafficForwardingPolicy.NetworkEventListener networkEventListener) {
+
         this.networkEventListener = networkEventListener;
     }
 
     public void recordNetworkFailure(NetworkFailureReason networkFailureReason) {
+
         long failureOccurrenceCount = failureOccurrenceCounts.incrementAndGet(networkFailureReason.ordinal());
 
         if (isPowerOfTwoOccurrence(failureOccurrenceCount)) {
@@ -22,6 +25,7 @@ public final class NetworkDiagnostics {
     }
 
     public void recordNetworkEvent(String eventType, String eventDetails) {
+
         try {
             networkEventListener.recordNetworkEvent(eventType, eventDetails);
         } catch (RuntimeException failedCallback) {
@@ -30,12 +34,15 @@ public final class NetworkDiagnostics {
     }
 
     public long getFailureOccurrenceCount(NetworkFailureReason networkFailureReason) {
+
         return failureOccurrenceCounts.get(networkFailureReason.ordinal());
     }
 
     public long getEventCallbackFailureCount() {
+
         return eventCallbackFailureCount.get();
     }
+
     private String getFailureLogSeverityPrefix(NetworkFailureReason networkFailureReason) {
 
         return networkFailureReason == NetworkFailureReason.EXPECTED_EOF ? "INFO " : "ERROR ";

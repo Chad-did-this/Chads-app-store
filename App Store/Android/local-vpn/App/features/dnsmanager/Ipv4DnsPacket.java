@@ -39,6 +39,7 @@ public final class Ipv4DnsPacket {
     public final byte[] dnsQueryPayload;
 
     private Ipv4DnsPacket(byte[] originalRequestPacketBytes, int ipv4HeaderLength, byte[] dnsQueryPayload) {
+
         this.originalRequestPacketBytes = originalRequestPacketBytes;
         this.ipv4HeaderLength = ipv4HeaderLength;
         this.dnsQueryPayload = dnsQueryPayload;

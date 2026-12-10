@@ -25,6 +25,7 @@ final class SocksClientHandler {
     }
 
     void handleClientConnection(Socket clientSocket) {
+
         boolean clientAuthenticationSucceeded = false;
 
         try (Socket clientSocketToClose = clientSocket) {

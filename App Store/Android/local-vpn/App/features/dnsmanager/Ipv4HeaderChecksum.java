@@ -11,6 +11,7 @@ final class Ipv4HeaderChecksum {
     private Ipv4HeaderChecksum() {}
 
     static int calculateIpv4HeaderChecksum(byte[] packetBytes, int checksumStartOffset, int packetByteCount) {
+
         long checksumSum = 0;
 
         int checksumEndOffset = checksumStartOffset + packetByteCount;

@@ -40,10 +40,12 @@ public final class LocalSocksServer implements AutoCloseable {
     private volatile boolean proxyRunning = true;
 
     public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
+
         this(socketProtection, trafficForwardingPolicy, NetworkLimits.TCP_IDLE_TIMEOUT_MS);
     }
 
     public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy, int tcpIdleTimeoutMilliseconds) throws IOException {
+
         if (tcpIdleTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive TCP idle budget required");
         }
@@ -81,21 +83,24 @@ public final class LocalSocksServer implements AutoCloseable {
     }
 
     public int getProxyListeningPort() {
+
         return clientConnectionListener.getLocalPort();
     }
 
     public String getProxyAuthenticationPassword() {
+
         return proxyAuthenticationPassword;
     }
 
     public boolean isProxyHealthy() {
+
         return proxyRunning
             && !clientConnectionListener.isClosed()
             && connectionAcceptorThread.isAlive();
     }
 
-
     public void cancelProxyConnections() throws IOException {
+
         proxyRunning = false;
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
@@ -115,6 +120,7 @@ public final class LocalSocksServer implements AutoCloseable {
     }
 
     public void close() throws IOException {
+
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
         cleanupErrors.attemptResourceCleanup(this::cancelProxyConnections);
         cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS));

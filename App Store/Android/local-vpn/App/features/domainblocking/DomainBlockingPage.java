@@ -10,11 +10,13 @@ public final class DomainBlockingPage extends FeaturePage {
         "doubleclick.net\ngooglesyndication.com\ngoogleadservices.com\napp-measurement.com";
 
     public DomainBlockingPage(MainActivity hostActivity) {
+
         super(hostActivity);
     }
 
     @Override
     public String getPageTitle() {
+
         return "Domain Blocking";
     }
 

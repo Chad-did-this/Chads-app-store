@@ -29,6 +29,7 @@ final class SocksConnectionAcceptor implements Runnable {
 
     @Override
     public void run() {
+
         while (isProxyRunning.getAsBoolean()) {
             try {
                 Socket clientSocket = clientConnectionListener.accept();

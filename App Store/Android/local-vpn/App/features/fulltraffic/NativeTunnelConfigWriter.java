@@ -12,6 +12,7 @@ final class NativeTunnelConfigWriter {
     private NativeTunnelConfigWriter() {}
 
     static void writeNativeTunnelConfigurationFile(File nativeConfigurationFile, LocalSocksServer localSocksServer) throws IOException {
+
         String nativeTunnelConfigurationYaml = createTunnelAddressConfiguration()
             + createLocalSocksProxyConfiguration(localSocksServer)
             + createNativeNetworkLimitConfiguration();
