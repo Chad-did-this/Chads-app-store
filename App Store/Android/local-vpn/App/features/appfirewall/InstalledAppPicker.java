@@ -4,40 +4,104 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 
 public final class InstalledAppPicker {
+
     private InstalledAppPicker() {}
 
-    public static void show(Activity activity, Set<String> selected, Consumer<Set<String>> onApply) {
-        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> matches = activity.getPackageManager().queryIntentActivities(launcher, 0);
-        Map<String, String> names = new TreeMap<>();
+    public static void show(Activity activity, Set<String> selectedApplicationPackages,
+            Consumer<Set<String>> onApplySelection) {
 
-        for (ResolveInfo item : matches) {
-            String id = item.activityInfo.packageName;
-            if (!id.equals(activity.getPackageName()))
-                names.put(id, item.loadLabel(activity.getPackageManager()) + " (" + id + ")");
+        Map<String, String> applicationLabelsByPackage = findSelectableInstalledApplications(activity);
+
+        List<String> sortedApplicationPackages = sortPackagesByDisplayName(applicationLabelsByPackage);
+
+        String[] applicationDisplayLabels = new String[sortedApplicationPackages.size()];
+        boolean[] applicationSelectionStates = new boolean[sortedApplicationPackages.size()];
+
+        Set<String> draftApplicationSelection = new HashSet<>(selectedApplicationPackages);
+
+        for (int applicationIndex = 0; applicationIndex < sortedApplicationPackages.size();
+                applicationIndex++) {
+
+            String applicationPackage = sortedApplicationPackages.get(applicationIndex);
+
+            applicationDisplayLabels[applicationIndex] = applicationLabelsByPackage.get(applicationPackage);
+            applicationSelectionStates[applicationIndex] = draftApplicationSelection.contains(applicationPackage);
         }
 
-        List<String> keys = new ArrayList<>(names.keySet());
-        keys.sort(Comparator.comparing(names::get, String.CASE_INSENSITIVE_ORDER));
-        String[] labels = new String[keys.size()];
-        boolean[] checked = new boolean[keys.size()];
-        Set<String> draft = new HashSet<>(selected);
+        showApplicationSelectionDialog(activity, sortedApplicationPackages, applicationDisplayLabels,
+            applicationSelectionStates, draftApplicationSelection, onApplySelection);
+    }
 
-        for (int i = 0; i < keys.size(); i++) {
-            labels[i] = names.get(keys.get(i));
-            checked[i] = draft.contains(keys.get(i));
+    private static Map<String, String> findSelectableInstalledApplications(Activity activity) {
+
+        Intent launcherApplicationQuery = new Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER);
+
+        List<ResolveInfo> matchingApplications = activity.getPackageManager()
+            .queryIntentActivities(launcherApplicationQuery, 0);
+
+        Map<String, String> applicationLabelsByPackage = new TreeMap<>();
+
+        for (ResolveInfo installedApplication : matchingApplications) {
+
+            String applicationPackage = installedApplication.activityInfo.packageName;
+
+            if (!applicationPackage.equals(activity.getPackageName())) {
+
+                String applicationDisplayName = installedApplication.loadLabel(activity.getPackageManager())
+                    + " (" + applicationPackage + ")";
+
+                applicationLabelsByPackage.put(applicationPackage, applicationDisplayName);
+            }
         }
 
-        new AlertDialog.Builder(activity).setTitle("Block network access")
-            .setMultiChoiceItems(labels, checked, (dialog, index, on) -> {
-                if (on) draft.add(keys.get(index));
-                else draft.remove(keys.get(index));
-            })
-            .setPositiveButton("Apply", (dialog, index) -> onApply.accept(draft))
-            .setNegativeButton("Cancel", null).show();
+        return applicationLabelsByPackage;
+    }
+
+    private static List<String> sortPackagesByDisplayName(Map<String, String> applicationLabelsByPackage) {
+
+        List<String> sortedApplicationPackages = new ArrayList<>(applicationLabelsByPackage.keySet());
+
+        sortedApplicationPackages.sort(Comparator.comparing(
+            applicationLabelsByPackage::get, String.CASE_INSENSITIVE_ORDER));
+
+        return sortedApplicationPackages;
+    }
+
+    private static void showApplicationSelectionDialog(Activity activity,
+            List<String> sortedApplicationPackages, String[] applicationDisplayLabels,
+            boolean[] applicationSelectionStates, Set<String> draftApplicationSelection,
+            Consumer<Set<String>> onApplySelection) {
+
+        new AlertDialog.Builder(activity)
+            .setTitle("Block network access")
+            .setMultiChoiceItems(applicationDisplayLabels, applicationSelectionStates,
+                (dialog, applicationIndex, isApplicationSelected) -> {
+
+                    String applicationPackage = sortedApplicationPackages.get(applicationIndex);
+
+                    if (isApplicationSelected) {
+
+                        draftApplicationSelection.add(applicationPackage);
+
+                    } else {
+
+                        draftApplicationSelection.remove(applicationPackage);
+                    }
+                })
+            .setPositiveButton("Apply", (dialog, buttonIndex) ->
+                onApplySelection.accept(draftApplicationSelection))
+            .setNegativeButton("Cancel", null)
+            .show();
     }
 }

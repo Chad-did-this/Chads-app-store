@@ -12,36 +12,36 @@ public final class VpnConfiguration {
     public final String resolver;
     public final Set<String> apps;
 
-    public VpnConfiguration(Map<String, ?> saved) {
-        mode = VpnOperatingMode.parse(text(saved, VpnSettingsPreferenceKeys.MODE, VpnSettingsPreferenceKeys.DEFAULT_MODE));
-        domains = text(saved, VpnSettingsPreferenceKeys.DOMAINS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
-        destinations = text(saved, VpnSettingsPreferenceKeys.DESTINATIONS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
-        resolver = text(saved, VpnSettingsPreferenceKeys.RESOLVER, VpnSettingsPreferenceKeys.DEFAULT_RESOLVER);
-        Object raw = saved.get(VpnSettingsPreferenceKeys.APPS);
-        Set<String> selected = new HashSet<>();
-        if (raw != null) {
-            if (!(raw instanceof Set<?>)) {
+    public VpnConfiguration(Map<String, ?> savedPreferences) {
+        mode = VpnOperatingMode.parse(readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.MODE, VpnSettingsPreferenceKeys.DEFAULT_MODE));
+        domains = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DOMAINS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
+        destinations = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DESTINATIONS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
+        resolver = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.RESOLVER, VpnSettingsPreferenceKeys.DEFAULT_RESOLVER);
+        Object savedApplicationSelection = savedPreferences.get(VpnSettingsPreferenceKeys.APPS);
+        Set<String> selectedApplicationPackages = new HashSet<>();
+        if (savedApplicationSelection != null) {
+            if (!(savedApplicationSelection instanceof Set<?>)) {
                 throw new IllegalArgumentException("Invalid saved app selection");
             }
-            for (Object entry : (Set<?>) raw) {
-                if (!(entry instanceof String)) {
+            for (Object savedPackageEntry : (Set<?>) savedApplicationSelection) {
+                if (!(savedPackageEntry instanceof String)) {
                     throw new IllegalArgumentException("Invalid saved package identity");
                 }
-                selected.add((String) entry);
+                selectedApplicationPackages.add((String) savedPackageEntry);
             }
         }
-        apps = Collections.unmodifiableSet(selected);
+        apps = Collections.unmodifiableSet(selectedApplicationPackages);
     }
 
-    private static String text(Map<String, ?> saved, String key, String fallback) {
-        Object value = saved.get(key);
-        if (value == null) {
-            return fallback;
+    private static String readSavedTextPreference(Map<String, ?> savedPreferences, String preferenceKey, String defaultPreferenceValue) {
+        Object savedPreferenceValue = savedPreferences.get(preferenceKey);
+        if (savedPreferenceValue == null) {
+            return defaultPreferenceValue;
         }
 
-        if (!(value instanceof String)) {
-            throw new IllegalArgumentException("Invalid saved " + key);
+        if (!(savedPreferenceValue instanceof String)) {
+            throw new IllegalArgumentException("Invalid saved " + preferenceKey);
         }
-        return (String) value;
+        return (String) savedPreferenceValue;
     }
 }
