@@ -14,7 +14,9 @@ public final class DnsResolverAddressParser {
         byte[] raw = new byte[4];
         for (int index = 0; index < raw.length; index++) {
             int value = Integer.parseInt(parts[index]);
-            if (value > 255) throw new IOException("Invalid resolver IP");
+            if (value > 255) {
+                throw new IOException("Invalid resolver IP");
+            }
             raw[index] = (byte) value;
         }
         return InetAddress.getByAddress(raw);

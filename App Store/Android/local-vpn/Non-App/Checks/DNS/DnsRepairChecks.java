@@ -35,25 +35,25 @@ public final class DnsRepairChecks {
             for (int index = 0; index < length; index++) bytes.write('a');
         }
         bytes.write(new byte[] {0, 0, 1, 0, 1});
-        TestExpectations.require(DnsQueryMessage.parse(bytes.toByteArray()) != null, "255-octet DNS name accepted");
+        TestExpectations.require(DnsQueryMessage.parseDnsQuery(bytes.toByteArray()) != null, "255-octet DNS name accepted");
         byte[] invalid = bytes.toByteArray();
         invalid[12] = 64;
-        TestExpectations.require(DnsQueryMessage.parse(invalid) == null, "Reserved label form rejected");
+        TestExpectations.require(DnsQueryMessage.parseDnsQuery(invalid) == null, "Reserved label form rejected");
         byte[] loop = DnsQueryFixture.example();
         loop[12] = (byte) 0xc0; loop[13] = 12;
-        TestExpectations.require(DnsQueryMessage.parse(loop) == null, "Compression self-loop rejected");
+        TestExpectations.require(DnsQueryMessage.parseDnsQuery(loop) == null, "Compression self-loop rejected");
         byte[] binary = {1,2,1,0,0,1,0,0,0,0,0,0,1,'.',0,0,1,0,1};
-        TestExpectations.require("\\046".equals(DnsQueryMessage.parse(binary).name), "Literal dot inside label is escaped");
-        TestExpectations.require(DnsQueryMessage.parse(null) == null, "Null query rejected");
+        TestExpectations.require("\\046".equals(DnsQueryMessage.parseDnsQuery(binary).name), "Literal dot inside label is escaped");
+        TestExpectations.require(DnsQueryMessage.parseDnsQuery(null) == null, "Null query rejected");
         TestExpectations.require(Ipv4DnsPacket.parse(new byte[12], 28) == null, "Caller length cannot exceed packet buffer");
     }
 
     public static void responseCorrelationAndStructure() throws Exception {
         byte[] query = DnsQueryFixture.example();
         byte[] response = DnsServerFixture.response(query);
-        DnsResponseValidator.complete(query, response);
+        DnsResponseValidator.validateCompleteResponse(query, response);
         byte[] upper = response.clone(); upper[13] = 'E';
-        DnsResponseValidator.complete(query, upper);
+        DnsResponseValidator.validateCompleteResponse(query, upper);
         for (int index : new int[] {0, 13, query.length - 1, query.length - 3, 4}) {
             byte[] mismatch = response.clone(); mismatch[index] ^= 1;
             rejects(query, mismatch);
@@ -71,17 +71,17 @@ public final class DnsRepairChecks {
         addressRecord[start] = (byte) 0xc0; addressRecord[start + 1] = 12;
         addressRecord[start + 3] = 1; addressRecord[start + 5] = 1;
         addressRecord[start + 11] = 4;
-        DnsResponseValidator.complete(query, addressRecord);
+        DnsResponseValidator.validateCompleteResponse(query, addressRecord);
         addressRecord[start + 11] = 5;
         rejects(query, addressRecord);
         byte[] nxdomain = response.clone(); nxdomain[3] = (byte) 0x83;
-        DnsResponseValidator.complete(query, nxdomain);
-        DnsResponseValidator.complete(DnsQueryFixture.root(), DnsServerFixture.response(DnsQueryFixture.root()));
+        DnsResponseValidator.validateCompleteResponse(query, nxdomain);
+        DnsResponseValidator.validateCompleteResponse(DnsQueryFixture.root(), DnsServerFixture.response(DnsQueryFixture.root()));
     }
 
     private static void rejects(byte[] query, byte[] response) throws Exception {
         boolean rejected = false;
-        try { DnsResponseValidator.complete(query, response); }
+        try { DnsResponseValidator.validateCompleteResponse(query, response); }
         catch (IOException expected) { rejected = true; }
         TestExpectations.require(rejected, "Malformed or unrelated DNS response rejected");
     }
@@ -95,7 +95,7 @@ public final class DnsRepairChecks {
         }
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::response, null);
              TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", transport(fixture, 2000), (kind, detail) -> {})) {
-            TestExpectations.equalBytes(direct, policy.dns(query), "Direct and policy path preserve the same reply");
+            TestExpectations.equalBytes(direct, policy.resolveDnsQueryWithBlockingRules(query), "Direct and policy path preserve the same reply");
         }
     }
 
@@ -172,7 +172,7 @@ public final class DnsRepairChecks {
         expected[7] = 1;
         expected[record] = (byte) 0xc0; expected[record + 1] = 12;
         expected[record + 3] = 16; expected[record + 5] = 1;
-        DnsQueryMessage.put16(expected, record + 10, 5000);
+        DnsQueryMessage.writeUnsigned16BitValue(expected, record + 10, 5000);
         int cursor = record + 12;
         while (cursor < expected.length) {
             int length = Math.min(255, expected.length - cursor - 1);
@@ -192,11 +192,11 @@ public final class DnsRepairChecks {
         byte[] large = Arrays.copyOf(ordinary, ordinary.length + 5011);
         large[11] = 1;
         int opt = ordinary.length;
-        DnsQueryMessage.put16(large, opt + 1, 41);
-        DnsQueryMessage.put16(large, opt + 3, 4096);
-        DnsQueryMessage.put16(large, opt + 9, 5000);
-        DnsQueryMessage.put16(large, opt + 11, 12);
-        DnsQueryMessage.put16(large, opt + 13, 4996);
+        DnsQueryMessage.writeUnsigned16BitValue(large, opt + 1, 41);
+        DnsQueryMessage.writeUnsigned16BitValue(large, opt + 3, 4096);
+        DnsQueryMessage.writeUnsigned16BitValue(large, opt + 9, 5000);
+        DnsQueryMessage.writeUnsigned16BitValue(large, opt + 11, 12);
+        DnsQueryMessage.writeUnsigned16BitValue(large, opt + 13, 4996);
         ByteArrayOutputStream wire = new ByteArrayOutputStream();
         DataOutputStream framed = new DataOutputStream(wire);
         framed.writeShort(large.length); framed.write(large);

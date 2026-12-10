@@ -13,57 +13,68 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class UdpRelay {
-    private final SocketProtection protection;
-    private final TrafficForwardingPolicy policy;
-    private final ExecutorService workers;
-    private final AtomicLong sent;
-    private final AtomicLong received;
-    private final SessionResourceRegistry sockets;
+    private final SocketProtection socketProtection;
+    private final TrafficForwardingPolicy trafficForwardingPolicy;
+    private final ExecutorService trafficRelayWorkers;
+    private final AtomicLong sentByteCounter;
+    private final AtomicLong receivedByteCounter;
+    private final SessionResourceRegistry upstreamSocketRegistry;
 
-    public UdpRelay(SocketProtection protection, TrafficForwardingPolicy policy, ExecutorService workers,
-            AtomicLong sent, AtomicLong received, SessionResourceRegistry sockets) {
-        this.protection = protection;
-        this.policy = policy;
-        this.workers = workers;
-        this.sent = sent;
-        this.received = received;
-        this.sockets = sockets;
+    public UdpRelay(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy, ExecutorService trafficRelayWorkers,
+            AtomicLong sentByteCounter, AtomicLong receivedByteCounter, SessionResourceRegistry upstreamSocketRegistry) {
+        this.socketProtection = socketProtection;
+        this.trafficForwardingPolicy = trafficForwardingPolicy;
+        this.trafficRelayWorkers = trafficRelayWorkers;
+        this.sentByteCounter = sentByteCounter;
+        this.receivedByteCounter = receivedByteCounter;
+        this.upstreamSocketRegistry = upstreamSocketRegistry;
     }
 
-    public void run(Socket control, DataOutputStream response, int requestedPort) throws IOException {
-        try (SessionResourceRegistry.Lease<DatagramSocket> local = sockets.track(new DatagramSocket(0, LocalSocksServer.LOOPBACK));
-             SessionResourceRegistry.Lease<DatagramSocket> remote = sockets.track(new DatagramSocket(null))) {
-            DatagramSocket relay = local.get();
-            DatagramSocket upstream = remote.get();
-            if (!protection.protect(upstream)) {
-                policy.failure(NetworkFailureReason.PROTECT_FAILED);
-                LocalSocksServer.reply(response, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+    public void run(Socket clientControlSocket, DataOutputStream clientResponseOutput, int requestedClientPort) throws IOException {
+        try (SessionResourceRegistry.Lease<DatagramSocket> registeredLocalSocket = upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(0, LocalSocksServer.LOOPBACK));
+             SessionResourceRegistry.Lease<DatagramSocket> registeredRemoteSocket = upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
+            DatagramSocket clientRelaySocket = registeredLocalSocket.get();
+            DatagramSocket upstreamSocket = registeredRemoteSocket.get();
+            if (!socketProtection.protect(upstreamSocket)) {
+                trafficForwardingPolicy.failure(NetworkFailureReason.PROTECT_FAILED);
+                LocalSocksServer.reply(clientResponseOutput, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
                 return;
             }
-            upstream.bind(new InetSocketAddress(0));
-            AtomicInteger clientPort = new AtomicInteger(requestedPort);
-            UdpDestinationHistory history = new UdpDestinationHistory();
-            UdpReplyWriter replies = new UdpReplyWriter(relay, clientPort, policy);
-            Runnable failed = () -> {
-                relay.close();
-                upstream.close();
-                try { control.close(); }
-                catch (IOException closeFailure) { policy.failure(NetworkFailureReason.CONNECTION_IO_FAILED); }
+            upstreamSocket.bind(new InetSocketAddress(0));
+            AtomicInteger clientPort = new AtomicInteger(requestedClientPort);
+            UdpDestinationHistory destinationHistory = new UdpDestinationHistory();
+            UdpReplyWriter replyWriter = new UdpReplyWriter(clientRelaySocket, clientPort, trafficForwardingPolicy);
+            Runnable handleRelayFailure = () -> {
+                clientRelaySocket.close();
+                upstreamSocket.close();
+                try {
+                    clientControlSocket.close();
+                }
+                catch (IOException closeFailure) { trafficForwardingPolicy.failure(NetworkFailureReason.CONNECTION_IO_FAILED); }
             };
-            LocalSocksServer.reply(response, 0, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, relay.getLocalPort()));
-            Future<?> outgoing = null;
-            Future<?> incoming = null;
+            LocalSocksServer.reply(clientResponseOutput, 0, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, clientRelaySocket.getLocalPort()));
+            Future<?> outgoingPacketTask = null;
+            Future<?> incomingPacketTask = null;
             try {
-                outgoing = workers.submit(new UdpOutgoingPacketHandler(relay, upstream, clientPort,
-                    history, policy, replies, sent, failed));
-                incoming = workers.submit(new UdpIncomingPacketHandler(upstream, history, policy, replies, received, failed));
-                while (control.getInputStream().read() != -1) {}
+                outgoingPacketTask = trafficRelayWorkers.submit(new UdpOutgoingPacketHandler(clientRelaySocket, upstreamSocket, clientPort,
+                    destinationHistory, trafficForwardingPolicy, replyWriter, sentByteCounter, handleRelayFailure));
+                incomingPacketTask = trafficRelayWorkers.submit(new UdpIncomingPacketHandler(upstreamSocket, destinationHistory, trafficForwardingPolicy, replyWriter, receivedByteCounter, handleRelayFailure));
+                waitForClientControlConnectionToClose(clientControlSocket);
             } finally {
-                relay.close();
-                upstream.close();
-                if (outgoing != null) outgoing.cancel(true);
-                if (incoming != null) incoming.cancel(true);
+                clientRelaySocket.close();
+                upstreamSocket.close();
+                if (outgoingPacketTask != null) {
+                    outgoingPacketTask.cancel(true);
+                }
+                if (incomingPacketTask != null) {
+                    incomingPacketTask.cancel(true);
+                }
             }
+        }
+    }
+    private void waitForClientControlConnectionToClose(Socket clientControlSocket) throws IOException {
+
+        while (clientControlSocket.getInputStream().read() != -1) {
         }
     }
 }

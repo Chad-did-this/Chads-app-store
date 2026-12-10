@@ -8,7 +8,10 @@ public final class VpnSessionCancellationToken {
     public final long id = SEQUENCE.incrementAndGet();
     private final AtomicBoolean active = new AtomicBoolean(true);
 
-    public boolean isActive() { return active.get(); }
+    public boolean isActive() {
+
+        return active.get();
+    }
 
     public void cancel() { active.set(false); }
 }

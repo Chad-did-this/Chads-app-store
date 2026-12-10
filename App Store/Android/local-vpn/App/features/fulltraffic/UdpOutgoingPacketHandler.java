@@ -9,74 +9,85 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class UdpOutgoingPacketHandler implements Runnable {
-    private final DatagramSocket relay;
-    private final DatagramSocket upstream;
+    private final DatagramSocket clientRelaySocket;
+    private final DatagramSocket upstreamSocket;
     private final AtomicInteger clientPort;
-    private final UdpDestinationHistory history;
-    private final TrafficForwardingPolicy policy;
-    private final UdpReplyWriter replies;
-    private final AtomicLong sent;
-    private final Runnable failed;
+    private final UdpDestinationHistory destinationHistory;
+    private final TrafficForwardingPolicy trafficForwardingPolicy;
+    private final UdpReplyWriter replyWriter;
+    private final AtomicLong sentByteCounter;
+    private final Runnable handleRelayFailure;
 
-    public UdpOutgoingPacketHandler(DatagramSocket relay, DatagramSocket upstream, AtomicInteger clientPort,
-            UdpDestinationHistory history, TrafficForwardingPolicy policy, UdpReplyWriter replies,
-            AtomicLong sent, Runnable failed) {
-        this.relay = relay;
-        this.upstream = upstream;
+    public UdpOutgoingPacketHandler(DatagramSocket clientRelaySocket, DatagramSocket upstreamSocket, AtomicInteger clientPort,
+            UdpDestinationHistory destinationHistory, TrafficForwardingPolicy trafficForwardingPolicy, UdpReplyWriter replyWriter,
+            AtomicLong sentByteCounter, Runnable handleRelayFailure) {
+        this.clientRelaySocket = clientRelaySocket;
+        this.upstreamSocket = upstreamSocket;
         this.clientPort = clientPort;
-        this.history = history;
-        this.policy = policy;
-        this.replies = replies;
-        this.sent = sent;
-        this.failed = failed;
+        this.destinationHistory = destinationHistory;
+        this.trafficForwardingPolicy = trafficForwardingPolicy;
+        this.replyWriter = replyWriter;
+        this.sentByteCounter = sentByteCounter;
+        this.handleRelayFailure = handleRelayFailure;
     }
 
     public void run() {
-        byte[] buffer = new byte[65535];
-        while (!relay.isClosed() && !Thread.currentThread().isInterrupted()) {
+        byte[] receiveBuffer = new byte[65535];
+        while (!clientRelaySocket.isClosed() && !Thread.currentThread().isInterrupted()) {
             try {
-                DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
-                relay.receive(packet);
-                if (!packet.getAddress().equals(LocalSocksServer.LOOPBACK)
-                        || (clientPort.get() != 0 && packet.getPort() != clientPort.get())) {
-                    policy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
+                DatagramPacket clientDatagram = new DatagramPacket(receiveBuffer, receiveBuffer.length);
+                clientRelaySocket.receive(clientDatagram);
+
+                if (!clientDatagram.getAddress().equals(LocalSocksServer.LOOPBACK)
+                        || (clientPort.get() != 0 && clientDatagram.getPort() != clientPort.get())) {
+                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
                     continue;
                 }
-                SocksUdpPacket frame;
-                try { frame = SocksUdpPacket.decode(buffer, packet.getLength()); }
-                catch (IOException malformed) {
-                    policy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
+
+                SocksUdpPacket decodedSocksUdpFrame;
+                try {
+                    decodedSocksUdpFrame = SocksUdpPacket.decode(receiveBuffer, clientDatagram.getLength());
+                } catch (IOException malformed) {
+                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
                     continue;
                 }
-                SocksEndpointAddress target = frame.destination;
-                if (!policy.allows(target)) continue;
-                clientPort.compareAndSet(0, packet.getPort());
-                if (target.port == 53) {
-                    byte[] response;
-                    try { response = policy.dns(frame.payload); }
-                    catch (IOException invalidQuery) {
-                        policy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
+
+                SocksEndpointAddress destinationEndpoint = decodedSocksUdpFrame.destination;
+                if (!trafficForwardingPolicy.isDestinationConnectionAllowed(destinationEndpoint)) {
+                    continue;
+                }
+
+                clientPort.compareAndSet(0, clientDatagram.getPort());
+                if (destinationEndpoint.port == 53) {
+                    byte[] dnsResponseBytes;
+                    try {
+                        dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(decodedSocksUdpFrame.payload);
+                    } catch (IOException invalidQuery) {
+                        trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
                         continue;
                     }
-                    replies.send(target, response);
+                    replyWriter.send(destinationEndpoint, dnsResponseBytes);
                     continue;
                 }
-                InetSocketAddress endpoint = new InetSocketAddress(target.address, target.port);
-                UdpDestinationHistory.Admission admitted = history.contact(endpoint);
-                if (admitted == UdpDestinationHistory.Admission.FULL) {
-                    policy.failure(NetworkFailureReason.UDP_DESTINATION_FULL);
-                    policy.event("DROP", "UDP destination history full");
+                InetSocketAddress upstreamDestinationAddress = new InetSocketAddress(destinationEndpoint.address, destinationEndpoint.port);
+                UdpDestinationHistory.Admission destinationAdmissionResult = destinationHistory.contact(upstreamDestinationAddress);
+                if (destinationAdmissionResult == UdpDestinationHistory.Admission.FULL) {
+                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_DESTINATION_FULL);
+                    trafficForwardingPolicy.event("DROP", "UDP destination history full");
                     continue;
                 }
-                if (admitted == UdpDestinationHistory.Admission.NEW) policy.event("UDP", target.toString());
-                upstream.send(new DatagramPacket(frame.payload, frame.payload.length, endpoint));
-                sent.addAndGet(frame.payload.length);
+                if (destinationAdmissionResult == UdpDestinationHistory.Admission.NEW) {
+                    trafficForwardingPolicy.event("UDP", destinationEndpoint.toString());
+                }
+
+                upstreamSocket.send(new DatagramPacket(decodedSocksUdpFrame.payload, decodedSocksUdpFrame.payload.length, upstreamDestinationAddress));
+                sentByteCounter.addAndGet(decodedSocksUdpFrame.payload.length);
             } catch (PortUnreachableException unreachable) {
-                policy.failure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
+                trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
             } catch (IOException | RuntimeException socketFailure) {
-                if (!relay.isClosed()) {
-                    failed.run();
-                    policy.failure(NetworkFailureReason.UDP_SOCKET_FAILED);
+                if (!clientRelaySocket.isClosed()) {
+                    handleRelayFailure.run();
+                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_SOCKET_FAILED);
                 }
                 return;
             }

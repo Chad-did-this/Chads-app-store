@@ -11,47 +11,50 @@ import java.util.function.BooleanSupplier;
 
 final class SocksClientHandler {
 
-    private final SocksUsernamePasswordAuthenticator authenticator;
-    private final SocksRequestDispatcher dispatcher;
-    private final TrafficForwardingPolicy policy;
-    private final BooleanSupplier active;
+    private final SocksUsernamePasswordAuthenticator usernamePasswordAuthenticator;
+    private final SocksRequestDispatcher requestDispatcher;
+    private final TrafficForwardingPolicy trafficForwardingPolicy;
+    private final BooleanSupplier isProxyRunning;
 
-    SocksClientHandler(SocksUsernamePasswordAuthenticator authenticator, SocksRequestDispatcher dispatcher,
-            TrafficForwardingPolicy policy, BooleanSupplier active) {
-        this.authenticator = authenticator;
-        this.dispatcher = dispatcher;
-        this.policy = policy;
-        this.active = active;
+    SocksClientHandler(SocksUsernamePasswordAuthenticator usernamePasswordAuthenticator, SocksRequestDispatcher requestDispatcher,
+            TrafficForwardingPolicy trafficForwardingPolicy, BooleanSupplier isProxyRunning) {
+        this.usernamePasswordAuthenticator = usernamePasswordAuthenticator;
+        this.requestDispatcher = requestDispatcher;
+        this.trafficForwardingPolicy = trafficForwardingPolicy;
+        this.isProxyRunning = isProxyRunning;
     }
 
-    void handle(Socket client) {
-        boolean authenticated = false;
+    void handleClientConnection(Socket clientSocket) {
+        boolean clientAuthenticationSucceeded = false;
 
-        try (Socket ignored = client) {
-            client.setSoTimeout(NetworkLimits.HANDSHAKE_READ_TIMEOUT_MS);
-            DataInputStream input = new DataInputStream(client.getInputStream());
-            DataOutputStream output = new DataOutputStream(client.getOutputStream());
+        try (Socket clientSocketToClose = clientSocket) {
+            clientSocket.setSoTimeout(NetworkLimits.HANDSHAKE_READ_TIMEOUT_MS);
 
-            if (!authenticator.authenticate(input, output)) {
-                policy.failure(NetworkFailureReason.AUTH_REJECTED);
+            DataInputStream clientRequestInput = new DataInputStream(clientSocket.getInputStream());
+            DataOutputStream clientResponseOutput = new DataOutputStream(clientSocket.getOutputStream());
+
+            if (!usernamePasswordAuthenticator.authenticate(clientRequestInput, clientResponseOutput)) {
+                trafficForwardingPolicy.failure(NetworkFailureReason.AUTH_REJECTED);
                 return;
             }
 
-            authenticated = true;
-            SocksProxyRequest request = SocksProxyRequest.read(input);
-            dispatcher.dispatch(client, input, output, request);
+            clientAuthenticationSucceeded = true;
+
+            SocksProxyRequest clientProxyRequest = SocksProxyRequest.readClientRequest(clientRequestInput);
+
+            requestDispatcher.dispatchClientRequest(clientSocket, clientRequestInput, clientResponseOutput, clientProxyRequest);
         } catch (EOFException expectedClose) {
-            if (active.getAsBoolean()) {
-                policy.failure(NetworkFailureReason.EXPECTED_EOF);
+            if (isProxyRunning.getAsBoolean()) {
+                trafficForwardingPolicy.failure(NetworkFailureReason.EXPECTED_EOF);
             }
-        } catch (SocketTimeoutException timeout) {
-            if (active.getAsBoolean()) {
-                policy.failure(authenticated ? NetworkFailureReason.CONNECTION_IO_FAILED
+        } catch (SocketTimeoutException clientReadTimeout) {
+            if (isProxyRunning.getAsBoolean()) {
+                trafficForwardingPolicy.failure(clientAuthenticationSucceeded ? NetworkFailureReason.CONNECTION_IO_FAILED
                     : NetworkFailureReason.HANDSHAKE_TIMEOUT);
             }
-        } catch (IOException | RuntimeException failure) {
-            if (active.getAsBoolean()) {
-                policy.failure(authenticated ? NetworkFailureReason.CONNECTION_IO_FAILED
+        } catch (IOException | RuntimeException clientConnectionFailure) {
+            if (isProxyRunning.getAsBoolean()) {
+                trafficForwardingPolicy.failure(clientAuthenticationSucceeded ? NetworkFailureReason.CONNECTION_IO_FAILED
                     : NetworkFailureReason.MALFORMED_REQUEST);
             }
         }

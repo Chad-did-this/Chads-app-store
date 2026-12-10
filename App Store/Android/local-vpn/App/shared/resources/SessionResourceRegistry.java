@@ -7,50 +7,84 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class SessionResourceRegistry implements Closeable {
-    private final List<Lease<?>> owned = new ArrayList<>();
-    private boolean closed;
+
+    private final List<Lease<?>> registeredResources = new ArrayList<>();
+    private boolean registryClosed;
 
     public static final class Lease<T extends Closeable> implements Closeable {
-        private final SessionResourceRegistry owner;
-        private final T resource;
 
-        private Lease(SessionResourceRegistry owner, T resource) {
-            this.owner = owner;
-            this.resource = resource;
+        private final SessionResourceRegistry owningRegistry;
+        private final T ownedResource;
+
+        private Lease(SessionResourceRegistry owningRegistry, T ownedResource) {
+
+            this.owningRegistry = owningRegistry;
+            this.ownedResource = ownedResource;
         }
 
-        public T get() { return resource; }
+        public T get() {
 
+            return ownedResource;
+        }
+
+        @Override
         public void close() throws IOException {
-            resource.close();
-            synchronized (owner) { owner.owned.remove(this); }
+
+            ownedResource.close();
+
+            synchronized (owningRegistry) {
+
+                owningRegistry.registeredResources.remove(this);
+            }
         }
     }
 
-    public <T extends Closeable> Lease<T> track(T resource) throws IOException {
-        Lease<T> lease = new Lease<>(this, resource);
-        boolean canceled;
+    public <T extends Closeable> Lease<T> registerOwnedSessionResource(T resourceToRegister) throws IOException {
+
+        Lease<T> resourceLease = new Lease<>(this, resourceToRegister);
+        boolean registryWasAlreadyClosed;
+
         synchronized (this) {
-            owned.add(lease);
-            canceled = closed;
+
+            registeredResources.add(resourceLease);
+
+            registryWasAlreadyClosed = registryClosed;
         }
-        if (canceled) {
-            lease.close();
+
+        if (registryWasAlreadyClosed) {
+
+            resourceLease.close();
+
             throw new SocketException("Session resources closed");
         }
-        return lease;
+
+        return resourceLease;
     }
 
-    public synchronized int retained() { return owned.size(); }
+    public synchronized int getRetainedResourceCount() {
 
+        return registeredResources.size();
+    }
+
+    @Override
     public void close() throws IOException {
-        List<Lease<?>> closing;
+
+        List<Lease<?>> resourcesToClose;
+
         synchronized (this) {
-            closed = true;
-            closing = new ArrayList<>(owned);
+
+            registryClosed = true;
+
+            resourcesToClose = new ArrayList<>(registeredResources);
         }
-        ResourceCleanupErrorCollector cleanup = new ResourceCleanupErrorCollector();
-        for (Lease<?> lease : closing) cleanup.attempt(lease);
-        cleanup.throwIfAny();
+
+        ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
+
+        for (Lease<?> resourceLease : resourcesToClose) {
+
+            cleanupErrors.attempt(resourceLease);
+        }
+
+        cleanupErrors.throwIfAny();
     }
 }

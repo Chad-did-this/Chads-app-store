@@ -12,7 +12,9 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
     private ScheduledFuture<?> expiration;
 
     public TcpConnectionProgressMonitor(int idleMillis, Runnable timedOut) {
-        if (idleMillis <= 0) throw new IllegalArgumentException("Positive TCP idle budget required");
+        if (idleMillis <= 0) {
+            throw new IllegalArgumentException("Positive TCP idle budget required");
+        }
         idleNanos = TimeUnit.MILLISECONDS.toNanos(idleMillis);
         this.timedOut = timedOut;
         expiration = NetworkDeadlineScheduler.schedule(this::check, idleNanos, TimeUnit.NANOSECONDS);
@@ -22,11 +24,16 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
         if (!closed) lastActivity = System.nanoTime();
     }
 
-    public synchronized boolean active() { return !closed; }
+    public synchronized boolean active() {
+
+        return !closed;
+    }
 
     private void check() {
         synchronized (this) {
-            if (closed) return;
+            if (closed) {
+                return;
+            }
             long remaining = idleNanos - (System.nanoTime() - lastActivity);
             if (remaining > 0) {
                 expiration = NetworkDeadlineScheduler.schedule(this::check, remaining, TimeUnit.NANOSECONDS);

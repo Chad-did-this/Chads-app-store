@@ -19,7 +19,10 @@ public final class VpnPacketReader implements AutoCloseable {
     }
 
     public void start() { reader.start(); }
-    public boolean healthy() { return reader.isAlive(); }
+    public boolean healthy() {
+
+        return reader.isAlive();
+    }
     public void close() throws IOException {
         reader.interrupt();
         WorkerShutdownManager.await(reader, 2000);
@@ -31,14 +34,18 @@ public final class VpnPacketReader implements AutoCloseable {
             byte[] buffer = new byte[32768];
             while (token.isActive()) {
                 int length = input.read(buffer);
-                if (length < 0) break;
-                if (length == 0) continue;
-                if (firewall) { VpnSessionStatistics.event(token, "DROP"); continue; }
+                if (length < 0) {
+                    break;
+                }
+                if (length == 0) {
+                    continue;
+                }
+                if (firewall) { VpnSessionStatistics.recordNetworkEventStatistics(token, "DROP"); continue; }
                 Ipv4DnsPacket packet = Ipv4DnsPacket.parse(buffer, length);
-                if (packet == null) { VpnSessionStatistics.event(token, "DROP"); continue; }
+                if (packet == null) { VpnSessionStatistics.recordNetworkEventStatistics(token, "DROP"); continue; }
                 try { workers.execute(() -> handler.handle(packet)); }
                 catch (RejectedExecutionException fullQueue) {
-                    VpnSessionStatistics.event(token, "DNS ERROR");
+                    VpnSessionStatistics.recordNetworkEventStatistics(token, "DNS ERROR");
                     VpnActivityLog.add(token, "DNS ERROR", "DNS queue unavailable");
                 }
             }

@@ -21,7 +21,7 @@ public final class DnsUpstreamChecks {
         try (DnsReplyFixture fixture = new DnsReplyFixture(false);
              TrafficForwardingPolicy policy = policy(fixture)) {
             byte[] query = DnsQueryFixture.example();
-            byte[] response = policy.dns(query);
+            byte[] response = policy.resolveDnsQueryWithBlockingRules(query);
             fixture.awaitCompletion();
 
             byte[] expected = Arrays.copyOf(query, query.length);
@@ -34,7 +34,7 @@ public final class DnsUpstreamChecks {
     public static void rejectMismatchedQuestion() throws Exception {
         try (DnsReplyFixture fixture = new DnsReplyFixture(true);
              TrafficForwardingPolicy policy = policy(fixture)) {
-            byte[] response = policy.dns(DnsQueryFixture.example());
+            byte[] response = policy.resolveDnsQueryWithBlockingRules(DnsQueryFixture.example());
             fixture.awaitCompletion();
             TestExpectations.equal(2, response[3] & 15,
                 "D04: response with a different QTYPE must not be accepted as successful DNS");

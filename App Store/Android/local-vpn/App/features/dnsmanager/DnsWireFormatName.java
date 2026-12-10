@@ -4,57 +4,152 @@ import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 
 public final class DnsWireFormatName {
+
+    private static final int DNS_HEADER_BYTES = 12;
+    private static final int UNSIGNED_BYTE_MASK = 255;
+    private static final int COMPRESSION_POINTER_FLAG_MASK = 192;
+    private static final int COMPRESSION_POINTER_OFFSET_MASK = 63;
+    private static final int MAXIMUM_LABEL_BYTES = 63;
+    private static final int MAXIMUM_ENCODED_NAME_BYTES = 255;
+    private static final int MAXIMUM_DECODING_STEPS = 256;
+
     public final String text;
     public final int end;
-    private final byte[] canonical;
+    private final byte[] canonicalNameBytes;
 
-    private DnsWireFormatName(String text, int end, byte[] canonical) {
-        this.text = text;
-        this.end = end;
-        this.canonical = canonical;
+    private DnsWireFormatName(String displayName, int encodedNameEndOffset,
+            byte[] canonicalNameBytes) {
+
+        this.text = displayName;
+        this.end = encodedNameEndOffset;
+        this.canonicalNameBytes = canonicalNameBytes;
     }
 
-    public boolean same(DnsWireFormatName other) { return Arrays.equals(canonical, other.canonical); }
+    public boolean hasSameCanonicalDomainName(DnsWireFormatName otherDomainName) {
 
-    public static DnsWireFormatName read(byte[] packet, int start) {
-        if (packet == null) return null;
-        int cursor = start;
-        int end = -1;
-        int wireLength = 1;
-        StringBuilder text = new StringBuilder();
-        ByteArrayOutputStream canonical = new ByteArrayOutputStream();
-        for (int steps = 0; steps < 256; steps++) {
-            if (cursor < 12 || cursor >= packet.length) return null;
-            int size = packet[cursor++] & 255;
-            if ((size & 192) == 192) {
-                if (cursor >= packet.length) return null;
-                int target = ((size & 63) << 8) | (packet[cursor] & 255);
-                if (target < 12 || target >= cursor - 1) return null;
-                if (end < 0) end = cursor + 1;
-                cursor = target;
+        return Arrays.equals(canonicalNameBytes, otherDomainName.canonicalNameBytes);
+    }
+
+    public static DnsWireFormatName readDomainNameFromPacket(byte[] dnsPacket, int nameStartOffset) {
+
+        if (dnsPacket == null) {
+            return null;
+        }
+
+        int currentPacketByteOffset = nameStartOffset;
+        int encodedNameEndOffset = -1;
+        int decodedNameWireLength = 1;
+
+        StringBuilder decodedDomainName = new StringBuilder();
+        ByteArrayOutputStream canonicalNameBytes = new ByteArrayOutputStream();
+
+        for (int decodingStep = 0; decodingStep < MAXIMUM_DECODING_STEPS; decodingStep++) {
+
+            if (!isValidNameByteOffset(dnsPacket, currentPacketByteOffset)) {
+                return null;
+            }
+
+            int labelLengthOrPointer = dnsPacket[currentPacketByteOffset++] & UNSIGNED_BYTE_MASK;
+
+            if (isCompressionPointer(labelLengthOrPointer)) {
+
+                if (currentPacketByteOffset >= dnsPacket.length) {
+                    return null;
+                }
+
+                int compressionPointerTargetOffset =
+                    readCompressionPointerTarget(dnsPacket, currentPacketByteOffset, labelLengthOrPointer);
+
+                if (compressionPointerTargetOffset < DNS_HEADER_BYTES
+                        || compressionPointerTargetOffset >= currentPacketByteOffset - 1) {
+                    return null;
+                }
+
+                if (encodedNameEndOffset < 0) {
+                    encodedNameEndOffset = currentPacketByteOffset + 1;
+                }
+
+                currentPacketByteOffset = compressionPointerTargetOffset;
                 continue;
             }
-            if (size > 63 || cursor + size > packet.length) return null;
-            if (size == 0) {
-                canonical.write(0);
-                return new DnsWireFormatName(text.length() == 0 ? "." : text.toString(),
-                    end < 0 ? cursor : end, canonical.toByteArray());
+
+            if (labelLengthOrPointer > MAXIMUM_LABEL_BYTES
+                    || currentPacketByteOffset + labelLengthOrPointer > dnsPacket.length) {
+                return null;
             }
-            wireLength += size + 1;
-            if (wireLength > 255) return null;
-            if (text.length() > 0) text.append('.');
-            canonical.write(size);
-            for (int index = 0; index < size; index++) {
-                int octet = packet[cursor++] & 255;
-                canonical.write(octet >= 'A' && octet <= 'Z' ? octet + 32 : octet);
-                if (octet >= 33 && octet <= 126 && octet != '.' && octet != '\\') {
-                    text.append((char) octet);
-                } else {
-                    text.append('\\').append((char) ('0' + octet / 100))
-                        .append((char) ('0' + octet / 10 % 10)).append((char) ('0' + octet % 10));
-                }
+
+            if (labelLengthOrPointer == 0) {
+
+                canonicalNameBytes.write(0);
+
+                return new DnsWireFormatName(
+                    decodedDomainName.length() == 0 ? "." : decodedDomainName.toString(),
+                    encodedNameEndOffset < 0 ? currentPacketByteOffset : encodedNameEndOffset,
+                    canonicalNameBytes.toByteArray()
+                );
+            }
+
+            decodedNameWireLength += labelLengthOrPointer + 1;
+
+            if (decodedNameWireLength > MAXIMUM_ENCODED_NAME_BYTES) {
+                return null;
+            }
+
+            if (decodedDomainName.length() > 0) {
+                decodedDomainName.append('.');
+            }
+
+            canonicalNameBytes.write(labelLengthOrPointer);
+
+            for (int labelByteIndex = 0; labelByteIndex < labelLengthOrPointer; labelByteIndex++) {
+
+                int labelByte = dnsPacket[currentPacketByteOffset++] & UNSIGNED_BYTE_MASK;
+
+                appendCanonicalLabelByte(canonicalNameBytes, labelByte);
+
+                appendDisplayLabelByte(decodedDomainName, labelByte);
             }
         }
+
         return null;
+    }
+
+    private static boolean isValidNameByteOffset(byte[] dnsPacket, int packetByteOffset) {
+
+        return packetByteOffset >= DNS_HEADER_BYTES && packetByteOffset < dnsPacket.length;
+    }
+
+    private static boolean isCompressionPointer(int labelLengthOrPointer) {
+
+        return (labelLengthOrPointer & COMPRESSION_POINTER_FLAG_MASK)
+            == COMPRESSION_POINTER_FLAG_MASK;
+    }
+
+    private static int readCompressionPointerTarget(byte[] dnsPacket,
+            int secondPointerByteOffset, int firstPointerByte) {
+
+        return ((firstPointerByte & COMPRESSION_POINTER_OFFSET_MASK) << 8)
+            | (dnsPacket[secondPointerByteOffset] & UNSIGNED_BYTE_MASK);
+    }
+
+    private static void appendCanonicalLabelByte(ByteArrayOutputStream canonicalNameBytes,
+            int labelByte) {
+
+        canonicalNameBytes.write(labelByte >= 'A' && labelByte <= 'Z' ? labelByte + 32 : labelByte);
+    }
+
+    private static void appendDisplayLabelByte(StringBuilder decodedDomainName, int labelByte) {
+
+        if (labelByte >= 33 && labelByte <= 126 && labelByte != '.' && labelByte != '\\') {
+
+            decodedDomainName.append((char) labelByte);
+
+        } else {
+
+            decodedDomainName.append('\\')
+                .append((char) ('0' + labelByte / 100))
+                .append((char) ('0' + labelByte / 10 % 10))
+                .append((char) ('0' + labelByte % 10));
+        }
     }
 }

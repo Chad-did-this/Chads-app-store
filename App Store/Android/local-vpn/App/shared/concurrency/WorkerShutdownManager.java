@@ -8,17 +8,23 @@ public final class WorkerShutdownManager {
     private WorkerShutdownManager() {}
 
     public static void await(Thread thread, long budgetMillis) throws IOException {
-        if (budgetMillis <= 0) throw new IllegalArgumentException("Positive termination budget required");
+        if (budgetMillis <= 0) {
+            throw new IllegalArgumentException("Positive termination budget required");
+        }
         try { thread.join(budgetMillis); }
         catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while awaiting worker termination", interrupted);
         }
-        if (thread.isAlive()) throw new IOException("Worker termination unconfirmed: " + thread.getName());
+        if (thread.isAlive()) {
+            throw new IOException("Worker termination unconfirmed: " + thread.getName());
+        }
     }
 
     public static void shutdown(ExecutorService pool, long budgetMillis) throws IOException {
-        if (budgetMillis <= 0) throw new IllegalArgumentException("Positive termination budget required");
+        if (budgetMillis <= 0) {
+            throw new IllegalArgumentException("Positive termination budget required");
+        }
         pool.shutdownNow();
         try {
             if (!pool.awaitTermination(budgetMillis, TimeUnit.MILLISECONDS)) {

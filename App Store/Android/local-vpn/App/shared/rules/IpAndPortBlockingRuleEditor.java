@@ -22,13 +22,19 @@ public final class IpAndPortBlockingRuleEditor {
             if (!token.isEmpty() && token.startsWith("port:") != ports) combined.add(token);
         }
         for (String token : input.split("[\\s,]+")) {
-            if (token.isEmpty()) continue;
+            if (token.isEmpty()) {
+                continue;
+            }
             if (ports) {
                 String number = token.startsWith("port:") ? token.substring(5) : token;
-                if (!number.matches("[0-9]{1,5}")) throw new IllegalArgumentException("Invalid port: " + token);
+                if (!number.matches("[0-9]{1,5}")) {
+                    throw new IllegalArgumentException("Invalid port: " + token);
+                }
                 combined.add("port:" + number);
             } else {
-                if (token.startsWith("port:")) throw new IllegalArgumentException("Enter IP addresses only");
+                if (token.startsWith("port:")) {
+                    throw new IllegalArgumentException("Enter IP addresses only");
+                }
                 combined.add(token);
             }
         }

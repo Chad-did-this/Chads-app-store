@@ -21,9 +21,14 @@ public final class HomePage extends FeaturePage {
 
     public HomePage(MainActivity host) { super(host); }
 
-    @Override public String title() { return "Local VPN"; }
+    @Override
+    public String title() {
 
-    @Override protected void build() {
+        return "Local VPN";
+    }
+
+    @Override
+    protected void build() {
         status = label("", 18);
         label("Operating mode (choose one)", 18);
 
@@ -32,7 +37,7 @@ public final class HomePage extends FeaturePage {
         RadioButton dns = mode(modes, "DNS filter");
         RadioButton firewall = mode(modes, "App firewall");
         root.addView(modes);
-        String selected = settings.mode();
+        String selected = settings.getSavedOperatingMode();
         if ("firewall".equals(selected)) modes.check(firewall.getId());
         else if ("dns".equals(selected)) modes.check(dns.getId());
         else if ("full".equals(selected)) modes.check(full.getId());
@@ -72,9 +77,10 @@ public final class HomePage extends FeaturePage {
         return button;
     }
 
-    @Override public void refresh() {
-        status.setText(VpnRuntimeStatus.snapshot().message + "\nConfigured mode: " + settings.mode()
-            + "\nAllowed events: " + VpnSessionStatistics.allowed.get()
-            + " | Blocked events: " + VpnSessionStatistics.blocked.get());
+    @Override
+    public void refresh() {
+        status.setText(VpnRuntimeStatus.snapshot().message + "\nConfigured mode: " + settings.getSavedOperatingMode()
+            + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()
+            + " | Blocked events: " + VpnSessionStatistics.blockedEventCount.get());
     }
 }

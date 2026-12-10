@@ -18,55 +18,111 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 public final class PacketVpnSession implements ManagedVpnSession {
-    private final VpnService service;
-    private final VpnConfiguration config;
-    private final VpnSessionCancellationToken token;
-    private final Runnable failed;
-    private ParcelFileDescriptor tun;
-    private VpnProtectedDnsResolver resolver;
-    private ThreadPoolExecutor workers;
-    private VpnPacketReader reader;
-    private FileInputStream input;
-    private FileOutputStream output;
+    private final VpnService vpnService;
+    private final VpnConfiguration vpnConfiguration;
+    private final VpnSessionCancellationToken sessionCancellationToken;
+    private final Runnable onPacketReaderFailure;
+    private ParcelFileDescriptor vpnInterfaceDescriptor;
+    private VpnProtectedDnsResolver protectedDnsResolver;
+    private ThreadPoolExecutor dnsRequestWorkers;
+    private VpnPacketReader vpnPacketReader;
+    private FileInputStream vpnPacketInput;
+    private FileOutputStream vpnPacketOutput;
 
-    public PacketVpnSession(VpnService service, VpnConfiguration config, VpnSessionCancellationToken token, Runnable failed) {
-        this.service = service; this.config = config; this.token = token; this.failed = failed;
+    public PacketVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration, VpnSessionCancellationToken sessionCancellationToken, Runnable onPacketReaderFailure) {
+        this.vpnService = vpnService;
+        this.vpnConfiguration = vpnConfiguration;
+        this.sessionCancellationToken = sessionCancellationToken;
+        this.onPacketReaderFailure = onPacketReaderFailure;
     }
 
     public void start() throws Exception {
-        if (!token.isActive()) return;
-        boolean firewall = config.mode == VpnOperatingMode.FIREWALL;
-        DomainBlockingRules rules = new DomainBlockingRules(config.domains);
-        if (!firewall) resolver = new VpnProtectedDnsResolver(service, config.resolver);
-        if (!token.isActive()) return;
-        tun = VpnInterfaceFactory.open(service, config);
-        if (!token.isActive()) return;
-        input = new ParcelFileDescriptor.AutoCloseInputStream(tun.dup());
-        DnsPacketHandler handler = null;
-        if (!firewall) {
-            output = new ParcelFileDescriptor.AutoCloseOutputStream(tun.dup());
-            workers = new ThreadPoolExecutor(NetworkLimits.DNS_WORKERS, NetworkLimits.DNS_WORKERS, 0, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(NetworkLimits.DNS_QUEUE_CAPACITY), new ThreadPoolExecutor.AbortPolicy());
-            handler = new DnsPacketHandler(token, rules, resolver, output);
+        if (!sessionCancellationToken.isActive()) {
+            return;
         }
-        reader = new VpnPacketReader(token, input,
-            firewall, workers, handler, failed);
-        if (token.isActive()) reader.start();
+        boolean isAppFirewallMode = vpnConfiguration.mode == VpnOperatingMode.FIREWALL;
+        DomainBlockingRules domainBlockingRules = new DomainBlockingRules(vpnConfiguration.domains);
+        if (!isAppFirewallMode) {
+            protectedDnsResolver = new VpnProtectedDnsResolver(vpnService, vpnConfiguration.resolver);
+        }
+
+        if (!sessionCancellationToken.isActive()) {
+            return;
+        }
+        vpnInterfaceDescriptor = VpnInterfaceFactory.open(vpnService, vpnConfiguration);
+        if (!sessionCancellationToken.isActive()) {
+            return;
+        }
+        vpnPacketInput = new ParcelFileDescriptor.AutoCloseInputStream(vpnInterfaceDescriptor.dup());
+        DnsPacketHandler dnsPacketHandler = null;
+        if (!isAppFirewallMode) {
+            vpnPacketOutput = new ParcelFileDescriptor.AutoCloseOutputStream(vpnInterfaceDescriptor.dup());
+            dnsRequestWorkers = new ThreadPoolExecutor(NetworkLimits.DNS_WORKERS, NetworkLimits.DNS_WORKERS, 0, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(NetworkLimits.DNS_QUEUE_CAPACITY), new ThreadPoolExecutor.AbortPolicy());
+            dnsPacketHandler = new DnsPacketHandler(sessionCancellationToken, domainBlockingRules, protectedDnsResolver, vpnPacketOutput);
+        }
+        vpnPacketReader = new VpnPacketReader(sessionCancellationToken, vpnPacketInput,
+            isAppFirewallMode, dnsRequestWorkers, dnsPacketHandler, onPacketReaderFailure);
+        if (sessionCancellationToken.isActive()) {
+            vpnPacketReader.start();
+        }
     }
 
-    public boolean healthy() { return reader != null && reader.healthy(); }
-    public String label() { return config.mode.label; }
+    public boolean healthy() {
+
+        return vpnPacketReader != null && vpnPacketReader.healthy();
+    }
+    public String label() {
+
+        return vpnConfiguration.mode.label;
+    }
     public void sample() {}
 
     public void close() throws Exception {
-        token.cancel();
-        ResourceCleanupErrorCollector cleanup = new ResourceCleanupErrorCollector();
-        if (resolver != null) cleanup.attempt(() -> { resolver.close(); resolver = null; });
-        if (tun != null) cleanup.attempt(() -> { tun.close(); tun = null; });
-        if (input != null) cleanup.attempt(() -> { input.close(); input = null; });
-        if (output != null) cleanup.attempt(() -> { output.close(); output = null; });
-        if (reader != null) cleanup.attempt(() -> { reader.close(); reader = null; });
-        if (workers != null) cleanup.attempt(() -> { WorkerShutdownManager.shutdown(workers, NetworkLimits.WORKER_STOP_TIMEOUT_MS); workers = null; });
-        cleanup.throwIfAny();
+        sessionCancellationToken.cancel();
+        ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
+        if (protectedDnsResolver != null) {
+            cleanupErrors.attempt(() -> {
+                protectedDnsResolver.close();
+                protectedDnsResolver = null;
+            });
+        }
+
+        if (vpnInterfaceDescriptor != null) {
+            cleanupErrors.attempt(() -> {
+                vpnInterfaceDescriptor.close();
+                vpnInterfaceDescriptor = null;
+            });
+        }
+
+        if (vpnPacketInput != null) {
+            cleanupErrors.attempt(() -> {
+                vpnPacketInput.close();
+                vpnPacketInput = null;
+            });
+        }
+
+        if (vpnPacketOutput != null) {
+            cleanupErrors.attempt(() -> {
+                vpnPacketOutput.close();
+                vpnPacketOutput = null;
+            });
+        }
+
+        if (vpnPacketReader != null) {
+            cleanupErrors.attempt(() -> {
+                vpnPacketReader.close();
+                vpnPacketReader = null;
+            });
+        }
+
+        if (dnsRequestWorkers != null) {
+            cleanupErrors.attempt(() -> {
+                WorkerShutdownManager.shutdown(dnsRequestWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+                dnsRequestWorkers = null;
+            });
+        }
+
+        cleanupErrors.throwIfAny();
     }
 }

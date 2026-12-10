@@ -14,7 +14,7 @@ public final class VpnController {
     private static final int VPN_PERMISSION = 10;
     private final Activity activity;
     private final SavedVpnSettings settings;
-    private boolean permissionPending;
+    private boolean isVpnPermissionRequestPending;
 
     public VpnController(Activity activity, SavedVpnSettings settings) {
         this.activity = activity;
@@ -22,47 +22,59 @@ public final class VpnController {
     }
 
     public void selectMode(String mode) {
-        settings.save(mode, settings.domains(), settings.resolver(), settings.apps());
+        settings.saveVpnSettings(mode, settings.getSavedDomainBlockingRules(), settings.getSavedDnsResolverAddress(), settings.getSavedBlockedApplicationPackages());
     }
 
     public void start() {
-        if (permissionPending || !VpnRuntimeStatus.canStart()) {
-            message("Wait for the current VPN session to stop");
+        if (isVpnPermissionRequestPending || !VpnRuntimeStatus.canStart()) {
+            showUserMessage("Wait for the current VPN session to stop");
             return;
         }
 
-        try { VpnOperatingMode.parse(settings.mode()); }
-        catch (IllegalArgumentException invalidMode) { message(invalidMode.getMessage()); return; }
-
-        if (settings.mode().equals("firewall") && settings.apps().isEmpty()) {
-            message("Choose apps in App Firewall first");
+        try {
+            VpnOperatingMode.parse(settings.getSavedOperatingMode());
+        } catch (IllegalArgumentException invalidMode) {
+            showUserMessage(invalidMode.getMessage());
             return;
         }
 
-        Intent request = VpnService.prepare(activity);
-        if (request != null) {
-            permissionPending = true;
-            activity.startActivityForResult(request, VPN_PERMISSION);
+        if (settings.getSavedOperatingMode().equals("firewall") && settings.getSavedBlockedApplicationPackages().isEmpty()) {
+            showUserMessage("Choose apps in App Firewall first");
+            return;
         }
-        else launch();
+
+        Intent permissionRequest = VpnService.prepare(activity);
+        if (permissionRequest != null) {
+            isVpnPermissionRequestPending = true;
+            activity.startActivityForResult(permissionRequest, VPN_PERMISSION);
+        }
+        else {
+            launchVpnForegroundService();
+        }
     }
 
     public void stop() {
         activity.startService(new Intent(activity, LocalVpnService.class).setAction("stop"));
     }
 
-    public void permissionResult(int request, int result) {
-        if (request != VPN_PERMISSION) return;
-        permissionPending = false;
-        if (result == Activity.RESULT_OK) launch();
-        else { VpnActivityLog.add("PERMISSION_DENIED", "VPN consent denied"); message("VPN permission denied"); }
+    public void permissionResult(int permissionRequest, int permissionResultCode) {
+        if (permissionRequest != VPN_PERMISSION) {
+            return;
+        }
+        isVpnPermissionRequestPending = false;
+        if (permissionResultCode == Activity.RESULT_OK) {
+            launchVpnForegroundService();
+        } else {
+            VpnActivityLog.add("PERMISSION_DENIED", "VPN consent denied");
+            showUserMessage("VPN permission denied");
+        }
     }
 
-    private void launch() {
+    private void launchVpnForegroundService() {
         activity.startForegroundService(new Intent(activity, LocalVpnService.class).setAction("start"));
     }
 
-    private void message(String text) {
-        Toast.makeText(activity, text, Toast.LENGTH_SHORT).show();
+    private void showUserMessage(String messageText) {
+        Toast.makeText(activity, messageText, Toast.LENGTH_SHORT).show();
     }
 }

@@ -24,23 +24,23 @@ public final class ConnectionOwnershipChecks {
         SessionResourceRegistry resources = new SessionResourceRegistry();
         AtomicInteger failed = new AtomicInteger();
         AtomicInteger other = new AtomicInteger();
-        resources.track((Closeable) () -> {
+        resources.registerOwnedSessionResource((Closeable) () -> {
             if (failed.incrementAndGet() == 1) throw new IOException("Controlled close failure");
         });
-        resources.track((Closeable) other::incrementAndGet);
+        resources.registerOwnedSessionResource((Closeable) other::incrementAndGet);
         boolean reported = false;
         try { resources.close(); } catch (IOException expected) { reported = true; }
         TestExpectations.require(reported, "Unconfirmed release reported");
         TestExpectations.equal(1, other.get(), "Unrelated close still attempted");
-        TestExpectations.equal(1, resources.retained(), "Failed owner retained for retry");
+        TestExpectations.equal(1, resources.getRetainedResourceCount(), "Failed owner retained for retry");
         resources.close();
-        TestExpectations.equal(0, resources.retained(), "Retry confirms all releases");
+        TestExpectations.equal(0, resources.getRetainedResourceCount(), "Retry confirms all releases");
         AtomicInteger late = new AtomicInteger();
         boolean rejected = false;
-        try { resources.track((Closeable) late::incrementAndGet); } catch (IOException expected) { rejected = true; }
+        try { resources.registerOwnedSessionResource((Closeable) late::incrementAndGet); } catch (IOException expected) { rejected = true; }
         TestExpectations.require(rejected, "Acquisition after cancellation rejected");
         TestExpectations.equal(1, late.get(), "Late resource immediately closed");
-        TestExpectations.equal(0, resources.retained(), "No late orphan retained after successful close");
+        TestExpectations.equal(0, resources.getRetainedResourceCount(), "No late orphan retained after successful close");
     }
 
     public static void stopClosesBlockedTcp() throws Exception {

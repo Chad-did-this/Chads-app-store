@@ -9,60 +9,76 @@ import java.util.function.BooleanSupplier;
 
 final class SocksConnectionAcceptor implements Runnable {
 
-    private final ServerSocket listener;
-    private final ExecutorService controls;
-    private final SocksConnectionAdmission admission;
-    private final SocksClientHandler handler;
-    private final TrafficForwardingPolicy policy;
-    private final BooleanSupplier active;
+    private final ServerSocket clientConnectionListener;
+    private final ExecutorService clientConnectionWorkers;
+    private final SocksConnectionAdmission connectionAdmission;
+    private final SocksClientHandler clientConnectionHandler;
+    private final TrafficForwardingPolicy trafficForwardingPolicy;
+    private final BooleanSupplier isProxyRunning;
 
-    SocksConnectionAcceptor(ServerSocket listener, ExecutorService controls,
-            SocksConnectionAdmission admission, SocksClientHandler handler,
-            TrafficForwardingPolicy policy, BooleanSupplier active) {
-        this.listener = listener;
-        this.controls = controls;
-        this.admission = admission;
-        this.handler = handler;
-        this.policy = policy;
-        this.active = active;
+    SocksConnectionAcceptor(ServerSocket clientConnectionListener, ExecutorService clientConnectionWorkers,
+            SocksConnectionAdmission connectionAdmission, SocksClientHandler clientConnectionHandler,
+            TrafficForwardingPolicy trafficForwardingPolicy, BooleanSupplier isProxyRunning) {
+        this.clientConnectionListener = clientConnectionListener;
+        this.clientConnectionWorkers = clientConnectionWorkers;
+        this.connectionAdmission = connectionAdmission;
+        this.clientConnectionHandler = clientConnectionHandler;
+        this.trafficForwardingPolicy = trafficForwardingPolicy;
+        this.isProxyRunning = isProxyRunning;
     }
 
     @Override
     public void run() {
-        while (active.getAsBoolean()) {
+        while (isProxyRunning.getAsBoolean()) {
             try {
-                Socket client = listener.accept();
+                Socket clientSocket = clientConnectionListener.accept();
 
-                if (!active.getAsBoolean()) {
-                    client.close();
+                if (!isProxyRunning.getAsBoolean()) {
+                    clientSocket.close();
                     break;
                 }
 
-                if (!admission.admit(client)) {
-                    policy.failure(NetworkFailureReason.ADMISSION_FULL);
-                    client.close();
+                if (!connectionAdmission.tryAdmitClientConnection(clientSocket)) {
+                    trafficForwardingPolicy.failure(NetworkFailureReason.ADMISSION_FULL);
+                    clientSocket.close();
                     continue;
                 }
 
-                try {
-                    controls.execute(() -> {
-                        try {
-                            handler.handle(client);
-                        } finally {
-                            admission.release(client);
-                        }
-                    });
-                } catch (RejectedExecutionException rejected) {
-                    admission.remove(client);
-                    client.close();
-                    admission.releaseSlot();
-                }
-            } catch (IOException error) {
-                if (active.getAsBoolean()) {
-                    policy.failure(NetworkFailureReason.PROXY_LISTENER_FAILED);
+                submitAdmittedConnectionToWorker(clientSocket);
+            } catch (IOException listenerFailure) {
+                if (isProxyRunning.getAsBoolean()) {
+                    trafficForwardingPolicy.failure(NetworkFailureReason.PROXY_LISTENER_FAILED);
                 }
                 break;
             }
+        }
+    }
+
+    private void submitAdmittedConnectionToWorker(Socket clientSocket) throws IOException {
+
+        try {
+
+            clientConnectionWorkers.execute(() -> handleConnectionAndReleaseSlot(clientSocket));
+
+        } catch (RejectedExecutionException workerRejectedConnection) {
+
+            connectionAdmission.unregisterClientConnection(clientSocket);
+
+            clientSocket.close();
+
+            connectionAdmission.releaseConnectionSlot();
+        }
+    }
+
+    private void handleConnectionAndReleaseSlot(Socket clientSocket) {
+
+        try {
+
+            clientConnectionHandler.handleClientConnection(clientSocket);
+
+        } finally {
+
+            connectionAdmission.releaseAdmittedClientConnection(clientSocket);
         }
     }
 }

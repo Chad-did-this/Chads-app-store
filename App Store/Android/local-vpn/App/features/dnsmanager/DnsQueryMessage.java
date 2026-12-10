@@ -3,34 +3,78 @@ package com.chads.localvpn.dns;
 import java.util.Arrays;
 
 public final class DnsQueryMessage {
+
+    private static final int DNS_HEADER_BYTES = 12;
+    private static final int MINIMUM_QUERY_BYTES = 17;
+    private static final int MAXIMUM_DNS_MESSAGE_BYTES = 65535;
+    private static final int QUESTION_METADATA_BYTES = 4;
+    private static final int QUESTION_COUNT_OFFSET = 4;
+
     public final String name;
     public final int questionEnd;
     public final int type;
     public final int questionClass;
     final DnsWireFormatName questionName;
 
-    private DnsQueryMessage(DnsWireFormatName name, int type, int questionClass) {
-        this.name = name.text;
-        questionName = name;
-        questionEnd = name.end + 4;
-        this.type = type;
-        this.questionClass = questionClass;
+    private DnsQueryMessage(DnsWireFormatName decodedQuestionName, int queryRecordType,
+            int queryRecordClass) {
+
+        name = decodedQuestionName.text;
+        questionName = decodedQuestionName;
+        questionEnd = decodedQuestionName.end + QUESTION_METADATA_BYTES;
+        type = queryRecordType;
+        questionClass = queryRecordClass;
     }
 
-    public static DnsQueryMessage parse(byte[] data) {
-        if (data == null || data.length < 17 || data.length > 65535
-                || (data[2] & 0xf8) != 0 || u16(data, 4) != 1) return null;
-        DnsWireFormatName name = DnsWireFormatName.read(data, 12);
-        if (name == null || name.end + 4 > data.length) return null;
-        return new DnsQueryMessage(name, u16(data, name.end), u16(data, name.end + 2));
+    public static DnsQueryMessage parseDnsQuery(byte[] dnsQueryBytes) {
+
+        if (!hasValidQueryHeader(dnsQueryBytes)) {
+            return null;
+        }
+
+        DnsWireFormatName decodedQuestionName =
+            DnsWireFormatName.readDomainNameFromPacket(dnsQueryBytes, DNS_HEADER_BYTES);
+
+        if (decodedQuestionName == null
+                || decodedQuestionName.end + QUESTION_METADATA_BYTES > dnsQueryBytes.length) {
+            return null;
+        }
+
+        int queryRecordType = readUnsigned16BitValue(dnsQueryBytes, decodedQuestionName.end);
+        int queryRecordClass = readUnsigned16BitValue(dnsQueryBytes, decodedQuestionName.end + 2);
+
+        return new DnsQueryMessage(decodedQuestionName, queryRecordType, queryRecordClass);
     }
-    public byte[] failure(byte[] query, int code) {
-        byte[] reply = Arrays.copyOf(query, questionEnd);
-        reply[2] = (byte)(0x80 | (query[2] & 1));
-        reply[3] = (byte)(0x80 | code);
-        Arrays.fill(reply, 6, 12, (byte)0);
-        return reply;
+
+    private static boolean hasValidQueryHeader(byte[] dnsQueryBytes) {
+
+        return dnsQueryBytes != null
+            && dnsQueryBytes.length >= MINIMUM_QUERY_BYTES
+            && dnsQueryBytes.length <= MAXIMUM_DNS_MESSAGE_BYTES
+            && (dnsQueryBytes[2] & 0xf8) == 0
+            && readUnsigned16BitValue(dnsQueryBytes, QUESTION_COUNT_OFFSET) == 1;
     }
-    public static int u16(byte[] data, int index) { return ((data[index] & 255) << 8) | (data[index + 1] & 255); }
-    public static void put16(byte[] data, int index, int value) { data[index] = (byte)(value >>> 8); data[index + 1] = (byte)value; }
+
+    public byte[] failure(byte[] originalQueryBytes, int responseCode) {
+
+        byte[] failureResponse = Arrays.copyOf(originalQueryBytes, questionEnd);
+
+        failureResponse[2] = (byte) (0x80 | (originalQueryBytes[2] & 1));
+        failureResponse[3] = (byte) (0x80 | responseCode);
+
+        Arrays.fill(failureResponse, 6, DNS_HEADER_BYTES, (byte) 0);
+
+        return failureResponse;
+    }
+
+    public static int readUnsigned16BitValue(byte[] packetBytes, int byteOffset) {
+
+        return ((packetBytes[byteOffset] & 255) << 8) | (packetBytes[byteOffset + 1] & 255);
+    }
+
+    public static void writeUnsigned16BitValue(byte[] packetBytes, int byteOffset, int unsignedValue) {
+
+        packetBytes[byteOffset] = (byte) (unsignedValue >>> 8);
+        packetBytes[byteOffset + 1] = (byte) unsignedValue;
+    }
 }

@@ -20,11 +20,15 @@ public final class VpnInterfaceFactory {
         if (config.mode == VpnOperatingMode.FIREWALL) {
             int included = 0;
             for (String app : config.apps) {
-                if (app.equals(service.getPackageName())) continue;
+                if (app.equals(service.getPackageName())) {
+                    continue;
+                }
                 try { builder.addAllowedApplication(app); included++; }
                 catch (PackageManager.NameNotFoundException missingSelection) {}
             }
-            if (included == 0) throw new IOException("Select at least one installed app");
+            if (included == 0) {
+                throw new IOException("Select at least one installed app");
+            }
             builder.addRoute("0.0.0.0", 0).addAddress("fd77::1", 128)
                 .addRoute("::", 0).addDnsServer("10.77.0.2");
         } else {
@@ -33,7 +37,9 @@ public final class VpnInterfaceFactory {
         }
 
         ParcelFileDescriptor tun = builder.establish();
-        if (tun == null) throw new IOException("VPN permission unavailable");
+        if (tun == null) {
+            throw new IOException("VPN permission unavailable");
+        }
         return tun;
     }
 }
