@@ -1,6 +1,10 @@
 package com.chads.localvpn.shared.pages;
 
-import android.widget.*;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
 import com.chads.localvpn.ui.MainActivity;
 import com.chads.localvpn.data.SavedVpnSettings;
 
@@ -24,29 +28,44 @@ public abstract class FeaturePage {
         build();
     }
 
-    protected TextView label(String text, int size) {
-        TextView view = new TextView(host);
-        view.setText(text);
-        view.setTextSize(size);
-        view.setPadding(0, 12, 0, 8);
-        root.addView(view);
-        return view;
+    protected TextView label(String labelText, int textSize) {
+
+        TextView textLabel = new TextView(host);
+
+        textLabel.setText(labelText);
+        textLabel.setTextSize(textSize);
+        textLabel.setPadding(0, 12, 0, 8);
+
+        root.addView(textLabel);
+
+        return textLabel;
     }
 
-    protected void button(String title, Runnable action) {
-        Button button = new Button(host);
-        button.setText(title);
-        button.setOnClickListener(view -> action.run());
-        root.addView(button);
+    protected void button(String buttonLabel, Runnable onButtonPressed) {
+
+        Button actionButton = new Button(host);
+
+        actionButton.setText(buttonLabel);
+        actionButton.setOnClickListener(clickedView -> onButtonPressed.run());
+
+        root.addView(actionButton);
     }
 
-    protected EditText field(String text, boolean singleLine) {
-        EditText input = new EditText(host);
-        input.setSingleLine(singleLine);
-        if (!singleLine) input.setMinLines(3);
-        input.setText(text);
-        root.addView(input);
-        return input;
+    protected EditText field(String initialFieldText, boolean isSingleLineField) {
+
+        EditText editableTextField = new EditText(host);
+
+        editableTextField.setSingleLine(isSingleLineField);
+
+        if (!isSingleLineField) {
+            editableTextField.setMinLines(3);
+        }
+
+        editableTextField.setText(initialFieldText);
+
+        root.addView(editableTextField);
+
+        return editableTextField;
     }
 
     protected void showSettingsSavedMessage() {

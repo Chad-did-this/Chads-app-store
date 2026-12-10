@@ -31,66 +31,142 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         this.handleRelayFailure = handleRelayFailure;
     }
 
+    private static final int UDP_RECEIVE_BUFFER_BYTES = 65535;
+    private static final int DNS_DESTINATION_PORT = 53;
+    private static final int CLIENT_PORT_NOT_SELECTED = 0;
+
+    @Override
     public void run() {
-        byte[] receiveBuffer = new byte[65535];
+
+        byte[] receiveBuffer = new byte[UDP_RECEIVE_BUFFER_BYTES];
+
         while (!clientRelaySocket.isClosed() && !Thread.currentThread().isInterrupted()) {
+
             try {
+
                 DatagramPacket clientDatagram = new DatagramPacket(receiveBuffer, receiveBuffer.length);
+
                 clientRelaySocket.receive(clientDatagram);
 
-                if (!clientDatagram.getAddress().equals(LocalSocksServer.LOOPBACK)
-                        || (clientPort.get() != 0 && clientDatagram.getPort() != clientPort.get())) {
-                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
-                    continue;
-                }
+                processOutgoingClientDatagram(clientDatagram, receiveBuffer);
 
-                SocksUdpPacket decodedSocksUdpFrame;
-                try {
-                    decodedSocksUdpFrame = SocksUdpPacket.decode(receiveBuffer, clientDatagram.getLength());
-                } catch (IOException malformed) {
-                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
-                    continue;
-                }
-
-                SocksEndpointAddress destinationEndpoint = decodedSocksUdpFrame.destination;
-                if (!trafficForwardingPolicy.isDestinationConnectionAllowed(destinationEndpoint)) {
-                    continue;
-                }
-
-                clientPort.compareAndSet(0, clientDatagram.getPort());
-                if (destinationEndpoint.port == 53) {
-                    byte[] dnsResponseBytes;
-                    try {
-                        dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(decodedSocksUdpFrame.payload);
-                    } catch (IOException invalidQuery) {
-                        trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
-                        continue;
-                    }
-                    replyWriter.send(destinationEndpoint, dnsResponseBytes);
-                    continue;
-                }
-                InetSocketAddress upstreamDestinationAddress = new InetSocketAddress(destinationEndpoint.address, destinationEndpoint.port);
-                UdpDestinationHistory.Admission destinationAdmissionResult = destinationHistory.registerOutgoingUdpDestination(upstreamDestinationAddress);
-                if (destinationAdmissionResult == UdpDestinationHistory.Admission.FULL) {
-                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_DESTINATION_FULL);
-                    trafficForwardingPolicy.event("DROP", "UDP destination history full");
-                    continue;
-                }
-                if (destinationAdmissionResult == UdpDestinationHistory.Admission.NEW) {
-                    trafficForwardingPolicy.event("UDP", destinationEndpoint.toString());
-                }
-
-                upstreamSocket.send(new DatagramPacket(decodedSocksUdpFrame.payload, decodedSocksUdpFrame.payload.length, upstreamDestinationAddress));
-                sentByteCounter.addAndGet(decodedSocksUdpFrame.payload.length);
             } catch (PortUnreachableException unreachable) {
+
                 trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
+
             } catch (IOException | RuntimeException socketFailure) {
+
                 if (!clientRelaySocket.isClosed()) {
+
                     handleRelayFailure.run();
+
                     trafficForwardingPolicy.failure(NetworkFailureReason.UDP_SOCKET_FAILED);
                 }
+
                 return;
             }
         }
+    }
+
+    private void processOutgoingClientDatagram(DatagramPacket clientDatagram,
+            byte[] receiveBuffer) throws IOException {
+
+        if (!isExpectedClientDatagramSource(clientDatagram)) {
+
+            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
+
+            return;
+        }
+
+        SocksUdpPacket decodedSocksUdpFrame = decodeClientDatagram(clientDatagram, receiveBuffer);
+
+        if (decodedSocksUdpFrame == null) {
+            return;
+        }
+
+        SocksEndpointAddress destinationEndpoint = decodedSocksUdpFrame.destination;
+
+        if (!trafficForwardingPolicy.isDestinationConnectionAllowed(destinationEndpoint)) {
+            return;
+        }
+
+        clientPort.compareAndSet(CLIENT_PORT_NOT_SELECTED, clientDatagram.getPort());
+
+        if (destinationEndpoint.port == DNS_DESTINATION_PORT) {
+
+            resolveDnsAndReturnReply(destinationEndpoint, decodedSocksUdpFrame.payload);
+
+        } else {
+
+            forwardOrdinaryUdpPayload(destinationEndpoint, decodedSocksUdpFrame.payload);
+        }
+    }
+
+    private boolean isExpectedClientDatagramSource(DatagramPacket clientDatagram) {
+
+        return clientDatagram.getAddress().equals(LocalSocksServer.LOOPBACK)
+            && (clientPort.get() == CLIENT_PORT_NOT_SELECTED
+                || clientDatagram.getPort() == clientPort.get());
+    }
+
+    private SocksUdpPacket decodeClientDatagram(DatagramPacket clientDatagram, byte[] receiveBuffer) {
+
+        try {
+
+            return SocksUdpPacket.decode(receiveBuffer, clientDatagram.getLength());
+
+        } catch (IOException malformedFrame) {
+
+            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
+
+            return null;
+        }
+    }
+
+    private void resolveDnsAndReturnReply(SocksEndpointAddress destinationEndpoint,
+            byte[] dnsQueryBytes) throws IOException {
+
+        byte[] dnsResponseBytes;
+
+        try {
+
+            dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(dnsQueryBytes);
+
+        } catch (IOException invalidQuery) {
+
+            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
+
+            return;
+        }
+
+        replyWriter.send(destinationEndpoint, dnsResponseBytes);
+    }
+
+    private void forwardOrdinaryUdpPayload(SocksEndpointAddress destinationEndpoint,
+            byte[] udpPayload) throws IOException {
+
+        InetSocketAddress upstreamDestinationAddress = new InetSocketAddress(
+            destinationEndpoint.address, destinationEndpoint.port);
+
+        UdpDestinationHistory.Admission destinationAdmissionResult =
+            destinationHistory.registerOutgoingUdpDestination(upstreamDestinationAddress);
+
+        if (destinationAdmissionResult == UdpDestinationHistory.Admission.FULL) {
+
+            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_DESTINATION_FULL);
+
+            trafficForwardingPolicy.event("DROP", "UDP destination history full");
+
+            return;
+        }
+
+        if (destinationAdmissionResult == UdpDestinationHistory.Admission.NEW) {
+
+            trafficForwardingPolicy.event("UDP", destinationEndpoint.toString());
+        }
+
+        upstreamSocket.send(new DatagramPacket(udpPayload, udpPayload.length, upstreamDestinationAddress));
+
+        sentByteCounter.addAndGet(udpPayload.length);
     }
 }

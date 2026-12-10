@@ -23,46 +23,87 @@ public final class DnsPacketHandler {
         this.vpnPacketOutput = vpnPacketOutput;
     }
 
-    private void recordDnsEvent(String eventType, String eventDetails) {
-        VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, eventType);
-        VpnActivityLog.add(sessionCancellationToken, eventType, eventDetails);
-    }
+    private static final int MAXIMUM_DNS_REPLY_PAYLOAD_BYTES = 1472;
+    private static final int DNS_FLAGS_BYTE_OFFSET = 2;
+    private static final int TRUNCATED_DNS_REPLY_FLAG = 2;
+    private static final int DNS_NAME_ERROR_RESPONSE_CODE = 3;
+    private static final int DNS_SERVER_FAILURE_RESPONSE_CODE = 2;
 
     public void handle(Ipv4DnsPacket incomingDnsPacket) {
 
         if (!sessionCancellationToken.isActive()) {
             return;
         }
+
         DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parseDnsQuery(incomingDnsPacket.payload);
+
         if (parsedDnsQuery == null) {
+
             recordDnsEvent("DNS ERROR", "Invalid query");
+
             return;
         }
 
-        byte[] dnsResponseBytes;
+        byte[] dnsResponseBytes = createDnsResponse(incomingDnsPacket, parsedDnsQuery);
+
+        writeResponseToVpnInterface(incomingDnsPacket, dnsResponseBytes);
+    }
+
+    private byte[] createDnsResponse(Ipv4DnsPacket incomingDnsPacket,
+            DnsQueryMessage parsedDnsQuery) {
 
         if (domainBlockingRules.blocks(parsedDnsQuery.name)) {
-            dnsResponseBytes = parsedDnsQuery.createDnsFailureResponse(incomingDnsPacket.payload, 3);
+
+            byte[] blockedDnsResponse = parsedDnsQuery.createDnsFailureResponse(
+                incomingDnsPacket.payload, DNS_NAME_ERROR_RESPONSE_CODE);
+
             recordDnsEvent("BLOCK", parsedDnsQuery.name);
-        } else {
-            try {
-                dnsResponseBytes = protectedDnsResolver.resolve(incomingDnsPacket.payload);
-                if (dnsResponseBytes.length > 1472 || (dnsResponseBytes[2] & 2) != 0) {
-                    throw new IOException("Large/truncated DNS response");
-                }
-                recordDnsEvent("ALLOW", parsedDnsQuery.name);
-            } catch (IOException dnsFailure) {
-                dnsResponseBytes = parsedDnsQuery.createDnsFailureResponse(incomingDnsPacket.payload, 2);
-                if (sessionCancellationToken.isActive()) {
-                    recordDnsEvent("DNS ERROR", parsedDnsQuery.name);
-                }
-            }
+
+            return blockedDnsResponse;
         }
 
+        try {
+
+            byte[] dnsResponseBytes = protectedDnsResolver.resolve(incomingDnsPacket.payload);
+
+            validateReplyFitsVpnPacket(dnsResponseBytes);
+
+            recordDnsEvent("ALLOW", parsedDnsQuery.name);
+
+            return dnsResponseBytes;
+
+        } catch (IOException dnsFailure) {
+
+            byte[] failureResponse = parsedDnsQuery.createDnsFailureResponse(
+                incomingDnsPacket.payload, DNS_SERVER_FAILURE_RESPONSE_CODE);
+
+            if (sessionCancellationToken.isActive()) {
+
+                recordDnsEvent("DNS ERROR", parsedDnsQuery.name);
+            }
+
+            return failureResponse;
+        }
+    }
+
+    private void validateReplyFitsVpnPacket(byte[] dnsResponseBytes) throws IOException {
+
+        if (dnsResponseBytes.length > MAXIMUM_DNS_REPLY_PAYLOAD_BYTES
+                || (dnsResponseBytes[DNS_FLAGS_BYTE_OFFSET] & TRUNCATED_DNS_REPLY_FLAG) != 0) {
+
+            throw new IOException("Large/truncated DNS response");
+        }
+    }
+
+    private void writeResponseToVpnInterface(Ipv4DnsPacket incomingDnsPacket,
+            byte[] dnsResponseBytes) {
+
         synchronized (vpnPacketOutput) {
+
             if (!sessionCancellationToken.isActive()) {
                 return;
             }
+
             try {
 
                 vpnPacketOutput.write(incomingDnsPacket.response(dnsResponseBytes));
@@ -70,9 +111,17 @@ public final class DnsPacketHandler {
             } catch (IOException dnsFailure) {
 
                 if (sessionCancellationToken.isActive()) {
+
                     recordDnsEvent("DNS ERROR", "VPN reply write failed");
                 }
             }
         }
+    }
+
+    private void recordDnsEvent(String eventType, String eventDetails) {
+
+        VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, eventType);
+
+        VpnActivityLog.add(sessionCancellationToken, eventType, eventDetails);
     }
 }
