@@ -62,7 +62,8 @@ public final class VpnSessionLifecycleManager {
             if (serviceDestroyed || !snapshot.canStart() || !resourcesAvailable()) {
                 return false;
             }
-            sessionCancellationToken = requestedSessionToken = new VpnSessionCancellationToken();
+            requestedSessionToken = new VpnSessionCancellationToken();
+            sessionCancellationToken = requestedSessionToken;
             generation = requestedSessionToken.id;
             sessionFailed = false;
             sessionCleanupFailed = false;
@@ -102,8 +103,11 @@ public final class VpnSessionLifecycleManager {
                 publish(nextStatus);
             }
         } catch (Exception | LinkageError startupFailure) {
-            if (requestedSessionToken.isActive()) fail(requestedSessionToken,
-                "Startup failed: " + startupFailure.getClass().getSimpleName());
+            if (requestedSessionToken.isActive()) {
+
+                fail(requestedSessionToken,
+                    "Startup failed: " + startupFailure.getClass().getSimpleName());
+            }
         }
     }
 
@@ -141,8 +145,9 @@ public final class VpnSessionLifecycleManager {
             }
         }
         publish(nextStatus);
-        if (closingSessionToken != null) sessionLifecycleWorker.execute(() {
-            -> closeSessionAndReleaseResourceOwnership(closingSessionToken));
+        if (closingSessionToken != null) {
+
+            sessionLifecycleWorker.execute(() -> closeSessionAndReleaseResourceOwnership(closingSessionToken));
         }
     }
 
