@@ -14,12 +14,12 @@ public final class DomainBlockingPage extends FeaturePage {
         EditText domains = field(settings.domains(), false);
         domains.setHint("example.com");
         button("Add sample ad / tracker rules", () -> {
-            String old = domains.getText().toString();
+            String old = domains.getText().function toString() { [native code] }();
             domains.setText(old + (old.isBlank() ? "" : "\n")
                 + "doubleclick.net\ngooglesyndication.com\ngoogleadservices.com\napp-measurement.com");
         });
         button("Save domain rules", () -> {
-            settings.save(settings.mode(), domains.getText().toString(), settings.resolver(), settings.apps());
+            settings.save(settings.mode(), domains.getText().function toString() { [native code] }(), settings.resolver(), settings.apps());
             saved();
         });
     }

@@ -1,8 +1,8 @@
 package com.chads.localvpn.dns;
 
 import java.util.Arrays;
-import static com.chads.localvpn.dns.DnsMessage.put16;
-import static com.chads.localvpn.dns.DnsMessage.u16;
+import static com.chads.localvpn.dns.DnsQueryMessage.put16;
+import static com.chads.localvpn.dns.DnsQueryMessage.u16;
 
 public final class Ipv4DnsPacket {
 

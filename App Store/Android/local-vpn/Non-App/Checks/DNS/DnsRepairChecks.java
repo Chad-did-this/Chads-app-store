@@ -2,12 +2,12 @@ package checks.dns;
 
 import checks.support.LoopbackProtection;
 import checks.support.TestExpectations;
-import com.chads.localvpn.dns.DnsMessage;
+import com.chads.localvpn.dns.DnsQueryMessage;
 import com.chads.localvpn.dns.DnsResponseValidator;
-import com.chads.localvpn.dns.DnsTransport;
+import com.chads.localvpn.dns.UpstreamDnsTransport;
 import com.chads.localvpn.dns.Ipv4DnsPacket;
-import com.chads.localvpn.forward.ForwardingPolicy;
-import com.chads.localvpn.forward.DnsTcpSession;
+import com.chads.localvpn.forward.TrafficForwardingPolicy;
+import com.chads.localvpn.forward.SocksDnsOverTcpSession;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -23,8 +23,8 @@ import java.util.concurrent.locks.LockSupport;
 public final class DnsRepairChecks {
     private DnsRepairChecks() {}
 
-    private static DnsTransport transport(DnsServerFixture fixture, int budget) {
-        return new DnsTransport(fixture.endpoint(), new LoopbackProtection(), budget);
+    private static UpstreamDnsTransport transport(DnsServerFixture fixture, int budget) {
+        return new UpstreamDnsTransport(fixture.endpoint(), new LoopbackProtection(), budget);
     }
 
     public static void nameBoundsAndBinaryLabels() throws Exception {
@@ -35,16 +35,16 @@ public final class DnsRepairChecks {
             for (int index = 0; index < length; index++) bytes.write('a');
         }
         bytes.write(new byte[] {0, 0, 1, 0, 1});
-        TestExpectations.require(DnsMessage.parse(bytes.toByteArray()) != null, "255-octet DNS name accepted");
+        TestExpectations.require(DnsQueryMessage.parse(bytes.toByteArray()) != null, "255-octet DNS name accepted");
         byte[] invalid = bytes.toByteArray();
         invalid[12] = 64;
-        TestExpectations.require(DnsMessage.parse(invalid) == null, "Reserved label form rejected");
+        TestExpectations.require(DnsQueryMessage.parse(invalid) == null, "Reserved label form rejected");
         byte[] loop = DnsQueryFixture.example();
         loop[12] = (byte) 0xc0; loop[13] = 12;
-        TestExpectations.require(DnsMessage.parse(loop) == null, "Compression self-loop rejected");
+        TestExpectations.require(DnsQueryMessage.parse(loop) == null, "Compression self-loop rejected");
         byte[] binary = {1,2,1,0,0,1,0,0,0,0,0,0,1,'.',0,0,1,0,1};
-        TestExpectations.require("\\046".equals(DnsMessage.parse(binary).name), "Literal dot inside label is escaped");
-        TestExpectations.require(DnsMessage.parse(null) == null, "Null query rejected");
+        TestExpectations.require("\\046".equals(DnsQueryMessage.parse(binary).name), "Literal dot inside label is escaped");
+        TestExpectations.require(DnsQueryMessage.parse(null) == null, "Null query rejected");
         TestExpectations.require(Ipv4DnsPacket.parse(new byte[12], 28) == null, "Caller length cannot exceed packet buffer");
     }
 
@@ -90,11 +90,11 @@ public final class DnsRepairChecks {
         byte[] query = DnsQueryFixture.example();
         byte[] direct;
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::response, null);
-             DnsTransport resolver = transport(fixture, 2000)) {
+             UpstreamDnsTransport resolver = transport(fixture, 2000)) {
             direct = resolver.resolve(query);
         }
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::response, null);
-             ForwardingPolicy policy = new ForwardingPolicy("", "", transport(fixture, 2000), (kind, detail) -> {})) {
+             TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", transport(fixture, 2000), (kind, detail) -> {})) {
             TestExpectations.equalBytes(direct, policy.dns(query), "Direct and policy path preserve the same reply");
         }
     }
@@ -104,7 +104,7 @@ public final class DnsRepairChecks {
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::truncated, (request, out) -> {
             byte[] response = DnsServerFixture.response(request);
             out.writeShort(response.length); out.write(response); out.flush();
-        }); DnsTransport resolver = transport(fixture, 2000)) {
+        }); UpstreamDnsTransport resolver = transport(fixture, 2000)) {
             TestExpectations.equalBytes(DnsServerFixture.response(query), resolver.resolve(query), "Truncated UDP retries TCP");
             TestExpectations.equalBytes(query, fixture.awaitUdp(), "UDP carries original query");
             TestExpectations.equalBytes(query, fixture.awaitTcp(), "TCP carries identical original query");
@@ -115,7 +115,7 @@ public final class DnsRepairChecks {
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::truncated, (request, out) -> {
             byte[] response = DnsServerFixture.response(request); response[0] ^= 1;
             out.writeShort(response.length); out.write(response); out.flush();
-        }); DnsTransport resolver = transport(fixture, 2000)) {
+        }); UpstreamDnsTransport resolver = transport(fixture, 2000)) {
             boolean rejected = false;
             try { resolver.resolve(DnsQueryFixture.example()); } catch (IOException expected) { rejected = true; }
             TestExpectations.require(rejected, "TCP fallback has the same correlation checks");
@@ -131,7 +131,7 @@ public final class DnsRepairChecks {
                 LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(40));
                 if (Thread.currentThread().isInterrupted()) return;
             }
-        }); DnsTransport resolver = transport(fixture, 180)) {
+        }); UpstreamDnsTransport resolver = transport(fixture, 180)) {
             long start = System.nanoTime();
             boolean expired = false;
             try { resolver.resolve(DnsQueryFixture.example()); }
@@ -144,7 +144,7 @@ public final class DnsRepairChecks {
 
     public static void closeCancelsOutstandingQuery() throws Exception {
         try (DnsServerFixture fixture = new DnsServerFixture(request -> null, null);
-             DnsTransport resolver = transport(fixture, 10000)) {
+             UpstreamDnsTransport resolver = transport(fixture, 10000)) {
             CompletableFuture<Boolean> result = new CompletableFuture<>();
             Thread worker = new Thread(() -> {
                 try { resolver.resolve(DnsQueryFixture.example()); result.complete(false); }
@@ -172,7 +172,7 @@ public final class DnsRepairChecks {
         expected[7] = 1;
         expected[record] = (byte) 0xc0; expected[record + 1] = 12;
         expected[record + 3] = 16; expected[record + 5] = 1;
-        DnsMessage.put16(expected, record + 10, 5000);
+        DnsQueryMessage.put16(expected, record + 10, 5000);
         int cursor = record + 12;
         while (cursor < expected.length) {
             int length = Math.min(255, expected.length - cursor - 1);
@@ -182,7 +182,7 @@ public final class DnsRepairChecks {
         }
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::truncated, (request, out) -> {
             out.writeShort(expected.length); out.write(expected); out.flush();
-        }); DnsTransport resolver = transport(fixture, 2000)) {
+        }); UpstreamDnsTransport resolver = transport(fixture, 2000)) {
             TestExpectations.equalBytes(expected, resolver.resolve(query), "TCP response above the old 4096-byte limit is preserved");
         }
     }
@@ -192,22 +192,22 @@ public final class DnsRepairChecks {
         byte[] large = Arrays.copyOf(ordinary, ordinary.length + 5011);
         large[11] = 1;
         int opt = ordinary.length;
-        DnsMessage.put16(large, opt + 1, 41);
-        DnsMessage.put16(large, opt + 3, 4096);
-        DnsMessage.put16(large, opt + 9, 5000);
-        DnsMessage.put16(large, opt + 11, 12);
-        DnsMessage.put16(large, opt + 13, 4996);
+        DnsQueryMessage.put16(large, opt + 1, 41);
+        DnsQueryMessage.put16(large, opt + 3, 4096);
+        DnsQueryMessage.put16(large, opt + 9, 5000);
+        DnsQueryMessage.put16(large, opt + 11, 12);
+        DnsQueryMessage.put16(large, opt + 13, 4996);
         ByteArrayOutputStream wire = new ByteArrayOutputStream();
         DataOutputStream framed = new DataOutputStream(wire);
         framed.writeShort(large.length); framed.write(large);
         byte[] root = DnsQueryFixture.root();
         framed.writeShort(root.length); framed.write(root);
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::response, null, 2);
-             ForwardingPolicy policy = new ForwardingPolicy("", "", transport(fixture, 2000), (kind, detail) -> {})) {
+             TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", transport(fixture, 2000), (kind, detail) -> {})) {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             boolean ended = false;
             try {
-                DnsTcpSession.run(new DataInputStream(new ByteArrayInputStream(wire.toByteArray())),
+                SocksDnsOverTcpSession.run(new DataInputStream(new ByteArrayInputStream(wire.toByteArray())),
                     new DataOutputStream(output), policy);
             } catch (EOFException expectedEnd) { ended = true; }
             TestExpectations.require(ended, "Persistent stream ends at controlled EOF");

@@ -3,7 +3,7 @@ package checks.lifecycle;
 import checks.support.ProxyFixture;
 import checks.support.SocksTestClient;
 import checks.support.TestExpectations;
-import com.chads.localvpn.core.resources.OwnedResources;
+import com.chads.localvpn.core.resources.SessionResourceRegistry;
 import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.forward.LocalSocksServer;
 import java.io.Closeable;
@@ -21,7 +21,7 @@ public final class ConnectionOwnershipChecks {
     private ConnectionOwnershipChecks() {}
 
     public static void failedCloseRetainedAndRetried() throws Exception {
-        OwnedResources resources = new OwnedResources();
+        SessionResourceRegistry resources = new SessionResourceRegistry();
         AtomicInteger failed = new AtomicInteger();
         AtomicInteger other = new AtomicInteger();
         resources.track((Closeable) () -> {

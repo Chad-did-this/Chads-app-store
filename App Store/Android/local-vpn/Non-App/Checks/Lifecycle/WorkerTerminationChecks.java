@@ -1,7 +1,7 @@
 package checks.lifecycle;
 
 import checks.support.TestExpectations;
-import com.chads.localvpn.core.concurrency.WorkerTermination;
+import com.chads.localvpn.core.concurrency.WorkerShutdownManager;
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -26,12 +26,12 @@ public final class WorkerTerminationChecks {
             });
             TestExpectations.require(entered.await(2, TimeUnit.SECONDS), "Controlled worker started");
             boolean rejected = false;
-            try { WorkerTermination.shutdown(pool, 25); }
+            try { WorkerShutdownManager.shutdown(pool, 25); }
             catch (IOException unconfirmed) { rejected = true; }
             TestExpectations.require(rejected, "Shutdown request alone cannot confirm termination");
             TestExpectations.require(!pool.isTerminated(), "Fixture still owns live worker");
             release.countDown();
-            WorkerTermination.shutdown(pool, 2000);
+            WorkerShutdownManager.shutdown(pool, 2000);
             TestExpectations.require(pool.isTerminated(), "Retry confirms actual exit");
         } finally {
             release.countDown();
@@ -49,11 +49,11 @@ public final class WorkerTerminationChecks {
         thread.start();
         try {
             boolean rejected = false;
-            try { WorkerTermination.await(thread, 25); }
+            try { WorkerShutdownManager.await(thread, 25); }
             catch (IOException unconfirmed) { rejected = true; }
             TestExpectations.require(rejected, "Live reader cannot be declared closed");
             release.countDown();
-            WorkerTermination.await(thread, 2000);
+            WorkerShutdownManager.await(thread, 2000);
         } finally {
             release.countDown();
             thread.interrupt();

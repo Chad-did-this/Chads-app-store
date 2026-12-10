@@ -3,7 +3,7 @@ package com.chads.localvpn.home;
 import android.content.Intent;
 import android.view.View;
 import android.widget.*;
-import com.chads.localvpn.data.SessionMetrics;
+import com.chads.localvpn.data.VpnSessionStatistics;
 import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
@@ -60,7 +60,7 @@ public final class HomePage extends FeaturePage {
 
         label("Engine and settings", 20);
         button("Full Traffic / Local Proxy", () -> host.open(new FullTrafficPage(host)));
-        button("Android VPN Settings", () -> host.startActivity(new Intent(android.provider.Settings.ACTION_VPN_SETTINGS)));
+        button("Android VPN Settings", () -> host.startActivity(new Intent(android.provider.SavedVpnSettings.ACTION_VPN_SETTINGS)));
         label("Experimental. Do not rely on this app as a trusted firewall until device testing is complete.", 14);
     }
 
@@ -74,7 +74,7 @@ public final class HomePage extends FeaturePage {
 
     @Override public void refresh() {
         status.setText(VpnRuntimeStatus.snapshot().message + "\nConfigured mode: " + settings.mode()
-            + "\nAllowed events: " + SessionMetrics.allowed.get()
-            + " | Blocked events: " + SessionMetrics.blocked.get());
+            + "\nAllowed events: " + VpnSessionStatistics.allowed.get()
+            + " | Blocked events: " + VpnSessionStatistics.blocked.get());
     }
 }

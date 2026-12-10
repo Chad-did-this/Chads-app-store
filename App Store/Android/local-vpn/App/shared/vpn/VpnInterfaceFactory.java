@@ -6,7 +6,7 @@ import android.net.VpnService;
 import android.os.ParcelFileDescriptor;
 import android.system.OsConstants;
 import com.chads.localvpn.data.VpnConfiguration;
-import com.chads.localvpn.data.VpnMode;
+import com.chads.localvpn.data.VpnOperatingMode;
 import java.io.IOException;
 
 public final class VpnInterfaceFactory {
@@ -17,7 +17,7 @@ public final class VpnInterfaceFactory {
         VpnService.Builder builder = service.new Builder().setSession("Local VPN")
             .setMtu(NetworkLimits.TUN_MTU).setBlocking(true).addAddress("10.77.0.1", 32);
 
-        if (config.mode == VpnMode.FIREWALL) {
+        if (config.mode == VpnOperatingMode.FIREWALL) {
             int included = 0;
             for (String app : config.apps) {
                 if (app.equals(service.getPackageName())) continue;

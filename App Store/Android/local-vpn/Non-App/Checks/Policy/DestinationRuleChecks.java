@@ -2,14 +2,14 @@ package checks.policy;
 
 import checks.support.ProxyFixture;
 import checks.support.TestExpectations;
-import com.chads.localvpn.forward.DestinationRules;
+import com.chads.localvpn.forward.IpAndPortBlockingRules;
 import java.net.InetAddress;
 
 public final class DestinationRuleChecks {
     private DestinationRuleChecks() {}
 
     public static void exactDestinationRules() throws Exception {
-        DestinationRules rules = new DestinationRules("port:443 192.0.2.1 ::1");
+        IpAndPortBlockingRules rules = new IpAndPortBlockingRules("port:443 192.0.2.1 ::1");
         TestExpectations.require(rules.blocks(ProxyFixture.loopback(), 443), "Blocked port");
         TestExpectations.require(!rules.blocks(ProxyFixture.loopback(), 80), "Allowed control port");
         TestExpectations.require(rules.blocks(InetAddress.getByName("192.0.2.1"), 80), "Blocked IPv4");
@@ -17,7 +17,7 @@ public final class DestinationRuleChecks {
 
         boolean rejected = false;
         try {
-            new DestinationRules("port:99999");
+            new IpAndPortBlockingRules("port:99999");
         } catch (IllegalArgumentException expected) {
             rejected = true;
         }

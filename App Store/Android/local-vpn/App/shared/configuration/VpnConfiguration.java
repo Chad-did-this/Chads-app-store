@@ -6,18 +6,18 @@ import java.util.Map;
 import java.util.Set;
 
 public final class VpnConfiguration {
-    public final VpnMode mode;
+    public final VpnOperatingMode mode;
     public final String domains;
     public final String destinations;
     public final String resolver;
     public final Set<String> apps;
 
     public VpnConfiguration(Map<String, ?> saved) {
-        mode = VpnMode.parse(text(saved, PreferenceKeys.MODE, PreferenceKeys.DEFAULT_MODE));
-        domains = text(saved, PreferenceKeys.DOMAINS, PreferenceKeys.DEFAULT_RULES);
-        destinations = text(saved, PreferenceKeys.DESTINATIONS, PreferenceKeys.DEFAULT_RULES);
-        resolver = text(saved, PreferenceKeys.RESOLVER, PreferenceKeys.DEFAULT_RESOLVER);
-        Object raw = saved.get(PreferenceKeys.APPS);
+        mode = VpnOperatingMode.parse(text(saved, VpnSettingsPreferenceKeys.MODE, VpnSettingsPreferenceKeys.DEFAULT_MODE));
+        domains = text(saved, VpnSettingsPreferenceKeys.DOMAINS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
+        destinations = text(saved, VpnSettingsPreferenceKeys.DESTINATIONS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
+        resolver = text(saved, VpnSettingsPreferenceKeys.RESOLVER, VpnSettingsPreferenceKeys.DEFAULT_RESOLVER);
+        Object raw = saved.get(VpnSettingsPreferenceKeys.APPS);
         Set<String> selected = new HashSet<>();
         if (raw != null) {
             if (!(raw instanceof Set<?>)) {

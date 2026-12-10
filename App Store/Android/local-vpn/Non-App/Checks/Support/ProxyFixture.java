@@ -1,6 +1,6 @@
 package checks.support;
 
-import com.chads.localvpn.forward.ForwardingPolicy;
+import com.chads.localvpn.forward.TrafficForwardingPolicy;
 import com.chads.localvpn.forward.LocalSocksServer;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -12,8 +12,8 @@ public final class ProxyFixture {
         return InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
     }
 
-    public static ForwardingPolicy policy(String domains, String destinations) throws IOException {
-        return new ForwardingPolicy(domains, destinations, "127.0.0.1",
+    public static TrafficForwardingPolicy policy(String domains, String destinations) throws IOException {
+        return new TrafficForwardingPolicy(domains, destinations, "127.0.0.1",
             new LoopbackProtection(), (kind, detail) -> {});
     }
 

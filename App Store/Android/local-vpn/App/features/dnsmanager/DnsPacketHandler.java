@@ -1,33 +1,33 @@
 package com.chads.localvpn.vpn;
 
-import com.chads.localvpn.data.ActivityLog;
-import com.chads.localvpn.data.SessionMetrics;
-import com.chads.localvpn.dns.DnsMessage;
-import com.chads.localvpn.dns.DnsResolver;
-import com.chads.localvpn.dns.DomainRules;
+import com.chads.localvpn.data.VpnActivityLog;
+import com.chads.localvpn.data.VpnSessionStatistics;
+import com.chads.localvpn.dns.DnsQueryMessage;
+import com.chads.localvpn.dns.VpnProtectedDnsResolver;
+import com.chads.localvpn.dns.DomainBlockingRules;
 import com.chads.localvpn.dns.Ipv4DnsPacket;
-import com.chads.localvpn.vpn.lifecycle.SessionToken;
+import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
 public final class DnsPacketHandler {
-    private final SessionToken token;
-    private final DomainRules rules;
-    private final DnsResolver resolver;
+    private final VpnSessionCancellationToken token;
+    private final DomainBlockingRules rules;
+    private final VpnProtectedDnsResolver resolver;
     private final FileOutputStream output;
 
-    public DnsPacketHandler(SessionToken token, DomainRules rules, DnsResolver resolver, FileOutputStream output) {
+    public DnsPacketHandler(VpnSessionCancellationToken token, DomainBlockingRules rules, VpnProtectedDnsResolver resolver, FileOutputStream output) {
         this.token = token; this.rules = rules; this.resolver = resolver; this.output = output;
     }
 
     private void event(String kind, String detail) {
-        SessionMetrics.event(token, kind);
-        ActivityLog.add(token, kind, detail);
+        VpnSessionStatistics.event(token, kind);
+        VpnActivityLog.add(token, kind, detail);
     }
 
     public void handle(Ipv4DnsPacket packet) {
         if (!token.isActive()) return;
-        DnsMessage query = DnsMessage.parse(packet.payload);
+        DnsQueryMessage query = DnsQueryMessage.parse(packet.payload);
         if (query == null) { event("DNS ERROR", "Invalid query"); return; }
         byte[] response;
 
