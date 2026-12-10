@@ -60,7 +60,7 @@ public final class HomePage extends FeaturePage {
 
         label("Engine and settings", 20);
         button("Full Traffic / Local Proxy", () -> host.open(new FullTrafficPage(host)));
-        button("Android VPN Settings", () -> host.startActivity(new Intent(android.provider.SavedVpnSettings.ACTION_VPN_SETTINGS)));
+        button("Android VPN Settings", () -> host.startActivity(new Intent(android.provider.Settings.ACTION_VPN_SETTINGS)));
         label("Experimental. Do not rely on this app as a trusted firewall until device testing is complete.", 14);
     }
 
