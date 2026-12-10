@@ -7,35 +7,44 @@ import java.util.concurrent.Semaphore;
 
 final class SocksConnectionAdmission {
 
-    private final Semaphore slots;
-    private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
+    private final Semaphore availableConnectionSlots;
+    private final Set<Socket> admittedClientSockets = ConcurrentHashMap.newKeySet();
 
-    SocksConnectionAdmission(int capacity) {
-        slots = new Semaphore(capacity);
+    SocksConnectionAdmission(int maximumClientConnections) {
+
+        availableConnectionSlots = new Semaphore(maximumClientConnections);
     }
 
-    boolean admit(Socket client) {
-        if (!slots.tryAcquire()) {
+    boolean tryAdmitClientConnection(Socket clientSocket) {
+
+        if (!availableConnectionSlots.tryAcquire()) {
             return false;
         }
-        clients.add(client);
+
+        admittedClientSockets.add(clientSocket);
+
         return true;
     }
 
-    void remove(Socket client) {
-        clients.remove(client);
+    void unregisterClientConnection(Socket clientSocket) {
+
+        admittedClientSockets.remove(clientSocket);
     }
 
-    void releaseSlot() {
-        slots.release();
+    void releaseConnectionSlot() {
+
+        availableConnectionSlots.release();
     }
 
-    void release(Socket client) {
-        remove(client);
-        releaseSlot();
+    void releaseAdmittedClientConnection(Socket clientSocket) {
+
+        unregisterClientConnection(clientSocket);
+
+        releaseConnectionSlot();
     }
 
-    Iterable<Socket> clients() {
-        return clients;
+    Iterable<Socket> getAdmittedClientSockets() {
+
+        return admittedClientSockets;
     }
 }

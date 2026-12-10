@@ -12,50 +12,112 @@ import java.util.concurrent.atomic.AtomicLong;
 
 final class SocksRequestDispatcher {
 
-    private final SocketProtection protection;
-    private final TrafficForwardingPolicy policy;
-    private final ExecutorService workers;
-    private final AtomicLong sent;
-    private final AtomicLong received;
-    private final SessionResourceRegistry upstreams;
-    private final int tcpIdleMillis;
+    private static final int TCP_CONNECT_COMMAND = 1;
+    private static final int UDP_ASSOCIATE_COMMAND = 3;
+    private static final int DNS_DESTINATION_PORT = 53;
+    private static final int CONNECTION_SUCCEEDED = 0;
+    private static final int CONNECTION_BLOCKED_BY_RULE = 2;
+    private static final int UNSUPPORTED_COMMAND = 7;
 
-    SocksRequestDispatcher(SocketProtection protection, TrafficForwardingPolicy policy,
-            ExecutorService workers, AtomicLong sent, AtomicLong received,
-            SessionResourceRegistry upstreams, int tcpIdleMillis) {
-        this.protection = protection;
-        this.policy = policy;
-        this.workers = workers;
-        this.sent = sent;
-        this.received = received;
-        this.upstreams = upstreams;
-        this.tcpIdleMillis = tcpIdleMillis;
+    private final SocketProtection socketProtection;
+    private final TrafficForwardingPolicy trafficForwardingPolicy;
+    private final ExecutorService trafficRelayWorkers;
+    private final AtomicLong sentByteCounter;
+    private final AtomicLong receivedByteCounter;
+    private final SessionResourceRegistry upstreamSocketRegistry;
+    private final int tcpIdleTimeoutMilliseconds;
+
+    SocksRequestDispatcher(SocketProtection socketProtection,
+            TrafficForwardingPolicy trafficForwardingPolicy,
+            ExecutorService trafficRelayWorkers, AtomicLong sentByteCounter,
+            AtomicLong receivedByteCounter, SessionResourceRegistry upstreamSocketRegistry,
+            int tcpIdleTimeoutMilliseconds) {
+
+        this.socketProtection = socketProtection;
+        this.trafficForwardingPolicy = trafficForwardingPolicy;
+        this.trafficRelayWorkers = trafficRelayWorkers;
+        this.sentByteCounter = sentByteCounter;
+        this.receivedByteCounter = receivedByteCounter;
+        this.upstreamSocketRegistry = upstreamSocketRegistry;
+        this.tcpIdleTimeoutMilliseconds = tcpIdleTimeoutMilliseconds;
     }
 
-    void dispatch(Socket client, DataInputStream input, DataOutputStream output,
-            SocksProxyRequest request) throws IOException {
-        SocksEndpointAddress target = request.target;
+    void dispatchClientRequest(Socket clientSocket, DataInputStream clientRequestInput,
+            DataOutputStream clientResponseOutput, SocksProxyRequest clientProxyRequest)
+            throws IOException {
 
-        if (request.command == 1) {
-            if (!policy.allows(target)) {
-                LocalSocksServer.reply(output, 2, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
-                return;
-            }
+        if (clientProxyRequest.commandCode == TCP_CONNECT_COMMAND) {
 
-            if (target.port == 53) {
-                client.setSoTimeout(NetworkLimits.DNS_TCP_IDLE_TIMEOUT_MS);
-                LocalSocksServer.reply(output, 0, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
-                SocksDnsOverTcpSession.run(input, output, policy);
-            } else {
-                new TcpRelay(protection, policy, workers, sent, received, upstreams, tcpIdleMillis)
-                    .run(client, target, output);
-            }
-        } else if (request.command == 3) {
-            client.setSoTimeout(0);
-            new UdpRelay(protection, policy, workers, sent, received, upstreams)
-                .run(client, output, target.port);
+            handleTcpConnectionRequest(clientSocket, clientRequestInput,
+                clientResponseOutput, clientProxyRequest.destinationEndpoint);
+
+        } else if (clientProxyRequest.commandCode == UDP_ASSOCIATE_COMMAND) {
+
+            handleUdpAssociationRequest(clientSocket, clientResponseOutput,
+                clientProxyRequest.destinationEndpoint);
+
         } else {
-            LocalSocksServer.reply(output, 7, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+
+            sendReplyWithoutBoundPort(clientResponseOutput, UNSUPPORTED_COMMAND);
         }
+    }
+
+    private void handleTcpConnectionRequest(Socket clientSocket, DataInputStream clientRequestInput,
+            DataOutputStream clientResponseOutput, SocksEndpointAddress destinationEndpoint)
+            throws IOException {
+
+        if (!trafficForwardingPolicy.allows(destinationEndpoint)) {
+
+            sendReplyWithoutBoundPort(clientResponseOutput, CONNECTION_BLOCKED_BY_RULE);
+            return;
+        }
+
+        if (destinationEndpoint.port == DNS_DESTINATION_PORT) {
+
+            handleDnsOverTcpConnection(clientSocket, clientRequestInput, clientResponseOutput);
+
+        } else {
+
+            forwardOrdinaryTcpConnection(clientSocket, destinationEndpoint, clientResponseOutput);
+        }
+    }
+
+    private void handleDnsOverTcpConnection(Socket clientSocket, DataInputStream clientRequestInput,
+            DataOutputStream clientResponseOutput) throws IOException {
+
+        clientSocket.setSoTimeout(NetworkLimits.DNS_TCP_IDLE_TIMEOUT_MS);
+
+        sendReplyWithoutBoundPort(clientResponseOutput, CONNECTION_SUCCEEDED);
+
+        SocksDnsOverTcpSession.run(clientRequestInput, clientResponseOutput, trafficForwardingPolicy);
+    }
+
+    private void forwardOrdinaryTcpConnection(Socket clientSocket,
+            SocksEndpointAddress destinationEndpoint, DataOutputStream clientResponseOutput)
+            throws IOException {
+
+        TcpRelay tcpRelay = new TcpRelay(socketProtection, trafficForwardingPolicy,
+            trafficRelayWorkers, sentByteCounter, receivedByteCounter,
+            upstreamSocketRegistry, tcpIdleTimeoutMilliseconds);
+
+        tcpRelay.forwardTcpConnection(clientSocket, destinationEndpoint, clientResponseOutput);
+    }
+
+    private void handleUdpAssociationRequest(Socket clientSocket, DataOutputStream clientResponseOutput,
+            SocksEndpointAddress requestedEndpoint) throws IOException {
+
+        clientSocket.setSoTimeout(0);
+
+        UdpRelay udpRelay = new UdpRelay(socketProtection, trafficForwardingPolicy,
+            trafficRelayWorkers, sentByteCounter, receivedByteCounter, upstreamSocketRegistry);
+
+        udpRelay.run(clientSocket, clientResponseOutput, requestedEndpoint.port);
+    }
+
+    private void sendReplyWithoutBoundPort(DataOutputStream clientResponseOutput, int replyCode)
+            throws IOException {
+
+        LocalSocksServer.reply(clientResponseOutput, replyCode,
+            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
     }
 }
