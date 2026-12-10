@@ -1,5 +1,6 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.data.NetworkLimits;
 import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.Map;
@@ -13,7 +14,7 @@ public final class UdpDestinationHistory {
     private final long idleNanos;
     private final LongSupplier clock;
 
-    public UdpDestinationHistory() { this(64, TimeUnit.MINUTES.toNanos(2), System::nanoTime); }
+    public UdpDestinationHistory() { this(NetworkLimits.UDP_DESTINATION_CAPACITY, TimeUnit.MINUTES.toNanos(NetworkLimits.UDP_DESTINATION_IDLE_MINUTES), System::nanoTime); }
 
     public UdpDestinationHistory(int capacity, long idleNanos, LongSupplier clock) {
         if (capacity <= 0 || idleNanos <= 0) throw new IllegalArgumentException("Positive UDP history budget required");

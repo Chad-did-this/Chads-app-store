@@ -6,8 +6,16 @@ def stagedJavaRoot = layout.buildDirectory.dir('generated/readable-app-sources')
 def stageAppSources = tasks.register('stageReadableAppSources', Sync) {
     from(appSourceRoot) {
         include '**/*.java'
-        into 'com/chads/localvpn'
+        eachFile { details ->
+            def declaration = (details.file.getText('UTF-8') =~ /(?m)^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)\s*;/)
+            if (!declaration.find()) {
+                throw new GradleException("Missing Java package declaration: ${details.file}")
+            }
+            details.path = declaration.group(1).replace('.', '/') + '/' + details.name
+        }
     }
+    includeEmptyDirs = false
+    duplicatesStrategy = DuplicatesStrategy.FAIL
     into stagedJavaRoot
 }
 

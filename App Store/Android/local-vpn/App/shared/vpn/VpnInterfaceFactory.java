@@ -1,5 +1,6 @@
 package com.chads.localvpn.vpn;
 
+import com.chads.localvpn.data.NetworkLimits;
 import android.content.pm.PackageManager;
 import android.net.VpnService;
 import android.os.ParcelFileDescriptor;
@@ -14,7 +15,7 @@ public final class VpnInterfaceFactory {
     public static ParcelFileDescriptor open(VpnService service, VpnConfiguration config) throws IOException,
             PackageManager.NameNotFoundException {
         VpnService.Builder builder = service.new Builder().setSession("Local VPN")
-            .setMtu(1500).setBlocking(true).addAddress("10.77.0.1", 32);
+            .setMtu(NetworkLimits.TUN_MTU).setBlocking(true).addAddress("10.77.0.1", 32);
 
         if (config.mode == VpnMode.FIREWALL) {
             int included = 0;

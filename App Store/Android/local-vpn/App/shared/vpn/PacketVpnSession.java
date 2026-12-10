@@ -1,5 +1,6 @@
 package com.chads.localvpn.vpn;
 
+import com.chads.localvpn.data.NetworkLimits;
 import android.net.VpnService;
 import android.os.ParcelFileDescriptor;
 import com.chads.localvpn.core.concurrency.WorkerTermination;
@@ -44,8 +45,8 @@ public final class PacketVpnSession implements ManagedSession {
         DnsPacketHandler handler = null;
         if (!firewall) {
             output = new ParcelFileDescriptor.AutoCloseOutputStream(tun.dup());
-            workers = new ThreadPoolExecutor(4, 4, 0, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(128), new ThreadPoolExecutor.AbortPolicy());
+            workers = new ThreadPoolExecutor(NetworkLimits.DNS_WORKERS, NetworkLimits.DNS_WORKERS, 0, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(NetworkLimits.DNS_QUEUE_CAPACITY), new ThreadPoolExecutor.AbortPolicy());
             handler = new DnsPacketHandler(token, rules, resolver, output);
         }
         reader = new VpnPacketReader(token, input,
@@ -65,7 +66,7 @@ public final class PacketVpnSession implements ManagedSession {
         if (input != null) cleanup.attempt(() -> { input.close(); input = null; });
         if (output != null) cleanup.attempt(() -> { output.close(); output = null; });
         if (reader != null) cleanup.attempt(() -> { reader.close(); reader = null; });
-        if (workers != null) cleanup.attempt(() -> { WorkerTermination.shutdown(workers, 2000); workers = null; });
+        if (workers != null) cleanup.attempt(() -> { WorkerTermination.shutdown(workers, NetworkLimits.WORKER_STOP_TIMEOUT_MS); workers = null; });
         cleanup.throwIfAny();
     }
 }

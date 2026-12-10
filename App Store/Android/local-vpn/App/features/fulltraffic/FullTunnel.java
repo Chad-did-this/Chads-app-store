@@ -1,5 +1,6 @@
 package com.chads.localvpn.vpn;
 
+import com.chads.localvpn.data.NetworkLimits;
 import android.net.VpnService;
 import android.os.ParcelFileDescriptor;
 import com.chads.localvpn.data.ActivityLog;
@@ -45,14 +46,17 @@ public final class FullTunnel implements ManagedSession {
             });
         proxy = new LocalSocksServer(protection, policy);
         config = File.createTempFile("local-tunnel-", ".yml", service.getCacheDir());
-        String yaml = "tunnel:\n  mtu: 1500\n  ipv4: 10.77.0.1\n  ipv6: 'fd77::1'\nsocks5:\n  port: "
+        String yaml = "tunnel:\n  mtu: " + NetworkLimits.TUN_MTU + "\n  ipv4: 10.77.0.1\n  ipv6: 'fd77::1'\nsocks5:\n  port: "
             + proxy.port() + "\n  address: 127.0.0.1\n  udp: udp\n  username: localvpn\n  password: '"
-            + proxy.password() + "'\nmisc:\n  max-session-count: 128\n  connect-timeout: 10000\n  tcp-read-write-timeout: 120000\n  udp-read-write-timeout: 60000\n";
+            + proxy.password() + "'\nmisc:\n  max-session-count: " + NetworkLimits.NATIVE_SESSION_LIMIT
+            + "\n  connect-timeout: " + NetworkLimits.TCP_CONNECT_TIMEOUT_MS
+            + "\n  tcp-read-write-timeout: " + NetworkLimits.TCP_IDLE_TIMEOUT_MS
+            + "\n  udp-read-write-timeout: " + NetworkLimits.NATIVE_UDP_IDLE_TIMEOUT_MS + "\n";
         try (FileOutputStream output = new FileOutputStream(config)) {
             output.write(yaml.getBytes(StandardCharsets.UTF_8));
         }
         if (!token.isActive()) return;
-        tun = service.new Builder().setSession("Local VPN - full traffic").setMtu(1500)
+        tun = service.new Builder().setSession("Local VPN - full traffic").setMtu(NetworkLimits.TUN_MTU)
             .addAddress("10.77.0.1", 32).addAddress("fd77::1", 128)
             .addRoute("0.0.0.0", 0).addRoute("::", 0).addDnsServer("10.77.0.2")
             .addDisallowedApplication(service.getPackageName()).establish();

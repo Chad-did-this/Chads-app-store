@@ -1,5 +1,6 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.core.resources.OwnedResources;
 import com.chads.localvpn.core.resources.SocketProtection;
 import java.io.DataOutputStream;
@@ -44,7 +45,7 @@ public final class TcpRelay {
                     LocalSocksServer.reply(response, 1, new SocksAddress(LocalSocksServer.LOOPBACK, 0));
                     return;
                 }
-                upstream.connect(new InetSocketAddress(target.address, target.port), 10000);
+                upstream.connect(new InetSocketAddress(target.address, target.port), NetworkLimits.TCP_CONNECT_TIMEOUT_MS);
             } catch (IOException error) {
                 policy.failure(error instanceof SocketTimeoutException
                     ? FailureReason.UPSTREAM_CONNECT_TIMEOUT : FailureReason.UPSTREAM_CONNECT_FAILED);

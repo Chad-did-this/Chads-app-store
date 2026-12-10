@@ -1,5 +1,6 @@
 package com.chads.localvpn.dns;
 
+import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.core.resources.OwnedResources;
 import com.chads.localvpn.core.resources.SocketProtection;
 import java.io.Closeable;
@@ -20,7 +21,7 @@ public final class DnsTransport implements Closeable {
     private final OwnedResources sessions = new OwnedResources();
 
     public DnsTransport(String address, SocketProtection protection) throws IOException {
-        this(new InetSocketAddress(ResolverAddress.parse(address), 53), protection, 2500);
+        this(new InetSocketAddress(ResolverAddress.parse(address), 53), protection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
     }
 
     public DnsTransport(InetSocketAddress upstream, SocketProtection protection, int budgetMillis) {
