@@ -26,7 +26,7 @@ public final class VpnRuntimeStatus {
     }
 
     public static boolean canStartNewVpnSession() {
-        return getCurrentRuntimeStatus().canStartNewVpnSession() && VpnSessionLifecycleManager.areVpnResourcesAvailable();
+        return getCurrentRuntimeStatus().canStart() && VpnSessionLifecycleManager.areVpnResourcesAvailable();
     }
 
     private static boolean isOutdatedLifecycleStatus(VpnLifecycleStatusSnapshot nextLifecycleStatus,
