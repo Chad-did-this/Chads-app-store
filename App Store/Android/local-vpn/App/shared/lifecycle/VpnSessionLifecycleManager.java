@@ -90,7 +90,8 @@ public final class VpnSessionLifecycleManager {
         return newSessionToken;
     }
 
-    private void startSessionWithExclusiveResourceOwnership(VpnSessionCancellationToken requestedSessionToken, String label, ManagedVpnSession.Factory factory) {
+    private void startSessionWithExclusiveResourceOwnership(VpnSessionCancellationToken requestedSessionToken,
+            ManagedVpnSession.Factory sessionFactory) {
         if (!requestedSessionToken.isActive()) {
             return;
         }
