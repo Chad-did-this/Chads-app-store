@@ -13,7 +13,7 @@ final class FullTrafficInterfaceFactory {
 
         VpnService.Builder vpnInterfaceBuilder = vpnService.new Builder()
             .setSession("Local VPN - full traffic")
-            .setMtu(NetworkLimits.TUN_MTU);
+            .setMtu(NetworkLimits.VPN_INTERFACE_MAXIMUM_TRANSMISSION_UNIT_BYTES);
 
         configureVirtualNetworkAddresses(vpnInterfaceBuilder);
 

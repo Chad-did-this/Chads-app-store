@@ -8,7 +8,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 public final class UdpDestinationHistory {
-    public enum Admission {
+
+    public enum UdpDestinationAdmissionResult {
         NEW,
         EXISTING,
         FULL
@@ -26,6 +27,7 @@ public final class UdpDestinationHistory {
     }
 
     public UdpDestinationHistory(int maximumTrackedDestinations, long destinationIdleTimeoutNanoseconds, LongSupplier monotonicClock) {
+
         if (maximumTrackedDestinations <= 0 || destinationIdleTimeoutNanoseconds <= 0) {
             throw new IllegalArgumentException("Positive UDP history budget required");
         }
@@ -34,15 +36,16 @@ public final class UdpDestinationHistory {
         this.monotonicClock = monotonicClock;
     }
 
-    public synchronized Admission registerOutgoingUdpDestination(InetSocketAddress destinationEndpoint) {
+    public synchronized UdpDestinationAdmissionResult registerOutgoingUdpDestination(InetSocketAddress destinationEndpoint) {
+
         long currentTimeNanoseconds = monotonicClock.getAsLong();
         removeExpiredDestinationHistory(currentTimeNanoseconds);
         boolean isKnownDestination = lastContactTimeByDestination.containsKey(destinationEndpoint);
         if (!isKnownDestination && lastContactTimeByDestination.size() >= maximumTrackedDestinations) {
-            return Admission.FULL;
+            return UdpDestinationAdmissionResult.FULL;
         }
         lastContactTimeByDestination.put(destinationEndpoint, currentTimeNanoseconds);
-        return isKnownDestination ? Admission.EXISTING : Admission.NEW;
+        return isKnownDestination ? UdpDestinationAdmissionResult.EXISTING : UdpDestinationAdmissionResult.NEW;
     }
 
     private void removeExpiredDestinationHistory(long currentTimeNanoseconds) {
@@ -52,6 +55,7 @@ public final class UdpDestinationHistory {
     }
 
     public synchronized boolean acceptReplyFromTrackedDestination(InetSocketAddress destinationEndpoint) {
+
         long currentTimeNanoseconds = monotonicClock.getAsLong();
         Long lastContactTimeNanoseconds = lastContactTimeByDestination.get(destinationEndpoint);
         if (lastContactTimeNanoseconds == null) {

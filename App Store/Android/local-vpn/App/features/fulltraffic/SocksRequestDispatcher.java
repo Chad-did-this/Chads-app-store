@@ -119,7 +119,7 @@ final class SocksRequestDispatcher {
     private void sendReplyWithoutBoundPort(DataOutputStream clientResponseOutput, int replyCode)
             throws IOException {
 
-        LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, replyCode,
-            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, NO_BOUND_PORT));
+        SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, replyCode,
+            new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, NO_BOUND_PORT));
     }
 }

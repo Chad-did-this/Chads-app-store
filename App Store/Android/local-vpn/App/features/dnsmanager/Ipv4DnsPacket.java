@@ -1,6 +1,7 @@
 package com.chads.localvpn.dns;
 
 import java.util.Arrays;
+import com.chads.localvpn.vpn.VpnVirtualNetworkAddresses;
 import static com.chads.localvpn.dns.DnsQueryMessage.writeUnsigned16BitValue;
 import static com.chads.localvpn.dns.DnsQueryMessage.readUnsigned16BitValue;
 
@@ -12,9 +13,6 @@ public final class Ipv4DnsPacket {
     private static final int UDP_PROTOCOL_NUMBER = 17;
     private static final int DNS_DESTINATION_PORT = 53;
 
-    private static final int CHECKSUM_WORD_BITS = 16;
-    private static final int CHECKSUM_WORD_BYTES = 2;
-    private static final int CHECKSUM_WORD_MASK = 65535;
     private static final int IPV4_VERSION_AND_LENGTH_OFFSET = 0;
 
     private static final int IPV4_VERSION = 4;
@@ -35,13 +33,13 @@ public final class Ipv4DnsPacket {
     private static final int UDP_LENGTH_OFFSET = 4;
     private static final int DEFAULT_RESPONSE_TTL = 64;
     private static final byte IPV4_VERSION_AND_HEADER_LENGTH = 0x45;
-    private static final byte[] VIRTUAL_DNS_ADDRESS = {10, 77, 0, 2};
 
     private final byte[] originalRequestPacketBytes;
     private final int ipv4HeaderLength;
     public final byte[] dnsQueryPayload;
 
     private Ipv4DnsPacket(byte[] originalRequestPacketBytes, int ipv4HeaderLength, byte[] dnsQueryPayload) {
+
         this.originalRequestPacketBytes = originalRequestPacketBytes;
         this.ipv4HeaderLength = ipv4HeaderLength;
         this.dnsQueryPayload = dnsQueryPayload;
@@ -117,14 +115,8 @@ public final class Ipv4DnsPacket {
 
     private static boolean isAddressedToVirtualDnsServer(byte[] packetBytes) {
 
-        for (int addressByteIndex = 0; addressByteIndex < IPV4_ADDRESS_BYTES; addressByteIndex++) {
-
-            if (packetBytes[IPV4_DESTINATION_ADDRESS_OFFSET + addressByteIndex] != VIRTUAL_DNS_ADDRESS[addressByteIndex]) {
-                return false;
-            }
-        }
-
-        return true;
+        return VpnVirtualNetworkAddresses.matchesVirtualDnsIpv4Address(
+            packetBytes, IPV4_DESTINATION_ADDRESS_OFFSET);
     }
 
     private static boolean hasValidDnsDatagram(byte[] packetBytes, int headerLength, int totalLength, int datagramLength) {
@@ -145,7 +137,7 @@ public final class Ipv4DnsPacket {
         System.arraycopy(dnsResponsePayload, 0, outgoingIpv4ResponseBytes, MINIMUM_IPV4_UDP_PACKET_BYTES, dnsResponsePayload.length);
 
         writeUnsigned16BitValue(outgoingIpv4ResponseBytes, IPV4_CHECKSUM_OFFSET,
-            calculateIpv4HeaderChecksum(outgoingIpv4ResponseBytes, 0, IPV4_HEADER_BYTES));
+            Ipv4HeaderChecksum.calculateIpv4HeaderChecksum(outgoingIpv4ResponseBytes, 0, IPV4_HEADER_BYTES));
 
         return outgoingIpv4ResponseBytes;
     }
@@ -176,38 +168,4 @@ public final class Ipv4DnsPacket {
             UDP_HEADER_BYTES + dnsPayloadLength);
     }
 
-    private static int calculateIpv4HeaderChecksum(byte[] packetBytes, int checksumStartOffset, int packetByteCount) {
-        long checksumSum = 0;
-
-        int checksumEndOffset = checksumStartOffset + packetByteCount;
-
-        for (int checksumByteOffset = checksumStartOffset;
-                checksumByteOffset < checksumEndOffset;
-                checksumByteOffset += CHECKSUM_WORD_BYTES) {
-
-            checksumSum += readUnsigned16BitValue(packetBytes, checksumByteOffset);
-        }
-
-        while (hasChecksumCarryBits(checksumSum)) {
-
-            checksumSum = foldCarryBitsIntoChecksum(checksumSum);
-        }
-
-        return invertChecksumWord(checksumSum);
-    }
-
-    private static boolean hasChecksumCarryBits(long checksumSum) {
-
-        return (checksumSum >>> CHECKSUM_WORD_BITS) != 0;
-    }
-
-    private static long foldCarryBitsIntoChecksum(long checksumSum) {
-
-        return (checksumSum & CHECKSUM_WORD_MASK) + (checksumSum >>> CHECKSUM_WORD_BITS);
-    }
-
-    private static int invertChecksumWord(long checksumSum) {
-
-        return (int) (~checksumSum) & CHECKSUM_WORD_MASK;
-    }
 }

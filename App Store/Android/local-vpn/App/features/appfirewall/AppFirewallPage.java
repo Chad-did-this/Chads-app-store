@@ -8,11 +8,13 @@ import java.util.Set;
 public final class AppFirewallPage extends FeaturePage {
 
     public AppFirewallPage(MainActivity hostActivity) {
+
         super(hostActivity);
     }
 
     @Override
     public String getPageTitle() {
+
         return "App Firewall";
     }
 

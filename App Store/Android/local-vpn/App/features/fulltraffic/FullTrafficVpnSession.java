@@ -18,6 +18,7 @@ import java.net.DatagramSocket;
 import java.net.Socket;
 
 public final class FullTrafficVpnSession implements ManagedVpnSession {
+
     private final VpnService vpnService;
     private final VpnConfiguration vpnConfiguration;
     private final VpnSessionCancellationToken sessionCancellationToken;
@@ -28,6 +29,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     private boolean nativeEngineTerminationUnconfirmed;
 
     public FullTrafficVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration, VpnSessionCancellationToken sessionCancellationToken) {
+
         this.vpnService = vpnService;
         this.vpnConfiguration = vpnConfiguration;
         this.sessionCancellationToken = sessionCancellationToken;
@@ -115,8 +117,17 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     }
 
     public boolean isSessionEngineHealthy() {
-        return nativeEngineStarted && localSocksServer != null && localSocksServer.isProxyHealthy() && TProxyService.TProxyIsRunning();
+
+        return nativeEngineStarted
+            && isLocalSocksProxyHealthy()
+            && TProxyService.TProxyIsRunning();
     }
+
+    private boolean isLocalSocksProxyHealthy() {
+
+        return localSocksServer != null && localSocksServer.isProxyHealthy();
+    }
+
     public String getSessionDisplayName() {
 
         return vpnConfiguration.operatingMode.displayLabel;
@@ -130,7 +141,6 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
                 localSocksServer.forwardedSentByteCount.get(), localSocksServer.forwardedReceivedByteCount.get(), false);
         }
     }
-
 
     @Override
     public void close() throws Exception {

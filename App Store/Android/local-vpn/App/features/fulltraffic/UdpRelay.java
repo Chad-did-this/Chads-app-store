@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class UdpRelay {
+
     private static final int AUTOMATIC_UDP_PORT = 0;
     private static final int SOCKS_ASSOCIATION_SUCCEEDED = 0;
     private static final int SOCKS_GENERAL_FAILURE = 1;
@@ -38,7 +39,7 @@ public final class UdpRelay {
             int requestedClientPort) throws IOException {
 
         try (SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredLocalSocket =
-                upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(AUTOMATIC_UDP_PORT, LocalSocksServer.LOOPBACK));
+                upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(AUTOMATIC_UDP_PORT, LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS));
              SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredRemoteSocket =
                 upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
 
@@ -61,8 +62,8 @@ public final class UdpRelay {
 
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
 
-            LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_GENERAL_FAILURE,
-                new SocksEndpointAddress(LocalSocksServer.LOOPBACK, AUTOMATIC_UDP_PORT));
+            SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, SOCKS_GENERAL_FAILURE,
+                new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, AUTOMATIC_UDP_PORT));
 
             return false;
         }
@@ -84,8 +85,8 @@ public final class UdpRelay {
         Runnable handleRelayFailure = () -> closeSocketsAfterRelayFailure(
             clientRelaySocket, upstreamSocket, clientControlSocket);
 
-        LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_ASSOCIATION_SUCCEEDED,
-            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, clientRelaySocket.getLocalPort()));
+        SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, SOCKS_ASSOCIATION_SUCCEEDED,
+            new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, clientRelaySocket.getLocalPort()));
 
         runPacketRelayWorkersUntilControlConnectionCloses(clientControlSocket,
             clientRelaySocket, upstreamSocket, selectedClientUdpPortNumber, destinationHistory,
@@ -148,6 +149,7 @@ public final class UdpRelay {
     private void waitForClientControlConnectionToClose(Socket clientControlSocket) throws IOException {
 
         while (clientControlSocket.getInputStream().read() != -1) {
+
         }
     }
 }

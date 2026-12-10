@@ -11,11 +11,13 @@ public final class IpBlockingPage extends FeaturePage {
     private static final boolean IS_SINGLE_LINE_INPUT = false;
 
     public IpBlockingPage(MainActivity hostActivity) {
+
         super(hostActivity);
     }
 
     @Override
     public String getPageTitle() {
+
         return "IP Blocking";
     }
 

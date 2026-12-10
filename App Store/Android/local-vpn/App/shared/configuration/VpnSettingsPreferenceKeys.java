@@ -11,7 +11,7 @@ final class VpnSettingsPreferenceKeys {
     static final String DNS_RESOLVER_ADDRESS_KEY = "resolver";
     static final String BLOCKED_APPLICATION_PACKAGES_KEY = "apps";
 
-    static final String DEFAULT_MODE = "full";
-    static final String DEFAULT_RULES = "";
-    static final String DEFAULT_RESOLVER = "1.1.1.1";
+    static final String DEFAULT_VPN_OPERATING_MODE = "full";
+    static final String DEFAULT_BLOCKING_RULES_TEXT = "";
+    static final String DEFAULT_DNS_RESOLVER_ADDRESS = "1.1.1.1";
 }

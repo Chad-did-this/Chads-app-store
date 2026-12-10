@@ -16,12 +16,14 @@ final class DnsForwardingPolicy implements Closeable {
     private final NetworkDiagnostics networkDiagnostics;
 
     DnsForwardingPolicy(DomainBlockingRules domainBlockingRules, UpstreamDnsTransport upstreamDnsResolver, NetworkDiagnostics networkDiagnostics) {
+
         this.domainBlockingRules = domainBlockingRules;
         this.upstreamDnsResolver = upstreamDnsResolver;
         this.networkDiagnostics = networkDiagnostics;
     }
 
     byte[] resolveQueryWithDomainBlockingRules(byte[] dnsQueryBytes) throws IOException {
+
         DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parseDnsQuery(dnsQueryBytes);
 
         if (parsedDnsQuery == null) {
@@ -51,6 +53,7 @@ final class DnsForwardingPolicy implements Closeable {
 
     @Override
     public void close() throws IOException {
+
         upstreamDnsResolver.close();
     }
 }

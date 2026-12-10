@@ -7,9 +7,11 @@ import java.net.DatagramSocket;
 import java.net.Socket;
 
 public final class VpnProtectedDnsResolver implements AutoCloseable {
+
     private final UpstreamDnsTransport upstreamDnsTransport;
 
     public VpnProtectedDnsResolver(VpnService vpnService, String dnsResolverAddress) throws IOException {
+
         upstreamDnsTransport = new UpstreamDnsTransport(dnsResolverAddress, createVpnSocketProtection(vpnService));
     }
 

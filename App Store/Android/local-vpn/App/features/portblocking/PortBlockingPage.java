@@ -11,11 +11,13 @@ public final class PortBlockingPage extends FeaturePage {
     private static final boolean IS_SINGLE_LINE_INPUT = false;
 
     public PortBlockingPage(MainActivity hostActivity) {
+
         super(hostActivity);
     }
 
     @Override
     public String getPageTitle() {
+
         return "Port Blocking";
     }
 

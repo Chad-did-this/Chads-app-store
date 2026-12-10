@@ -10,6 +10,7 @@ public final class IpAndPortBlockingRules {
     private final IpAddressBlockingRules ipAddressBlockingRules = new IpAddressBlockingRules();
 
     public IpAndPortBlockingRules(String destinationRulesText) {
+
         for (String destinationRuleEntry : destinationRulesText.split("[\\s,]+")) {
             if (destinationRuleEntry.isEmpty()) {
                 continue;
@@ -24,6 +25,7 @@ public final class IpAndPortBlockingRules {
     }
 
     public boolean isDestinationBlockedByIpOrPort(InetAddress destinationIpAddress, int destinationPort) {
+
         return portBlockingRules.isPortNumberBlocked(destinationPort) || ipAddressBlockingRules.isIpAddressBlocked(destinationIpAddress);
     }
 

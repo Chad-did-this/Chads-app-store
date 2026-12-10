@@ -5,7 +5,6 @@ import com.chads.localvpn.core.resources.ResourceCleanupErrorCollector;
 import com.chads.localvpn.core.resources.SessionResourceRegistry;
 import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.data.NetworkLimits;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -17,14 +16,12 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public final class LocalSocksServer implements AutoCloseable {
 
-    private static final int SOCKS_PROTOCOL_VERSION = 5;
-    private static final int SOCKS_RESERVED_REPLY_BYTE = 0;
     private static final int AUTOMATIC_LISTENING_PORT = 0;
 
-    static final InetAddress LOOPBACK;
+    static final InetAddress LOCAL_SOCKS_PROXY_IPV4_ADDRESS;
     static {
         try {
-            LOOPBACK = InetAddress.getByName("127.0.0.1");
+            LOCAL_SOCKS_PROXY_IPV4_ADDRESS = InetAddress.getByName("127.0.0.1");
         } catch (IOException error) {
             throw new ExceptionInInitializerError(error);
         }
@@ -43,10 +40,12 @@ public final class LocalSocksServer implements AutoCloseable {
     private volatile boolean proxyRunning = true;
 
     public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
+
         this(socketProtection, trafficForwardingPolicy, NetworkLimits.TCP_IDLE_TIMEOUT_MS);
     }
 
     public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy, int tcpIdleTimeoutMilliseconds) throws IOException {
+
         if (tcpIdleTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive TCP idle budget required");
         }
@@ -54,7 +53,7 @@ public final class LocalSocksServer implements AutoCloseable {
         this.trafficForwardingPolicy = trafficForwardingPolicy;
 
         clientConnectionListener = new ServerSocket(
-            AUTOMATIC_LISTENING_PORT, NetworkLimits.SOCKS_LISTENER_BACKLOG, LOOPBACK);
+            AUTOMATIC_LISTENING_PORT, NetworkLimits.SOCKS_LISTENER_BACKLOG, LOCAL_SOCKS_PROXY_IPV4_ADDRESS);
 
         SocksClientHandler clientConnectionHandler = createClientConnectionHandler(socketProtection, tcpIdleTimeoutMilliseconds);
 
@@ -84,24 +83,24 @@ public final class LocalSocksServer implements AutoCloseable {
     }
 
     public int getProxyListeningPort() {
+
         return clientConnectionListener.getLocalPort();
     }
 
     public String getProxyAuthenticationPassword() {
+
         return proxyAuthenticationPassword;
     }
 
     public boolean isProxyHealthy() {
-        return proxyRunning && !clientConnectionListener.isClosed() && connectionAcceptorThread.isAlive();
-    }
 
-    static void sendSocksProtocolReply(DataOutputStream clientResponseOutput, int replyCode, SocksEndpointAddress boundEndpoint) throws IOException {
-        clientResponseOutput.write(new byte[]{SOCKS_PROTOCOL_VERSION, (byte) replyCode, SOCKS_RESERVED_REPLY_BYTE});
-        boundEndpoint.writeSocksEndpointAddress(clientResponseOutput);
-        clientResponseOutput.flush();
+        return proxyRunning
+            && !clientConnectionListener.isClosed()
+            && connectionAcceptorThread.isAlive();
     }
 
     public void cancelProxyConnections() throws IOException {
+
         proxyRunning = false;
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
@@ -121,6 +120,7 @@ public final class LocalSocksServer implements AutoCloseable {
     }
 
     public void close() throws IOException {
+
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
         cleanupErrors.attemptResourceCleanup(this::cancelProxyConnections);
         cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS));

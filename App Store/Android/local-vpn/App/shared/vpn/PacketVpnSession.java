@@ -13,11 +13,10 @@ import com.chads.localvpn.vpn.lifecycle.ManagedVpnSession;
 import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 public final class PacketVpnSession implements ManagedVpnSession {
+
     private final VpnService vpnService;
     private final VpnConfiguration vpnConfiguration;
     private final VpnSessionCancellationToken sessionCancellationToken;
@@ -30,6 +29,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
     private FileOutputStream vpnPacketOutput;
 
     public PacketVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration, VpnSessionCancellationToken sessionCancellationToken, Runnable onPacketReaderFailure) {
+
         this.vpnService = vpnService;
         this.vpnConfiguration = vpnConfiguration;
         this.sessionCancellationToken = sessionCancellationToken;
@@ -94,10 +94,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         vpnPacketOutput = new ParcelFileDescriptor.AutoCloseOutputStream(vpnInterfaceDescriptor.dup());
 
-        dnsRequestWorkers = new ThreadPoolExecutor(
-            NetworkLimits.DNS_WORKERS, NetworkLimits.DNS_WORKERS, 0, TimeUnit.SECONDS,
-            new ArrayBlockingQueue<>(NetworkLimits.DNS_QUEUE_CAPACITY),
-            new ThreadPoolExecutor.AbortPolicy());
+        dnsRequestWorkers = DnsRequestWorkerFactory.createDnsRequestWorkers();
 
         return new DnsPacketHandler(sessionCancellationToken, domainBlockingRules,
             protectedDnsResolver, vpnPacketOutput);
@@ -109,16 +106,22 @@ public final class PacketVpnSession implements ManagedVpnSession {
             isAppFirewallMode, dnsRequestWorkers, dnsPacketHandler, onPacketReaderFailure);
     }
 
+    @Override
     public boolean isSessionEngineHealthy() {
 
         return vpnPacketReader != null && vpnPacketReader.isPacketReaderThreadAlive();
     }
+
+    @Override
     public String getSessionDisplayName() {
 
         return vpnConfiguration.operatingMode.displayLabel;
     }
+
+    @Override
     public void updateSessionTrafficStatistics() {}
 
+    @Override
     public void close() throws Exception {
 
         sessionCancellationToken.cancel();

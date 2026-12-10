@@ -30,10 +30,12 @@ public final class UpstreamDnsTransport implements Closeable {
     private final SessionResourceRegistry activeDnsQueryResources = new SessionResourceRegistry();
 
     public UpstreamDnsTransport(String resolverAddress, SocketProtection socketProtection) throws IOException {
+
         this(new InetSocketAddress(DnsResolverAddressParser.parseNumericDnsResolverAddress(resolverAddress), DNS_RESOLVER_PORT), socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
     }
 
     public UpstreamDnsTransport(InetSocketAddress upstreamResolverEndpoint, SocketProtection socketProtection, int queryTimeoutMilliseconds) {
+
         if (upstreamResolverEndpoint.isUnresolved() || upstreamResolverEndpoint.getPort() == 0 || queryTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Resolved DNS endpoint and positive deadline required");
         }
@@ -43,6 +45,7 @@ public final class UpstreamDnsTransport implements Closeable {
     }
 
     public byte[] resolveQueryUsingUpstreamDnsServer(byte[] dnsQueryBytes) throws IOException {
+
         if (DnsQueryMessage.parseDnsQuery(dnsQueryBytes) == null) {
             throw new IOException("Invalid DNS query");
         }
@@ -103,6 +106,7 @@ public final class UpstreamDnsTransport implements Closeable {
     }
 
     private byte[] resolveDnsOverTcp(byte[] dnsQueryBytes, SessionResourceRegistry queryResourceRegistry, DnsQueryDeadline queryDeadline) throws IOException {
+
         try (SessionResourceRegistry.OwnedResourceLease<Socket> registeredSocket = queryResourceRegistry.registerOwnedSessionResource(new Socket())) {
             Socket resolverSocket = registeredSocket.getOwnedResource();
             if (!socketProtection.protectSocketFromVpnRouting(resolverSocket)) {
@@ -135,6 +139,7 @@ public final class UpstreamDnsTransport implements Closeable {
     }
 
     private static byte[] readExactNumberOfBytes(Socket resolverSocket, int responseLength, DnsQueryDeadline queryDeadline) throws IOException {
+
         byte[] receivedBytes = new byte[responseLength];
         InputStream resolverInputStream = resolverSocket.getInputStream();
         int numberOfBytesReceived = 0;

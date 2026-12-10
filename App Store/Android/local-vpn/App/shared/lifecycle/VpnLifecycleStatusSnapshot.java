@@ -1,6 +1,7 @@
 package com.chads.localvpn.vpn.lifecycle;
 
 public final class VpnLifecycleStatusSnapshot {
+
     public final long serviceOwnerId;
     public final long sessionGenerationId;
     public final long statusRevision;
@@ -19,6 +20,7 @@ public final class VpnLifecycleStatusSnapshot {
     }
 
     public boolean canStartFromLifecycleSnapshot() {
+
         return areSessionResourcesReleased && isRestartableLifecycleState();
     }
 

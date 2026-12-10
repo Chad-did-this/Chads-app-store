@@ -1,6 +1,7 @@
 package com.chads.localvpn.forward;
 
 public enum NetworkFailureReason {
+
     AUTH_REJECTED,
     HANDSHAKE_TIMEOUT,
     ADMISSION_FULL,

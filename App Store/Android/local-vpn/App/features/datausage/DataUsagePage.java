@@ -7,6 +7,7 @@ import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
 
 public final class DataUsagePage extends FeaturePage {
+
     private TextView displayedTrafficStatistics;
     public DataUsagePage(MainActivity hostActivity) {
 
@@ -21,20 +22,22 @@ public final class DataUsagePage extends FeaturePage {
 
     @Override
     protected void buildPageContent() {
+
         addTextLabel("Full Traffic mode reports forwarded payload bytes, not total device or per-app usage. DNS counters are in memory.", BODY_TEXT_SIZE_SP);
         displayedTrafficStatistics = addTextLabel("", STATUS_TEXT_SIZE_SP);
     }
 
     @Override
     public void refreshDisplayedPageData() {
+
         displayedTrafficStatistics.setText(formatTrafficStatistics());
     }
 
     private String formatTrafficStatistics() {
 
         return "Status: " + VpnRuntimeStatus.getCurrentRuntimeStatus().statusMessage
-            + "\nSent bytes: " + VpnSessionStatistics.sentBytes
-            + "\nReceived bytes: " + VpnSessionStatistics.receivedBytes
+            + "\nSent bytes: " + VpnSessionStatistics.totalForwardedSentBytes
+            + "\nReceived bytes: " + VpnSessionStatistics.totalForwardedReceivedBytes
             + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()
             + "\nBlocked events: " + VpnSessionStatistics.blockedEventCount.get()
             + "\nError events: " + VpnSessionStatistics.errorEventCount.get()

@@ -17,6 +17,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class TcpRelay {
+
     private static final int TCP_TRANSFER_BUFFER_BYTES = 16384;
     private static final int SOCKS_CONNECTION_SUCCEEDED = 0;
     private static final int SOCKS_GENERAL_FAILURE = 1;
@@ -98,8 +99,8 @@ public final class TcpRelay {
     private void sendConnectionFailureReply(DataOutputStream clientResponseOutput, int socksReplyCode)
             throws IOException {
 
-        LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, socksReplyCode,
-            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, NO_BOUND_PORT));
+        SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, socksReplyCode,
+            new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, NO_BOUND_PORT));
     }
 
     private void forwardConnectedTcpSession(Socket clientSocket, Socket upstreamSocket,
@@ -109,7 +110,7 @@ public final class TcpRelay {
                 new TcpConnectionProgressMonitor(tcpIdleTimeoutMilliseconds,
                     () -> handleIdleConnectionTimeout(clientSocket, upstreamSocket))) {
 
-            LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_CONNECTION_SUCCEEDED,
+            SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, SOCKS_CONNECTION_SUCCEEDED,
                 new SocksEndpointAddress(upstreamSocket.getLocalAddress(), upstreamSocket.getLocalPort()));
 
             trafficForwardingPolicy.recordNetworkEvent("TCP", destinationEndpoint.toString());
@@ -154,6 +155,7 @@ public final class TcpRelay {
     }
 
     private void transferDataBetweenSockets(Socket sourceSocket, Socket destinationSocket, AtomicLong transferredByteCounter, TcpConnectionProgressMonitor connectionProgressMonitor) {
+
         try {
             byte[] transferBuffer = new byte[TCP_TRANSFER_BUFFER_BYTES];
             InputStream sourceInputStream = sourceSocket.getInputStream();
@@ -191,6 +193,7 @@ public final class TcpRelay {
     }
 
     private void closeBothSockets(Socket firstSocket, Socket secondSocket) {
+
         boolean socketCleanupFailed = false;
         try {
             firstSocket.close();

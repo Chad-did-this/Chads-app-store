@@ -9,6 +9,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class UdpOutgoingPacketHandler implements Runnable {
+
+    private static final int UDP_RECEIVE_BUFFER_BYTES = 65535;
+    private static final int DNS_DESTINATION_PORT = 53;
+    private static final int CLIENT_PORT_NOT_SELECTED = 0;
+
     private final DatagramSocket clientRelaySocket;
     private final DatagramSocket upstreamSocket;
     private final AtomicInteger selectedClientUdpPortNumber;
@@ -30,10 +35,6 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         this.sentByteCounter = sentByteCounter;
         this.handleRelayFailure = handleRelayFailure;
     }
-
-    private static final int UDP_RECEIVE_BUFFER_BYTES = 65535;
-    private static final int DNS_DESTINATION_PORT = 53;
-    private static final int CLIENT_PORT_NOT_SELECTED = 0;
 
     @Override
     public void run() {
@@ -94,7 +95,8 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         if (isDnsDestination(destinationEndpoint)) {
 
-            resolveDnsAndReturnReply(destinationEndpoint, decodedSocksUdpFrame.udpPayloadBytes);
+            UdpDnsReplyHandler.resolveDnsAndReturnReply(destinationEndpoint,
+                decodedSocksUdpFrame.udpPayloadBytes, trafficForwardingPolicy, replyWriter);
 
         } else {
 
@@ -109,7 +111,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
     private boolean isExpectedClientDatagramSource(DatagramPacket clientDatagram) {
 
-        return clientDatagram.getAddress().equals(LocalSocksServer.LOOPBACK)
+        return clientDatagram.getAddress().equals(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS)
             && (selectedClientUdpPortNumber.get() == CLIENT_PORT_NOT_SELECTED
                 || clientDatagram.getPort() == selectedClientUdpPortNumber.get());
     }
@@ -128,35 +130,16 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         }
     }
 
-    private void resolveDnsAndReturnReply(SocksEndpointAddress destinationEndpoint,
-            byte[] dnsQueryBytes) throws IOException {
-
-        byte[] dnsResponseBytes;
-
-        try {
-
-            dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(dnsQueryBytes);
-
-        } catch (IOException invalidQuery) {
-
-            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_INVALID_FRAME);
-
-            return;
-        }
-
-        replyWriter.sendSocksUdpReply(destinationEndpoint, dnsResponseBytes);
-    }
-
     private void forwardOrdinaryUdpPayload(SocksEndpointAddress destinationEndpoint,
             byte[] udpPayload) throws IOException {
 
         InetSocketAddress upstreamDestinationAddress = new InetSocketAddress(
             destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber);
 
-        UdpDestinationHistory.Admission destinationAdmissionResult =
+        UdpDestinationHistory.UdpDestinationAdmissionResult destinationAdmissionResult =
             destinationHistory.registerOutgoingUdpDestination(upstreamDestinationAddress);
 
-        if (destinationAdmissionResult == UdpDestinationHistory.Admission.FULL) {
+        if (destinationAdmissionResult == UdpDestinationHistory.UdpDestinationAdmissionResult.FULL) {
 
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_DESTINATION_FULL);
 
@@ -165,7 +148,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
             return;
         }
 
-        if (destinationAdmissionResult == UdpDestinationHistory.Admission.NEW) {
+        if (destinationAdmissionResult == UdpDestinationHistory.UdpDestinationAdmissionResult.NEW) {
 
             trafficForwardingPolicy.recordNetworkEvent("UDP", destinationEndpoint.toString());
         }

@@ -5,6 +5,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class TcpConnectionProgressMonitor implements AutoCloseable {
+
     private final long idleTimeoutNanoseconds;
     private final Runnable onConnectionIdleTimeout;
     private long lastSuccessfulTransferNanoseconds = System.nanoTime();
@@ -12,6 +13,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
     private ScheduledFuture<?> scheduledIdleCheck;
 
     public TcpConnectionProgressMonitor(int idleTimeoutMilliseconds, Runnable onConnectionIdleTimeout) {
+
         if (idleTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive TCP idle budget required");
         }
@@ -21,6 +23,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
     }
 
     public synchronized void recordSuccessfulDataTransfer() {
+
         if (!monitorClosed) {
 
             lastSuccessfulTransferNanoseconds = System.nanoTime();
@@ -33,6 +36,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
     }
 
     private void checkConnectionIdleDeadline() {
+
         synchronized (this) {
             if (monitorClosed) {
                 return;
@@ -53,6 +57,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
     }
 
     public synchronized void close() {
+
         monitorClosed = true;
         scheduledIdleCheck.cancel(false);
     }

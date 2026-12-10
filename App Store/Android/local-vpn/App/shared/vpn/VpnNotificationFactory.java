@@ -52,7 +52,7 @@ public final class VpnNotificationFactory {
     private static PendingIntent createStopVpnAction(VpnService vpnService) {
 
         return PendingIntent.getService(vpnService, STOP_VPN_REQUEST_CODE,
-            new Intent(vpnService, LocalVpnService.class).setAction("stop"),
+            new Intent(vpnService, LocalVpnService.class).setAction(LocalVpnService.STOP_VPN_SERVICE_ACTION),
             PendingIntent.FLAG_IMMUTABLE);
     }
 }
