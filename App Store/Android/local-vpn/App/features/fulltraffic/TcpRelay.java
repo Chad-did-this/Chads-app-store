@@ -21,6 +21,7 @@ public final class TcpRelay {
     private static final int SOCKS_CONNECTION_SUCCEEDED = 0;
     private static final int SOCKS_GENERAL_FAILURE = 1;
     private static final int SOCKS_NETWORK_UNREACHABLE = 3;
+    private static final int NO_BOUND_PORT = 0;
 
     private final SocketProtection socketProtection;
     private final TrafficForwardingPolicy trafficForwardingPolicy;
@@ -98,7 +99,7 @@ public final class TcpRelay {
             throws IOException {
 
         LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, socksReplyCode,
-            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, NO_BOUND_PORT));
     }
 
     private void forwardConnectedTcpSession(Socket clientSocket, Socket upstreamSocket,

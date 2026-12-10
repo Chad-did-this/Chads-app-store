@@ -18,6 +18,8 @@ final class SocksRequestDispatcher {
     private static final int CONNECTION_SUCCEEDED = 0;
     private static final int CONNECTION_BLOCKED_BY_RULE = 2;
     private static final int UNSUPPORTED_COMMAND = 7;
+    private static final int NO_SOCKET_READ_TIMEOUT_MILLISECONDS = 0;
+    private static final int NO_BOUND_PORT = 0;
 
     private final SocketProtection socketProtection;
     private final TrafficForwardingPolicy trafficForwardingPolicy;
@@ -106,7 +108,7 @@ final class SocksRequestDispatcher {
     private void handleUdpAssociationRequest(Socket clientSocket, DataOutputStream clientResponseOutput,
             SocksEndpointAddress requestedEndpoint) throws IOException {
 
-        clientSocket.setSoTimeout(0);
+        clientSocket.setSoTimeout(NO_SOCKET_READ_TIMEOUT_MILLISECONDS);
 
         UdpRelay udpRelay = new UdpRelay(socketProtection, trafficForwardingPolicy,
             trafficRelayWorkers, sentByteCounter, receivedByteCounter, upstreamSocketRegistry);
@@ -118,6 +120,6 @@ final class SocksRequestDispatcher {
             throws IOException {
 
         LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, replyCode,
-            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, NO_BOUND_PORT));
     }
 }
