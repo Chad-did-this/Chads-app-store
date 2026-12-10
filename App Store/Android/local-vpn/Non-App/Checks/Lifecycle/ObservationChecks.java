@@ -57,7 +57,7 @@ public final class ObservationChecks {
         values.put("mode", "full"); values.put("apps", apps);
         VpnConfiguration config = new VpnConfiguration(values);
         apps.clear(); values.put("mode", "dns");
-        TestExpectations.require(config.mode == VpnOperatingMode.FULL && config.apps.size() == 1, "Active snapshot does not follow later edits");
+        TestExpectations.require(config.operatingMode == VpnOperatingMode.FULL && config.blockedApplicationPackages.size() == 1, "Active snapshot does not follow later edits");
         values.put("mode", "unknown");
         boolean rejected = false;
         try { new VpnConfiguration(values); } catch (IllegalArgumentException expected) { rejected = true; }

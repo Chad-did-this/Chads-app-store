@@ -66,7 +66,7 @@ public final class LocalVpnService extends VpnService {
         boolean sessionStartAccepted = sessionLifecycleManager.start("VPN", sessionCancellationToken -> {
             VpnSessionStatistics.resetStatisticsForNewSession(sessionCancellationToken);
             VpnConfiguration savedVpnConfiguration = new SavedVpnSettings(this).loadSavedVpnConfiguration();
-            if (savedVpnConfiguration.mode == VpnOperatingMode.FULL) {
+            if (savedVpnConfiguration.operatingMode == VpnOperatingMode.FULL) {
                 return new FullTrafficVpnSession(this, savedVpnConfiguration, sessionCancellationToken);
             }
 

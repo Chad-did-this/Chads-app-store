@@ -17,9 +17,9 @@ public final class VpnInterfaceFactory {
         VpnService.Builder vpnInterfaceBuilder = vpnService.new Builder().setSession("Local VPN")
             .setMtu(NetworkLimits.TUN_MTU).setBlocking(true).addAddress("10.77.0.1", 32);
 
-        if (vpnConfiguration.mode == VpnOperatingMode.FIREWALL) {
+        if (vpnConfiguration.operatingMode == VpnOperatingMode.FIREWALL) {
             int numberOfIncludedApplications = 0;
-            for (String selectedApplicationPackage : vpnConfiguration.apps) {
+            for (String selectedApplicationPackage : vpnConfiguration.blockedApplicationPackages) {
                 if (selectedApplicationPackage.equals(vpnService.getPackageName())) {
                     continue;
                 }

@@ -76,7 +76,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     private void startLocalSocksProxy(SocketProtection socketProtection) throws IOException {
 
         TrafficForwardingPolicy trafficForwardingPolicy = new TrafficForwardingPolicy(
-            vpnConfiguration.domains, vpnConfiguration.destinations, vpnConfiguration.resolver,
+            vpnConfiguration.domainBlockingRulesText, vpnConfiguration.ipAndPortBlockingRulesText, vpnConfiguration.dnsResolverAddress,
             socketProtection, (eventType, eventDetails) -> {
 
                 VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, eventType);
@@ -119,7 +119,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     }
     public String label() {
 
-        return vpnConfiguration.mode.label;
+        return vpnConfiguration.operatingMode.label;
     }
 
     public void updateSessionTrafficStatistics() {

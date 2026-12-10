@@ -43,9 +43,9 @@ public final class PacketVpnSession implements ManagedVpnSession {
             return;
         }
 
-        boolean isAppFirewallMode = vpnConfiguration.mode == VpnOperatingMode.FIREWALL;
+        boolean isAppFirewallMode = vpnConfiguration.operatingMode == VpnOperatingMode.FIREWALL;
 
-        DomainBlockingRules domainBlockingRules = new DomainBlockingRules(vpnConfiguration.domains);
+        DomainBlockingRules domainBlockingRules = new DomainBlockingRules(vpnConfiguration.domainBlockingRulesText);
 
         initializeDnsResolverIfRequired(isAppFirewallMode);
 
@@ -76,7 +76,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         if (!isAppFirewallMode) {
 
-            protectedDnsResolver = new VpnProtectedDnsResolver(vpnService, vpnConfiguration.resolver);
+            protectedDnsResolver = new VpnProtectedDnsResolver(vpnService, vpnConfiguration.dnsResolverAddress);
         }
     }
 
@@ -115,7 +115,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
     }
     public String label() {
 
-        return vpnConfiguration.mode.label;
+        return vpnConfiguration.operatingMode.label;
     }
     public void updateSessionTrafficStatistics() {}
 
