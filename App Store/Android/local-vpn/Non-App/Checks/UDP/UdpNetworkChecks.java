@@ -45,13 +45,13 @@ public final class UdpNetworkChecks {
              DatagramSocket rogue = new DatagramSocket(0, ProxyFixture.loopback())) {
             TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP source authentication");
             SocksEndpointAddress relay = control.request(3, client.getLocalPort(), 0);
-            byte[] valid = SocksUdpPacket.encode(new SocksEndpointAddress(ProxyFixture.loopback(), echo.port()), new byte[] {9,8,7});
-            rogue.send(new DatagramPacket(valid, valid.length, relay.address, relay.port));
+            byte[] valid = SocksUdpPacket.encodeSocksUdpFrame(new SocksEndpointAddress(ProxyFixture.loopback(), echo.port()), new byte[] {9,8,7});
+            rogue.send(new DatagramPacket(valid, valid.length, relay.endpointIpAddress, relay.endpointPortNumber));
             TestExpectations.require(wrongSource.await(2, TimeUnit.SECONDS), "Wrong client source explicitly rejected");
             byte[] fragment = valid.clone(); fragment[2] = 1;
-            client.send(new DatagramPacket(fragment, fragment.length, relay.address, relay.port));
+            client.send(new DatagramPacket(fragment, fragment.length, relay.endpointIpAddress, relay.endpointPortNumber));
             TestExpectations.require(malformed.await(2, TimeUnit.SECONDS), "Unsupported fragment rejected");
-            client.send(new DatagramPacket(valid, valid.length, relay.address, relay.port));
+            client.send(new DatagramPacket(valid, valid.length, relay.endpointIpAddress, relay.endpointPortNumber));
             TestExpectations.equalBytes(valid, receive(client), "Malformed traffic does not kill valid association");
             echo.awaitCompletion();
             TestExpectations.counterEventually(3, server.forwardedSentByteCount, "Rejected frames do not count as sent");
@@ -85,8 +85,8 @@ public final class UdpNetworkChecks {
             try {
                 TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP upstream authentication");
                 SocksEndpointAddress relay = control.request(3, client.getLocalPort(), 0);
-                byte[] frame = SocksUdpPacket.encode(new SocksEndpointAddress(ProxyFixture.loopback(), target.getLocalPort()), new byte[] {4,5,6});
-                client.send(new DatagramPacket(frame, frame.length, relay.address, relay.port));
+                byte[] frame = SocksUdpPacket.encodeSocksUdpFrame(new SocksEndpointAddress(ProxyFixture.loopback(), target.getLocalPort()), new byte[] {4,5,6});
+                client.send(new DatagramPacket(frame, frame.length, relay.endpointIpAddress, relay.endpointPortNumber));
                 TestExpectations.equalBytes(frame, receive(client), "Unexpected peer cannot inject a client reply");
                 completion.get(2, TimeUnit.SECONDS);
             } finally {
@@ -133,8 +133,8 @@ public final class UdpNetworkChecks {
             try { closed = control.input().read() == -1; } catch (SocketException expected) { closed = true; }
             TestExpectations.require(closed, "Stopped association closes TCP control");
             try (DatagramSocket replacement = new DatagramSocket(null)) {
-                replacement.bind(new InetSocketAddress(relay.address, relay.port));
-                TestExpectations.equal(relay.port, replacement.getLocalPort(), "Local UDP relay port released");
+                replacement.bind(new InetSocketAddress(relay.endpointIpAddress, relay.endpointPortNumber));
+                TestExpectations.equal(relay.endpointPortNumber, replacement.getLocalPort(), "Local UDP relay port released");
             }
         }
     }

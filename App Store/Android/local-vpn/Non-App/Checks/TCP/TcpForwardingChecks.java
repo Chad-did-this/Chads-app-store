@@ -36,8 +36,8 @@ public final class TcpForwardingChecks {
             TestExpectations.counterEventually(payload.length, server.forwardedReceivedByteCount, "TCP successful-reply bytes");
 
             if (verifyBoundEndpoint) {
-                TestExpectations.require(bound.address.equals(ProxyFixture.loopback()), "T03: bound address is the actual loopback source");
-                TestExpectations.equal(actualUpstreamPort, bound.port,
+                TestExpectations.require(bound.endpointIpAddress.equals(ProxyFixture.loopback()), "T03: bound address is the actual loopback source");
+                TestExpectations.equal(actualUpstreamPort, bound.endpointPortNumber,
                     "T03: SOCKS success bound port must match actual upstream connection");
             }
         }

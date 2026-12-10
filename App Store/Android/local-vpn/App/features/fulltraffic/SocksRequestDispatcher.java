@@ -72,7 +72,7 @@ final class SocksRequestDispatcher {
             return;
         }
 
-        if (destinationEndpoint.port == DNS_DESTINATION_PORT) {
+        if (destinationEndpoint.endpointPortNumber == DNS_DESTINATION_PORT) {
 
             handleDnsOverTcpConnection(clientSocket, clientRequestInput, clientResponseOutput);
 
@@ -111,7 +111,7 @@ final class SocksRequestDispatcher {
         UdpRelay udpRelay = new UdpRelay(socketProtection, trafficForwardingPolicy,
             trafficRelayWorkers, sentByteCounter, receivedByteCounter, upstreamSocketRegistry);
 
-        udpRelay.run(clientSocket, clientResponseOutput, requestedEndpoint.port);
+        udpRelay.run(clientSocket, clientResponseOutput, requestedEndpoint.endpointPortNumber);
     }
 
     private void sendReplyWithoutBoundPort(DataOutputStream clientResponseOutput, int replyCode)

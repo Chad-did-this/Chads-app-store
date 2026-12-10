@@ -84,7 +84,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
             return;
         }
 
-        SocksEndpointAddress destinationEndpoint = decodedSocksUdpFrame.destination;
+        SocksEndpointAddress destinationEndpoint = decodedSocksUdpFrame.destinationEndpoint;
 
         if (!trafficForwardingPolicy.isDestinationConnectionAllowed(destinationEndpoint)) {
             return;
@@ -92,13 +92,13 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         clientPort.compareAndSet(CLIENT_PORT_NOT_SELECTED, clientDatagram.getPort());
 
-        if (destinationEndpoint.port == DNS_DESTINATION_PORT) {
+        if (destinationEndpoint.endpointPortNumber == DNS_DESTINATION_PORT) {
 
-            resolveDnsAndReturnReply(destinationEndpoint, decodedSocksUdpFrame.payload);
+            resolveDnsAndReturnReply(destinationEndpoint, decodedSocksUdpFrame.udpPayloadBytes);
 
         } else {
 
-            forwardOrdinaryUdpPayload(destinationEndpoint, decodedSocksUdpFrame.payload);
+            forwardOrdinaryUdpPayload(destinationEndpoint, decodedSocksUdpFrame.udpPayloadBytes);
         }
     }
 
@@ -113,7 +113,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         try {
 
-            return SocksUdpPacket.decode(receiveBuffer, clientDatagram.getLength());
+            return SocksUdpPacket.decodeSocksUdpFrame(receiveBuffer, clientDatagram.getLength());
 
         } catch (IOException malformedFrame) {
 
@@ -146,7 +146,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
             byte[] udpPayload) throws IOException {
 
         InetSocketAddress upstreamDestinationAddress = new InetSocketAddress(
-            destinationEndpoint.address, destinationEndpoint.port);
+            destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber);
 
         UdpDestinationHistory.Admission destinationAdmissionResult =
             destinationHistory.registerOutgoingUdpDestination(upstreamDestinationAddress);

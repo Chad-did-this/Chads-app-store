@@ -45,7 +45,7 @@ public final class TcpRelay {
                     LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
                     return;
                 }
-                upstreamSocket.connect(new InetSocketAddress(destinationEndpoint.address, destinationEndpoint.port), NetworkLimits.TCP_CONNECT_TIMEOUT_MS);
+                upstreamSocket.connect(new InetSocketAddress(destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber), NetworkLimits.TCP_CONNECT_TIMEOUT_MS);
             } catch (IOException error) {
                 trafficForwardingPolicy.failure(error instanceof SocketTimeoutException
                     ? NetworkFailureReason.UPSTREAM_CONNECT_TIMEOUT : NetworkFailureReason.UPSTREAM_CONNECT_FAILED);

@@ -27,11 +27,11 @@ public final class UdpForwardingChecks {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             DataOutputStream frameWriter = new DataOutputStream(bytes);
             frameWriter.write(new byte[] {0, 0, 0});
-            new SocksEndpointAddress(ProxyFixture.loopback(), echo.port()).write(frameWriter);
+            new SocksEndpointAddress(ProxyFixture.loopback(), echo.port()).writeSocksEndpointAddress(frameWriter);
             frameWriter.write(new byte[] {9, 8, 7});
             byte[] frame = bytes.toByteArray();
 
-            client.send(new DatagramPacket(frame, frame.length, relay.address, relay.port));
+            client.send(new DatagramPacket(frame, frame.length, relay.endpointIpAddress, relay.endpointPortNumber));
             DatagramPacket response = new DatagramPacket(new byte[128], 128);
             client.receive(response);
             TestExpectations.equalBytes(frame, Arrays.copyOf(response.getData(), response.getLength()),

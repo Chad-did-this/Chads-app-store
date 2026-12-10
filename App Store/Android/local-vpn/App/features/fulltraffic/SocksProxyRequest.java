@@ -30,7 +30,7 @@ final class SocksProxyRequest {
         }
 
         SocksEndpointAddress destinationEndpoint =
-            SocksEndpointAddress.read(clientRequestInput);
+            SocksEndpointAddress.readSocksEndpointAddress(clientRequestInput);
 
         return new SocksProxyRequest(commandCode, destinationEndpoint);
     }

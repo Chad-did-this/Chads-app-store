@@ -14,15 +14,15 @@ public final class SocksUdpPacket {
     private static final int UNFRAGMENTED_PACKET_VALUE = 0;
 
     public static final int MAX_FRAME = 65507;
-    public final SocksEndpointAddress destination;
-    public final byte[] payload;
+    public final SocksEndpointAddress destinationEndpoint;
+    public final byte[] udpPayloadBytes;
 
-    private SocksUdpPacket(SocksEndpointAddress destination, byte[] payload) {
-        this.destination = destination;
-        this.payload = payload;
+    private SocksUdpPacket(SocksEndpointAddress destinationEndpoint, byte[] udpPayloadBytes) {
+        this.destinationEndpoint = destinationEndpoint;
+        this.udpPayloadBytes = udpPayloadBytes;
     }
 
-    public static SocksUdpPacket decode(byte[] encodedUdpFrame, int frameByteCount) throws IOException {
+    public static SocksUdpPacket decodeSocksUdpFrame(byte[] encodedUdpFrame, int frameByteCount) throws IOException {
         if (encodedUdpFrame == null || frameByteCount < MINIMUM_FRAME_BYTES || frameByteCount > encodedUdpFrame.length || frameByteCount > MAX_FRAME) {
             throw new IOException("Invalid SOCKS UDP frame size");
         }
@@ -33,27 +33,27 @@ public final class SocksUdpPacket {
         if (frameInput.readUnsignedByte() != UNFRAGMENTED_PACKET_VALUE) {
             throw new IOException("SOCKS UDP fragmentation unsupported");
         }
-        SocksEndpointAddress destination = SocksEndpointAddress.read(frameInput);
-        byte[] payload = new byte[frameInput.available()];
-        frameInput.readFully(payload);
-        return new SocksUdpPacket(destination, payload);
+        SocksEndpointAddress destinationEndpoint = SocksEndpointAddress.readSocksEndpointAddress(frameInput);
+        byte[] udpPayloadBytes = new byte[frameInput.available()];
+        frameInput.readFully(udpPayloadBytes);
+        return new SocksUdpPacket(destinationEndpoint, udpPayloadBytes);
     }
 
-    public static boolean fits(SocksEndpointAddress destination, int payloadLength) {
-        int headerByteCount = FIXED_FRAME_OVERHEAD_BYTES + destination.address.getAddress().length;
+    public static boolean canEncodePayloadWithinUdpSizeLimit(SocksEndpointAddress destinationEndpoint, int payloadLength) {
+        int headerByteCount = FIXED_FRAME_OVERHEAD_BYTES + destinationEndpoint.endpointIpAddress.getAddress().length;
         return payloadLength >= 0 && payloadLength <= MAX_FRAME - headerByteCount;
     }
 
-    public static byte[] encode(SocksEndpointAddress destination, byte[] payload) throws IOException {
-        if (!fits(destination, payload.length)) {
+    public static byte[] encodeSocksUdpFrame(SocksEndpointAddress destinationEndpoint, byte[] udpPayloadBytes) throws IOException {
+        if (!canEncodePayloadWithinUdpSizeLimit(destinationEndpoint, udpPayloadBytes.length)) {
             throw new IOException("SOCKS UDP reply too large");
         }
         ByteArrayOutputStream encodedFrameBuffer = new ByteArrayOutputStream();
         DataOutputStream frameOutput = new DataOutputStream(encodedFrameBuffer);
         frameOutput.writeShort(EXPECTED_RESERVED_VALUE);
         frameOutput.writeByte(UNFRAGMENTED_PACKET_VALUE);
-        destination.write(frameOutput);
-        frameOutput.write(payload);
+        destinationEndpoint.writeSocksEndpointAddress(frameOutput);
+        frameOutput.write(udpPayloadBytes);
         return encodedFrameBuffer.toByteArray();
     }
 }

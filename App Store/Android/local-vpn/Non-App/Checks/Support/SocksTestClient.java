@@ -42,13 +42,13 @@ public final class SocksTestClient implements AutoCloseable {
 
     public SocksEndpointAddress request(int command, int port, int expectedReply) throws IOException {
         output.write(new byte[] {5, (byte) command, 0});
-        new SocksEndpointAddress(ProxyFixture.loopback(), port).write(output);
+        new SocksEndpointAddress(ProxyFixture.loopback(), port).writeSocksEndpointAddress(output);
         output.flush();
 
         TestExpectations.equal(5, input.readUnsignedByte(), "Reply version");
         TestExpectations.equal(expectedReply, input.readUnsignedByte(), "Reply status");
         TestExpectations.equal(0, input.readUnsignedByte(), "Reply reserved byte");
-        return SocksEndpointAddress.read(input);
+        return SocksEndpointAddress.readSocksEndpointAddress(input);
     }
 
     public DataInputStream input() {

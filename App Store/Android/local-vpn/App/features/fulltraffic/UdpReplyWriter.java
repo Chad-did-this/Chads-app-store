@@ -21,12 +21,12 @@ public final class UdpReplyWriter {
         if (destinationClientPort == 0 || clientRelaySocket.isClosed()) {
             return false;
         }
-        if (!SocksUdpPacket.fits(sourceEndpoint, replyPayload.length)) {
+        if (!SocksUdpPacket.canEncodePayloadWithinUdpSizeLimit(sourceEndpoint, replyPayload.length)) {
             trafficForwardingPolicy.failure(NetworkFailureReason.UDP_REPLY_TOO_LARGE);
             trafficForwardingPolicy.event("DROP", "UDP reply exceeds encapsulation limit");
             return false;
         }
-        byte[] encodedSocksUdpReply = SocksUdpPacket.encode(sourceEndpoint, replyPayload);
+        byte[] encodedSocksUdpReply = SocksUdpPacket.encodeSocksUdpFrame(sourceEndpoint, replyPayload);
         clientRelaySocket.send(new DatagramPacket(encodedSocksUdpReply, encodedSocksUdpReply.length, LocalSocksServer.LOOPBACK, destinationClientPort));
         return true;
     }

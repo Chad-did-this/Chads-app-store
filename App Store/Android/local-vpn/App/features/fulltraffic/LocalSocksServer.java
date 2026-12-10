@@ -74,7 +74,7 @@ public final class LocalSocksServer implements AutoCloseable {
 
     static void sendSocksProtocolReply(DataOutputStream clientResponseOutput, int replyCode, SocksEndpointAddress boundEndpoint) throws IOException {
         clientResponseOutput.write(new byte[]{5, (byte) replyCode, 0});
-        boundEndpoint.write(clientResponseOutput);
+        boundEndpoint.writeSocksEndpointAddress(clientResponseOutput);
         clientResponseOutput.flush();
     }
 

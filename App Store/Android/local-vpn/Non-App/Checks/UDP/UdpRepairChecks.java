@@ -26,25 +26,25 @@ public final class UdpRepairChecks {
             SocksEndpointAddress target = new SocksEndpointAddress(InetAddress.getByAddress(address), 12345);
             byte[] payload = new byte[SocksUdpPacket.MAX_FRAME - 6 - address.length];
             payload[0] = 9; payload[payload.length - 1] = 7;
-            byte[] frame = SocksUdpPacket.encode(target, payload);
+            byte[] frame = SocksUdpPacket.encodeSocksUdpFrame(target, payload);
             TestExpectations.equal(SocksUdpPacket.MAX_FRAME, frame.length, "Largest encodable UDP frame");
-            SocksUdpPacket decoded = SocksUdpPacket.decode(frame, frame.length);
-            TestExpectations.require(decoded.destination.address.equals(target.address), "Address form preserved");
-            TestExpectations.equal(target.port, decoded.destination.port, "Destination port preserved");
-            TestExpectations.equalBytes(payload, decoded.payload, "Boundary payload preserved");
+            SocksUdpPacket decoded = SocksUdpPacket.decodeSocksUdpFrame(frame, frame.length);
+            TestExpectations.require(decoded.destinationEndpoint.endpointIpAddress.equals(target.endpointIpAddress), "Address form preserved");
+            TestExpectations.equal(target.endpointPortNumber, decoded.destinationEndpoint.endpointPortNumber, "Destination port preserved");
+            TestExpectations.equalBytes(payload, decoded.udpPayloadBytes, "Boundary payload preserved");
             boolean oversized = false;
-            try { SocksUdpPacket.encode(target, new byte[payload.length + 1]); }
+            try { SocksUdpPacket.encodeSocksUdpFrame(target, new byte[payload.length + 1]); }
             catch (IOException expected) { oversized = true; }
             TestExpectations.require(oversized, "Oversized encapsulated payload explicitly rejected");
             for (int index : new int[] {0, 2, 3}) {
                 byte[] invalid = frame.clone(); invalid[index] = 3;
                 boolean rejected = false;
-                try { SocksUdpPacket.decode(invalid, invalid.length); } catch (IOException expected) { rejected = true; }
+                try { SocksUdpPacket.decodeSocksUdpFrame(invalid, invalid.length); } catch (IOException expected) { rejected = true; }
                 TestExpectations.require(rejected, "Reserved, fragmented and unsupported address frames rejected");
             }
         }
         boolean invalidLength = false;
-        try { SocksUdpPacket.decode(new byte[4], 20); } catch (IOException expected) { invalidLength = true; }
+        try { SocksUdpPacket.decodeSocksUdpFrame(new byte[4], 20); } catch (IOException expected) { invalidLength = true; }
         TestExpectations.require(invalidLength, "Caller length cannot exceed received UDP buffer");
     }
 
