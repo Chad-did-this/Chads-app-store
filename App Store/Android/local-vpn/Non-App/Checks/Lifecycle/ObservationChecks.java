@@ -77,10 +77,10 @@ public final class ObservationChecks {
     }
 
     public static void staleServiceStatusRejected() {
-        VpnSessionLifecycleManager first = new VpnSessionLifecycleManager(Runnable::run, VpnRuntimeStatus::publish);
-        VpnSessionLifecycleManager second = new VpnSessionLifecycleManager(Runnable::run, VpnRuntimeStatus::publish);
-        long owner = second.snapshot().ownerId;
-        first.stop("Late old service stop");
-        TestExpectations.equal(owner, VpnRuntimeStatus.snapshot().ownerId, "Old service cannot overwrite current UI authority");
+        VpnSessionLifecycleManager first = new VpnSessionLifecycleManager(Runnable::run, VpnRuntimeStatus::publishRuntimeStatusIfNewer);
+        VpnSessionLifecycleManager second = new VpnSessionLifecycleManager(Runnable::run, VpnRuntimeStatus::publishRuntimeStatusIfNewer);
+        long owner = second.getCurrentLifecycleStatus().ownerId;
+        first.requestVpnSessionStop("Late old service stop");
+        TestExpectations.equal(owner, VpnRuntimeStatus.getCurrentRuntimeStatus().ownerId, "Old service cannot overwrite current UI authority");
     }
 }

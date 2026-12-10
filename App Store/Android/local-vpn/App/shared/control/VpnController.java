@@ -27,7 +27,7 @@ public final class VpnController {
 
     public void start() {
 
-        if (isVpnPermissionRequestPending || !VpnRuntimeStatus.canStart()) {
+        if (isVpnPermissionRequestPending || !VpnRuntimeStatus.canStartNewVpnSession()) {
 
             showUserMessage("Wait for the current VPN session to stop");
 

@@ -8,12 +8,12 @@ public final class VpnRuntimeStatus {
 
     private VpnRuntimeStatus() {}
 
-    public static VpnLifecycleStatusSnapshot snapshot() {
+    public static VpnLifecycleStatusSnapshot getCurrentRuntimeStatus() {
 
         return CURRENT_LIFECYCLE_STATUS.get();
     }
 
-    public static boolean publish(VpnLifecycleStatusSnapshot nextLifecycleStatus) {
+    public static boolean publishRuntimeStatusIfNewer(VpnLifecycleStatusSnapshot nextLifecycleStatus) {
         while (true) {
             VpnLifecycleStatusSnapshot previousLifecycleStatus = CURRENT_LIFECYCLE_STATUS.get();
             if (isOutdatedLifecycleStatus(nextLifecycleStatus, previousLifecycleStatus)) {
@@ -25,8 +25,8 @@ public final class VpnRuntimeStatus {
         }
     }
 
-    public static boolean canStart() {
-        return snapshot().canStart() && VpnSessionLifecycleManager.resourcesAvailable();
+    public static boolean canStartNewVpnSession() {
+        return getCurrentRuntimeStatus().canStartNewVpnSession() && VpnSessionLifecycleManager.areVpnResourcesAvailable();
     }
 
     private static boolean isOutdatedLifecycleStatus(VpnLifecycleStatusSnapshot nextLifecycleStatus,

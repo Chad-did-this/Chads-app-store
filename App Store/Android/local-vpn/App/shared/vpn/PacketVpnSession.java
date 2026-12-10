@@ -109,11 +109,11 @@ public final class PacketVpnSession implements ManagedVpnSession {
             isAppFirewallMode, dnsRequestWorkers, dnsPacketHandler, onPacketReaderFailure);
     }
 
-    public boolean healthy() {
+    public boolean isSessionEngineHealthy() {
 
         return vpnPacketReader != null && vpnPacketReader.healthy();
     }
-    public String label() {
+    public String getSessionDisplayName() {
 
         return vpnConfiguration.operatingMode.label;
     }

@@ -114,10 +114,10 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
         }
     }
 
-    public boolean healthy() {
+    public boolean isSessionEngineHealthy() {
         return nativeEngineStarted && localSocksServer != null && localSocksServer.isProxyHealthy() && TProxyService.TProxyIsRunning();
     }
-    public String label() {
+    public String getSessionDisplayName() {
 
         return vpnConfiguration.operatingMode.label;
     }
