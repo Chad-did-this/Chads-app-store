@@ -18,7 +18,7 @@ final class DnsForwardingPolicy implements Closeable {
         this.networkDiagnostics = networkDiagnostics;
     }
 
-    byte[] resolve(byte[] dnsQueryBytes) throws IOException {
+    byte[] resolveQueryWithDomainBlockingRules(byte[] dnsQueryBytes) throws IOException {
         DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parseDnsQuery(dnsQueryBytes);
 
         if (parsedDnsQuery == null) {
@@ -31,7 +31,7 @@ final class DnsForwardingPolicy implements Closeable {
         }
 
         try {
-            byte[] dnsResponseBytes = upstreamDnsResolver.resolve(dnsQueryBytes);
+            byte[] dnsResponseBytes = upstreamDnsResolver.resolveQueryUsingUpstreamDnsServer(dnsQueryBytes);
             networkDiagnostics.event("DNS ALLOW", parsedDnsQuery.name);
             return dnsResponseBytes;
         } catch (IOException dnsResolutionFailure) {

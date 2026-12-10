@@ -27,9 +27,9 @@ public final class VpnProtectedDnsResolver implements AutoCloseable {
         };
     }
 
-    public byte[] resolve(byte[] dnsQueryBytes) throws IOException {
+    public byte[] resolveQueryUsingProtectedDnsTransport(byte[] dnsQueryBytes) throws IOException {
 
-        return upstreamDnsTransport.resolve(dnsQueryBytes);
+        return upstreamDnsTransport.resolveQueryUsingUpstreamDnsServer(dnsQueryBytes);
     }
     @Override
     public void close() throws IOException {

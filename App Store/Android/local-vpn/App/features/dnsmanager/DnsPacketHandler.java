@@ -29,13 +29,13 @@ public final class DnsPacketHandler {
     private static final int DNS_NAME_ERROR_RESPONSE_CODE = 3;
     private static final int DNS_SERVER_FAILURE_RESPONSE_CODE = 2;
 
-    public void handle(Ipv4DnsPacket incomingDnsPacket) {
+    public void processIncomingDnsPacket(Ipv4DnsPacket incomingDnsPacket) {
 
         if (!sessionCancellationToken.isActive()) {
             return;
         }
 
-        DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parseDnsQuery(incomingDnsPacket.payload);
+        DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parseDnsQuery(incomingDnsPacket.dnsQueryPayload);
 
         if (parsedDnsQuery == null) {
 
@@ -55,7 +55,7 @@ public final class DnsPacketHandler {
         if (domainBlockingRules.blocks(parsedDnsQuery.name)) {
 
             byte[] blockedDnsResponse = parsedDnsQuery.createDnsFailureResponse(
-                incomingDnsPacket.payload, DNS_NAME_ERROR_RESPONSE_CODE);
+                incomingDnsPacket.dnsQueryPayload, DNS_NAME_ERROR_RESPONSE_CODE);
 
             recordDnsEvent("BLOCK", parsedDnsQuery.name);
 
@@ -64,7 +64,7 @@ public final class DnsPacketHandler {
 
         try {
 
-            byte[] dnsResponseBytes = protectedDnsResolver.resolve(incomingDnsPacket.payload);
+            byte[] dnsResponseBytes = protectedDnsResolver.resolveQueryUsingProtectedDnsTransport(incomingDnsPacket.dnsQueryPayload);
 
             validateReplyFitsVpnPacket(dnsResponseBytes);
 
@@ -75,7 +75,7 @@ public final class DnsPacketHandler {
         } catch (IOException dnsFailure) {
 
             byte[] failureResponse = parsedDnsQuery.createDnsFailureResponse(
-                incomingDnsPacket.payload, DNS_SERVER_FAILURE_RESPONSE_CODE);
+                incomingDnsPacket.dnsQueryPayload, DNS_SERVER_FAILURE_RESPONSE_CODE);
 
             if (sessionCancellationToken.isActive()) {
 
@@ -106,7 +106,7 @@ public final class DnsPacketHandler {
 
             try {
 
-                vpnPacketOutput.write(incomingDnsPacket.response(dnsResponseBytes));
+                vpnPacketOutput.write(incomingDnsPacket.createIpv4UdpDnsResponsePacket(dnsResponseBytes));
 
             } catch (IOException dnsFailure) {
 

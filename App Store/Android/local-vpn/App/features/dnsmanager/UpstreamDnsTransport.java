@@ -42,7 +42,7 @@ public final class UpstreamDnsTransport implements Closeable {
         this.queryTimeoutMilliseconds = queryTimeoutMilliseconds;
     }
 
-    public byte[] resolve(byte[] dnsQueryBytes) throws IOException {
+    public byte[] resolveQueryUsingUpstreamDnsServer(byte[] dnsQueryBytes) throws IOException {
         if (DnsQueryMessage.parseDnsQuery(dnsQueryBytes) == null) {
             throw new IOException("Invalid DNS query");
         }

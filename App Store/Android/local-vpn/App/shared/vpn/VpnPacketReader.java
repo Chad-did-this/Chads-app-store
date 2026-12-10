@@ -98,7 +98,7 @@ public final class VpnPacketReader implements AutoCloseable {
         }
 
         Ipv4DnsPacket incomingDnsPacket =
-            Ipv4DnsPacket.parse(networkPacketBuffer, numberOfPacketBytesRead);
+            Ipv4DnsPacket.parseIpv4UdpDnsQueryPacket(networkPacketBuffer, numberOfPacketBytesRead);
 
         if (incomingDnsPacket == null) {
 
@@ -122,7 +122,7 @@ public final class VpnPacketReader implements AutoCloseable {
 
         try {
 
-            dnsRequestWorkers.execute(() -> dnsPacketHandler.handle(incomingDnsPacket));
+            dnsRequestWorkers.execute(() -> dnsPacketHandler.processIncomingDnsPacket(incomingDnsPacket));
 
         } catch (RejectedExecutionException unavailableDnsQueue) {
 

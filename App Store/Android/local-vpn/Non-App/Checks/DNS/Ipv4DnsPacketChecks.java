@@ -23,15 +23,15 @@ public final class Ipv4DnsPacketChecks {
         DnsQueryMessage.writeUnsigned16BitValue(packet, 24, query.length + 8);
         System.arraycopy(query, 0, packet, 28, query.length);
 
-        Ipv4DnsPacket parsed = Ipv4DnsPacket.parse(packet, packet.length);
+        Ipv4DnsPacket parsed = Ipv4DnsPacket.parseIpv4UdpDnsQueryPacket(packet, packet.length);
         TestExpectations.require(parsed != null, "Virtual resolver packet parses");
-        byte[] response = parsed.response(DnsQueryMessage.parseDnsQuery(query).createDnsFailureResponse(query, 3));
+        byte[] response = parsed.createIpv4UdpDnsResponsePacket(DnsQueryMessage.parseDnsQuery(query).createDnsFailureResponse(query, 3));
         TestExpectations.equal(53, DnsQueryMessage.readUnsigned16BitValue(response, 20), "Reply source port");
         TestExpectations.equal(12345, DnsQueryMessage.readUnsigned16BitValue(response, 22), "Reply client port");
         TestExpectations.require(response[12] == 10 && response[13] == 77, "Reply source address");
         TestExpectations.equal(response.length, DnsQueryMessage.readUnsigned16BitValue(response, 2), "Reply total length");
         packet[19] = 3;
-        TestExpectations.require(Ipv4DnsPacket.parse(packet, packet.length) == null,
+        TestExpectations.require(Ipv4DnsPacket.parseIpv4UdpDnsQueryPacket(packet, packet.length) == null,
             "Other destination must not be intercepted by DNS Filter parser");
     }
 }

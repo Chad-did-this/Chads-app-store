@@ -44,7 +44,7 @@ public final class TrafficForwardingPolicy implements Closeable {
     }
 
     public byte[] resolveDnsQueryWithBlockingRules(byte[] dnsQueryBytes) throws IOException {
-        return dnsForwardingPolicy.resolve(dnsQueryBytes);
+        return dnsForwardingPolicy.resolveQueryWithDomainBlockingRules(dnsQueryBytes);
     }
 
     public void event(String eventType, String eventDetails) {

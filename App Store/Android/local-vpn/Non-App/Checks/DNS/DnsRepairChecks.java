@@ -45,7 +45,7 @@ public final class DnsRepairChecks {
         byte[] binary = {1,2,1,0,0,1,0,0,0,0,0,0,1,'.',0,0,1,0,1};
         TestExpectations.require("\\046".equals(DnsQueryMessage.parseDnsQuery(binary).name), "Literal dot inside label is escaped");
         TestExpectations.require(DnsQueryMessage.parseDnsQuery(null) == null, "Null query rejected");
-        TestExpectations.require(Ipv4DnsPacket.parse(new byte[12], 28) == null, "Caller length cannot exceed packet buffer");
+        TestExpectations.require(Ipv4DnsPacket.parseIpv4UdpDnsQueryPacket(new byte[12], 28) == null, "Caller length cannot exceed packet buffer");
     }
 
     public static void responseCorrelationAndStructure() throws Exception {
@@ -91,7 +91,7 @@ public final class DnsRepairChecks {
         byte[] direct;
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::response, null);
              UpstreamDnsTransport resolver = transport(fixture, 2000)) {
-            direct = resolver.resolve(query);
+            direct = resolver.resolveQueryUsingUpstreamDnsServer(query);
         }
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::response, null);
              TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", transport(fixture, 2000), (kind, detail) -> {})) {
@@ -105,7 +105,7 @@ public final class DnsRepairChecks {
             byte[] response = DnsServerFixture.response(request);
             out.writeShort(response.length); out.write(response); out.flush();
         }); UpstreamDnsTransport resolver = transport(fixture, 2000)) {
-            TestExpectations.equalBytes(DnsServerFixture.response(query), resolver.resolve(query), "Truncated UDP retries TCP");
+            TestExpectations.equalBytes(DnsServerFixture.response(query), resolver.resolveQueryUsingUpstreamDnsServer(query), "Truncated UDP retries TCP");
             TestExpectations.equalBytes(query, fixture.awaitUdp(), "UDP carries original query");
             TestExpectations.equalBytes(query, fixture.awaitTcp(), "TCP carries identical original query");
         }
@@ -117,7 +117,7 @@ public final class DnsRepairChecks {
             out.writeShort(response.length); out.write(response); out.flush();
         }); UpstreamDnsTransport resolver = transport(fixture, 2000)) {
             boolean rejected = false;
-            try { resolver.resolve(DnsQueryFixture.example()); } catch (IOException expected) { rejected = true; }
+            try { resolver.resolveQueryUsingUpstreamDnsServer(DnsQueryFixture.example()); } catch (IOException expected) { rejected = true; }
             TestExpectations.require(rejected, "TCP fallback has the same correlation checks");
         }
     }
@@ -134,7 +134,7 @@ public final class DnsRepairChecks {
         }); UpstreamDnsTransport resolver = transport(fixture, 180)) {
             long start = System.nanoTime();
             boolean expired = false;
-            try { resolver.resolve(DnsQueryFixture.example()); }
+            try { resolver.resolveQueryUsingUpstreamDnsServer(DnsQueryFixture.example()); }
             catch (SocketTimeoutException expected) { expired = true; }
             TestExpectations.require(expired, "Slow bytes cannot extend the whole DNS query deadline");
             TestExpectations.require(System.nanoTime() - start < TimeUnit.SECONDS.toNanos(2), "Controlled deadline finishes within test guard");
@@ -147,7 +147,7 @@ public final class DnsRepairChecks {
              UpstreamDnsTransport resolver = transport(fixture, 10000)) {
             CompletableFuture<Boolean> result = new CompletableFuture<>();
             Thread worker = new Thread(() -> {
-                try { resolver.resolve(DnsQueryFixture.example()); result.complete(false); }
+                try { resolver.resolveQueryUsingUpstreamDnsServer(DnsQueryFixture.example()); result.complete(false); }
                 catch (IOException expected) { result.complete(true); }
             }, "test-retired-dns-query");
             worker.setDaemon(true); worker.start();
@@ -156,7 +156,7 @@ public final class DnsRepairChecks {
                 resolver.close();
                 TestExpectations.require(result.get(2, TimeUnit.SECONDS), "Closing resolver cancels owned receive");
                 boolean closed = false;
-                try { resolver.resolve(DnsQueryFixture.example()); } catch (IOException expected) { closed = true; }
+                try { resolver.resolveQueryUsingUpstreamDnsServer(DnsQueryFixture.example()); } catch (IOException expected) { closed = true; }
                 TestExpectations.require(closed, "Closed resolver rejects new work");
             } finally {
                 resolver.close(); worker.join(2000);
@@ -183,7 +183,7 @@ public final class DnsRepairChecks {
         try (DnsServerFixture fixture = new DnsServerFixture(DnsServerFixture::truncated, (request, out) -> {
             out.writeShort(expected.length); out.write(expected); out.flush();
         }); UpstreamDnsTransport resolver = transport(fixture, 2000)) {
-            TestExpectations.equalBytes(expected, resolver.resolve(query), "TCP response above the old 4096-byte limit is preserved");
+            TestExpectations.equalBytes(expected, resolver.resolveQueryUsingUpstreamDnsServer(query), "TCP response above the old 4096-byte limit is preserved");
         }
     }
 
