@@ -33,7 +33,7 @@ public final class TcpProgressChecks {
             }, "test-one-way-tcp");
             server.setDaemon(true); server.start();
             try {
-                TestExpectations.equal(0, client.authenticate(proxy.password()), "Progress authentication");
+                TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Progress authentication");
                 client.request(1, target.getLocalPort(), 0);
                 for (int index = 0; index < 16; index++) {
                     client.output().write(index); client.output().flush();
@@ -54,7 +54,7 @@ public final class TcpProgressChecks {
              LocalSocksServer proxy = new LocalSocksServer(new LoopbackProtection(), ProxyFixture.policy("", ""), 180);
              SocksTestClient client = new SocksTestClient(proxy)) {
             target.setSoTimeout(2000);
-            TestExpectations.equal(0, client.authenticate(proxy.password()), "Idle authentication");
+            TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Idle authentication");
             client.request(1, target.getLocalPort(), 0);
             try (Socket peer = target.accept()) {
                 peer.setSoTimeout(2000);
@@ -69,7 +69,7 @@ public final class TcpProgressChecks {
              LocalSocksServer proxy = new LocalSocksServer(new LoopbackProtection(), ProxyFixture.policy("", ""), 200);
              SocksTestClient client = new SocksTestClient(proxy)) {
             target.setSoTimeout(2000);
-            TestExpectations.equal(0, client.authenticate(proxy.password()), "Blocked write authentication");
+            TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Blocked write authentication");
             client.request(1, target.getLocalPort(), 0);
             try (Socket peer = target.accept()) {
                 CompletableFuture<Boolean> stopped = new CompletableFuture<>();

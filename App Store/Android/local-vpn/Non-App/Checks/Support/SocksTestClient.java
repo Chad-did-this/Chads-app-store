@@ -15,7 +15,7 @@ public final class SocksTestClient implements AutoCloseable {
 
     public SocksTestClient(LocalSocksServer server) throws IOException {
         socket = new Socket();
-        socket.connect(new java.net.InetSocketAddress(ProxyFixture.loopback(), server.port()), 3000);
+        socket.connect(new java.net.InetSocketAddress(ProxyFixture.loopback(), server.getProxyListeningPort()), 3000);
         socket.setSoTimeout(3000);
         input = new DataInputStream(socket.getInputStream());
         output = new DataOutputStream(socket.getOutputStream());

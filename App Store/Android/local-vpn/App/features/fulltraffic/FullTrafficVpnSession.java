@@ -115,7 +115,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     }
 
     public boolean healthy() {
-        return nativeEngineStarted && localSocksServer != null && localSocksServer.healthy() && TProxyService.TProxyIsRunning();
+        return nativeEngineStarted && localSocksServer != null && localSocksServer.isProxyHealthy() && TProxyService.TProxyIsRunning();
     }
     public String label() {
 
@@ -127,7 +127,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
         if (localSocksServer != null) {
 
             VpnSessionStatistics.updateTransferredByteTotals(sessionCancellationToken,
-                localSocksServer.sent.get(), localSocksServer.received.get(), false);
+                localSocksServer.forwardedSentByteCount.get(), localSocksServer.forwardedReceivedByteCount.get(), false);
         }
     }
 
@@ -141,7 +141,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
         if (localSocksServer != null) {
 
-            cleanupErrors.attemptResourceCleanup(localSocksServer::cancel);
+            cleanupErrors.attemptResourceCleanup(localSocksServer::cancelProxyConnections);
         }
 
         stopNativePacketEngineBeforeReleasingInterface();
@@ -213,7 +213,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
                 localSocksServer.close();
 
                 VpnSessionStatistics.updateTransferredByteTotals(sessionCancellationToken,
-                    localSocksServer.sent.get(), localSocksServer.received.get(), true);
+                    localSocksServer.forwardedSentByteCount.get(), localSocksServer.forwardedReceivedByteCount.get(), true);
 
                 localSocksServer = null;
             });

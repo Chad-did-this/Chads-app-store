@@ -18,12 +18,12 @@ public final class ProxyAdmissionBaseline {
                 for (int index = 0; index < 16; index++) {
                     SocksTestClient client = new SocksTestClient(server);
                     admitted.add(client);
-                    TestExpectations.equal(0, client.authenticate(server.password()), "Held session admitted");
+                    TestExpectations.equal(0, client.authenticate(server.getProxyAuthenticationPassword()), "Held session admitted");
                 }
 
                 try (SocksTestClient extra = new SocksTestClient(server)) {
                     try {
-                        extra.authenticate(server.password());
+                        extra.authenticate(server.getProxyAuthenticationPassword());
                         System.out.println("OBSERVED C01: seventeenth session was admitted; baseline changed");
                     } catch (EOFException closed) {
                         System.out.println("OBSERVED C01: 16 authenticated sessions held; seventeenth closed before authentication reply");

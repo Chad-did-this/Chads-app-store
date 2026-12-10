@@ -53,11 +53,11 @@ public final class ConnectionOwnershipChecks {
              LocalSocksServer proxy = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
              SocksTestClient client = new SocksTestClient(proxy)) {
             listener.setSoTimeout(2000);
-            TestExpectations.equal(0, client.authenticate(proxy.password()), "Teardown authentication");
+            TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Teardown authentication");
             client.request(1, listener.getLocalPort(), 0);
             try (Socket peer = listener.accept()) {
                 peer.setSoTimeout(2000);
-                proxy.cancel();
+                proxy.cancelProxyConnections();
                 TestExpectations.require(upstream.get().isClosed(), "Stop directly closes protected upstream socket");
                 TestExpectations.equal(-1, peer.getInputStream().read(), "Blocked peer sees shutdown");
                 proxy.close();
@@ -79,7 +79,7 @@ public final class ConnectionOwnershipChecks {
         };
         try (LocalSocksServer proxy = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
              SocksTestClient client = new SocksTestClient(proxy)) {
-            TestExpectations.equal(0, client.authenticate(proxy.password()), "Acquisition authentication");
+            TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Acquisition authentication");
             CompletableFuture<Boolean> request = new CompletableFuture<>();
             Thread caller = new Thread(() -> {
                 try { client.request(1, 12345, 0); request.complete(false); }
@@ -88,7 +88,7 @@ public final class ConnectionOwnershipChecks {
             caller.setDaemon(true); caller.start();
             try {
                 TestExpectations.require(protecting.await(2, TimeUnit.SECONDS), "Connect reached controlled acquisition barrier");
-                proxy.cancel();
+                proxy.cancelProxyConnections();
                 TestExpectations.require(upstream.get().isClosed(), "Unconnected upstream already belongs to session");
                 release.countDown();
                 TestExpectations.require(request.get(2, TimeUnit.SECONDS), "Canceled connect cannot publish success");

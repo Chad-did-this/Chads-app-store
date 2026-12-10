@@ -43,7 +43,7 @@ public final class UdpNetworkChecks {
              SocksTestClient control = new SocksTestClient(server);
              DatagramSocket client = new DatagramSocket(0, ProxyFixture.loopback());
              DatagramSocket rogue = new DatagramSocket(0, ProxyFixture.loopback())) {
-            TestExpectations.equal(0, control.authenticate(server.password()), "UDP source authentication");
+            TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP source authentication");
             SocksEndpointAddress relay = control.request(3, client.getLocalPort(), 0);
             byte[] valid = SocksUdpPacket.encode(new SocksEndpointAddress(ProxyFixture.loopback(), echo.port()), new byte[] {9,8,7});
             rogue.send(new DatagramPacket(valid, valid.length, relay.address, relay.port));
@@ -54,8 +54,8 @@ public final class UdpNetworkChecks {
             client.send(new DatagramPacket(valid, valid.length, relay.address, relay.port));
             TestExpectations.equalBytes(valid, receive(client), "Malformed traffic does not kill valid association");
             echo.awaitCompletion();
-            TestExpectations.counterEventually(3, server.sent, "Rejected frames do not count as sent");
-            TestExpectations.counterEventually(3, server.received, "Only delivered payload counted");
+            TestExpectations.counterEventually(3, server.forwardedSentByteCount, "Rejected frames do not count as sent");
+            TestExpectations.counterEventually(3, server.forwardedReceivedByteCount, "Only delivered payload counted");
         }
     }
 
@@ -83,7 +83,7 @@ public final class UdpNetworkChecks {
             }, "test-udp-source-validation");
             peer.setDaemon(true); peer.start();
             try {
-                TestExpectations.equal(0, control.authenticate(server.password()), "UDP upstream authentication");
+                TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP upstream authentication");
                 SocksEndpointAddress relay = control.request(3, client.getLocalPort(), 0);
                 byte[] frame = SocksUdpPacket.encode(new SocksEndpointAddress(ProxyFixture.loopback(), target.getLocalPort()), new byte[] {4,5,6});
                 client.send(new DatagramPacket(frame, frame.length, relay.address, relay.port));
@@ -108,7 +108,7 @@ public final class UdpNetworkChecks {
         });
         try (LocalSocksServer server = new LocalSocksServer(protection, policy);
              SocksTestClient control = new SocksTestClient(server)) {
-            TestExpectations.equal(0, control.authenticate(server.password()), "UDP protection authentication");
+            TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP protection authentication");
             control.request(3, 0, 1);
             TestExpectations.require(diagnosed.await(2, TimeUnit.SECONDS), "Protection failure diagnosed");
             server.close();
@@ -124,9 +124,9 @@ public final class UdpNetworkChecks {
         };
         try (LocalSocksServer server = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
              SocksTestClient control = new SocksTestClient(server)) {
-            TestExpectations.equal(0, control.authenticate(server.password()), "UDP cancellation authentication");
+            TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP cancellation authentication");
             SocksEndpointAddress relay = control.request(3, 0, 0);
-            server.cancel();
+            server.cancelProxyConnections();
             TestExpectations.require(upstream.get().isClosed(), "Session stop closes protected UDP socket");
             server.close();
             boolean closed;

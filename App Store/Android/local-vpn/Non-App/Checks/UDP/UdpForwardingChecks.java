@@ -21,7 +21,7 @@ public final class UdpForwardingChecks {
              SocksTestClient control = new SocksTestClient(server);
              DatagramSocket client = new DatagramSocket(0, ProxyFixture.loopback())) {
             client.setSoTimeout(3000);
-            TestExpectations.equal(0, control.authenticate(server.password()), "UDP authentication");
+            TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP authentication");
             SocksEndpointAddress relay = control.request(3, client.getLocalPort(), 0);
 
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -37,8 +37,8 @@ public final class UdpForwardingChecks {
             TestExpectations.equalBytes(frame, Arrays.copyOf(response.getData(), response.getLength()),
                 "UDP preserves source frame and payload");
             echo.awaitCompletion();
-            TestExpectations.counterEventually(3, server.sent, "UDP successful-send bytes");
-            TestExpectations.counterEventually(3, server.received, "UDP successful-reply bytes");
+            TestExpectations.counterEventually(3, server.forwardedSentByteCount, "UDP successful-send bytes");
+            TestExpectations.counterEventually(3, server.forwardedReceivedByteCount, "UDP successful-reply bytes");
         }
     }
 }

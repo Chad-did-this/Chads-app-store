@@ -37,7 +37,7 @@ public final class UdpRelay {
             DatagramSocket upstreamSocket = registeredRemoteSocket.get();
             if (!socketProtection.protect(upstreamSocket)) {
                 trafficForwardingPolicy.failure(NetworkFailureReason.PROTECT_FAILED);
-                LocalSocksServer.reply(clientResponseOutput, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+                LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
                 return;
             }
             upstreamSocket.bind(new InetSocketAddress(0));
@@ -47,7 +47,7 @@ public final class UdpRelay {
             Runnable handleRelayFailure = () -> closeSocketsAfterRelayFailure(
                 clientRelaySocket, upstreamSocket, clientControlSocket);
 
-            LocalSocksServer.reply(clientResponseOutput, 0, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, clientRelaySocket.getLocalPort()));
+            LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 0, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, clientRelaySocket.getLocalPort()));
             runPacketRelayWorkersUntilControlConnectionCloses(clientControlSocket,
                 clientRelaySocket, upstreamSocket, clientPort, destinationHistory,
                 replyWriter, handleRelayFailure);

@@ -42,7 +42,7 @@ public final class TcpRelay {
             try {
                 if (!socketProtection.protect(upstreamSocket)) {
                     trafficForwardingPolicy.failure(NetworkFailureReason.PROTECT_FAILED);
-                    LocalSocksServer.reply(clientResponseOutput, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+                    LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
                     return;
                 }
                 upstreamSocket.connect(new InetSocketAddress(destinationEndpoint.address, destinationEndpoint.port), NetworkLimits.TCP_CONNECT_TIMEOUT_MS);
@@ -50,7 +50,7 @@ public final class TcpRelay {
                 trafficForwardingPolicy.failure(error instanceof SocketTimeoutException
                     ? NetworkFailureReason.UPSTREAM_CONNECT_TIMEOUT : NetworkFailureReason.UPSTREAM_CONNECT_FAILED);
                 int reply = error instanceof NoRouteToHostException ? 3 : 1;
-                LocalSocksServer.reply(clientResponseOutput, reply, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+                LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, reply, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
                 return;
             }
             clientSocket.setSoTimeout(tcpIdleTimeoutMilliseconds);
@@ -59,7 +59,7 @@ public final class TcpRelay {
                 closeBothSockets(clientSocket, upstreamSocket);
                 trafficForwardingPolicy.failure(NetworkFailureReason.TCP_IDLE_TIMEOUT);
             })) {
-                LocalSocksServer.reply(clientResponseOutput, 0, new SocksEndpointAddress(upstreamSocket.getLocalAddress(), upstreamSocket.getLocalPort()));
+                LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 0, new SocksEndpointAddress(upstreamSocket.getLocalAddress(), upstreamSocket.getLocalPort()));
                 trafficForwardingPolicy.event("TCP", destinationEndpoint.toString());
                 Future<?> downloadTransferTask = trafficRelayWorkers.submit(() -> transferDataBetweenSockets(upstreamSocket, clientSocket, receivedByteCounter, connectionProgressMonitor));
                 try {

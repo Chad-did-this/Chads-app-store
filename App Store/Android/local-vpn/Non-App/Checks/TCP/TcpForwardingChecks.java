@@ -22,7 +22,7 @@ public final class TcpForwardingChecks {
         try (LocalSocksServer server = ProxyFixture.open();
              TcpEchoFixture echo = new TcpEchoFixture();
              SocksTestClient client = new SocksTestClient(server)) {
-            TestExpectations.equal(0, client.authenticate(server.password()), "TCP authentication");
+            TestExpectations.equal(0, client.authenticate(server.getProxyAuthenticationPassword()), "TCP authentication");
             SocksEndpointAddress bound = client.request(1, echo.port(), 0);
             int actualUpstreamPort = echo.upstreamBoundPort();
             byte[] payload = {1, 2, 3, 4};
@@ -32,8 +32,8 @@ public final class TcpForwardingChecks {
             byte[] returned = client.input().readNBytes(payload.length);
             TestExpectations.equalBytes(payload, returned, "TCP preserves payload across half-close");
             echo.awaitCompletion();
-            TestExpectations.counterEventually(payload.length, server.sent, "TCP successful-send bytes");
-            TestExpectations.counterEventually(payload.length, server.received, "TCP successful-reply bytes");
+            TestExpectations.counterEventually(payload.length, server.forwardedSentByteCount, "TCP successful-send bytes");
+            TestExpectations.counterEventually(payload.length, server.forwardedReceivedByteCount, "TCP successful-reply bytes");
 
             if (verifyBoundEndpoint) {
                 TestExpectations.require(bound.address.equals(ProxyFixture.loopback()), "T03: bound address is the actual loopback source");

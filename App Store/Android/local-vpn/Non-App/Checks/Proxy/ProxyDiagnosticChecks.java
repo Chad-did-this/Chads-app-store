@@ -49,7 +49,7 @@ public final class ProxyDiagnosticChecks {
                 for (int index = 0; index < 16; index++) {
                     SocksTestClient client = new SocksTestClient(server);
                     held.add(client);
-                    TestExpectations.equal(0, client.authenticate(server.password()), "Admitted control");
+                    TestExpectations.equal(0, client.authenticate(server.getProxyAuthenticationPassword()), "Admitted control");
                 }
                 try (SocksTestClient extra = new SocksTestClient(server)) {
                     await(observed, "ADMISSION_FULL");
@@ -70,7 +70,7 @@ public final class ProxyDiagnosticChecks {
         };
         try (LocalSocksServer server = new LocalSocksServer(rejected, policy("PROTECT_FAILED", observed));
              SocksTestClient client = new SocksTestClient(server)) {
-            TestExpectations.equal(0, client.authenticate(server.password()), "Authenticated control");
+            TestExpectations.equal(0, client.authenticate(server.getProxyAuthenticationPassword()), "Authenticated control");
             client.request(1, 12345, 1);
             await(observed, "PROTECT_FAILED");
         }
