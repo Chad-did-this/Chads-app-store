@@ -4,22 +4,22 @@ import checks.support.ProxyFixture;
 import checks.support.TestExpectations;
 import java.util.Arrays;
 import java.net.InetSocketAddress;
-import com.chads.localvpn.dns.DnsTransport;
-import com.chads.localvpn.forward.ForwardingPolicy;
+import com.chads.localvpn.dns.UpstreamDnsTransport;
+import com.chads.localvpn.forward.TrafficForwardingPolicy;
 import checks.support.LoopbackProtection;
 
 public final class DnsUpstreamChecks {
     private DnsUpstreamChecks() {}
 
-    private static ForwardingPolicy policy(DnsReplyFixture fixture) throws Exception {
-        DnsTransport resolver = new DnsTransport(new InetSocketAddress(ProxyFixture.loopback(), fixture.port()),
+    private static TrafficForwardingPolicy policy(DnsReplyFixture fixture) throws Exception {
+        UpstreamDnsTransport resolver = new UpstreamDnsTransport(new InetSocketAddress(ProxyFixture.loopback(), fixture.port()),
             new LoopbackProtection(), 2500);
-        return new ForwardingPolicy("", "", resolver, (kind, detail) -> {});
+        return new TrafficForwardingPolicy("", "", resolver, (kind, detail) -> {});
     }
 
     public static void controlledResponse() throws Exception {
         try (DnsReplyFixture fixture = new DnsReplyFixture(false);
-             ForwardingPolicy policy = policy(fixture)) {
+             TrafficForwardingPolicy policy = policy(fixture)) {
             byte[] query = DnsQueryFixture.example();
             byte[] response = policy.dns(query);
             fixture.awaitCompletion();
@@ -33,7 +33,7 @@ public final class DnsUpstreamChecks {
 
     public static void rejectMismatchedQuestion() throws Exception {
         try (DnsReplyFixture fixture = new DnsReplyFixture(true);
-             ForwardingPolicy policy = policy(fixture)) {
+             TrafficForwardingPolicy policy = policy(fixture)) {
             byte[] response = policy.dns(DnsQueryFixture.example());
             fixture.awaitCompletion();
             TestExpectations.equal(2, response[3] & 15,

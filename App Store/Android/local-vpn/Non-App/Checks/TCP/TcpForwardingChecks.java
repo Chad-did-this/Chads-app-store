@@ -5,7 +5,7 @@ import checks.support.SocksTestClient;
 import checks.support.TcpEchoFixture;
 import checks.support.TestExpectations;
 import com.chads.localvpn.forward.LocalSocksServer;
-import com.chads.localvpn.forward.SocksAddress;
+import com.chads.localvpn.forward.SocksEndpointAddress;
 
 public final class TcpForwardingChecks {
     private TcpForwardingChecks() {}
@@ -23,7 +23,7 @@ public final class TcpForwardingChecks {
              TcpEchoFixture echo = new TcpEchoFixture();
              SocksTestClient client = new SocksTestClient(server)) {
             TestExpectations.equal(0, client.authenticate(server.password()), "TCP authentication");
-            SocksAddress bound = client.request(1, echo.port(), 0);
+            SocksEndpointAddress bound = client.request(1, echo.port(), 0);
             int actualUpstreamPort = echo.upstreamBoundPort();
             byte[] payload = {1, 2, 3, 4};
             client.output().write(payload);

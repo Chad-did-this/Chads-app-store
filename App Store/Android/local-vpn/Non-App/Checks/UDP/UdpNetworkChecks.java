@@ -6,9 +6,9 @@ import checks.support.SocksTestClient;
 import checks.support.TestExpectations;
 import checks.support.UdpEchoFixture;
 import com.chads.localvpn.core.resources.SocketProtection;
-import com.chads.localvpn.forward.ForwardingPolicy;
+import com.chads.localvpn.forward.TrafficForwardingPolicy;
 import com.chads.localvpn.forward.LocalSocksServer;
-import com.chads.localvpn.forward.SocksAddress;
+import com.chads.localvpn.forward.SocksEndpointAddress;
 import com.chads.localvpn.forward.SocksUdpPacket;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -34,7 +34,7 @@ public final class UdpNetworkChecks {
     public static void rejectsBadClientAndContinues() throws Exception {
         CountDownLatch wrongSource = new CountDownLatch(1);
         CountDownLatch malformed = new CountDownLatch(1);
-        ForwardingPolicy policy = new ForwardingPolicy("", "", "127.0.0.1", new LoopbackProtection(), (kind, detail) -> {
+        TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", "127.0.0.1", new LoopbackProtection(), (kind, detail) -> {
             if (kind.equals("ERROR UDP_UNEXPECTED_SOURCE")) wrongSource.countDown();
             if (kind.equals("ERROR UDP_INVALID_FRAME")) malformed.countDown();
         });
@@ -44,8 +44,8 @@ public final class UdpNetworkChecks {
              DatagramSocket client = new DatagramSocket(0, ProxyFixture.loopback());
              DatagramSocket rogue = new DatagramSocket(0, ProxyFixture.loopback())) {
             TestExpectations.equal(0, control.authenticate(server.password()), "UDP source authentication");
-            SocksAddress relay = control.request(3, client.getLocalPort(), 0);
-            byte[] valid = SocksUdpPacket.encode(new SocksAddress(ProxyFixture.loopback(), echo.port()), new byte[] {9,8,7});
+            SocksEndpointAddress relay = control.request(3, client.getLocalPort(), 0);
+            byte[] valid = SocksUdpPacket.encode(new SocksEndpointAddress(ProxyFixture.loopback(), echo.port()), new byte[] {9,8,7});
             rogue.send(new DatagramPacket(valid, valid.length, relay.address, relay.port));
             TestExpectations.require(wrongSource.await(2, TimeUnit.SECONDS), "Wrong client source explicitly rejected");
             byte[] fragment = valid.clone(); fragment[2] = 1;
@@ -61,7 +61,7 @@ public final class UdpNetworkChecks {
 
     public static void rejectsUnexpectedUpstream() throws Exception {
         CountDownLatch rejected = new CountDownLatch(1);
-        ForwardingPolicy policy = new ForwardingPolicy("", "", "127.0.0.1", new LoopbackProtection(), (kind, detail) -> {
+        TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", "127.0.0.1", new LoopbackProtection(), (kind, detail) -> {
             if (kind.equals("ERROR UDP_UNEXPECTED_SOURCE")) rejected.countDown();
         });
         try (LocalSocksServer server = new LocalSocksServer(new LoopbackProtection(), policy);
@@ -84,8 +84,8 @@ public final class UdpNetworkChecks {
             peer.setDaemon(true); peer.start();
             try {
                 TestExpectations.equal(0, control.authenticate(server.password()), "UDP upstream authentication");
-                SocksAddress relay = control.request(3, client.getLocalPort(), 0);
-                byte[] frame = SocksUdpPacket.encode(new SocksAddress(ProxyFixture.loopback(), target.getLocalPort()), new byte[] {4,5,6});
+                SocksEndpointAddress relay = control.request(3, client.getLocalPort(), 0);
+                byte[] frame = SocksUdpPacket.encode(new SocksEndpointAddress(ProxyFixture.loopback(), target.getLocalPort()), new byte[] {4,5,6});
                 client.send(new DatagramPacket(frame, frame.length, relay.address, relay.port));
                 TestExpectations.equalBytes(frame, receive(client), "Unexpected peer cannot inject a client reply");
                 completion.get(2, TimeUnit.SECONDS);
@@ -103,7 +103,7 @@ public final class UdpNetworkChecks {
             public boolean protect(Socket socket) { return false; }
             public boolean protect(DatagramSocket socket) { upstream.set(socket); return false; }
         };
-        ForwardingPolicy policy = new ForwardingPolicy("", "", "127.0.0.1", protection, (kind, detail) -> {
+        TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", "127.0.0.1", protection, (kind, detail) -> {
             if (kind.equals("ERROR PROTECT_FAILED")) diagnosed.countDown();
         });
         try (LocalSocksServer server = new LocalSocksServer(protection, policy);
@@ -125,7 +125,7 @@ public final class UdpNetworkChecks {
         try (LocalSocksServer server = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
              SocksTestClient control = new SocksTestClient(server)) {
             TestExpectations.equal(0, control.authenticate(server.password()), "UDP cancellation authentication");
-            SocksAddress relay = control.request(3, 0, 0);
+            SocksEndpointAddress relay = control.request(3, 0, 0);
             server.cancel();
             TestExpectations.require(upstream.get().isClosed(), "Session stop closes protected UDP socket");
             server.close();

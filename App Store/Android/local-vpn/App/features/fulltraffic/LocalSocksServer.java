@@ -1,8 +1,8 @@
 package com.chads.localvpn.forward;
 
-import com.chads.localvpn.core.concurrency.WorkerTermination;
-import com.chads.localvpn.core.resources.CleanupFailures;
-import com.chads.localvpn.core.resources.OwnedResources;
+import com.chads.localvpn.core.concurrency.WorkerShutdownManager;
+import com.chads.localvpn.core.resources.ResourceCleanupErrorCollector;
+import com.chads.localvpn.core.resources.SessionResourceRegistry;
 import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.data.NetworkLimits;
 import java.io.DataOutputStream;
@@ -27,9 +27,9 @@ public final class LocalSocksServer implements AutoCloseable {
     }
 
     private final ServerSocket listener;
-    private final ForwardingPolicy policy;
+    private final TrafficForwardingPolicy policy;
     private final String password = UUID.randomUUID().toString().replace("-", "");
-    private final OwnedResources upstreams = new OwnedResources();
+    private final SessionResourceRegistry upstreams = new SessionResourceRegistry();
     private final ExecutorService workers = Executors.newFixedThreadPool(NetworkLimits.SOCKS_RELAY_WORKERS);
     private final ExecutorService controls = Executors.newFixedThreadPool(NetworkLimits.SOCKS_CONTROL_WORKERS);
     private final SocksConnectionAdmission admission = new SocksConnectionAdmission(NetworkLimits.SOCKS_SESSION_LIMIT);
@@ -38,11 +38,11 @@ public final class LocalSocksServer implements AutoCloseable {
     public final AtomicLong received = new AtomicLong();
     private volatile boolean active = true;
 
-    public LocalSocksServer(SocketProtection protection, ForwardingPolicy policy) throws IOException {
+    public LocalSocksServer(SocketProtection protection, TrafficForwardingPolicy policy) throws IOException {
         this(protection, policy, NetworkLimits.TCP_IDLE_TIMEOUT_MS);
     }
 
-    public LocalSocksServer(SocketProtection protection, ForwardingPolicy policy, int tcpIdleMillis) throws IOException {
+    public LocalSocksServer(SocketProtection protection, TrafficForwardingPolicy policy, int tcpIdleMillis) throws IOException {
         if (tcpIdleMillis <= 0) {
             throw new IllegalArgumentException("Positive TCP idle budget required");
         }
@@ -53,7 +53,7 @@ public final class LocalSocksServer implements AutoCloseable {
         SocksRequestDispatcher dispatcher = new SocksRequestDispatcher(
             protection, policy, workers, sent, received, upstreams, tcpIdleMillis);
         SocksClientHandler handler = new SocksClientHandler(
-            new SocksAuthenticator(password), dispatcher, policy, () -> active);
+            new SocksUsernamePasswordAuthenticator(password), dispatcher, policy, () -> active);
         acceptor = new Thread(new SocksConnectionAcceptor(
             listener, controls, admission, handler, policy, () -> active), "local-socks-listener");
         acceptor.start();
@@ -71,7 +71,7 @@ public final class LocalSocksServer implements AutoCloseable {
         return active && !listener.isClosed() && acceptor.isAlive();
     }
 
-    static void reply(DataOutputStream out, int code, SocksAddress address) throws IOException {
+    static void reply(DataOutputStream out, int code, SocksEndpointAddress address) throws IOException {
         out.write(new byte[]{5, (byte) code, 0});
         address.write(out);
         out.flush();
@@ -80,7 +80,7 @@ public final class LocalSocksServer implements AutoCloseable {
     public void cancel() throws IOException {
         active = false;
 
-        CleanupFailures cleanup = new CleanupFailures();
+        ResourceCleanupErrorCollector cleanup = new ResourceCleanupErrorCollector();
         cleanup.attempt(listener::close);
         for (Socket client : admission.clients()) {
             cleanup.attempt(client::close);
@@ -91,14 +91,14 @@ public final class LocalSocksServer implements AutoCloseable {
     }
 
     public void close() throws IOException {
-        CleanupFailures cleanup = new CleanupFailures();
+        ResourceCleanupErrorCollector cleanup = new ResourceCleanupErrorCollector();
         cleanup.attempt(this::cancel);
-        cleanup.attempt(() -> WorkerTermination.await(acceptor, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanup.attempt(() -> WorkerShutdownManager.await(acceptor, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
         for (Socket client : admission.clients()) {
             cleanup.attempt(client::close);
         }
-        cleanup.attempt(() -> WorkerTermination.shutdown(controls, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
-        cleanup.attempt(() -> WorkerTermination.shutdown(workers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanup.attempt(() -> WorkerShutdownManager.shutdown(controls, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanup.attempt(() -> WorkerShutdownManager.shutdown(workers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
         cleanup.attempt(upstreams);
         cleanup.attempt(policy);
         cleanup.throwIfAny();

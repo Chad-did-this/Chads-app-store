@@ -3,16 +3,16 @@ package com.chads.localvpn.vpn.lifecycle;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class VpnRuntimeStatus {
-    private static final AtomicReference<LifecycleSnapshot> CURRENT = new AtomicReference<>(
-        new LifecycleSnapshot(0, 0, 0, LifecycleState.STOPPED, "Stopped", true));
+    private static final AtomicReference<VpnLifecycleStatusSnapshot> CURRENT = new AtomicReference<>(
+        new VpnLifecycleStatusSnapshot(0, 0, 0, VpnLifecycleState.STOPPED, "Stopped", true));
 
     private VpnRuntimeStatus() {}
 
-    public static LifecycleSnapshot snapshot() { return CURRENT.get(); }
+    public static VpnLifecycleStatusSnapshot snapshot() { return CURRENT.get(); }
 
-    public static boolean publish(LifecycleSnapshot next) {
+    public static boolean publish(VpnLifecycleStatusSnapshot next) {
         while (true) {
-            LifecycleSnapshot previous = CURRENT.get();
+            VpnLifecycleStatusSnapshot previous = CURRENT.get();
             if (next.ownerId < previous.ownerId
                     || (next.ownerId == previous.ownerId && next.revision <= previous.revision)) {
                 return false;
@@ -22,6 +22,6 @@ public final class VpnRuntimeStatus {
     }
 
     public static boolean canStart() {
-        return snapshot().canStart() && SessionLifecycle.resourcesAvailable();
+        return snapshot().canStart() && VpnSessionLifecycleManager.resourcesAvailable();
     }
 }

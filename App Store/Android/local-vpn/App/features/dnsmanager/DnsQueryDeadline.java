@@ -1,7 +1,7 @@
 package com.chads.localvpn.dns;
 
 import java.io.Closeable;
-import com.chads.localvpn.core.concurrency.NetworkDeadlines;
+import com.chads.localvpn.core.concurrency.NetworkDeadlineScheduler;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.util.concurrent.ScheduledFuture;
@@ -14,7 +14,7 @@ public final class DnsQueryDeadline implements AutoCloseable {
     public DnsQueryDeadline(int budgetMillis, Closeable resources) {
         if (budgetMillis <= 0) throw new IllegalArgumentException("Positive DNS deadline required");
         expires = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budgetMillis);
-        cancellation = NetworkDeadlines.schedule(() -> {
+        cancellation = NetworkDeadlineScheduler.schedule(() -> {
             try { resources.close(); }
             catch (IOException retainedForOwnerRetry) {}
         }, budgetMillis, TimeUnit.MILLISECONDS);

@@ -5,7 +5,7 @@ import checks.support.SocksTestClient;
 import checks.support.TestExpectations;
 import checks.support.UdpEchoFixture;
 import com.chads.localvpn.forward.LocalSocksServer;
-import com.chads.localvpn.forward.SocksAddress;
+import com.chads.localvpn.forward.SocksEndpointAddress;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.net.DatagramPacket;
@@ -22,12 +22,12 @@ public final class UdpForwardingChecks {
              DatagramSocket client = new DatagramSocket(0, ProxyFixture.loopback())) {
             client.setSoTimeout(3000);
             TestExpectations.equal(0, control.authenticate(server.password()), "UDP authentication");
-            SocksAddress relay = control.request(3, client.getLocalPort(), 0);
+            SocksEndpointAddress relay = control.request(3, client.getLocalPort(), 0);
 
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             DataOutputStream frameWriter = new DataOutputStream(bytes);
             frameWriter.write(new byte[] {0, 0, 0});
-            new SocksAddress(ProxyFixture.loopback(), echo.port()).write(frameWriter);
+            new SocksEndpointAddress(ProxyFixture.loopback(), echo.port()).write(frameWriter);
             frameWriter.write(new byte[] {9, 8, 7});
             byte[] frame = bytes.toByteArray();
 

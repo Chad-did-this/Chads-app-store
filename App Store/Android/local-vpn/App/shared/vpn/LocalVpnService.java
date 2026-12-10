@@ -4,14 +4,14 @@ import android.content.Intent;
 import android.net.VpnService;
 import android.os.Handler;
 import android.os.Looper;
-import com.chads.localvpn.data.ActivityLog;
-import com.chads.localvpn.data.SessionMetrics;
-import com.chads.localvpn.data.Settings;
+import com.chads.localvpn.data.VpnActivityLog;
+import com.chads.localvpn.data.VpnSessionStatistics;
+import com.chads.localvpn.data.SavedVpnSettings;
 import com.chads.localvpn.data.VpnConfiguration;
-import com.chads.localvpn.data.VpnMode;
-import com.chads.localvpn.vpn.lifecycle.LifecycleSnapshot;
-import com.chads.localvpn.vpn.lifecycle.LifecycleState;
-import com.chads.localvpn.vpn.lifecycle.SessionLifecycle;
+import com.chads.localvpn.data.VpnOperatingMode;
+import com.chads.localvpn.vpn.lifecycle.VpnLifecycleStatusSnapshot;
+import com.chads.localvpn.vpn.lifecycle.VpnLifecycleState;
+import com.chads.localvpn.vpn.lifecycle.VpnSessionLifecycleManager;
 import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 public final class LocalVpnService extends VpnService {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private SessionLifecycle lifecycle;
+    private VpnSessionLifecycleManager lifecycle;
     private int lastStartId;
     private final Runnable monitor = new Runnable() {
         public void run() {
@@ -30,13 +30,13 @@ public final class LocalVpnService extends VpnService {
 
     @Override public void onCreate() {
         super.onCreate();
-        lifecycle = new SessionLifecycle(WORKER, this::stateChanged);
+        lifecycle = new VpnSessionLifecycleManager(WORKER, this::stateChanged);
         main.post(monitor);
     }
 
-    private void stateChanged(LifecycleSnapshot next) {
+    private void stateChanged(VpnLifecycleStatusSnapshot next) {
         if (!VpnRuntimeStatus.publish(next)) return;
-        ActivityLog.add(next.state == LifecycleState.FAILED ? "ERROR" : "STATE",
+        VpnActivityLog.add(next.state == VpnLifecycleState.FAILED ? "ERROR" : "STATE",
             "session=" + next.generation + " " + next.state + " " + next.message);
         main.post(() -> {
             if (lifecycle == null || lifecycle.snapshot() != next || VpnRuntimeStatus.snapshot() != next) return;
@@ -56,9 +56,9 @@ public final class LocalVpnService extends VpnService {
         if (!lifecycle.snapshot().canStart()) return START_NOT_STICKY;
         startForeground(1, VpnNotificationFactory.create(this));
         boolean accepted = lifecycle.start("VPN", token -> {
-            SessionMetrics.begin(token);
-            VpnConfiguration config = new Settings(this).snapshot();
-            if (config.mode == VpnMode.FULL) return new FullTunnel(this, config, token);
+            VpnSessionStatistics.begin(token);
+            VpnConfiguration config = new SavedVpnSettings(this).snapshot();
+            if (config.mode == VpnOperatingMode.FULL) return new FullTrafficVpnSession(this, config, token);
             return new PacketVpnSession(this, config, token,
                 () -> lifecycle.fail(token, "VPN interface stopped"));
         });

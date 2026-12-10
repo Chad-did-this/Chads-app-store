@@ -8,10 +8,10 @@ import java.io.IOException;
 
 public final class SocksUdpPacket {
     public static final int MAX_FRAME = 65507;
-    public final SocksAddress destination;
+    public final SocksEndpointAddress destination;
     public final byte[] payload;
 
-    private SocksUdpPacket(SocksAddress destination, byte[] payload) {
+    private SocksUdpPacket(SocksEndpointAddress destination, byte[] payload) {
         this.destination = destination;
         this.payload = payload;
     }
@@ -23,18 +23,18 @@ public final class SocksUdpPacket {
         DataInputStream input = new DataInputStream(new ByteArrayInputStream(frame, 0, length));
         if (input.readUnsignedShort() != 0) throw new IOException("Invalid SOCKS UDP reserved bytes");
         if (input.readUnsignedByte() != 0) throw new IOException("SOCKS UDP fragmentation unsupported");
-        SocksAddress destination = SocksAddress.read(input);
+        SocksEndpointAddress destination = SocksEndpointAddress.read(input);
         byte[] payload = new byte[input.available()];
         input.readFully(payload);
         return new SocksUdpPacket(destination, payload);
     }
 
-    public static boolean fits(SocksAddress destination, int payloadLength) {
+    public static boolean fits(SocksEndpointAddress destination, int payloadLength) {
         int overhead = 6 + destination.address.getAddress().length;
         return payloadLength >= 0 && payloadLength <= MAX_FRAME - overhead;
     }
 
-    public static byte[] encode(SocksAddress destination, byte[] payload) throws IOException {
+    public static byte[] encode(SocksEndpointAddress destination, byte[] payload) throws IOException {
         if (!fits(destination, payload.length)) throw new IOException("SOCKS UDP reply too large");
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         DataOutputStream output = new DataOutputStream(bytes);

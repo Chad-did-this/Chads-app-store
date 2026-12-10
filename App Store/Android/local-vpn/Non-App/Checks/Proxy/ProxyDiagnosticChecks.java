@@ -4,7 +4,7 @@ import checks.support.LoopbackProtection;
 import checks.support.ProxyFixture;
 import checks.support.SocksTestClient;
 import checks.support.TestExpectations;
-import com.chads.localvpn.forward.ForwardingPolicy;
+import com.chads.localvpn.forward.TrafficForwardingPolicy;
 import com.chads.localvpn.forward.LocalSocksServer;
 import com.chads.localvpn.core.resources.SocketProtection;
 import java.net.DatagramSocket;
@@ -17,8 +17,8 @@ import java.util.concurrent.TimeUnit;
 public final class ProxyDiagnosticChecks {
     private ProxyDiagnosticChecks() {}
 
-    private static ForwardingPolicy policy(String expectedReason, CountDownLatch observed) throws Exception {
-        return new ForwardingPolicy("", "", "127.0.0.1", new LoopbackProtection(), (kind, detail) -> {
+    private static TrafficForwardingPolicy policy(String expectedReason, CountDownLatch observed) throws Exception {
+        return new TrafficForwardingPolicy("", "", "127.0.0.1", new LoopbackProtection(), (kind, detail) -> {
             TestExpectations.require(!detail.contains("bad-password"), "No submitted credential in log");
             if (kind.equals("ERROR " + expectedReason)) {
                 observed.countDown();

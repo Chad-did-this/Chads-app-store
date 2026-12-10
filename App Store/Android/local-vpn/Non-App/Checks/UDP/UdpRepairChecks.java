@@ -2,11 +2,11 @@ package checks.udp;
 
 import checks.support.ProxyFixture;
 import checks.support.TestExpectations;
-import com.chads.localvpn.forward.ForwardingPolicy;
-import com.chads.localvpn.forward.SocksAddress;
+import com.chads.localvpn.forward.TrafficForwardingPolicy;
+import com.chads.localvpn.forward.SocksEndpointAddress;
 import com.chads.localvpn.forward.SocksUdpPacket;
 import com.chads.localvpn.forward.UdpDestinationHistory;
-import com.chads.localvpn.forward.UdpIncomingPackets;
+import com.chads.localvpn.forward.UdpIncomingPacketHandler;
 import com.chads.localvpn.forward.UdpReplyWriter;
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -23,7 +23,7 @@ public final class UdpRepairChecks {
 
     public static void codecBoundsAndFragmentation() throws Exception {
         for (byte[] address : new byte[][] {{127,0,0,1}, {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1}}) {
-            SocksAddress target = new SocksAddress(InetAddress.getByAddress(address), 12345);
+            SocksEndpointAddress target = new SocksEndpointAddress(InetAddress.getByAddress(address), 12345);
             byte[] payload = new byte[SocksUdpPacket.MAX_FRAME - 6 - address.length];
             payload[0] = 9; payload[payload.length - 1] = 7;
             byte[] frame = SocksUdpPacket.encode(target, payload);
@@ -82,11 +82,11 @@ public final class UdpRepairChecks {
              DatagramSocket relay = new DatagramSocket((SocketAddress) null) {
                 @Override public void send(DatagramPacket packet) { sends.incrementAndGet(); }
              };
-             ForwardingPolicy policy = ProxyFixture.policy("", "")) {
+             TrafficForwardingPolicy policy = ProxyFixture.policy("", "")) {
             UdpDestinationHistory history = new UdpDestinationHistory();
             history.contact(expected);
             UdpReplyWriter writer = new UdpReplyWriter(relay, new AtomicInteger(12346), policy);
-            new UdpIncomingPackets(upstream, history, policy, writer, received, upstream::close).run();
+            new UdpIncomingPacketHandler(upstream, history, policy, writer, received, upstream::close).run();
             TestExpectations.equal(0, sends.get(), "Unencodable reply not sent");
             TestExpectations.equal(0, received.get(), "Dropped payload not counted as successful reply");
         }
@@ -101,9 +101,9 @@ public final class UdpRepairChecks {
                 }
              };
              DatagramSocket relay = new DatagramSocket((SocketAddress) null);
-             ForwardingPolicy policy = ProxyFixture.policy("", "")) {
+             TrafficForwardingPolicy policy = ProxyFixture.policy("", "")) {
             UdpReplyWriter writer = new UdpReplyWriter(relay, new AtomicInteger(12345), policy);
-            new UdpIncomingPackets(upstream, new UdpDestinationHistory(), policy, writer,
+            new UdpIncomingPacketHandler(upstream, new UdpDestinationHistory(), policy, writer,
                 new AtomicLong(), stopped::incrementAndGet).run();
             TestExpectations.equal(1, reads.get(), "Fatal socket failure does not hot-loop");
             TestExpectations.equal(1, stopped.get(), "Association owner notified once");

@@ -1,7 +1,7 @@
 package com.chads.localvpn.features.dnsmanager;
 
 import android.widget.EditText;
-import com.chads.localvpn.dns.ResolverAddress;
+import com.chads.localvpn.dns.DnsResolverAddressParser;
 import java.io.IOException;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
@@ -16,7 +16,7 @@ public final class DnsManagerPage extends FeaturePage {
         EditText resolver = field(settings.resolver(), true);
         button("Save resolver", () -> {
             String value = resolver.getText().toString().trim();
-            try { ResolverAddress.parse(value); }
+            try { DnsResolverAddressParser.parse(value); }
             catch (IOException invalid) { message("Enter a valid IPv4 address"); return; }
             settings.save(settings.mode(), settings.domains(), value, settings.apps());
             saved();

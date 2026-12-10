@@ -1,11 +1,11 @@
 package checks.lifecycle;
 
 import checks.support.TestExpectations;
-import com.chads.localvpn.vpn.lifecycle.LifecycleSnapshot;
-import com.chads.localvpn.vpn.lifecycle.LifecycleState;
-import com.chads.localvpn.vpn.lifecycle.ManagedSession;
-import com.chads.localvpn.vpn.lifecycle.SessionLifecycle;
-import com.chads.localvpn.vpn.lifecycle.SessionToken;
+import com.chads.localvpn.vpn.lifecycle.VpnLifecycleStatusSnapshot;
+import com.chads.localvpn.vpn.lifecycle.VpnLifecycleState;
+import com.chads.localvpn.vpn.lifecycle.ManagedVpnSession;
+import com.chads.localvpn.vpn.lifecycle.VpnSessionLifecycleManager;
+import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ public final class LifecycleChecks {
         void drain() { while (!tasks.isEmpty()) tasks.remove().run(); }
     }
 
-    private static class Backend implements ManagedSession {
+    private static class Backend implements ManagedVpnSession {
         int starts;
         int closes;
         boolean failStart;
@@ -45,37 +45,37 @@ public final class LifecycleChecks {
     public static void duplicateAndCanceledStart() {
         Queue queue = new Queue();
         Backend backend = new Backend();
-        SessionLifecycle owner = new SessionLifecycle(queue, ignored -> {});
+        VpnSessionLifecycleManager owner = new VpnSessionLifecycleManager(queue, ignored -> {});
         TestExpectations.require(owner.start("test", token -> backend), "Initial start accepted");
         TestExpectations.require(!owner.start("duplicate", token -> backend), "Duplicate start rejected");
         owner.stop("Canceled before startup");
         queue.drain();
         TestExpectations.equal(0, backend.starts, "Canceled queued start does not acquire backend");
-        TestExpectations.require(owner.snapshot().state == LifecycleState.STOPPED, "Canceled start stopped");
-        TestExpectations.require(SessionLifecycle.resourcesAvailable(), "Lease released after cancellation");
+        TestExpectations.require(owner.snapshot().state == VpnLifecycleState.STOPPED, "Canceled start stopped");
+        TestExpectations.require(VpnSessionLifecycleManager.resourcesAvailable(), "Lease released after cancellation");
     }
 
     public static void startupRollbackAndFailureRetention() {
         Queue queue = new Queue();
         Backend backend = new Backend();
         backend.failStart = true;
-        SessionLifecycle owner = new SessionLifecycle(queue, ignored -> {});
+        VpnSessionLifecycleManager owner = new VpnSessionLifecycleManager(queue, ignored -> {});
         owner.start("test", token -> backend);
         queue.drain();
         TestExpectations.equal(1, backend.closes, "Failed startup rolls back exactly once");
-        TestExpectations.require(owner.snapshot().state == LifecycleState.FAILED, "Failure survives cleanup");
+        TestExpectations.require(owner.snapshot().state == VpnLifecycleState.FAILED, "Failure survives cleanup");
         TestExpectations.require(owner.snapshot().resourcesReleased, "Failed-start resources released");
         TestExpectations.require(owner.snapshot().generation > 0, "Terminal state keeps generation identity");
         owner.destroy();
         queue.drain();
-        TestExpectations.require(owner.snapshot().state == LifecycleState.FAILED, "Service destruction cannot erase startup failure");
+        TestExpectations.require(owner.snapshot().state == VpnLifecycleState.FAILED, "Service destruction cannot erase startup failure");
     }
 
     public static void cleanupResidueBlocksRestart() {
         Queue queue = new Queue();
         Backend backend = new Backend();
         backend.failCloseOnce = true;
-        SessionLifecycle owner = new SessionLifecycle(queue, ignored -> {});
+        VpnSessionLifecycleManager owner = new VpnSessionLifecycleManager(queue, ignored -> {});
         owner.start("test", token -> backend);
         queue.drain();
         owner.stop("User stop");
@@ -90,8 +90,8 @@ public final class LifecycleChecks {
 
     public static void staleCompletionCannotFailNewSession() {
         Queue queue = new Queue();
-        SessionToken[] tokens = new SessionToken[2];
-        SessionLifecycle owner = new SessionLifecycle(queue, ignored -> {});
+        VpnSessionCancellationToken[] tokens = new VpnSessionCancellationToken[2];
+        VpnSessionLifecycleManager owner = new VpnSessionLifecycleManager(queue, ignored -> {});
         owner.start("first", token -> { tokens[0] = token; return new Backend(); });
         queue.drain();
         owner.stop("Stop first");
@@ -100,7 +100,7 @@ public final class LifecycleChecks {
         queue.drain();
         owner.fail(tokens[0], "Late old reader failure");
         queue.drain();
-        TestExpectations.require(owner.snapshot().state == LifecycleState.RUNNING_UNVERIFIED, "New session survives old failure");
+        TestExpectations.require(owner.snapshot().state == VpnLifecycleState.RUNNING_UNVERIFIED, "New session survives old failure");
         TestExpectations.equal(tokens[1].id, owner.snapshot().generation, "Current generation unchanged");
         owner.stop("Cleanup");
         queue.drain();
@@ -110,25 +110,25 @@ public final class LifecycleChecks {
         ExecutorService worker = Executors.newSingleThreadExecutor();
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        List<LifecycleSnapshot> observations = java.util.Collections.synchronizedList(new ArrayList<>());
-        SessionToken[] token = new SessionToken[1];
+        List<VpnLifecycleStatusSnapshot> observations = java.util.Collections.synchronizedList(new ArrayList<>());
+        VpnSessionCancellationToken[] token = new VpnSessionCancellationToken[1];
         Backend backend = new Backend() {
             public void start() throws Exception {
                 entered.countDown();
                 if (!release.await(3, TimeUnit.SECONDS)) throw new IOException("Test barrier expired");
             }
         };
-        SessionLifecycle owner = new SessionLifecycle(worker, observations::add);
+        VpnSessionLifecycleManager owner = new VpnSessionLifecycleManager(worker, observations::add);
         try {
             owner.start("test", current -> { token[0] = current; return backend; });
             TestExpectations.require(entered.await(2, TimeUnit.SECONDS), "Startup reached barrier");
             owner.stop("Permission revoked");
             TestExpectations.require(!token[0].isActive(), "Revoke invalidates generation immediately");
-            TestExpectations.require(owner.snapshot().state == LifecycleState.STOPPING, "Stop visible before startup returns");
+            TestExpectations.require(owner.snapshot().state == VpnLifecycleState.STOPPING, "Stop visible before startup returns");
             release.countDown();
             worker.submit(() -> {}).get(3, TimeUnit.SECONDS);
             TestExpectations.equal(1, backend.closes, "Canceled startup cleaned once");
-            TestExpectations.require(observations.stream().noneMatch(s -> s.state == LifecycleState.RUNNING_UNVERIFIED),
+            TestExpectations.require(observations.stream().noneMatch(s -> s.state == VpnLifecycleState.RUNNING_UNVERIFIED),
                 "Canceled completion never publishes running");
         } finally {
             release.countDown();
@@ -140,8 +140,8 @@ public final class LifecycleChecks {
 
     public static void processResourceLease() {
         Queue queue = new Queue();
-        SessionLifecycle first = new SessionLifecycle(queue, ignored -> {});
-        SessionLifecycle second = new SessionLifecycle(queue, ignored -> {});
+        VpnSessionLifecycleManager first = new VpnSessionLifecycleManager(queue, ignored -> {});
+        VpnSessionLifecycleManager second = new VpnSessionLifecycleManager(queue, ignored -> {});
         first.start("first", token -> new Backend());
         queue.drain();
         TestExpectations.require(!second.start("overlap", token -> new Backend()), "Two service owners cannot hold TUN/native resources");
@@ -156,13 +156,13 @@ public final class LifecycleChecks {
     public static void healthFailureAndBoundedPoll() {
         Queue queue = new Queue();
         Backend backend = new Backend() { public boolean healthy() { return false; } };
-        SessionLifecycle owner = new SessionLifecycle(queue, ignored -> {});
+        VpnSessionLifecycleManager owner = new VpnSessionLifecycleManager(queue, ignored -> {});
         owner.start("test", token -> backend);
         queue.drain();
         for (int index = 0; index < 1000; index++) owner.poll();
         TestExpectations.equal(1, queue.tasks.size(), "One queued health operation at most");
         queue.drain();
-        TestExpectations.require(owner.snapshot().state == LifecycleState.FAILED, "Engine failure retained");
+        TestExpectations.require(owner.snapshot().state == VpnLifecycleState.FAILED, "Engine failure retained");
         TestExpectations.equal(1, backend.closes, "Health failure cleans current backend once");
     }
 }

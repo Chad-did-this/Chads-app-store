@@ -1,6 +1,6 @@
 package checks.dns;
 
-import com.chads.localvpn.dns.DnsMessage;
+import com.chads.localvpn.dns.DnsQueryMessage;
 import checks.support.TestExpectations;
 import java.util.Arrays;
 
@@ -9,16 +9,16 @@ public final class DnsMessageChecks {
 
     public static void messageParsing() {
         byte[] query = DnsQueryFixture.example();
-        DnsMessage message = DnsMessage.parse(query);
+        DnsQueryMessage message = DnsQueryMessage.parse(query);
         TestExpectations.require(message != null, "Valid example question parses");
         TestExpectations.require("example.com".equals(message.name), "Question name is preserved");
         TestExpectations.equal(0x83, message.failure(query, 3)[3] & 255, "Denial response flags");
-        TestExpectations.require(DnsMessage.parse(Arrays.copyOf(query, 15)) == null,
+        TestExpectations.require(DnsQueryMessage.parse(Arrays.copyOf(query, 15)) == null,
             "Truncated question must be rejected");
     }
 
     public static void rootQuestionRequirement() {
-        TestExpectations.require(DnsMessage.parse(DnsQueryFixture.root()) != null,
+        TestExpectations.require(DnsQueryMessage.parse(DnsQueryFixture.root()) != null,
             "D04: valid root-name NS question is rejected");
     }
 }

@@ -1,13 +1,13 @@
 package checks.lifecycle;
 
 import checks.support.TestExpectations;
-import com.chads.localvpn.data.ActivityLog;
-import com.chads.localvpn.data.SessionMetrics;
+import com.chads.localvpn.data.VpnActivityLog;
+import com.chads.localvpn.data.VpnSessionStatistics;
 import com.chads.localvpn.data.VpnConfiguration;
-import com.chads.localvpn.data.VpnMode;
-import com.chads.localvpn.core.resources.CleanupFailures;
-import com.chads.localvpn.vpn.lifecycle.SessionToken;
-import com.chads.localvpn.vpn.lifecycle.SessionLifecycle;
+import com.chads.localvpn.data.VpnOperatingMode;
+import com.chads.localvpn.core.resources.ResourceCleanupErrorCollector;
+import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
+import com.chads.localvpn.vpn.lifecycle.VpnSessionLifecycleManager;
 import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import java.io.IOException;
 import java.util.HashMap;
@@ -20,33 +20,33 @@ public final class ObservationChecks {
     private ObservationChecks() {}
 
     public static void retiredMetricsAndIndependentLogClear() {
-        SessionToken old = new SessionToken();
-        SessionMetrics.begin(old);
-        SessionMetrics.event(old, "ALLOW");
+        VpnSessionCancellationToken old = new VpnSessionCancellationToken();
+        VpnSessionStatistics.begin(old);
+        VpnSessionStatistics.event(old, "ALLOW");
         old.cancel();
-        SessionToken current = new SessionToken();
-        SessionMetrics.begin(current);
-        SessionMetrics.event(current, "ALLOW");
-        SessionMetrics.event(old, "ALLOW");
-        SessionMetrics.bytes(old, 1000, 1000, true);
-        ActivityLog.add(current, "TEST", "synthetic");
-        ActivityLog.clear();
-        TestExpectations.equal(1, SessionMetrics.allowed.get(), "Old session and log clear cannot corrupt current count");
-        TestExpectations.equal(0, SessionMetrics.sentBytes, "Old final sample rejected");
+        VpnSessionCancellationToken current = new VpnSessionCancellationToken();
+        VpnSessionStatistics.begin(current);
+        VpnSessionStatistics.event(current, "ALLOW");
+        VpnSessionStatistics.event(old, "ALLOW");
+        VpnSessionStatistics.bytes(old, 1000, 1000, true);
+        VpnActivityLog.add(current, "TEST", "synthetic");
+        VpnActivityLog.clear();
+        TestExpectations.equal(1, VpnSessionStatistics.allowed.get(), "Old session and log clear cannot corrupt current count");
+        TestExpectations.equal(0, VpnSessionStatistics.sentBytes, "Old final sample rejected");
         current.cancel();
     }
 
     public static void boundedDatedSessionLog() {
-        ActivityLog.clear();
-        SessionToken token = new SessionToken();
-        for (int index = 0; index < 501; index++) ActivityLog.add(token, "TEST", "synthetic");
-        String snapshot = ActivityLog.snapshot();
+        VpnActivityLog.clear();
+        VpnSessionCancellationToken token = new VpnSessionCancellationToken();
+        for (int index = 0; index < 501; index++) VpnActivityLog.add(token, "TEST", "synthetic");
+        String snapshot = VpnActivityLog.snapshot();
         TestExpectations.require(snapshot.startsWith("Evicted events: 1\n"), "Eviction is visible");
         TestExpectations.require(snapshot.contains("session=" + token.id), "Session identity exported");
         String event = snapshot.split("\n")[1];
         java.time.OffsetDateTime.parse(event.substring(0, event.indexOf(' ')));
         TestExpectations.equal(501, snapshot.split("\n").length, "Five hundred events retained");
-        ActivityLog.clear();
+        VpnActivityLog.clear();
         token.cancel();
     }
 
@@ -57,7 +57,7 @@ public final class ObservationChecks {
         values.put("mode", "full"); values.put("apps", apps);
         VpnConfiguration config = new VpnConfiguration(values);
         apps.clear(); values.put("mode", "dns");
-        TestExpectations.require(config.mode == VpnMode.FULL && config.apps.size() == 1, "Active snapshot does not follow later edits");
+        TestExpectations.require(config.mode == VpnOperatingMode.FULL && config.apps.size() == 1, "Active snapshot does not follow later edits");
         values.put("mode", "unknown");
         boolean rejected = false;
         try { new VpnConfiguration(values); } catch (IllegalArgumentException expected) { rejected = true; }
@@ -65,7 +65,7 @@ public final class ObservationChecks {
     }
 
     public static void independentCleanup() throws Exception {
-        CleanupFailures cleanup = new CleanupFailures();
+        ResourceCleanupErrorCollector cleanup = new ResourceCleanupErrorCollector();
         AtomicLong closed = new AtomicLong();
         cleanup.attempt(() -> { throw new IOException("Synthetic close failure"); });
         cleanup.attempt(closed::incrementAndGet);
@@ -77,8 +77,8 @@ public final class ObservationChecks {
     }
 
     public static void staleServiceStatusRejected() {
-        SessionLifecycle first = new SessionLifecycle(Runnable::run, VpnRuntimeStatus::publish);
-        SessionLifecycle second = new SessionLifecycle(Runnable::run, VpnRuntimeStatus::publish);
+        VpnSessionLifecycleManager first = new VpnSessionLifecycleManager(Runnable::run, VpnRuntimeStatus::publish);
+        VpnSessionLifecycleManager second = new VpnSessionLifecycleManager(Runnable::run, VpnRuntimeStatus::publish);
         long owner = second.snapshot().ownerId;
         first.stop("Late old service stop");
         TestExpectations.equal(owner, VpnRuntimeStatus.snapshot().ownerId, "Old service cannot overwrite current UI authority");

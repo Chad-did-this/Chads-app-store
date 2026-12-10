@@ -7,12 +7,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.*;
 import com.chads.localvpn.core.control.VpnController;
-import com.chads.localvpn.data.Settings;
+import com.chads.localvpn.data.SavedVpnSettings;
 import com.chads.localvpn.home.HomePage;
 import com.chads.localvpn.shared.pages.FeaturePage;
 
 public final class MainActivity extends Activity {
-    private Settings settings;
+    private SavedVpnSettings settings;
     private VpnController controller;
     private FeaturePage current;
     private final Handler timer = new Handler(Looper.getMainLooper());
@@ -25,12 +25,12 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        settings = new Settings(this);
+        settings = new SavedVpnSettings(this);
         controller = new VpnController(this, settings);
         home();
     }
 
-    public Settings settings() { return settings; }
+    public SavedVpnSettings settings() { return settings; }
     public VpnController controller() { return controller; }
 
     public void home() { open(new HomePage(this)); }

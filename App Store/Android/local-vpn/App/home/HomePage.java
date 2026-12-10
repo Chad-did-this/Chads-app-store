@@ -3,7 +3,7 @@ package com.chads.localvpn.home;
 import android.content.Intent;
 import android.view.View;
 import android.widget.*;
-import com.chads.localvpn.data.SessionMetrics;
+import com.chads.localvpn.data.VpnSessionStatistics;
 import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
@@ -74,7 +74,7 @@ public final class HomePage extends FeaturePage {
 
     @Override public void refresh() {
         status.setText(VpnRuntimeStatus.snapshot().message + "\nConfigured mode: " + settings.mode()
-            + "\nAllowed events: " + SessionMetrics.allowed.get()
-            + " | Blocked events: " + SessionMetrics.blocked.get());
+            + "\nAllowed events: " + VpnSessionStatistics.allowed.get()
+            + " | Blocked events: " + VpnSessionStatistics.blocked.get());
     }
 }

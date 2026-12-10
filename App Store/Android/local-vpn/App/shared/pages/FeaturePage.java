@@ -2,11 +2,11 @@ package com.chads.localvpn.shared.pages;
 
 import android.widget.*;
 import com.chads.localvpn.ui.MainActivity;
-import com.chads.localvpn.data.Settings;
+import com.chads.localvpn.data.SavedVpnSettings;
 
 public abstract class FeaturePage {
     protected final MainActivity host;
-    protected final Settings settings;
+    protected final SavedVpnSettings settings;
     protected LinearLayout root;
 
     protected FeaturePage(MainActivity host) {

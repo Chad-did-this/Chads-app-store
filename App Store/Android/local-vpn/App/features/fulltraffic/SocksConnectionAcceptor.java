@@ -13,12 +13,12 @@ final class SocksConnectionAcceptor implements Runnable {
     private final ExecutorService controls;
     private final SocksConnectionAdmission admission;
     private final SocksClientHandler handler;
-    private final ForwardingPolicy policy;
+    private final TrafficForwardingPolicy policy;
     private final BooleanSupplier active;
 
     SocksConnectionAcceptor(ServerSocket listener, ExecutorService controls,
             SocksConnectionAdmission admission, SocksClientHandler handler,
-            ForwardingPolicy policy, BooleanSupplier active) {
+            TrafficForwardingPolicy policy, BooleanSupplier active) {
         this.listener = listener;
         this.controls = controls;
         this.admission = admission;
@@ -39,7 +39,7 @@ final class SocksConnectionAcceptor implements Runnable {
                 }
 
                 if (!admission.admit(client)) {
-                    policy.failure(FailureReason.ADMISSION_FULL);
+                    policy.failure(NetworkFailureReason.ADMISSION_FULL);
                     client.close();
                     continue;
                 }
@@ -59,7 +59,7 @@ final class SocksConnectionAcceptor implements Runnable {
                 }
             } catch (IOException error) {
                 if (active.getAsBoolean()) {
-                    policy.failure(FailureReason.PROXY_LISTENER_FAILED);
+                    policy.failure(NetworkFailureReason.PROXY_LISTENER_FAILED);
                 }
                 break;
             }

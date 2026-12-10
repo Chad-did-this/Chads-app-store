@@ -1,25 +1,25 @@
 package com.chads.localvpn.forward;
 
-import com.chads.localvpn.dns.DnsMessage;
-import com.chads.localvpn.dns.DnsTransport;
-import com.chads.localvpn.dns.DomainRules;
+import com.chads.localvpn.dns.DnsQueryMessage;
+import com.chads.localvpn.dns.UpstreamDnsTransport;
+import com.chads.localvpn.dns.DomainBlockingRules;
 import java.io.Closeable;
 import java.io.IOException;
 
 final class DnsForwardingPolicy implements Closeable {
 
-    private final DomainRules domains;
-    private final DnsTransport resolver;
+    private final DomainBlockingRules domains;
+    private final UpstreamDnsTransport resolver;
     private final NetworkDiagnostics diagnostics;
 
-    DnsForwardingPolicy(DomainRules domains, DnsTransport resolver, NetworkDiagnostics diagnostics) {
+    DnsForwardingPolicy(DomainBlockingRules domains, UpstreamDnsTransport resolver, NetworkDiagnostics diagnostics) {
         this.domains = domains;
         this.resolver = resolver;
         this.diagnostics = diagnostics;
     }
 
     byte[] resolve(byte[] request) throws IOException {
-        DnsMessage question = DnsMessage.parse(request);
+        DnsQueryMessage question = DnsQueryMessage.parse(request);
 
         if (question == null) {
             throw new IOException("Invalid DNS query");
