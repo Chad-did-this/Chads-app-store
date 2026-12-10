@@ -42,7 +42,7 @@ public final class ObservationChecks {
         for (int index = 0; index < 501; index++) VpnActivityLog.recordActivityLogEvent(token, "TEST", "synthetic");
         String snapshot = VpnActivityLog.getActivityLogText();
         TestExpectations.require(snapshot.startsWith("Evicted events: 1\n"), "Eviction is visible");
-        TestExpectations.require(snapshot.contains("session=" + token.id), "Session identity exported");
+        TestExpectations.require(snapshot.contains("session=" + token.sessionGenerationId), "Session identity exported");
         String event = snapshot.split("\n")[1];
         java.time.OffsetDateTime.parse(event.substring(0, event.indexOf(' ')));
         TestExpectations.equal(501, snapshot.split("\n").length, "Five hundred events retained");
@@ -79,8 +79,8 @@ public final class ObservationChecks {
     public static void staleServiceStatusRejected() {
         VpnSessionLifecycleManager first = new VpnSessionLifecycleManager(Runnable::run, VpnRuntimeStatus::publishRuntimeStatusIfNewer);
         VpnSessionLifecycleManager second = new VpnSessionLifecycleManager(Runnable::run, VpnRuntimeStatus::publishRuntimeStatusIfNewer);
-        long owner = second.getCurrentLifecycleStatus().ownerId;
+        long owner = second.getCurrentLifecycleStatus().serviceOwnerId;
         first.requestVpnSessionStop("Late old service stop");
-        TestExpectations.equal(owner, VpnRuntimeStatus.getCurrentRuntimeStatus().ownerId, "Old service cannot overwrite current UI authority");
+        TestExpectations.equal(owner, VpnRuntimeStatus.getCurrentRuntimeStatus().serviceOwnerId, "Old service cannot overwrite current UI authority");
     }
 }

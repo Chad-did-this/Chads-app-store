@@ -17,10 +17,10 @@ public final class InstalledAppPicker {
 
     private InstalledAppPicker() {}
 
-    public static void showInstalledApplicationPicker(Activity activity, Set<String> selectedApplicationPackages,
+    public static void showInstalledApplicationPicker(Activity hostActivity, Set<String> selectedApplicationPackages,
             Consumer<Set<String>> onApplySelection) {
 
-        Map<String, String> applicationLabelsByPackage = findSelectableInstalledApplications(activity);
+        Map<String, String> applicationLabelsByPackage = findSelectableInstalledApplications(hostActivity);
 
         List<String> sortedApplicationPackages = sortPackagesByDisplayName(applicationLabelsByPackage);
 
@@ -38,16 +38,16 @@ public final class InstalledAppPicker {
             applicationSelectionStates[applicationIndex] = draftApplicationSelection.contains(applicationPackage);
         }
 
-        showApplicationSelectionDialog(activity, sortedApplicationPackages, applicationDisplayLabels,
+        showApplicationSelectionDialog(hostActivity, sortedApplicationPackages, applicationDisplayLabels,
             applicationSelectionStates, draftApplicationSelection, onApplySelection);
     }
 
-    private static Map<String, String> findSelectableInstalledApplications(Activity activity) {
+    private static Map<String, String> findSelectableInstalledApplications(Activity hostActivity) {
 
         Intent launcherApplicationQuery = new Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER);
 
-        List<ResolveInfo> matchingApplications = activity.getPackageManager()
+        List<ResolveInfo> matchingApplications = hostActivity.getPackageManager()
             .queryIntentActivities(launcherApplicationQuery, 0);
 
         Map<String, String> applicationLabelsByPackage = new TreeMap<>();
@@ -56,9 +56,9 @@ public final class InstalledAppPicker {
 
             String applicationPackage = installedApplication.activityInfo.packageName;
 
-            if (!applicationPackage.equals(activity.getPackageName())) {
+            if (!applicationPackage.equals(hostActivity.getPackageName())) {
 
-                String applicationDisplayName = installedApplication.loadLabel(activity.getPackageManager())
+                String applicationDisplayName = installedApplication.loadLabel(hostActivity.getPackageManager())
                     + " (" + applicationPackage + ")";
 
                 applicationLabelsByPackage.put(applicationPackage, applicationDisplayName);
@@ -78,30 +78,33 @@ public final class InstalledAppPicker {
         return sortedApplicationPackages;
     }
 
-    private static void showApplicationSelectionDialog(Activity activity,
+    private static void showApplicationSelectionDialog(Activity hostActivity,
             List<String> sortedApplicationPackages, String[] applicationDisplayLabels,
             boolean[] applicationSelectionStates, Set<String> draftApplicationSelection,
             Consumer<Set<String>> onApplySelection) {
 
-        new AlertDialog.Builder(activity)
+        new AlertDialog.Builder(hostActivity)
             .setTitle("Block network access")
             .setMultiChoiceItems(applicationDisplayLabels, applicationSelectionStates,
-                (dialog, applicationIndex, isApplicationSelected) -> {
-
-                    String applicationPackage = sortedApplicationPackages.get(applicationIndex);
-
-                    if (isApplicationSelected) {
-
-                        draftApplicationSelection.add(applicationPackage);
-
-                    } else {
-
-                        draftApplicationSelection.remove(applicationPackage);
-                    }
-                })
+                (dialog, applicationIndex, isApplicationSelected) ->
+                    updateDraftApplicationSelection(draftApplicationSelection,
+                        sortedApplicationPackages.get(applicationIndex), isApplicationSelected))
             .setPositiveButton("Apply", (dialog, buttonIndex) ->
                 onApplySelection.accept(draftApplicationSelection))
             .setNegativeButton("Cancel", null)
             .show();
+    }
+
+    private static void updateDraftApplicationSelection(Set<String> draftApplicationSelection,
+            String applicationPackage, boolean isApplicationSelected) {
+
+        if (isApplicationSelected) {
+
+            draftApplicationSelection.add(applicationPackage);
+
+        } else {
+
+            draftApplicationSelection.remove(applicationPackage);
+        }
     }
 }

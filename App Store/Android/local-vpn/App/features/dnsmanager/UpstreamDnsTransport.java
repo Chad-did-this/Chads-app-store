@@ -46,24 +46,24 @@ public final class UpstreamDnsTransport implements Closeable {
         if (DnsQueryMessage.parseDnsQuery(dnsQueryBytes) == null) {
             throw new IOException("Invalid DNS query");
         }
-        try (SessionResourceRegistry.Lease<SessionResourceRegistry> registeredQueryResources = activeDnsQueryResources.registerOwnedSessionResource(new SessionResourceRegistry());
-             DnsQueryDeadline queryDeadline = new DnsQueryDeadline(queryTimeoutMilliseconds, registeredQueryResources.get())) {
+        try (SessionResourceRegistry.OwnedResourceLease<SessionResourceRegistry> registeredQueryResources = activeDnsQueryResources.registerOwnedSessionResource(new SessionResourceRegistry());
+             DnsQueryDeadline queryDeadline = new DnsQueryDeadline(queryTimeoutMilliseconds, registeredQueryResources.getOwnedResource())) {
             if (dnsQueryBytes.length > MAXIMUM_UDP_PAYLOAD_BYTES) {
 
-                return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
+                return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.getOwnedResource(), queryDeadline);
             }
 
-            return resolveDnsOverUdpWithTcpFallback(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
+            return resolveDnsOverUdpWithTcpFallback(dnsQueryBytes, registeredQueryResources.getOwnedResource(), queryDeadline);
         }
     }
 
     private byte[] resolveDnsOverUdpWithTcpFallback(byte[] dnsQueryBytes,
             SessionResourceRegistry queryResourceRegistry, DnsQueryDeadline queryDeadline) throws IOException {
 
-        try (SessionResourceRegistry.Lease<DatagramSocket> registeredSocket =
+        try (SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredSocket =
                 queryResourceRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
 
-            DatagramSocket resolverSocket = registeredSocket.get();
+            DatagramSocket resolverSocket = registeredSocket.getOwnedResource();
 
             connectProtectedUdpResolverSocket(resolverSocket);
 
@@ -95,7 +95,7 @@ public final class UpstreamDnsTransport implements Closeable {
 
     private void connectProtectedUdpResolverSocket(DatagramSocket resolverSocket) throws IOException {
 
-        if (!socketProtection.protect(resolverSocket)) {
+        if (!socketProtection.protectSocketFromVpnRouting(resolverSocket)) {
             throw new IOException("Could not protect DNS socket");
         }
 
@@ -103,9 +103,9 @@ public final class UpstreamDnsTransport implements Closeable {
     }
 
     private byte[] resolveDnsOverTcp(byte[] dnsQueryBytes, SessionResourceRegistry queryResourceRegistry, DnsQueryDeadline queryDeadline) throws IOException {
-        try (SessionResourceRegistry.Lease<Socket> registeredSocket = queryResourceRegistry.registerOwnedSessionResource(new Socket())) {
-            Socket resolverSocket = registeredSocket.get();
-            if (!socketProtection.protect(resolverSocket)) {
+        try (SessionResourceRegistry.OwnedResourceLease<Socket> registeredSocket = queryResourceRegistry.registerOwnedSessionResource(new Socket())) {
+            Socket resolverSocket = registeredSocket.getOwnedResource();
+            if (!socketProtection.protectSocketFromVpnRouting(resolverSocket)) {
                 throw new IOException("Could not protect DNS TCP socket");
             }
             resolverSocket.connect(upstreamResolverEndpoint, queryDeadline.getRemainingQueryTimeMilliseconds());

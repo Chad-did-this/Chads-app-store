@@ -32,7 +32,7 @@ public final class DataUsagePage extends FeaturePage {
 
     private String formatTrafficStatistics() {
 
-        return "Status: " + VpnRuntimeStatus.getCurrentRuntimeStatus().message
+        return "Status: " + VpnRuntimeStatus.getCurrentRuntimeStatus().statusMessage
             + "\nSent bytes: " + VpnSessionStatistics.sentBytes
             + "\nReceived bytes: " + VpnSessionStatistics.receivedBytes
             + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()

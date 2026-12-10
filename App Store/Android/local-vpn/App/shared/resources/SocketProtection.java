@@ -4,6 +4,6 @@ import java.net.Socket;
 import java.net.DatagramSocket;
 
 public interface SocketProtection {
-    boolean protect(Socket socket);
-    boolean protect(DatagramSocket socket);
+    boolean protectSocketFromVpnRouting(Socket socket);
+    boolean protectSocketFromVpnRouting(DatagramSocket socket);
 }

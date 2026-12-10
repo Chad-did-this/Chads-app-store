@@ -151,7 +151,7 @@ public final class HomePage extends FeaturePage {
 
     @Override
     public void refreshDisplayedPageData() {
-        vpnStatusText.setText(VpnRuntimeStatus.getCurrentRuntimeStatus().message + "\nConfigured mode: " + savedVpnSettings.getSavedOperatingMode()
+        vpnStatusText.setText(VpnRuntimeStatus.getCurrentRuntimeStatus().statusMessage + "\nConfigured mode: " + savedVpnSettings.getSavedOperatingMode()
             + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()
             + " | Blocked events: " + VpnSessionStatistics.blockedEventCount.get());
     }

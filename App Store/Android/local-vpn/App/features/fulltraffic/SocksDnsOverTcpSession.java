@@ -12,19 +12,33 @@ public final class SocksDnsOverTcpSession {
 
     public static void processDnsOverTcpSession(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput, TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
         while (true) {
-            int dnsQueryLength = clientDnsInput.readUnsignedShort();
-            if (dnsQueryLength < MINIMUM_DNS_MESSAGE_BYTES) {
-                throw new IOException("Invalid DNS message length");
-            }
-
-            byte[] dnsQueryBytes = new byte[dnsQueryLength];
-            clientDnsInput.readFully(dnsQueryBytes);
+            byte[] dnsQueryBytes = readDnsQueryFrame(clientDnsInput);
 
             byte[] dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(dnsQueryBytes);
 
-            clientDnsOutput.writeShort(dnsResponseBytes.length);
-            clientDnsOutput.write(dnsResponseBytes);
-            clientDnsOutput.flush();
+            writeDnsResponseFrame(clientDnsOutput, dnsResponseBytes);
         }
+    }
+
+    private static byte[] readDnsQueryFrame(DataInputStream clientDnsInput) throws IOException {
+
+        int dnsQueryLength = clientDnsInput.readUnsignedShort();
+
+        if (dnsQueryLength < MINIMUM_DNS_MESSAGE_BYTES) {
+            throw new IOException("Invalid DNS message length");
+        }
+
+        byte[] dnsQueryBytes = new byte[dnsQueryLength];
+
+        clientDnsInput.readFully(dnsQueryBytes);
+
+        return dnsQueryBytes;
+    }
+
+    private static void writeDnsResponseFrame(DataOutputStream clientDnsOutput, byte[] dnsResponseBytes) throws IOException {
+
+        clientDnsOutput.writeShort(dnsResponseBytes.length);
+        clientDnsOutput.write(dnsResponseBytes);
+        clientDnsOutput.flush();
     }
 }

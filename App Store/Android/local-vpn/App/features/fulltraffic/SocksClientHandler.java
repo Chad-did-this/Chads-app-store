@@ -45,12 +45,22 @@ final class SocksClientHandler {
         } catch (EOFException expectedClose) {
             recordFailureIfProxyRunning(NetworkFailureReason.EXPECTED_EOF);
         } catch (SocketTimeoutException clientReadTimeout) {
-            recordFailureIfProxyRunning(clientAuthenticationSucceeded
-                ? NetworkFailureReason.CONNECTION_IO_FAILED : NetworkFailureReason.HANDSHAKE_TIMEOUT);
+            recordClientReadTimeout(clientAuthenticationSucceeded);
         } catch (IOException | RuntimeException clientConnectionFailure) {
-            recordFailureIfProxyRunning(clientAuthenticationSucceeded
-                ? NetworkFailureReason.CONNECTION_IO_FAILED : NetworkFailureReason.MALFORMED_REQUEST);
+            recordClientConnectionFailure(clientAuthenticationSucceeded);
         }
+    }
+
+    private void recordClientReadTimeout(boolean clientAuthenticationSucceeded) {
+
+        recordFailureIfProxyRunning(clientAuthenticationSucceeded
+            ? NetworkFailureReason.CONNECTION_IO_FAILED : NetworkFailureReason.HANDSHAKE_TIMEOUT);
+    }
+
+    private void recordClientConnectionFailure(boolean clientAuthenticationSucceeded) {
+
+        recordFailureIfProxyRunning(clientAuthenticationSucceeded
+            ? NetworkFailureReason.CONNECTION_IO_FAILED : NetworkFailureReason.MALFORMED_REQUEST);
     }
 
     private boolean authenticateClientConnection(DataInputStream clientRequestInput,

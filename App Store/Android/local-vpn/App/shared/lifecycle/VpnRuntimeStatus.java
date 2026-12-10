@@ -26,14 +26,14 @@ public final class VpnRuntimeStatus {
     }
 
     public static boolean canStartNewVpnSession() {
-        return getCurrentRuntimeStatus().canStart() && VpnSessionLifecycleManager.areVpnResourcesAvailable();
+        return getCurrentRuntimeStatus().canStartFromLifecycleSnapshot() && VpnSessionLifecycleManager.areVpnResourcesAvailable();
     }
 
     private static boolean isOutdatedLifecycleStatus(VpnLifecycleStatusSnapshot nextLifecycleStatus,
             VpnLifecycleStatusSnapshot previousLifecycleStatus) {
 
-        return nextLifecycleStatus.ownerId < previousLifecycleStatus.ownerId
-            || (nextLifecycleStatus.ownerId == previousLifecycleStatus.ownerId
-                && nextLifecycleStatus.revision <= previousLifecycleStatus.revision);
+        return nextLifecycleStatus.serviceOwnerId < previousLifecycleStatus.serviceOwnerId
+            || (nextLifecycleStatus.serviceOwnerId == previousLifecycleStatus.serviceOwnerId
+                && nextLifecycleStatus.statusRevision <= previousLifecycleStatus.statusRevision);
     }
 }

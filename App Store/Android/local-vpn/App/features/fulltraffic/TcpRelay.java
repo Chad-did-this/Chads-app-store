@@ -44,10 +44,10 @@ public final class TcpRelay {
     public void forwardTcpConnection(Socket clientSocket, SocksEndpointAddress destinationEndpoint,
             DataOutputStream clientResponseOutput) throws IOException {
 
-        try (SessionResourceRegistry.Lease<Socket> registeredUpstreamSocket =
+        try (SessionResourceRegistry.OwnedResourceLease<Socket> registeredUpstreamSocket =
                 upstreamSocketRegistry.registerOwnedSessionResource(new Socket())) {
 
-            Socket upstreamSocket = registeredUpstreamSocket.get();
+            Socket upstreamSocket = registeredUpstreamSocket.getOwnedResource();
 
             if (!connectProtectedUpstreamSocket(upstreamSocket, destinationEndpoint, clientResponseOutput)) {
                 return;
@@ -65,7 +65,7 @@ public final class TcpRelay {
 
         try {
 
-            if (!socketProtection.protect(upstreamSocket)) {
+            if (!socketProtection.protectSocketFromVpnRouting(upstreamSocket)) {
 
                 trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
 

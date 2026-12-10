@@ -11,19 +11,19 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class UdpOutgoingPacketHandler implements Runnable {
     private final DatagramSocket clientRelaySocket;
     private final DatagramSocket upstreamSocket;
-    private final AtomicInteger clientPort;
+    private final AtomicInteger selectedClientUdpPortNumber;
     private final UdpDestinationHistory destinationHistory;
     private final TrafficForwardingPolicy trafficForwardingPolicy;
     private final UdpReplyWriter replyWriter;
     private final AtomicLong sentByteCounter;
     private final Runnable handleRelayFailure;
 
-    public UdpOutgoingPacketHandler(DatagramSocket clientRelaySocket, DatagramSocket upstreamSocket, AtomicInteger clientPort,
+    public UdpOutgoingPacketHandler(DatagramSocket clientRelaySocket, DatagramSocket upstreamSocket, AtomicInteger selectedClientUdpPortNumber,
             UdpDestinationHistory destinationHistory, TrafficForwardingPolicy trafficForwardingPolicy, UdpReplyWriter replyWriter,
             AtomicLong sentByteCounter, Runnable handleRelayFailure) {
         this.clientRelaySocket = clientRelaySocket;
         this.upstreamSocket = upstreamSocket;
-        this.clientPort = clientPort;
+        this.selectedClientUdpPortNumber = selectedClientUdpPortNumber;
         this.destinationHistory = destinationHistory;
         this.trafficForwardingPolicy = trafficForwardingPolicy;
         this.replyWriter = replyWriter;
@@ -90,9 +90,9 @@ public final class UdpOutgoingPacketHandler implements Runnable {
             return;
         }
 
-        clientPort.compareAndSet(CLIENT_PORT_NOT_SELECTED, clientDatagram.getPort());
+        selectedClientUdpPortNumber.compareAndSet(CLIENT_PORT_NOT_SELECTED, clientDatagram.getPort());
 
-        if (destinationEndpoint.endpointPortNumber == DNS_DESTINATION_PORT) {
+        if (isDnsDestination(destinationEndpoint)) {
 
             resolveDnsAndReturnReply(destinationEndpoint, decodedSocksUdpFrame.udpPayloadBytes);
 
@@ -102,11 +102,16 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         }
     }
 
+    private boolean isDnsDestination(SocksEndpointAddress destinationEndpoint) {
+
+        return destinationEndpoint.endpointPortNumber == DNS_DESTINATION_PORT;
+    }
+
     private boolean isExpectedClientDatagramSource(DatagramPacket clientDatagram) {
 
         return clientDatagram.getAddress().equals(LocalSocksServer.LOOPBACK)
-            && (clientPort.get() == CLIENT_PORT_NOT_SELECTED
-                || clientDatagram.getPort() == clientPort.get());
+            && (selectedClientUdpPortNumber.get() == CLIENT_PORT_NOT_SELECTED
+                || clientDatagram.getPort() == selectedClientUdpPortNumber.get());
     }
 
     private SocksUdpPacket decodeClientDatagram(DatagramPacket clientDatagram, byte[] receiveBuffer) {

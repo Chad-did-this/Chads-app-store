@@ -16,11 +16,14 @@ public final class VpnProtectedDnsResolver implements AutoCloseable {
     private SocketProtection createVpnSocketProtection(VpnService vpnService) {
 
         return new SocketProtection() {
-            public boolean protect(Socket socket) {
+            @Override
+            public boolean protectSocketFromVpnRouting(Socket socket) {
 
                 return vpnService.protect(socket);
             }
-            public boolean protect(DatagramSocket socket) {
+
+            @Override
+            public boolean protectSocketFromVpnRouting(DatagramSocket socket) {
 
                 return vpnService.protect(socket);
             }
@@ -31,6 +34,7 @@ public final class VpnProtectedDnsResolver implements AutoCloseable {
 
         return upstreamDnsTransport.resolveQueryUsingUpstreamDnsServer(dnsQueryBytes);
     }
+
     @Override
     public void close() throws IOException {
 
