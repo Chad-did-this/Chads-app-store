@@ -1,7 +1,9 @@
 package com.chads.localvpn.forward;
 
-import java.io.*;
-import java.net.*;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.net.InetAddress;
 
 public final class SocksEndpointAddress {
 
@@ -20,14 +22,23 @@ public final class SocksEndpointAddress {
 
     public static SocksEndpointAddress readSocksEndpointAddress(DataInputStream endpointInput) throws IOException {
         int addressTypeCode = endpointInput.readUnsignedByte();
-        int addressByteCount = addressTypeCode == IPV4_ADDRESS_TYPE
-            ? IPV4_ADDRESS_BYTES : addressTypeCode == IPV6_ADDRESS_TYPE ? IPV6_ADDRESS_BYTES : 0;
-        if (addressByteCount == 0) {
-            throw new IOException("Only literal IP destinations supported");
-        }
+        int addressByteCount = getAddressByteCountForType(addressTypeCode);
         byte[] ipAddressBytes = new byte[addressByteCount];
         endpointInput.readFully(ipAddressBytes);
         return new SocksEndpointAddress(InetAddress.getByAddress(ipAddressBytes), endpointInput.readUnsignedShort());
+    }
+
+    private static int getAddressByteCountForType(int addressTypeCode) throws IOException {
+
+        if (addressTypeCode == IPV4_ADDRESS_TYPE) {
+            return IPV4_ADDRESS_BYTES;
+        }
+
+        if (addressTypeCode == IPV6_ADDRESS_TYPE) {
+            return IPV6_ADDRESS_BYTES;
+        }
+
+        throw new IOException("Only literal IP destinations supported");
     }
 
     public void writeSocksEndpointAddress(DataOutputStream endpointOutput) throws IOException {

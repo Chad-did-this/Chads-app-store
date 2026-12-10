@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicLongArray;
 public final class NetworkDiagnostics {
     private final TrafficForwardingPolicy.Events networkEventListener;
     private final AtomicLongArray failureOccurrenceCounts = new AtomicLongArray(NetworkFailureReason.values().length);
-    private final AtomicLong callbackFailures = new AtomicLong();
+    private final AtomicLong eventCallbackFailureCount = new AtomicLong();
 
     public NetworkDiagnostics(TrafficForwardingPolicy.Events networkEventListener) {
         this.networkEventListener = networkEventListener;
@@ -16,7 +16,7 @@ public final class NetworkDiagnostics {
         long failureOccurrenceCount = failureOccurrenceCounts.incrementAndGet(networkFailureReason.ordinal());
 
         if (isPowerOfTwoOccurrence(failureOccurrenceCount)) {
-            String logSeverityPrefix = networkFailureReason == NetworkFailureReason.EXPECTED_EOF ? "INFO " : "ERROR ";
+            String logSeverityPrefix = getFailureLogSeverityPrefix(networkFailureReason);
             recordNetworkEvent(logSeverityPrefix + networkFailureReason.name(), "occurrences=" + failureOccurrenceCount);
         }
     }
@@ -25,7 +25,7 @@ public final class NetworkDiagnostics {
         try {
             networkEventListener.recordNetworkEvent(eventType, eventDetails);
         } catch (RuntimeException failedCallback) {
-            callbackFailures.incrementAndGet();
+            eventCallbackFailureCount.incrementAndGet();
         }
     }
 
@@ -34,8 +34,13 @@ public final class NetworkDiagnostics {
     }
 
     public long getEventCallbackFailureCount() {
-        return callbackFailures.get();
+        return eventCallbackFailureCount.get();
     }
+    private String getFailureLogSeverityPrefix(NetworkFailureReason networkFailureReason) {
+
+        return networkFailureReason == NetworkFailureReason.EXPECTED_EOF ? "INFO " : "ERROR ";
+    }
+
     private boolean isPowerOfTwoOccurrence(long failureOccurrenceCount) {
 
         return (failureOccurrenceCount & (failureOccurrenceCount - 1)) == 0;

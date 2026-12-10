@@ -8,6 +8,9 @@ import java.io.IOException;
 
 final class DnsForwardingPolicy implements Closeable {
 
+    private static final int DNS_NAME_ERROR_RESPONSE_CODE = 3;
+    private static final int DNS_SERVER_FAILURE_RESPONSE_CODE = 2;
+
     private final DomainBlockingRules domainBlockingRules;
     private final UpstreamDnsTransport upstreamDnsResolver;
     private final NetworkDiagnostics networkDiagnostics;
@@ -27,16 +30,22 @@ final class DnsForwardingPolicy implements Closeable {
 
         if (domainBlockingRules.isDomainBlocked(parsedDnsQuery.requestedDomainName)) {
             networkDiagnostics.recordNetworkEvent("DNS BLOCK", parsedDnsQuery.requestedDomainName);
-            return parsedDnsQuery.createDnsFailureResponse(dnsQueryBytes, 3);
+            return parsedDnsQuery.createDnsFailureResponse(dnsQueryBytes, DNS_NAME_ERROR_RESPONSE_CODE);
         }
 
+        return resolveAllowedDnsQuery(dnsQueryBytes, parsedDnsQuery);
+    }
+
+    private byte[] resolveAllowedDnsQuery(byte[] dnsQueryBytes, DnsQueryMessage parsedDnsQuery) {
+
         try {
+
             byte[] dnsResponseBytes = upstreamDnsResolver.resolveQueryUsingUpstreamDnsServer(dnsQueryBytes);
             networkDiagnostics.recordNetworkEvent("DNS ALLOW", parsedDnsQuery.requestedDomainName);
             return dnsResponseBytes;
         } catch (IOException dnsResolutionFailure) {
             networkDiagnostics.recordNetworkEvent("DNS ERROR", parsedDnsQuery.requestedDomainName);
-            return parsedDnsQuery.createDnsFailureResponse(dnsQueryBytes, 2);
+            return parsedDnsQuery.createDnsFailureResponse(dnsQueryBytes, DNS_SERVER_FAILURE_RESPONSE_CODE);
         }
     }
 

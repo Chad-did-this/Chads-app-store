@@ -36,13 +36,19 @@ public final class UdpDestinationHistory {
 
     public synchronized Admission registerOutgoingUdpDestination(InetSocketAddress destinationEndpoint) {
         long currentTimeNanoseconds = monotonicClock.getAsLong();
-        lastContactTimeByDestination.entrySet().removeIf(entry -> currentTimeNanoseconds - entry.getValue() >= destinationIdleTimeoutNanoseconds);
+        removeExpiredDestinationHistory(currentTimeNanoseconds);
         boolean isKnownDestination = lastContactTimeByDestination.containsKey(destinationEndpoint);
         if (!isKnownDestination && lastContactTimeByDestination.size() >= maximumTrackedDestinations) {
             return Admission.FULL;
         }
         lastContactTimeByDestination.put(destinationEndpoint, currentTimeNanoseconds);
         return isKnownDestination ? Admission.EXISTING : Admission.NEW;
+    }
+
+    private void removeExpiredDestinationHistory(long currentTimeNanoseconds) {
+
+        lastContactTimeByDestination.entrySet().removeIf(destinationHistoryEntry ->
+            currentTimeNanoseconds - destinationHistoryEntry.getValue() >= destinationIdleTimeoutNanoseconds);
     }
 
     public synchronized boolean acceptReplyFromTrackedDestination(InetSocketAddress destinationEndpoint) {

@@ -23,7 +23,7 @@ public final class SocksUdpPacket {
     }
 
     public static SocksUdpPacket decodeSocksUdpFrame(byte[] encodedUdpFrame, int frameByteCount) throws IOException {
-        if (encodedUdpFrame == null || frameByteCount < MINIMUM_FRAME_BYTES || frameByteCount > encodedUdpFrame.length || frameByteCount > MAX_FRAME) {
+        if (!hasValidSocksUdpFrameSize(encodedUdpFrame, frameByteCount)) {
             throw new IOException("Invalid SOCKS UDP frame size");
         }
         DataInputStream frameInput = new DataInputStream(new ByteArrayInputStream(encodedUdpFrame, 0, frameByteCount));
@@ -37,6 +37,14 @@ public final class SocksUdpPacket {
         byte[] udpPayloadBytes = new byte[frameInput.available()];
         frameInput.readFully(udpPayloadBytes);
         return new SocksUdpPacket(destinationEndpoint, udpPayloadBytes);
+    }
+
+    private static boolean hasValidSocksUdpFrameSize(byte[] encodedUdpFrame, int frameByteCount) {
+
+        return encodedUdpFrame != null
+            && frameByteCount >= MINIMUM_FRAME_BYTES
+            && frameByteCount <= encodedUdpFrame.length
+            && frameByteCount <= MAX_FRAME;
     }
 
     public static boolean canEncodePayloadWithinUdpSizeLimit(SocksEndpointAddress destinationEndpoint, int payloadLength) {
