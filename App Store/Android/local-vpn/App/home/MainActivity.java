@@ -17,6 +17,9 @@ public final class MainActivity extends Activity {
 
     private static final int PAGE_REFRESH_INTERVAL_MILLISECONDS = 1000;
 
+    private static final int PAGE_HORIZONTAL_PADDING = 24;
+    private static final int PAGE_VERTICAL_PADDING = 28;
+
     private SavedVpnSettings savedVpnSettings;
     private VpnController vpnController;
     private FeaturePage currentFeaturePage;
@@ -86,7 +89,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout pageContentLayout = new LinearLayout(this);
         pageContentLayout.setOrientation(LinearLayout.VERTICAL);
-        pageContentLayout.setPadding(24, 28, 24, 28);
+        pageContentLayout.setPadding(PAGE_HORIZONTAL_PADDING, PAGE_VERTICAL_PADDING, PAGE_HORIZONTAL_PADDING, PAGE_VERTICAL_PADDING);
 
         pageScrollView.addView(pageContentLayout);
 
@@ -124,7 +127,7 @@ public final class MainActivity extends Activity {
 
         super.onActivityResult(requestCode, resultCode, resultData);
 
-        vpnController.permissionResult(requestCode, resultCode);
+        vpnController.handleVpnPermissionResult(requestCode, resultCode);
     }
 
     @Override

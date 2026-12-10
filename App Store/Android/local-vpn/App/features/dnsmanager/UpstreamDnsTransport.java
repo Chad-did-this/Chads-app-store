@@ -49,33 +49,57 @@ public final class UpstreamDnsTransport implements Closeable {
         try (SessionResourceRegistry.Lease<SessionResourceRegistry> registeredQueryResources = activeDnsQueryResources.registerOwnedSessionResource(new SessionResourceRegistry());
              DnsQueryDeadline queryDeadline = new DnsQueryDeadline(queryTimeoutMilliseconds, registeredQueryResources.get())) {
             if (dnsQueryBytes.length > MAXIMUM_UDP_PAYLOAD_BYTES) {
+
                 return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
             }
-            try (SessionResourceRegistry.Lease<DatagramSocket> registeredSocket = registeredQueryResources.get().registerOwnedSessionResource(new DatagramSocket(null))) {
-                DatagramSocket resolverSocket = registeredSocket.get();
-                if (!socketProtection.protect(resolverSocket)) {
-                    throw new IOException("Could not protect DNS socket");
-                }
-                resolverSocket.connect(upstreamResolverEndpoint);
 
-                sendUdpDnsQuery(resolverSocket, dnsQueryBytes, queryDeadline);
-
-                byte[] dnsResponseBytes = receiveUdpDnsResponse(resolverSocket);
-
-                DnsResponseValidator.validateResponseQuestion(dnsQueryBytes, dnsResponseBytes);
-                if (isTruncatedDnsResponse(dnsResponseBytes)) {
-                    return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
-                }
-                DnsResponseValidator.validateCompleteResponse(dnsQueryBytes, dnsResponseBytes);
-                queryDeadline.getRemainingQueryTimeMilliseconds();
-                return dnsResponseBytes;
-            } catch (IOException transportFailure) {
-                if (queryDeadline.hasQueryDeadlineExpired()) {
-                    throw new SocketTimeoutException("DNS query deadline expired");
-                }
-                throw transportFailure;
-            }
+            return resolveDnsOverUdpWithTcpFallback(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
         }
+    }
+
+    private byte[] resolveDnsOverUdpWithTcpFallback(byte[] dnsQueryBytes,
+            SessionResourceRegistry queryResourceRegistry, DnsQueryDeadline queryDeadline) throws IOException {
+
+        try (SessionResourceRegistry.Lease<DatagramSocket> registeredSocket =
+                queryResourceRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
+
+            DatagramSocket resolverSocket = registeredSocket.get();
+
+            connectProtectedUdpResolverSocket(resolverSocket);
+
+            sendUdpDnsQuery(resolverSocket, dnsQueryBytes, queryDeadline);
+
+            byte[] dnsResponseBytes = receiveUdpDnsResponse(resolverSocket);
+
+            DnsResponseValidator.validateResponseQuestion(dnsQueryBytes, dnsResponseBytes);
+
+            if (isTruncatedDnsResponse(dnsResponseBytes)) {
+                return resolveDnsOverTcp(dnsQueryBytes, queryResourceRegistry, queryDeadline);
+            }
+
+            DnsResponseValidator.validateCompleteResponse(dnsQueryBytes, dnsResponseBytes);
+
+            queryDeadline.getRemainingQueryTimeMilliseconds();
+
+            return dnsResponseBytes;
+
+        } catch (IOException transportFailure) {
+
+            if (queryDeadline.hasQueryDeadlineExpired()) {
+                throw new SocketTimeoutException("DNS query deadline expired");
+            }
+
+            throw transportFailure;
+        }
+    }
+
+    private void connectProtectedUdpResolverSocket(DatagramSocket resolverSocket) throws IOException {
+
+        if (!socketProtection.protect(resolverSocket)) {
+            throw new IOException("Could not protect DNS socket");
+        }
+
+        resolverSocket.connect(upstreamResolverEndpoint);
     }
 
     private byte[] resolveDnsOverTcp(byte[] dnsQueryBytes, SessionResourceRegistry queryResourceRegistry, DnsQueryDeadline queryDeadline) throws IOException {
@@ -88,16 +112,26 @@ public final class UpstreamDnsTransport implements Closeable {
 
             sendTcpDnsQuery(resolverSocket, dnsQueryBytes);
 
-            byte[] responseLengthPrefix = readExactNumberOfBytes(resolverSocket, TCP_MESSAGE_LENGTH_PREFIX_BYTES, queryDeadline);
-            int responseLength = DnsQueryMessage.readUnsigned16BitValue(responseLengthPrefix, 0);
-            if (responseLength < MINIMUM_DNS_MESSAGE_BYTES) {
-                throw new IOException("Invalid DNS TCP response size");
-            }
-            byte[] dnsResponseBytes = readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline);
+            byte[] dnsResponseBytes = readTcpDnsResponse(resolverSocket, queryDeadline);
+
             DnsResponseValidator.validateCompleteResponse(dnsQueryBytes, dnsResponseBytes);
             queryDeadline.getRemainingQueryTimeMilliseconds();
             return dnsResponseBytes;
         }
+    }
+
+    private byte[] readTcpDnsResponse(Socket resolverSocket, DnsQueryDeadline queryDeadline) throws IOException {
+
+        byte[] responseLengthPrefix = readExactNumberOfBytes(
+            resolverSocket, TCP_MESSAGE_LENGTH_PREFIX_BYTES, queryDeadline);
+
+        int responseLength = DnsQueryMessage.readUnsigned16BitValue(responseLengthPrefix, 0);
+
+        if (responseLength < MINIMUM_DNS_MESSAGE_BYTES) {
+            throw new IOException("Invalid DNS TCP response size");
+        }
+
+        return readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline);
     }
 
     private static byte[] readExactNumberOfBytes(Socket resolverSocket, int responseLength, DnsQueryDeadline queryDeadline) throws IOException {

@@ -34,7 +34,7 @@ public final class IpBlockingPage extends FeaturePage {
     private EditText createIpBlockingRulesInput() {
 
         String savedIpBlockingRules = IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(
-            settings.getSavedIpAndPortBlockingRules(), IS_PORT_RULE_EDITOR);
+            savedVpnSettings.getSavedIpAndPortBlockingRules(), IS_PORT_RULE_EDITOR);
 
         EditText ipBlockingRulesInput = addEditableTextField(savedIpBlockingRules, IS_SINGLE_LINE_INPUT);
 
@@ -48,11 +48,11 @@ public final class IpBlockingPage extends FeaturePage {
         try {
 
             String updatedCombinedBlockingRules = IpAndPortBlockingRuleEditor.replaceRulesForSelectedBlockingType(
-                settings.getSavedIpAndPortBlockingRules(),
+                savedVpnSettings.getSavedIpAndPortBlockingRules(),
                 ipBlockingRulesInput.getText().toString(),
                 IS_PORT_RULE_EDITOR);
 
-            settings.saveIpAndPortBlockingRules(updatedCombinedBlockingRules);
+            savedVpnSettings.saveIpAndPortBlockingRules(updatedCombinedBlockingRules);
 
             showSettingsSavedMessage();
 

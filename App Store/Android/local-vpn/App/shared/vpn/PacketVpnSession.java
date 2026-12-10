@@ -53,7 +53,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
             return;
         }
 
-        vpnInterfaceDescriptor = VpnInterfaceFactory.open(vpnService, vpnConfiguration);
+        vpnInterfaceDescriptor = VpnInterfaceFactory.establishPacketVpnInterface(vpnService, vpnConfiguration);
 
         if (!sessionCancellationToken.isActive()) {
             return;
@@ -68,7 +68,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         if (sessionCancellationToken.isActive()) {
 
-            vpnPacketReader.start();
+            vpnPacketReader.startPacketReaderThread();
         }
     }
 
@@ -111,11 +111,11 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
     public boolean isSessionEngineHealthy() {
 
-        return vpnPacketReader != null && vpnPacketReader.healthy();
+        return vpnPacketReader != null && vpnPacketReader.isPacketReaderThreadAlive();
     }
     public String getSessionDisplayName() {
 
-        return vpnConfiguration.operatingMode.label;
+        return vpnConfiguration.operatingMode.displayLabel;
     }
     public void updateSessionTrafficStatistics() {}
 

@@ -4,12 +4,12 @@ final class VpnSettingsPreferenceKeys {
 
     private VpnSettingsPreferenceKeys() {}
 
-    static final String STORE = "settings";
-    static final String MODE = "mode";
-    static final String DOMAINS = "domains";
-    static final String DESTINATIONS = "destinations";
-    static final String RESOLVER = "resolver";
-    static final String APPS = "apps";
+    static final String PREFERENCE_STORE_NAME = "settings";
+    static final String OPERATING_MODE_KEY = "mode";
+    static final String DOMAIN_BLOCKING_RULES_KEY = "domains";
+    static final String IP_AND_PORT_BLOCKING_RULES_KEY = "destinations";
+    static final String DNS_RESOLVER_ADDRESS_KEY = "resolver";
+    static final String BLOCKED_APPLICATION_PACKAGES_KEY = "apps";
 
     static final String DEFAULT_MODE = "full";
     static final String DEFAULT_RULES = "";

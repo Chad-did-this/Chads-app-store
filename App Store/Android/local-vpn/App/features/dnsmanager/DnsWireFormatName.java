@@ -12,6 +12,9 @@ public final class DnsWireFormatName {
     private static final int MAXIMUM_LABEL_BYTES = 63;
     private static final int MAXIMUM_ENCODED_NAME_BYTES = 255;
     private static final int MAXIMUM_DECODING_STEPS = 256;
+    private static final int END_OF_DOMAIN_NAME = 0;
+    private static final int UNKNOWN_ENCODED_NAME_END = -1;
+    private static final int BITS_PER_BYTE = 8;
 
     public final String decodedDomainName;
     public final int encodedDomainNameEndOffset;
@@ -37,7 +40,7 @@ public final class DnsWireFormatName {
         }
 
         int currentPacketByteOffset = nameStartOffset;
-        int encodedNameEndOffset = -1;
+        int encodedNameEndOffset = UNKNOWN_ENCODED_NAME_END;
         int decodedNameWireLength = 1;
 
         StringBuilder decodedDomainName = new StringBuilder();
@@ -53,15 +56,10 @@ public final class DnsWireFormatName {
 
             if (isCompressionPointer(labelLengthOrPointer)) {
 
-                if (currentPacketByteOffset >= dnsPacket.length) {
-                    return null;
-                }
+                int compressionPointerTargetOffset = findValidCompressionPointerTarget(
+                    dnsPacket, currentPacketByteOffset, labelLengthOrPointer);
 
-                int compressionPointerTargetOffset =
-                    readCompressionPointerTarget(dnsPacket, currentPacketByteOffset, labelLengthOrPointer);
-
-                if (compressionPointerTargetOffset < DNS_HEADER_BYTES
-                        || compressionPointerTargetOffset >= currentPacketByteOffset - 1) {
+                if (compressionPointerTargetOffset < 0) {
                     return null;
                 }
 
@@ -73,20 +71,14 @@ public final class DnsWireFormatName {
                 continue;
             }
 
-            if (labelLengthOrPointer > MAXIMUM_LABEL_BYTES
-                    || currentPacketByteOffset + labelLengthOrPointer > dnsPacket.length) {
+            if (!hasCompleteLabel(dnsPacket, currentPacketByteOffset, labelLengthOrPointer)) {
                 return null;
             }
 
-            if (labelLengthOrPointer == 0) {
+            if (labelLengthOrPointer == END_OF_DOMAIN_NAME) {
 
-                canonicalNameBytes.write(0);
-
-                return new DnsWireFormatName(
-                    decodedDomainName.length() == 0 ? "." : decodedDomainName.toString(),
-                    encodedNameEndOffset < 0 ? currentPacketByteOffset : encodedNameEndOffset,
-                    canonicalNameBytes.toByteArray()
-                );
+                return finishDecodedDomainName(decodedDomainName, canonicalNameBytes,
+                    currentPacketByteOffset, encodedNameEndOffset);
             }
 
             decodedNameWireLength += labelLengthOrPointer + 1;
@@ -95,23 +87,66 @@ public final class DnsWireFormatName {
                 return null;
             }
 
-            if (decodedDomainName.length() > 0) {
-                decodedDomainName.append('.');
-            }
+            appendDecodedLabel(dnsPacket, currentPacketByteOffset, labelLengthOrPointer,
+                decodedDomainName, canonicalNameBytes);
 
-            canonicalNameBytes.write(labelLengthOrPointer);
-
-            for (int labelByteIndex = 0; labelByteIndex < labelLengthOrPointer; labelByteIndex++) {
-
-                int labelByte = dnsPacket[currentPacketByteOffset++] & UNSIGNED_BYTE_MASK;
-
-                appendCanonicalLabelByte(canonicalNameBytes, labelByte);
-
-                appendDisplayLabelByte(decodedDomainName, labelByte);
-            }
+            currentPacketByteOffset += labelLengthOrPointer;
         }
 
         return null;
+    }
+
+    private static int findValidCompressionPointerTarget(byte[] dnsPacket, int secondPointerByteOffset,
+            int firstPointerByte) {
+
+        if (secondPointerByteOffset >= dnsPacket.length) {
+            return -1;
+        }
+
+        int pointerTargetOffset = readCompressionPointerTarget(dnsPacket, secondPointerByteOffset, firstPointerByte);
+
+        if (pointerTargetOffset < DNS_HEADER_BYTES || pointerTargetOffset >= secondPointerByteOffset - 1) {
+            return -1;
+        }
+
+        return pointerTargetOffset;
+    }
+
+    private static boolean hasCompleteLabel(byte[] dnsPacket, int labelStartOffset, int labelLength) {
+
+        return labelLength <= MAXIMUM_LABEL_BYTES
+            && labelStartOffset + labelLength <= dnsPacket.length;
+    }
+
+    private static DnsWireFormatName finishDecodedDomainName(StringBuilder decodedDomainName,
+            ByteArrayOutputStream canonicalNameBytes, int currentPacketByteOffset, int encodedNameEndOffset) {
+
+        canonicalNameBytes.write(END_OF_DOMAIN_NAME);
+
+        String domainName = decodedDomainName.length() == 0 ? "." : decodedDomainName.toString();
+
+        int finalEncodedNameEndOffset = encodedNameEndOffset < 0 ? currentPacketByteOffset : encodedNameEndOffset;
+
+        return new DnsWireFormatName(domainName, finalEncodedNameEndOffset, canonicalNameBytes.toByteArray());
+    }
+
+    private static void appendDecodedLabel(byte[] dnsPacket, int labelStartOffset, int labelLength,
+            StringBuilder decodedDomainName, ByteArrayOutputStream canonicalNameBytes) {
+
+        if (decodedDomainName.length() > 0) {
+            decodedDomainName.append('.');
+        }
+
+        canonicalNameBytes.write(labelLength);
+
+        for (int labelByteIndex = 0; labelByteIndex < labelLength; labelByteIndex++) {
+
+            int labelByte = dnsPacket[labelStartOffset + labelByteIndex] & UNSIGNED_BYTE_MASK;
+
+            appendCanonicalLabelByte(canonicalNameBytes, labelByte);
+
+            appendDisplayLabelByte(decodedDomainName, labelByte);
+        }
     }
 
     private static boolean isValidNameByteOffset(byte[] dnsPacket, int packetByteOffset) {
@@ -128,7 +163,7 @@ public final class DnsWireFormatName {
     private static int readCompressionPointerTarget(byte[] dnsPacket,
             int secondPointerByteOffset, int firstPointerByte) {
 
-        return ((firstPointerByte & COMPRESSION_POINTER_OFFSET_MASK) << 8)
+        return ((firstPointerByte & COMPRESSION_POINTER_OFFSET_MASK) << BITS_PER_BYTE)
             | (dnsPacket[secondPointerByteOffset] & UNSIGNED_BYTE_MASK);
     }
 

@@ -11,7 +11,7 @@ final class NativeTunnelConfigWriter {
 
     private NativeTunnelConfigWriter() {}
 
-    static void write(File nativeConfigurationFile, LocalSocksServer localSocksServer) throws IOException {
+    static void writeNativeTunnelConfigurationFile(File nativeConfigurationFile, LocalSocksServer localSocksServer) throws IOException {
         String nativeTunnelConfigurationYaml = "tunnel:\n  mtu: " + NetworkLimits.TUN_MTU + "\n  ipv4: 10.77.0.1\n  ipv6: 'fd77::1'\nsocks5:\n  port: "
             + localSocksServer.getProxyListeningPort() + "\n  address: 127.0.0.1\n  udp: udp\n  username: localvpn\n  password: '"
             + localSocksServer.getProxyAuthenticationPassword() + "'\nmisc:\n  max-session-count: " + NetworkLimits.NATIVE_SESSION_LIMIT

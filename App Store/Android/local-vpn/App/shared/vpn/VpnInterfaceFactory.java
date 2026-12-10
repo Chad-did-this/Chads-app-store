@@ -12,7 +12,7 @@ import java.io.IOException;
 public final class VpnInterfaceFactory {
     private VpnInterfaceFactory() {}
 
-    public static ParcelFileDescriptor open(VpnService vpnService, VpnConfiguration vpnConfiguration) throws IOException,
+    public static ParcelFileDescriptor establishPacketVpnInterface(VpnService vpnService, VpnConfiguration vpnConfiguration) throws IOException,
             PackageManager.NameNotFoundException {
         VpnService.Builder vpnInterfaceBuilder = vpnService.new Builder().setSession("Local VPN")
             .setMtu(NetworkLimits.TUN_MTU).setBlocking(true).addAddress("10.77.0.1", 32);

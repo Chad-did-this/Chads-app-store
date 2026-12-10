@@ -107,7 +107,7 @@ public final class LocalVpnService extends VpnService {
             return;
         }
 
-        startForeground(VPN_FOREGROUND_NOTIFICATION_ID, VpnNotificationFactory.create(this));
+        startForeground(VPN_FOREGROUND_NOTIFICATION_ID, VpnNotificationFactory.createVpnForegroundNotification(this));
 
         boolean sessionStartAccepted = sessionLifecycleManager.requestVpnSessionStart(
             "VPN", this::createSessionFromSavedConfiguration);

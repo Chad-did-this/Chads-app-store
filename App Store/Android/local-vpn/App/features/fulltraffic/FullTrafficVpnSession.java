@@ -46,7 +46,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
             return;
         }
 
-        vpnInterfaceDescriptor = FullTrafficInterfaceFactory.open(vpnService);
+        vpnInterfaceDescriptor = FullTrafficInterfaceFactory.establishFullTrafficVpnInterface(vpnService);
 
         if (!sessionCancellationToken.isActive()) {
             return;
@@ -92,7 +92,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
         nativeTunnelConfigurationFile = File.createTempFile("local-tunnel-", ".yml",
             vpnService.getCacheDir());
 
-        NativeTunnelConfigWriter.write(nativeTunnelConfigurationFile, localSocksServer);
+        NativeTunnelConfigWriter.writeNativeTunnelConfigurationFile(nativeTunnelConfigurationFile, localSocksServer);
     }
 
     private void startNativePacketEngine() throws IOException {
@@ -119,7 +119,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     }
     public String getSessionDisplayName() {
 
-        return vpnConfiguration.operatingMode.label;
+        return vpnConfiguration.operatingMode.displayLabel;
     }
 
     public void updateSessionTrafficStatistics() {

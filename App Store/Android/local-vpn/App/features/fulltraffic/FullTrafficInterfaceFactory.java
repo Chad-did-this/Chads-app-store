@@ -9,7 +9,7 @@ final class FullTrafficInterfaceFactory {
 
     private FullTrafficInterfaceFactory() {}
 
-    static ParcelFileDescriptor open(VpnService vpnService) throws Exception {
+    static ParcelFileDescriptor establishFullTrafficVpnInterface(VpnService vpnService) throws Exception {
 
         VpnService.Builder vpnInterfaceBuilder = vpnService.new Builder()
             .setSession("Local VPN - full traffic")

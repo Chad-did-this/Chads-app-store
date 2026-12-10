@@ -9,70 +9,75 @@ import com.chads.localvpn.ui.MainActivity;
 import com.chads.localvpn.data.SavedVpnSettings;
 
 public abstract class FeaturePage {
-    protected final MainActivity host;
-    protected final SavedVpnSettings settings;
-    protected LinearLayout root;
+    private static final int PAGE_TITLE_TEXT_SIZE = 26;
+    private static final int LABEL_TOP_PADDING = 12;
+    private static final int LABEL_BOTTOM_PADDING = 8;
+    private static final int MINIMUM_MULTILINE_INPUT_ROWS = 3;
 
-    protected FeaturePage(MainActivity host) {
-        this.host = host;
-        this.settings = host.getSavedVpnSettings();
+    protected final MainActivity hostActivity;
+    protected final SavedVpnSettings savedVpnSettings;
+    protected LinearLayout pageContentLayout;
+
+    protected FeaturePage(MainActivity hostActivity) {
+        this.hostActivity = hostActivity;
+        this.savedVpnSettings = hostActivity.getSavedVpnSettings();
     }
 
     public abstract String getPageTitle();
     protected abstract void buildPageContent();
     public void refreshDisplayedPageData() {}
 
-    public final void attachPageToContentLayout(LinearLayout layout) {
-        root = layout;
-        addTextLabel(getPageTitle(), 26);
+    public final void attachPageToContentLayout(LinearLayout contentLayoutToAttach) {
+        pageContentLayout = contentLayoutToAttach;
+        addTextLabel(getPageTitle(), PAGE_TITLE_TEXT_SIZE);
         buildPageContent();
     }
 
     protected TextView addTextLabel(String labelText, int textSize) {
 
-        TextView textLabel = new TextView(host);
+        TextView textLabel = new TextView(hostActivity);
 
         textLabel.setText(labelText);
         textLabel.setTextSize(textSize);
-        textLabel.setPadding(0, 12, 0, 8);
+        textLabel.setPadding(0, LABEL_TOP_PADDING, 0, LABEL_BOTTOM_PADDING);
 
-        root.addView(textLabel);
+        pageContentLayout.addView(textLabel);
 
         return textLabel;
     }
 
     protected void addActionButton(String buttonLabel, Runnable onButtonPressed) {
 
-        Button actionButton = new Button(host);
+        Button actionButton = new Button(hostActivity);
 
         actionButton.setText(buttonLabel);
         actionButton.setOnClickListener(clickedView -> onButtonPressed.run());
 
-        root.addView(actionButton);
+        pageContentLayout.addView(actionButton);
     }
 
     protected EditText addEditableTextField(String initialFieldText, boolean isSingleLineField) {
 
-        EditText editableTextField = new EditText(host);
+        EditText editableTextField = new EditText(hostActivity);
 
         editableTextField.setSingleLine(isSingleLineField);
 
         if (!isSingleLineField) {
-            editableTextField.setMinLines(3);
+            editableTextField.setMinLines(MINIMUM_MULTILINE_INPUT_ROWS);
         }
 
         editableTextField.setText(initialFieldText);
 
-        root.addView(editableTextField);
+        pageContentLayout.addView(editableTextField);
 
         return editableTextField;
     }
 
     protected void showSettingsSavedMessage() {
-        Toast.makeText(host, "Saved. Restart VPN to apply rules.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(hostActivity, "Saved. Restart VPN to apply rules.", Toast.LENGTH_SHORT).show();
     }
 
-    protected void showUserMessage(String text) {
-        Toast.makeText(host, text, Toast.LENGTH_LONG).show();
+    protected void showUserMessage(String messageText) {
+        Toast.makeText(hostActivity, messageText, Toast.LENGTH_LONG).show();
     }
 }
