@@ -10,20 +10,20 @@ public final class DnsQueryMessage {
     private static final int QUESTION_METADATA_BYTES = 4;
     private static final int QUESTION_COUNT_OFFSET = 4;
 
-    public final String name;
-    public final int questionEnd;
-    public final int type;
-    public final int questionClass;
+    public final String requestedDomainName;
+    public final int questionEndByteOffset;
+    public final int requestedRecordType;
+    public final int requestedRecordClass;
     final DnsWireFormatName questionName;
 
     private DnsQueryMessage(DnsWireFormatName decodedQuestionName, int queryRecordType,
             int queryRecordClass) {
 
-        name = decodedQuestionName.text;
+        requestedDomainName = decodedQuestionName.decodedDomainName;
         questionName = decodedQuestionName;
-        questionEnd = decodedQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES;
-        type = queryRecordType;
-        questionClass = queryRecordClass;
+        questionEndByteOffset = decodedQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES;
+        requestedRecordType = queryRecordType;
+        requestedRecordClass = queryRecordClass;
     }
 
     public static DnsQueryMessage parseDnsQuery(byte[] dnsQueryBytes) {
@@ -57,7 +57,7 @@ public final class DnsQueryMessage {
 
     public byte[] createDnsFailureResponse(byte[] originalQueryBytes, int responseCode) {
 
-        byte[] failureResponse = Arrays.copyOf(originalQueryBytes, questionEnd);
+        byte[] failureResponse = Arrays.copyOf(originalQueryBytes, questionEndByteOffset);
 
         failureResponse[2] = (byte) (0x80 | (originalQueryBytes[2] & 1));
         failureResponse[3] = (byte) (0x80 | responseCode);

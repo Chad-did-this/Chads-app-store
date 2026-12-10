@@ -25,17 +25,17 @@ final class DnsForwardingPolicy implements Closeable {
             throw new IOException("Invalid DNS query");
         }
 
-        if (domainBlockingRules.isDomainBlocked(parsedDnsQuery.name)) {
-            networkDiagnostics.event("DNS BLOCK", parsedDnsQuery.name);
+        if (domainBlockingRules.isDomainBlocked(parsedDnsQuery.requestedDomainName)) {
+            networkDiagnostics.event("DNS BLOCK", parsedDnsQuery.requestedDomainName);
             return parsedDnsQuery.createDnsFailureResponse(dnsQueryBytes, 3);
         }
 
         try {
             byte[] dnsResponseBytes = upstreamDnsResolver.resolveQueryUsingUpstreamDnsServer(dnsQueryBytes);
-            networkDiagnostics.event("DNS ALLOW", parsedDnsQuery.name);
+            networkDiagnostics.event("DNS ALLOW", parsedDnsQuery.requestedDomainName);
             return dnsResponseBytes;
         } catch (IOException dnsResolutionFailure) {
-            networkDiagnostics.event("DNS ERROR", parsedDnsQuery.name);
+            networkDiagnostics.event("DNS ERROR", parsedDnsQuery.requestedDomainName);
             return parsedDnsQuery.createDnsFailureResponse(dnsQueryBytes, 2);
         }
     }

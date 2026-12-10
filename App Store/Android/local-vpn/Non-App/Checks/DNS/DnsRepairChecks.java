@@ -43,7 +43,7 @@ public final class DnsRepairChecks {
         loop[12] = (byte) 0xc0; loop[13] = 12;
         TestExpectations.require(DnsQueryMessage.parseDnsQuery(loop) == null, "Compression self-loop rejected");
         byte[] binary = {1,2,1,0,0,1,0,0,0,0,0,0,1,'.',0,0,1,0,1};
-        TestExpectations.require("\\046".equals(DnsQueryMessage.parseDnsQuery(binary).name), "Literal dot inside label is escaped");
+        TestExpectations.require("\\046".equals(DnsQueryMessage.parseDnsQuery(binary).requestedDomainName), "Literal dot inside label is escaped");
         TestExpectations.require(DnsQueryMessage.parseDnsQuery(null) == null, "Null query rejected");
         TestExpectations.require(Ipv4DnsPacket.parseIpv4UdpDnsQueryPacket(new byte[12], 28) == null, "Caller length cannot exceed packet buffer");
     }

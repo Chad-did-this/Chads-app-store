@@ -68,9 +68,9 @@ public final class DnsResponseValidator {
                 || responseQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES > dnsResponseBytes.length
                 || !parsedDnsQuery.questionName.hasSameCanonicalDomainName(responseQuestionName)
                 || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, responseQuestionName.encodedDomainNameEndOffset)
-                    != parsedDnsQuery.type
+                    != parsedDnsQuery.requestedRecordType
                 || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes,
-                    responseQuestionName.encodedDomainNameEndOffset + RECORD_CLASS_OFFSET) != parsedDnsQuery.questionClass) {
+                    responseQuestionName.encodedDomainNameEndOffset + RECORD_CLASS_OFFSET) != parsedDnsQuery.requestedRecordClass) {
 
             throw new IOException("DNS response question mismatch");
         }

@@ -13,14 +13,14 @@ public final class DnsWireFormatName {
     private static final int MAXIMUM_ENCODED_NAME_BYTES = 255;
     private static final int MAXIMUM_DECODING_STEPS = 256;
 
-    public final String text;
+    public final String decodedDomainName;
     public final int encodedDomainNameEndOffset;
     private final byte[] canonicalNameBytes;
 
     private DnsWireFormatName(String displayName, int encodedNameEndOffset,
             byte[] canonicalNameBytes) {
 
-        this.text = displayName;
+        this.decodedDomainName = displayName;
         this.encodedDomainNameEndOffset = encodedNameEndOffset;
         this.canonicalNameBytes = canonicalNameBytes;
     }

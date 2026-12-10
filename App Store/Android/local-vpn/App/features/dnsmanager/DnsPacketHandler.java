@@ -52,12 +52,12 @@ public final class DnsPacketHandler {
     private byte[] createDnsResponse(Ipv4DnsPacket incomingDnsPacket,
             DnsQueryMessage parsedDnsQuery) {
 
-        if (domainBlockingRules.isDomainBlocked(parsedDnsQuery.name)) {
+        if (domainBlockingRules.isDomainBlocked(parsedDnsQuery.requestedDomainName)) {
 
             byte[] blockedDnsResponse = parsedDnsQuery.createDnsFailureResponse(
                 incomingDnsPacket.dnsQueryPayload, DNS_NAME_ERROR_RESPONSE_CODE);
 
-            recordDnsEvent("BLOCK", parsedDnsQuery.name);
+            recordDnsEvent("BLOCK", parsedDnsQuery.requestedDomainName);
 
             return blockedDnsResponse;
         }
@@ -68,7 +68,7 @@ public final class DnsPacketHandler {
 
             validateReplyFitsVpnPacket(dnsResponseBytes);
 
-            recordDnsEvent("ALLOW", parsedDnsQuery.name);
+            recordDnsEvent("ALLOW", parsedDnsQuery.requestedDomainName);
 
             return dnsResponseBytes;
 
@@ -79,7 +79,7 @@ public final class DnsPacketHandler {
 
             if (sessionCancellationToken.isActive()) {
 
-                recordDnsEvent("DNS ERROR", parsedDnsQuery.name);
+                recordDnsEvent("DNS ERROR", parsedDnsQuery.requestedDomainName);
             }
 
             return failureResponse;
