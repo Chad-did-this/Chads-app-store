@@ -3,18 +3,31 @@ package com.chads.localvpn.core.resources;
 import java.io.IOException;
 
 public final class ResourceCleanupErrorCollector {
-    private IOException failure;
 
-    public void attempt(AutoCloseable resource) {
+    private IOException collectedCleanupFailure;
+
+    public void attempt(AutoCloseable resourceToClose) {
+
         try {
-            resource.close();
-        } catch (Exception | LinkageError error) {
-            if (failure == null) failure = new IOException("Session cleanup incomplete");
-            failure.addSuppressed(error);
+
+            resourceToClose.close();
+
+        } catch (Exception | LinkageError resourceCleanupFailure) {
+
+            if (collectedCleanupFailure == null) {
+
+                collectedCleanupFailure = new IOException("Session cleanup incomplete");
+            }
+
+            collectedCleanupFailure.addSuppressed(resourceCleanupFailure);
         }
     }
 
     public void throwIfAny() throws IOException {
-        if (failure != null) throw failure;
+
+        if (collectedCleanupFailure != null) {
+
+            throw collectedCleanupFailure;
+        }
     }
 }

@@ -5,47 +5,50 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class TcpConnectionProgressMonitor implements AutoCloseable {
-    private final long idleNanos;
-    private final Runnable timedOut;
-    private long lastActivity = System.nanoTime();
-    private boolean closed;
-    private ScheduledFuture<?> expiration;
+    private final long idleTimeoutNanoseconds;
+    private final Runnable onConnectionIdleTimeout;
+    private long lastSuccessfulTransferNanoseconds = System.nanoTime();
+    private boolean monitorClosed;
+    private ScheduledFuture<?> scheduledIdleCheck;
 
-    public TcpConnectionProgressMonitor(int idleMillis, Runnable timedOut) {
-        if (idleMillis <= 0) {
+    public TcpConnectionProgressMonitor(int idleTimeoutMilliseconds, Runnable onConnectionIdleTimeout) {
+        if (idleTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive TCP idle budget required");
         }
-        idleNanos = TimeUnit.MILLISECONDS.toNanos(idleMillis);
-        this.timedOut = timedOut;
-        expiration = NetworkDeadlineScheduler.schedule(this::check, idleNanos, TimeUnit.NANOSECONDS);
+        idleTimeoutNanoseconds = TimeUnit.MILLISECONDS.toNanos(idleTimeoutMilliseconds);
+        this.onConnectionIdleTimeout = onConnectionIdleTimeout;
+        scheduledIdleCheck = NetworkDeadlineScheduler.schedule(this::checkConnectionIdleDeadline, idleTimeoutNanoseconds, TimeUnit.NANOSECONDS);
     }
 
     public synchronized void transferred() {
-        if (!closed) lastActivity = System.nanoTime();
+        if (!monitorClosed) {
+
+            lastSuccessfulTransferNanoseconds = System.nanoTime();
+        }
     }
 
     public synchronized boolean active() {
 
-        return !closed;
+        return !monitorClosed;
     }
 
-    private void check() {
+    private void checkConnectionIdleDeadline() {
         synchronized (this) {
-            if (closed) {
+            if (monitorClosed) {
                 return;
             }
-            long remaining = idleNanos - (System.nanoTime() - lastActivity);
-            if (remaining > 0) {
-                expiration = NetworkDeadlineScheduler.schedule(this::check, remaining, TimeUnit.NANOSECONDS);
+            long remainingIdleTimeNanoseconds = idleTimeoutNanoseconds - (System.nanoTime() - lastSuccessfulTransferNanoseconds);
+            if (remainingIdleTimeNanoseconds > 0) {
+                scheduledIdleCheck = NetworkDeadlineScheduler.schedule(this::checkConnectionIdleDeadline, remainingIdleTimeNanoseconds, TimeUnit.NANOSECONDS);
                 return;
             }
-            closed = true;
+            monitorClosed = true;
         }
-        timedOut.run();
+        onConnectionIdleTimeout.run();
     }
 
     public synchronized void close() {
-        closed = true;
-        expiration.cancel(false);
+        monitorClosed = true;
+        scheduledIdleCheck.cancel(false);
     }
 }

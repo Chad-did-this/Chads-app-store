@@ -8,45 +8,54 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 public final class UdpDestinationHistory {
-    public enum Admission { NEW, EXISTING, FULL }
-    private final Map<InetSocketAddress, Long> endpoints = new HashMap<>();
-    private final int capacity;
-    private final long idleNanos;
-    private final LongSupplier clock;
+    public enum Admission {
+        NEW,
+        EXISTING,
+        FULL
+    }
 
-    public UdpDestinationHistory() { this(NetworkLimits.UDP_DESTINATION_CAPACITY, TimeUnit.MINUTES.toNanos(NetworkLimits.UDP_DESTINATION_IDLE_MINUTES), System::nanoTime); }
+    private final Map<InetSocketAddress, Long> lastContactTimeByDestination = new HashMap<>();
+    private final int maximumTrackedDestinations;
+    private final long destinationIdleTimeoutNanoseconds;
+    private final LongSupplier monotonicClock;
 
-    public UdpDestinationHistory(int capacity, long idleNanos, LongSupplier clock) {
-        if (capacity <= 0 || idleNanos <= 0) {
+    public UdpDestinationHistory() {
+
+        this(NetworkLimits.UDP_DESTINATION_CAPACITY,
+            TimeUnit.MINUTES.toNanos(NetworkLimits.UDP_DESTINATION_IDLE_MINUTES), System::nanoTime);
+    }
+
+    public UdpDestinationHistory(int maximumTrackedDestinations, long destinationIdleTimeoutNanoseconds, LongSupplier monotonicClock) {
+        if (maximumTrackedDestinations <= 0 || destinationIdleTimeoutNanoseconds <= 0) {
             throw new IllegalArgumentException("Positive UDP history budget required");
         }
-        this.capacity = capacity;
-        this.idleNanos = idleNanos;
-        this.clock = clock;
+        this.maximumTrackedDestinations = maximumTrackedDestinations;
+        this.destinationIdleTimeoutNanoseconds = destinationIdleTimeoutNanoseconds;
+        this.monotonicClock = monotonicClock;
     }
 
-    public synchronized Admission contact(InetSocketAddress endpoint) {
-        long now = clock.getAsLong();
-        endpoints.entrySet().removeIf(entry -> now - entry.getValue() >= idleNanos);
-        boolean existing = endpoints.containsKey(endpoint);
-        if (!existing && endpoints.size() >= capacity) {
+    public synchronized Admission contact(InetSocketAddress destinationEndpoint) {
+        long currentTimeNanoseconds = monotonicClock.getAsLong();
+        lastContactTimeByDestination.entrySet().removeIf(entry -> currentTimeNanoseconds - entry.getValue() >= destinationIdleTimeoutNanoseconds);
+        boolean isKnownDestination = lastContactTimeByDestination.containsKey(destinationEndpoint);
+        if (!isKnownDestination && lastContactTimeByDestination.size() >= maximumTrackedDestinations) {
             return Admission.FULL;
         }
-        endpoints.put(endpoint, now);
-        return existing ? Admission.EXISTING : Admission.NEW;
+        lastContactTimeByDestination.put(destinationEndpoint, currentTimeNanoseconds);
+        return isKnownDestination ? Admission.EXISTING : Admission.NEW;
     }
 
-    public synchronized boolean acceptReply(InetSocketAddress endpoint) {
-        long now = clock.getAsLong();
-        Long last = endpoints.get(endpoint);
-        if (last == null) {
+    public synchronized boolean acceptReply(InetSocketAddress destinationEndpoint) {
+        long currentTimeNanoseconds = monotonicClock.getAsLong();
+        Long lastContactTimeNanoseconds = lastContactTimeByDestination.get(destinationEndpoint);
+        if (lastContactTimeNanoseconds == null) {
             return false;
         }
-        if (now - last >= idleNanos) {
-            endpoints.remove(endpoint);
+        if (currentTimeNanoseconds - lastContactTimeNanoseconds >= destinationIdleTimeoutNanoseconds) {
+            lastContactTimeByDestination.remove(destinationEndpoint);
             return false;
         }
-        endpoints.put(endpoint, now);
+        lastContactTimeByDestination.put(destinationEndpoint, currentTimeNanoseconds);
         return true;
     }
 }
