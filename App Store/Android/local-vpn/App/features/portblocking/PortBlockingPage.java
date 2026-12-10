@@ -6,28 +6,59 @@ import com.chads.localvpn.shared.rules.IpAndPortBlockingRuleEditor;
 import com.chads.localvpn.ui.MainActivity;
 
 public final class PortBlockingPage extends FeaturePage {
-    public PortBlockingPage(MainActivity host) { super(host); }
+
+    private static final boolean IS_PORT_RULE_EDITOR = true;
+    private static final boolean IS_SINGLE_LINE_INPUT = false;
+
+    public PortBlockingPage(MainActivity hostActivity) {
+        super(hostActivity);
+    }
+
     @Override
     public String getPageTitle() {
-
         return "Port Blocking";
     }
 
     @Override
     protected void buildPageContent() {
+
         addTextLabel("Applies in Full Traffic mode only.", 16);
+
         addTextLabel("Destination ports (one per line, 1–65535)", 14);
-        EditText portBlockingRulesInput = addEditableTextField(IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(), true), false);
+
+        EditText portBlockingRulesInput = createPortBlockingRulesInput();
+
+        addActionButton("Save rules", () -> saveEnteredPortBlockingRules(portBlockingRulesInput));
+    }
+
+    private EditText createPortBlockingRulesInput() {
+
+        String savedPortBlockingRules = IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(
+            settings.getSavedIpAndPortBlockingRules(), IS_PORT_RULE_EDITOR);
+
+        EditText portBlockingRulesInput = addEditableTextField(savedPortBlockingRules, IS_SINGLE_LINE_INPUT);
+
         portBlockingRulesInput.setHint("443");
-        addActionButton("Save rules", () -> {
-            try {
-                String updatedCombinedBlockingRules = IpAndPortBlockingRuleEditor.replaceRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(),
-                    portBlockingRulesInput.getText().toString(), true);
-                settings.saveIpAndPortBlockingRules(updatedCombinedBlockingRules);
-                showSettingsSavedMessage();
-            } catch (IllegalArgumentException error) {
-                showUserMessage(error.getMessage());
-            }
-        });
+
+        return portBlockingRulesInput;
+    }
+
+    private void saveEnteredPortBlockingRules(EditText portBlockingRulesInput) {
+
+        try {
+
+            String updatedCombinedBlockingRules = IpAndPortBlockingRuleEditor.replaceRulesForSelectedBlockingType(
+                settings.getSavedIpAndPortBlockingRules(),
+                portBlockingRulesInput.getText().toString(),
+                IS_PORT_RULE_EDITOR);
+
+            settings.saveIpAndPortBlockingRules(updatedCombinedBlockingRules);
+
+            showSettingsSavedMessage();
+
+        } catch (IllegalArgumentException invalidBlockingRule) {
+
+            showUserMessage(invalidBlockingRule.getMessage());
+        }
     }
 }

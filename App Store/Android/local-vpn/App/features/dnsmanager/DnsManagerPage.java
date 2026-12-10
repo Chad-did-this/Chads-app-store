@@ -2,29 +2,58 @@ package com.chads.localvpn.features.dnsmanager;
 
 import android.widget.EditText;
 import com.chads.localvpn.dns.DnsResolverAddressParser;
-import java.io.IOException;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
+import java.io.IOException;
 
 public final class DnsManagerPage extends FeaturePage {
-    public DnsManagerPage(MainActivity host) { super(host); }
+
+    public DnsManagerPage(MainActivity hostActivity) {
+        super(hostActivity);
+    }
+
     @Override
     public String getPageTitle() {
-
         return "DNS Manager";
     }
 
     @Override
     protected void buildPageContent() {
+
         addTextLabel("Applies in Full Traffic and DNS Filter modes. DNS traffic is unencrypted and uses only the resolver below.", 16);
+
         addTextLabel("IPv4 DNS resolver", 14);
+
         EditText dnsResolverAddressInput = addEditableTextField(settings.getSavedDnsResolverAddress(), true);
-        addActionButton("Save resolver", () -> {
-            String enteredDnsResolverAddress = dnsResolverAddressInput.getText().toString().trim();
-            try { DnsResolverAddressParser.parseNumericDnsResolverAddress(enteredDnsResolverAddress); }
-            catch (IOException invalid) { showUserMessage("Enter a valid IPv4 address"); return; }
-            settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), enteredDnsResolverAddress, settings.getSavedBlockedApplicationPackages());
-            showSettingsSavedMessage();
-        });
+
+        addActionButton("Save resolver", () -> saveEnteredDnsResolverAddress(dnsResolverAddressInput));
+    }
+
+    private void saveEnteredDnsResolverAddress(EditText dnsResolverAddressInput) {
+
+        String enteredDnsResolverAddress = dnsResolverAddressInput.getText().toString().trim();
+
+        if (!isValidDnsResolverAddress(enteredDnsResolverAddress)) {
+            showUserMessage("Enter a valid IPv4 address");
+            return;
+        }
+
+        settings.saveVpnSettings(
+            settings.getSavedOperatingMode(),
+            settings.getSavedDomainBlockingRules(),
+            enteredDnsResolverAddress,
+            settings.getSavedBlockedApplicationPackages());
+
+        showSettingsSavedMessage();
+    }
+
+    private boolean isValidDnsResolverAddress(String enteredDnsResolverAddress) {
+
+        try {
+            DnsResolverAddressParser.parseNumericDnsResolverAddress(enteredDnsResolverAddress);
+            return true;
+        } catch (IOException invalidResolverAddress) {
+            return false;
+        }
     }
 }

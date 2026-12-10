@@ -9,6 +9,8 @@ import com.chads.localvpn.data.VpnSessionStatistics;
 import com.chads.localvpn.data.SavedVpnSettings;
 import com.chads.localvpn.data.VpnConfiguration;
 import com.chads.localvpn.data.VpnOperatingMode;
+import com.chads.localvpn.vpn.lifecycle.ManagedVpnSession;
+import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 import com.chads.localvpn.vpn.lifecycle.VpnLifecycleStatusSnapshot;
 import com.chads.localvpn.vpn.lifecycle.VpnLifecycleState;
 import com.chads.localvpn.vpn.lifecycle.VpnSessionLifecycleManager;
@@ -17,66 +19,118 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class LocalVpnService extends VpnService {
-    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+    private static final ExecutorService VPN_SESSION_LIFECYCLE_WORKER = Executors.newSingleThreadExecutor();
+    private static final int SESSION_HEALTH_CHECK_INTERVAL_MILLISECONDS = 1000;
+    private static final int VPN_FOREGROUND_NOTIFICATION_ID = 1;
     private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
     private VpnSessionLifecycleManager sessionLifecycleManager;
-    private int lastStartId;
+    private int lastServiceStartRequestId;
     private final Runnable sessionHealthMonitor = new Runnable() {
         public void run() {
             sessionLifecycleManager.scheduleSessionHealthCheck();
-            mainThreadHandler.postDelayed(this, 1000);
+            mainThreadHandler.postDelayed(this, SESSION_HEALTH_CHECK_INTERVAL_MILLISECONDS);
         }
     };
 
     @Override
     public void onCreate() {
         super.onCreate();
-        sessionLifecycleManager = new VpnSessionLifecycleManager(WORKER, this::onSessionStateChanged);
+        sessionLifecycleManager = new VpnSessionLifecycleManager(VPN_SESSION_LIFECYCLE_WORKER, this::onSessionStateChanged);
         mainThreadHandler.post(sessionHealthMonitor);
     }
 
     private void onSessionStateChanged(VpnLifecycleStatusSnapshot newLifecycleStatus) {
+
         if (!VpnRuntimeStatus.publishRuntimeStatusIfNewer(newLifecycleStatus)) {
             return;
         }
-        VpnActivityLog.recordActivityLogEvent(newLifecycleStatus.state == VpnLifecycleState.FAILED ? "ERROR" : "STATE",
+
+        recordSessionStateChange(newLifecycleStatus);
+
+        mainThreadHandler.post(() -> stopForegroundServiceIfSessionReleased(newLifecycleStatus));
+    }
+
+    private void recordSessionStateChange(VpnLifecycleStatusSnapshot newLifecycleStatus) {
+
+        String eventType = newLifecycleStatus.state == VpnLifecycleState.FAILED ? "ERROR" : "STATE";
+
+        VpnActivityLog.recordActivityLogEvent(eventType,
             "session=" + newLifecycleStatus.generation + " " + newLifecycleStatus.state + " " + newLifecycleStatus.message);
-        mainThreadHandler.post(() -> {
-            if (sessionLifecycleManager == null || sessionLifecycleManager.getCurrentLifecycleStatus() != newLifecycleStatus || VpnRuntimeStatus.getCurrentRuntimeStatus() != newLifecycleStatus) {
-                return;
-            }
-            if (newLifecycleStatus.resourcesReleased && lastStartId > 0) {
-                stopForeground(STOP_FOREGROUND_REMOVE);
-                stopSelfResult(lastStartId);
-            }
-        });
+    }
+
+    private void stopForegroundServiceIfSessionReleased(VpnLifecycleStatusSnapshot newLifecycleStatus) {
+
+        if (!isCurrentSessionStatus(newLifecycleStatus)) {
+            return;
+        }
+
+        if (newLifecycleStatus.resourcesReleased && lastServiceStartRequestId > 0) {
+
+            stopForeground(STOP_FOREGROUND_REMOVE);
+
+            stopSelfResult(lastServiceStartRequestId);
+        }
+    }
+
+    private boolean isCurrentSessionStatus(VpnLifecycleStatusSnapshot newLifecycleStatus) {
+
+        return sessionLifecycleManager != null
+            && sessionLifecycleManager.getCurrentLifecycleStatus() == newLifecycleStatus
+            && VpnRuntimeStatus.getCurrentRuntimeStatus() == newLifecycleStatus;
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        lastStartId = startId;
-        if (intent == null || "stop".equals(intent.getAction())) {
-            sessionLifecycleManager.requestVpnSessionStop("Stopped by user");
-            return START_NOT_STICKY;
-        }
-        if (!sessionLifecycleManager.getCurrentLifecycleStatus().canStart()) {
-            return START_NOT_STICKY;
-        }
-        startForeground(1, VpnNotificationFactory.create(this));
-        boolean sessionStartAccepted = sessionLifecycleManager.requestVpnSessionStart("VPN", sessionCancellationToken -> {
-            VpnSessionStatistics.resetStatisticsForNewSession(sessionCancellationToken);
-            VpnConfiguration savedVpnConfiguration = new SavedVpnSettings(this).loadSavedVpnConfiguration();
-            if (savedVpnConfiguration.operatingMode == VpnOperatingMode.FULL) {
-                return new FullTrafficVpnSession(this, savedVpnConfiguration, sessionCancellationToken);
-            }
 
-            return new PacketVpnSession(this, savedVpnConfiguration, sessionCancellationToken,
-                () -> sessionLifecycleManager.reportSessionFailureAndRequestShutdown(sessionCancellationToken, "VPN interface stopped"));
-        });
+        lastServiceStartRequestId = startId;
+
+        if (isStopServiceCommand(intent)) {
+
+            sessionLifecycleManager.requestVpnSessionStop("Stopped by user");
+
+            return START_NOT_STICKY;
+        }
+
+        startVpnSessionIfAllowed();
+
+        return START_NOT_STICKY;
+    }
+
+    private boolean isStopServiceCommand(Intent serviceCommandIntent) {
+
+        return serviceCommandIntent == null || "stop".equals(serviceCommandIntent.getAction());
+    }
+
+    private void startVpnSessionIfAllowed() {
+
+        if (!sessionLifecycleManager.getCurrentLifecycleStatus().canStart()) {
+            return;
+        }
+
+        startForeground(VPN_FOREGROUND_NOTIFICATION_ID, VpnNotificationFactory.create(this));
+
+        boolean sessionStartAccepted = sessionLifecycleManager.requestVpnSessionStart(
+            "VPN", this::createSessionFromSavedConfiguration);
+
         if (!sessionStartAccepted) {
+
             sessionLifecycleManager.requestVpnSessionStop("Start blocked: previous session cleanup incomplete");
         }
-        return START_NOT_STICKY;
+    }
+
+    private ManagedVpnSession createSessionFromSavedConfiguration(
+            VpnSessionCancellationToken sessionCancellationToken) {
+
+        VpnSessionStatistics.resetStatisticsForNewSession(sessionCancellationToken);
+
+        VpnConfiguration savedVpnConfiguration = new SavedVpnSettings(this).loadSavedVpnConfiguration();
+
+        if (savedVpnConfiguration.operatingMode == VpnOperatingMode.FULL) {
+            return new FullTrafficVpnSession(this, savedVpnConfiguration, sessionCancellationToken);
+        }
+
+        return new PacketVpnSession(this, savedVpnConfiguration, sessionCancellationToken,
+            () -> sessionLifecycleManager.reportSessionFailureAndRequestShutdown(sessionCancellationToken, "VPN interface stopped"));
     }
 
     @Override

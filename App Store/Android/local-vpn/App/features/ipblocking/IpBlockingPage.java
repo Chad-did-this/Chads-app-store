@@ -6,28 +6,59 @@ import com.chads.localvpn.shared.rules.IpAndPortBlockingRuleEditor;
 import com.chads.localvpn.ui.MainActivity;
 
 public final class IpBlockingPage extends FeaturePage {
-    public IpBlockingPage(MainActivity host) { super(host); }
+
+    private static final boolean IS_PORT_RULE_EDITOR = false;
+    private static final boolean IS_SINGLE_LINE_INPUT = false;
+
+    public IpBlockingPage(MainActivity hostActivity) {
+        super(hostActivity);
+    }
+
     @Override
     public String getPageTitle() {
-
         return "IP Blocking";
     }
 
     @Override
     protected void buildPageContent() {
+
         addTextLabel("Applies in Full Traffic mode only.", 16);
+
         addTextLabel("Destination IP addresses (one per line)", 14);
-        EditText ipBlockingRulesInput = addEditableTextField(IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(), false), false);
+
+        EditText ipBlockingRulesInput = createIpBlockingRulesInput();
+
+        addActionButton("Save rules", () -> saveEnteredIpBlockingRules(ipBlockingRulesInput));
+    }
+
+    private EditText createIpBlockingRulesInput() {
+
+        String savedIpBlockingRules = IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(
+            settings.getSavedIpAndPortBlockingRules(), IS_PORT_RULE_EDITOR);
+
+        EditText ipBlockingRulesInput = addEditableTextField(savedIpBlockingRules, IS_SINGLE_LINE_INPUT);
+
         ipBlockingRulesInput.setHint("192.0.2.10");
-        addActionButton("Save rules", () -> {
-            try {
-                String updatedCombinedBlockingRules = IpAndPortBlockingRuleEditor.replaceRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(),
-                    ipBlockingRulesInput.getText().toString(), false);
-                settings.saveIpAndPortBlockingRules(updatedCombinedBlockingRules);
-                showSettingsSavedMessage();
-            } catch (IllegalArgumentException error) {
-                showUserMessage(error.getMessage());
-            }
-        });
+
+        return ipBlockingRulesInput;
+    }
+
+    private void saveEnteredIpBlockingRules(EditText ipBlockingRulesInput) {
+
+        try {
+
+            String updatedCombinedBlockingRules = IpAndPortBlockingRuleEditor.replaceRulesForSelectedBlockingType(
+                settings.getSavedIpAndPortBlockingRules(),
+                ipBlockingRulesInput.getText().toString(),
+                IS_PORT_RULE_EDITOR);
+
+            settings.saveIpAndPortBlockingRules(updatedCombinedBlockingRules);
+
+            showSettingsSavedMessage();
+
+        } catch (IllegalArgumentException invalidBlockingRule) {
+
+            showUserMessage(invalidBlockingRule.getMessage());
+        }
     }
 }

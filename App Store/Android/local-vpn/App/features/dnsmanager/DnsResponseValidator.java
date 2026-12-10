@@ -47,18 +47,29 @@ public final class DnsResponseValidator {
     private static void validateResponseHeader(DnsQueryMessage parsedDnsQuery,
             byte[] dnsQueryBytes, byte[] dnsResponseBytes) throws IOException {
 
-        if (parsedDnsQuery == null || dnsResponseBytes == null
-                || dnsResponseBytes.length < MINIMUM_DNS_MESSAGE_BYTES
-                || dnsResponseBytes.length > MAXIMUM_DNS_MESSAGE_BYTES
-                || (dnsResponseBytes[FLAGS_BYTE_OFFSET] & RESPONSE_FLAG) == 0
-                || (dnsResponseBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK)
-                    != (dnsQueryBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK)
-                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, TRANSACTION_ID_OFFSET)
-                    != DnsQueryMessage.readUnsigned16BitValue(dnsQueryBytes, TRANSACTION_ID_OFFSET)
-                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, QUESTION_COUNT_OFFSET) != 1) {
-
+        if (parsedDnsQuery == null || !hasValidResponseSize(dnsResponseBytes)) {
             throw new IOException("DNS response header mismatch");
         }
+
+        if (!hasMatchingResponseHeader(dnsQueryBytes, dnsResponseBytes)) {
+            throw new IOException("DNS response header mismatch");
+        }
+    }
+
+    private static boolean hasValidResponseSize(byte[] dnsResponseBytes) {
+
+        return dnsResponseBytes != null
+            && dnsResponseBytes.length >= MINIMUM_DNS_MESSAGE_BYTES
+            && dnsResponseBytes.length <= MAXIMUM_DNS_MESSAGE_BYTES;
+    }
+
+    private static boolean hasMatchingResponseHeader(byte[] dnsQueryBytes, byte[] dnsResponseBytes) {
+
+        return (dnsResponseBytes[FLAGS_BYTE_OFFSET] & RESPONSE_FLAG) != 0
+            && (dnsResponseBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK) == (dnsQueryBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK)
+            && DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, TRANSACTION_ID_OFFSET)
+                == DnsQueryMessage.readUnsigned16BitValue(dnsQueryBytes, TRANSACTION_ID_OFFSET)
+            && DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, QUESTION_COUNT_OFFSET) == 1;
     }
 
     private static void validateMatchingQuestion(DnsQueryMessage parsedDnsQuery,
