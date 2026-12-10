@@ -2,7 +2,7 @@ package com.chads.localvpn.features.portblocking;
 
 import android.widget.EditText;
 import com.chads.localvpn.shared.pages.FeaturePage;
-import com.chads.localvpn.shared.portBlockingRulesInput.IpAndPortBlockingRuleEditor;
+import com.chads.localvpn.shared.rules.IpAndPortBlockingRuleEditor;
 import com.chads.localvpn.ui.MainActivity;
 
 public final class PortBlockingPage extends FeaturePage {

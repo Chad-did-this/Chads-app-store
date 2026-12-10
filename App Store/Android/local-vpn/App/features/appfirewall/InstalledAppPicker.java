@@ -102,6 +102,6 @@ public final class InstalledAppPicker {
             .setPositiveButton("Apply", (dialog, buttonIndex) ->
                 onApplySelection.accept(draftApplicationSelection))
             .setNegativeButton("Cancel", null)
-            .showInstalledApplicationPicker();
+            .show();
     }
 }
