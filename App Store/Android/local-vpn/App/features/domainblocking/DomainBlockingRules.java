@@ -34,7 +34,7 @@ public final class DomainBlockingRules {
         return !domainName.isEmpty() && domainName.matches("[a-z0-9_-]+(\\.[a-z0-9_-]+)*");
     }
 
-    public boolean blocks(String requestedDomainName) {
+    public boolean isDomainBlocked(String requestedDomainName) {
 
         String domainNameToCheck = normalizeDomainName(requestedDomainName);
 

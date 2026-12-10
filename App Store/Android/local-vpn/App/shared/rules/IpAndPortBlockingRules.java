@@ -23,19 +23,19 @@ public final class IpAndPortBlockingRules {
         }
     }
 
-    public boolean blocks(InetAddress destinationIpAddress, int destinationPort) {
-        return portBlockingRules.blocks(destinationPort) || ipAddressBlockingRules.blocks(destinationIpAddress);
+    public boolean isDestinationBlockedByIpOrPort(InetAddress destinationIpAddress, int destinationPort) {
+        return portBlockingRules.isPortNumberBlocked(destinationPort) || ipAddressBlockingRules.isIpAddressBlocked(destinationIpAddress);
     }
 
     private void addDestinationBlockingRule(String destinationRuleEntry) throws java.net.UnknownHostException {
 
         if (destinationRuleEntry.startsWith(PORT_RULE_PREFIX)) {
 
-            portBlockingRules.add(destinationRuleEntry.substring(PORT_RULE_PREFIX.length()));
+            portBlockingRules.addBlockedPortNumber(destinationRuleEntry.substring(PORT_RULE_PREFIX.length()));
 
         } else {
 
-            ipAddressBlockingRules.add(destinationRuleEntry);
+            ipAddressBlockingRules.addBlockedIpAddress(destinationRuleEntry);
         }
     }
 }

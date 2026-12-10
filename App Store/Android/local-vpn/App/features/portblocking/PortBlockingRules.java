@@ -10,7 +10,7 @@ final class PortBlockingRules {
 
     private final Set<Integer> blockedPorts = new HashSet<>();
 
-    void add(String portNumberText) {
+    void addBlockedPortNumber(String portNumberText) {
         int portNumber = Integer.parseInt(portNumberText);
 
         if (portNumber < MINIMUM_PORT_NUMBER || portNumber > MAXIMUM_PORT_NUMBER) {
@@ -20,7 +20,7 @@ final class PortBlockingRules {
         blockedPorts.add(portNumber);
     }
 
-    boolean blocks(int portNumber) {
+    boolean isPortNumberBlocked(int portNumber) {
         return blockedPorts.contains(portNumber);
     }
 }

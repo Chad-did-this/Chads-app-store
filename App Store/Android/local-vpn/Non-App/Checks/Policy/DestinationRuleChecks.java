@@ -10,10 +10,10 @@ public final class DestinationRuleChecks {
 
     public static void exactDestinationRules() throws Exception {
         IpAndPortBlockingRules rules = new IpAndPortBlockingRules("port:443 192.0.2.1 ::1");
-        TestExpectations.require(rules.blocks(ProxyFixture.loopback(), 443), "Blocked port");
-        TestExpectations.require(!rules.blocks(ProxyFixture.loopback(), 80), "Allowed control port");
-        TestExpectations.require(rules.blocks(InetAddress.getByName("192.0.2.1"), 80), "Blocked IPv4");
-        TestExpectations.require(rules.blocks(InetAddress.getByName("::1"), 80), "Blocked IPv6");
+        TestExpectations.require(rules.isDestinationBlockedByIpOrPort(ProxyFixture.loopback(), 443), "Blocked port");
+        TestExpectations.require(!rules.isDestinationBlockedByIpOrPort(ProxyFixture.loopback(), 80), "Allowed control port");
+        TestExpectations.require(rules.isDestinationBlockedByIpOrPort(InetAddress.getByName("192.0.2.1"), 80), "Blocked IPv4");
+        TestExpectations.require(rules.isDestinationBlockedByIpOrPort(InetAddress.getByName("::1"), 80), "Blocked IPv6");
 
         boolean rejected = false;
         try {

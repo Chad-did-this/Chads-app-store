@@ -52,7 +52,7 @@ public final class DnsPacketHandler {
     private byte[] createDnsResponse(Ipv4DnsPacket incomingDnsPacket,
             DnsQueryMessage parsedDnsQuery) {
 
-        if (domainBlockingRules.blocks(parsedDnsQuery.name)) {
+        if (domainBlockingRules.isDomainBlocked(parsedDnsQuery.name)) {
 
             byte[] blockedDnsResponse = parsedDnsQuery.createDnsFailureResponse(
                 incomingDnsPacket.dnsQueryPayload, DNS_NAME_ERROR_RESPONSE_CODE);

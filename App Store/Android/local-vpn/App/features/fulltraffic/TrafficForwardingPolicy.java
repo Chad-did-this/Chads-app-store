@@ -40,7 +40,7 @@ public final class TrafficForwardingPolicy implements Closeable {
     private boolean isInvalidOrBlockedDestination(SocksEndpointAddress destinationEndpoint) {
 
         return destinationEndpoint.port == 0
-            || destinationBlockingRules.blocks(destinationEndpoint.address, destinationEndpoint.port);
+            || destinationBlockingRules.isDestinationBlockedByIpOrPort(destinationEndpoint.address, destinationEndpoint.port);
     }
 
     public byte[] resolveDnsQueryWithBlockingRules(byte[] dnsQueryBytes) throws IOException {

@@ -9,7 +9,7 @@ final class IpAddressBlockingRules {
 
     private final Set<InetAddress> blockedIpAddresses = new HashSet<>();
 
-    void add(String ipAddressText) throws UnknownHostException {
+    void addBlockedIpAddress(String ipAddressText) throws UnknownHostException {
         if (!looksLikeNumericIpAddress(ipAddressText)) {
             throw new IllegalArgumentException();
         }
@@ -17,7 +17,7 @@ final class IpAddressBlockingRules {
         blockedIpAddresses.add(InetAddress.getByName(ipAddressText));
     }
 
-    boolean blocks(InetAddress destinationIpAddress) {
+    boolean isIpAddressBlocked(InetAddress destinationIpAddress) {
 
         return blockedIpAddresses.contains(destinationIpAddress);
     }
