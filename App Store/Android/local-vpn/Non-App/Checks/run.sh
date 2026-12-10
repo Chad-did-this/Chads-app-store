@@ -3,12 +3,12 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-SOURCE=App
 mapfile -d '' CHECK_FILES < <(find Non-App/Checks -name '*.java' -print0 | sort -z)
 python3 Non-App/Checks/CheckSourceOrganization.py
 HOST_SOURCES=(
     "App/features/activitylog/ActivityLog.java"
     "App/features/datausage/SessionMetrics.java"
+    "App/features/dnsmanager/DnsForwardingPolicy.java"
     "App/features/dnsmanager/DnsMessage.java"
     "App/features/dnsmanager/DnsName.java"
     "App/features/dnsmanager/DnsQueryDeadline.java"
@@ -37,9 +37,12 @@ HOST_SOURCES=(
     "App/features/fulltraffic/UdpOutgoingPackets.java"
     "App/features/fulltraffic/UdpRelay.java"
     "App/features/fulltraffic/UdpReplyWriter.java"
+    "App/features/ipblocking/IpBlockRules.java"
+    "App/features/portblocking/PortBlockRules.java"
     "App/shared/concurrency/NetworkDeadlines.java"
     "App/shared/concurrency/WorkerTermination.java"
     "App/shared/configuration/NetworkLimits.java"
+    "App/shared/configuration/PreferenceKeys.java"
     "App/shared/configuration/VpnConfiguration.java"
     "App/shared/configuration/VpnMode.java"
     "App/shared/lifecycle/LifecycleSnapshot.java"

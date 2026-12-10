@@ -13,16 +13,20 @@ public final class VpnConfiguration {
     public final Set<String> apps;
 
     public VpnConfiguration(Map<String, ?> saved) {
-        mode = VpnMode.parse(text(saved, "mode", "full"));
-        domains = text(saved, "domains", "");
-        destinations = text(saved, "destinations", "");
-        resolver = text(saved, "resolver", "1.1.1.1");
-        Object raw = saved.get("apps");
+        mode = VpnMode.parse(text(saved, PreferenceKeys.MODE, PreferenceKeys.DEFAULT_MODE));
+        domains = text(saved, PreferenceKeys.DOMAINS, PreferenceKeys.DEFAULT_RULES);
+        destinations = text(saved, PreferenceKeys.DESTINATIONS, PreferenceKeys.DEFAULT_RULES);
+        resolver = text(saved, PreferenceKeys.RESOLVER, PreferenceKeys.DEFAULT_RESOLVER);
+        Object raw = saved.get(PreferenceKeys.APPS);
         Set<String> selected = new HashSet<>();
         if (raw != null) {
-            if (!(raw instanceof Set<?>)) throw new IllegalArgumentException("Invalid saved app selection");
+            if (!(raw instanceof Set<?>)) {
+                throw new IllegalArgumentException("Invalid saved app selection");
+            }
             for (Object entry : (Set<?>) raw) {
-                if (!(entry instanceof String)) throw new IllegalArgumentException("Invalid saved package identity");
+                if (!(entry instanceof String)) {
+                    throw new IllegalArgumentException("Invalid saved package identity");
+                }
                 selected.add((String) entry);
             }
         }
@@ -31,8 +35,13 @@ public final class VpnConfiguration {
 
     private static String text(Map<String, ?> saved, String key, String fallback) {
         Object value = saved.get(key);
-        if (value == null) return fallback;
-        if (!(value instanceof String)) throw new IllegalArgumentException("Invalid saved " + key);
+        if (value == null) {
+            return fallback;
+        }
+
+        if (!(value instanceof String)) {
+            throw new IllegalArgumentException("Invalid saved " + key);
+        }
         return (String) value;
     }
 }

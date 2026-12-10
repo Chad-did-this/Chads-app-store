@@ -1,32 +1,31 @@
 package com.chads.localvpn.forward;
 
 import java.net.InetAddress;
-import java.util.HashSet;
-import java.util.Set;
 
 public final class DestinationRules {
-    private final Set<Integer> ports = new HashSet<>();
-    private final Set<InetAddress> addresses = new HashSet<>();
+
+    private final PortBlockRules ports = new PortBlockRules();
+    private final IpBlockRules addresses = new IpBlockRules();
 
     public DestinationRules(String text) {
         for (String entry : text.split("[\\s,]+")) {
-            if (entry.isEmpty()) continue;
+            if (entry.isEmpty()) {
+                continue;
+            }
+
             try {
                 if (entry.startsWith("port:")) {
-                    int port = Integer.parseInt(entry.substring(5));
-                    if (port < 1 || port > 65535) throw new IllegalArgumentException();
-                    ports.add(port);
+                    ports.add(entry.substring(5));
                 } else {
-                    if (!entry.matches("[0-9.]+|[0-9a-fA-F:]+") || (!entry.contains(".") && !entry.contains(":"))) throw new IllegalArgumentException();
-                    addresses.add(InetAddress.getByName(entry));
+                    addresses.add(entry);
                 }
-            } catch (Exception e) {
-                throw new IllegalArgumentException("Invalid IP or port rule: " + entry, e);
+            } catch (Exception error) {
+                throw new IllegalArgumentException("Invalid IP or port rule: " + entry, error);
             }
         }
     }
 
     public boolean blocks(InetAddress address, int port) {
-        return ports.contains(port) || addresses.contains(address);
+        return ports.blocks(port) || addresses.blocks(address);
     }
 }

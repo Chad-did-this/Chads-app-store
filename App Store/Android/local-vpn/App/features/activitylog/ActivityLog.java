@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import com.chads.localvpn.vpn.lifecycle.SessionToken;
 
 public final class ActivityLog {
+    private static final int MAX_LOG_ROWS = 500;
     private static final ArrayDeque<String> rows = new ArrayDeque<>();
     private static long revision;
     private static long evicted;
@@ -15,11 +16,25 @@ public final class ActivityLog {
     }
 
     public static synchronized void add(String type, String detail) {
-        if (rows.size() >= 500) { rows.removeLast(); evicted++; }
+        if (rows.size() >= MAX_LOG_ROWS) {
+            rows.removeLast();
+            evicted++;
+        }
+
         rows.addFirst(OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME) + " " + type + " " + detail);
         revision++;
     }
-    public static synchronized String snapshot() { return "Evicted events: " + evicted + "\n" + String.join("\n", rows); }
-    public static synchronized long revision() { return revision; }
-    public static synchronized void clear() { rows.clear(); evicted = 0; revision++; }
+    public static synchronized String snapshot() {
+        return "Evicted events: " + evicted + "\n" + String.join("\n", rows);
+    }
+
+    public static synchronized long revision() {
+        return revision;
+    }
+
+    public static synchronized void clear() {
+        rows.clear();
+        evicted = 0;
+        revision++;
+    }
 }
