@@ -59,20 +59,35 @@ public final class VpnSessionLifecycleManager {
         VpnSessionCancellationToken requestedSessionToken;
         VpnLifecycleStatusSnapshot nextStatus;
         synchronized (this) {
-            if (serviceDestroyed || !snapshot.canStart() || !areVpnResourcesAvailable()) {
+            if (!canAcceptNewSessionStart()) {
                 return false;
             }
-            requestedSessionToken = new VpnSessionCancellationToken();
-            sessionCancellationToken = requestedSessionToken;
-            generation = requestedSessionToken.id;
-            sessionFailed = false;
-            sessionCleanupFailed = false;
-            sessionStopReason = "Stopped";
+
+            requestedSessionToken = prepareNewSessionState();
+
             nextStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STARTING, "Starting " + label, false);
         }
         notifyLifecycleStatusObserver(nextStatus);
         sessionLifecycleWorker.execute(() -> startSessionWithExclusiveResourceOwnership(requestedSessionToken, label, factory));
         return true;
+    }
+
+    private boolean canAcceptNewSessionStart() {
+
+        return !serviceDestroyed && snapshot.canStart() && areVpnResourcesAvailable();
+    }
+
+    private VpnSessionCancellationToken prepareNewSessionState() {
+
+        VpnSessionCancellationToken newSessionToken = new VpnSessionCancellationToken();
+
+        sessionCancellationToken = newSessionToken;
+        generation = newSessionToken.id;
+        sessionFailed = false;
+        sessionCleanupFailed = false;
+        sessionStopReason = "Stopped";
+
+        return newSessionToken;
     }
 
     private void startSessionWithExclusiveResourceOwnership(VpnSessionCancellationToken requestedSessionToken, String label, ManagedVpnSession.Factory factory) {
@@ -92,16 +107,7 @@ public final class VpnSessionLifecycleManager {
             if (requestedSessionToken.isActive()) {
                 createdVpnSession.start();
             }
-            VpnLifecycleStatusSnapshot nextStatus = null;
-            synchronized (this) {
-                if (sessionCancellationToken == requestedSessionToken && requestedSessionToken.isActive()) {
-                    nextStatus = createAndStoreLifecycleStatus(VpnLifecycleState.RUNNING_UNVERIFIED,
-                        createdVpnSession.getSessionDisplayName() + " running — connectivity unverified", false);
-                }
-            }
-            if (nextStatus != null) {
-                notifyLifecycleStatusObserver(nextStatus);
-            }
+            publishRunningStatusIfSessionStillActive(requestedSessionToken, createdVpnSession);
         } catch (Exception | LinkageError startupFailure) {
             if (requestedSessionToken.isActive()) {
 
@@ -109,6 +115,24 @@ public final class VpnSessionLifecycleManager {
                     "Startup failed: " + startupFailure.getClass().getSimpleName());
             }
         }
+    }
+
+    private void publishRunningStatusIfSessionStillActive(VpnSessionCancellationToken requestedSessionToken,
+            ManagedVpnSession createdVpnSession) {
+
+        VpnLifecycleStatusSnapshot runningStatus;
+
+        synchronized (this) {
+
+            if (sessionCancellationToken != requestedSessionToken || !requestedSessionToken.isActive()) {
+                return;
+            }
+
+            runningStatus = createAndStoreLifecycleStatus(VpnLifecycleState.RUNNING_UNVERIFIED,
+                createdVpnSession.getSessionDisplayName() + " running — connectivity unverified", false);
+        }
+
+        notifyLifecycleStatusObserver(runningStatus);
     }
 
     public void requestVpnSessionStop(String reason) {
@@ -165,18 +189,35 @@ public final class VpnSessionLifecycleManager {
                 ownedVpnSession.close();
             }
         } catch (Exception | LinkageError cleanupFailure) {
-            VpnLifecycleStatusSnapshot nextStatus;
-            synchronized (this) {
-                sessionFailed = true;
-                sessionCleanupFailed = true;
-                sessionStopReason = "Cleanup incomplete: " + cleanupFailure.getClass().getSimpleName();
-                nextStatus = createAndStoreLifecycleStatus(VpnLifecycleState.FAILED, sessionStopReason, false);
-            }
-            notifyLifecycleStatusObserver(nextStatus);
+            recordIncompleteSessionCleanup(cleanupFailure);
+
             return;
         }
-        VpnLifecycleStatusSnapshot nextStatus;
+        releaseResourcesAndPublishTerminalStatus(closingSessionToken);
+    }
+
+    private void recordIncompleteSessionCleanup(Throwable cleanupFailure) {
+
+        VpnLifecycleStatusSnapshot failedStatus;
+
         synchronized (this) {
+
+            sessionFailed = true;
+            sessionCleanupFailed = true;
+            sessionStopReason = "Cleanup incomplete: " + cleanupFailure.getClass().getSimpleName();
+
+            failedStatus = createAndStoreLifecycleStatus(VpnLifecycleState.FAILED, sessionStopReason, false);
+        }
+
+        notifyLifecycleStatusObserver(failedStatus);
+    }
+
+    private void releaseResourcesAndPublishTerminalStatus(VpnSessionCancellationToken closingSessionToken) {
+
+        VpnLifecycleStatusSnapshot nextStatus;
+
+        synchronized (this) {
+
             if (sessionCancellationToken != closingSessionToken) {
                 return;
             }
@@ -202,31 +243,43 @@ public final class VpnSessionLifecycleManager {
         if (!healthCheckQueued.compareAndSet(false, true)) {
             return;
         }
-        sessionLifecycleWorker.execute(() -> {
-            try {
-                ManagedVpnSession ownedVpnSession;
-                synchronized (this) {
+        sessionLifecycleWorker.execute(() -> checkSessionHealthAndUpdateStatistics(expectedSessionToken));
+    }
 
-                    ownedVpnSession = sessionCancellationToken == expectedSessionToken && expectedSessionToken.isActive()
-                        ? managedVpnSession : null;
-                }
-                if (ownedVpnSession != null) {
-                    if (!ownedVpnSession.isSessionEngineHealthy()) {
+    private void checkSessionHealthAndUpdateStatistics(VpnSessionCancellationToken expectedSessionToken) {
 
-                        reportSessionFailureAndRequestShutdown(expectedSessionToken, "Session engine stopped");
+        try {
 
-                    } else {
+            ManagedVpnSession ownedVpnSession = findActiveSessionForHealthCheck(expectedSessionToken);
 
-                        ownedVpnSession.updateSessionTrafficStatistics();
-                    }
-                }
-            } catch (RuntimeException | LinkageError healthFailure) {
-                reportSessionFailureAndRequestShutdown(expectedSessionToken, "Health check failed: " + healthFailure.getClass().getSimpleName());
-            } finally {
-
-                healthCheckQueued.set(false);
+            if (ownedVpnSession == null) {
+                return;
             }
-        });
+
+            if (!ownedVpnSession.isSessionEngineHealthy()) {
+
+                reportSessionFailureAndRequestShutdown(expectedSessionToken, "Session engine stopped");
+
+            } else {
+
+                ownedVpnSession.updateSessionTrafficStatistics();
+            }
+
+        } catch (RuntimeException | LinkageError healthFailure) {
+
+            reportSessionFailureAndRequestShutdown(expectedSessionToken,
+                "Health check failed: " + healthFailure.getClass().getSimpleName());
+
+        } finally {
+
+            healthCheckQueued.set(false);
+        }
+    }
+
+    private synchronized ManagedVpnSession findActiveSessionForHealthCheck(VpnSessionCancellationToken expectedSessionToken) {
+
+        return sessionCancellationToken == expectedSessionToken && expectedSessionToken.isActive()
+            ? managedVpnSession : null;
     }
 
     public void handleServiceDestruction() {
