@@ -9,11 +9,13 @@ import java.io.IOException;
 public final class DnsManagerPage extends FeaturePage {
 
     public DnsManagerPage(MainActivity hostActivity) {
+
         super(hostActivity);
     }
 
     @Override
     public String getPageTitle() {
+
         return "DNS Manager";
     }
 

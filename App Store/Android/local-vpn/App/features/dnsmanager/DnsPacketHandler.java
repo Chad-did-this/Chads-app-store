@@ -11,6 +11,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 
 public final class DnsPacketHandler {
+
     private static final int MAXIMUM_DNS_REPLY_PAYLOAD_BYTES = 1472;
     private static final int DNS_FLAGS_BYTE_OFFSET = 2;
     private static final int TRUNCATED_DNS_REPLY_FLAG = 2;
@@ -23,6 +24,7 @@ public final class DnsPacketHandler {
     private final FileOutputStream vpnPacketOutput;
 
     public DnsPacketHandler(VpnSessionCancellationToken sessionCancellationToken, DomainBlockingRules domainBlockingRules, VpnProtectedDnsResolver protectedDnsResolver, FileOutputStream vpnPacketOutput) {
+
         this.sessionCancellationToken = sessionCancellationToken;
         this.domainBlockingRules = domainBlockingRules;
         this.protectedDnsResolver = protectedDnsResolver;

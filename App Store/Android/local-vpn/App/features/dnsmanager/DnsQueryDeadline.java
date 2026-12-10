@@ -8,12 +8,14 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class DnsQueryDeadline implements AutoCloseable {
+
     private static final long NANOSECONDS_PER_MILLISECOND = 1_000_000;
 
     private final long deadlineNanoseconds;
     private final ScheduledFuture<?> scheduledResourceCancellation;
 
     public DnsQueryDeadline(int queryTimeoutMilliseconds, Closeable queryResources) {
+
         if (queryTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive DNS deadline required");
         }
@@ -38,6 +40,7 @@ public final class DnsQueryDeadline implements AutoCloseable {
     }
 
     public int getRemainingQueryTimeMilliseconds() throws SocketTimeoutException {
+
         long remainingTimeNanoseconds = deadlineNanoseconds - System.nanoTime();
         if (remainingTimeNanoseconds <= 0) {
             throw new SocketTimeoutException("DNS query deadline expired");

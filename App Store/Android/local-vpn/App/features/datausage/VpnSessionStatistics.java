@@ -23,6 +23,7 @@ public final class VpnSessionStatistics {
     private VpnSessionStatistics() {}
 
     public static synchronized void resetStatisticsForNewSession(VpnSessionCancellationToken sessionCancellationToken) {
+
         currentSessionGenerationId = sessionCancellationToken.sessionGenerationId;
         allowedEventCount.set(0);
         blockedEventCount.set(0);
@@ -33,6 +34,7 @@ public final class VpnSessionStatistics {
     }
 
     public static synchronized void recordNetworkEventStatistics(VpnSessionCancellationToken sessionCancellationToken, String networkEventType) {
+
         if (!isCurrentSession(sessionCancellationToken) || !sessionCancellationToken.isActive()) {
             return;
         }
@@ -49,6 +51,7 @@ public final class VpnSessionStatistics {
     }
 
     public static synchronized void updateTransferredByteTotals(VpnSessionCancellationToken sessionCancellationToken, long totalSentBytes, long totalReceivedBytes, boolean isFinalByteCountSample) {
+
         if (!canRecordByteCountSample(sessionCancellationToken, isFinalByteCountSample)) {
             return;
         }

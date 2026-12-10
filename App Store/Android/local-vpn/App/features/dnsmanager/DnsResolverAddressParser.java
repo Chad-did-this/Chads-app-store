@@ -4,12 +4,14 @@ import java.io.IOException;
 import java.net.InetAddress;
 
 public final class DnsResolverAddressParser {
+
     private static final int IPV4_ADDRESS_BYTE_COUNT = 4;
     private static final int MAXIMUM_ADDRESS_OCTET_VALUE = 255;
 
     private DnsResolverAddressParser() {}
 
     public static InetAddress parseNumericDnsResolverAddress(String resolverAddressText) throws IOException {
+
         if (!hasNumericIpv4AddressSyntax(resolverAddressText)) {
             throw new IOException("Resolver must be an IPv4 address");
         }
