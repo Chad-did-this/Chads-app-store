@@ -40,14 +40,14 @@ public final class ActivityLogPage extends FeaturePage {
 
         Intent shareActivityLogIntent = new Intent(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, VpnActivityLog.snapshot());
+            .putExtra(Intent.EXTRA_TEXT, VpnActivityLog.getActivityLogText());
 
         host.startActivity(Intent.createChooser(shareActivityLogIntent, "Export activity"));
     }
 
     private void clearAndRefreshActivityLog() {
 
-        VpnActivityLog.clear();
+        VpnActivityLog.clearActivityLog();
 
         refresh();
     }
@@ -55,11 +55,11 @@ public final class ActivityLogPage extends FeaturePage {
     @Override
     public void refresh() {
 
-        long currentLogRevision = VpnActivityLog.revision();
+        long currentLogRevision = VpnActivityLog.getActivityLogRevision();
 
         if (currentLogRevision != displayedLogRevision) {
 
-            activityLogText.setText(VpnActivityLog.snapshot());
+            activityLogText.setText(VpnActivityLog.getActivityLogText());
 
             displayedLogRevision = currentLogRevision;
         }

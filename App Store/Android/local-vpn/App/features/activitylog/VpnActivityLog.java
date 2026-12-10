@@ -11,11 +11,11 @@ public final class VpnActivityLog {
     private static long revision;
     private static long discardedLogEventCount;
 
-    public static void add(VpnSessionCancellationToken sessionCancellationToken, String eventType, String eventDetails) {
-        add(eventType, "session=" + sessionCancellationToken.id + " " + eventDetails);
+    public static void recordActivityLogEvent(VpnSessionCancellationToken sessionCancellationToken, String eventType, String eventDetails) {
+        recordActivityLogEvent(eventType, "session=" + sessionCancellationToken.id + " " + eventDetails);
     }
 
-    public static synchronized void add(String eventType, String eventDetails) {
+    public static synchronized void recordActivityLogEvent(String eventType, String eventDetails) {
         if (activityLogRows.size() >= MAX_LOG_ROWS) {
             activityLogRows.removeLast();
             discardedLogEventCount++;
@@ -25,15 +25,15 @@ public final class VpnActivityLog {
         revision++;
     }
 
-    public static synchronized String snapshot() {
+    public static synchronized String getActivityLogText() {
         return "Evicted events: " + discardedLogEventCount + "\n" + String.join("\n", activityLogRows);
     }
 
-    public static synchronized long revision() {
+    public static synchronized long getActivityLogRevision() {
         return revision;
     }
 
-    public static synchronized void clear() {
+    public static synchronized void clearActivityLog() {
         activityLogRows.clear();
         discardedLogEventCount = 0;
         revision++;

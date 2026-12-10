@@ -102,7 +102,7 @@ public final class VpnController {
         if (permissionResultCode == Activity.RESULT_OK) {
             launchVpnForegroundService();
         } else {
-            VpnActivityLog.add("PERMISSION_DENIED", "VPN consent denied");
+            VpnActivityLog.recordActivityLogEvent("PERMISSION_DENIED", "VPN consent denied");
             showUserMessage("VPN permission denied");
         }
     }

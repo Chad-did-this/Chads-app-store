@@ -29,24 +29,24 @@ public final class ObservationChecks {
         VpnSessionStatistics.recordNetworkEventStatistics(current, "ALLOW");
         VpnSessionStatistics.recordNetworkEventStatistics(old, "ALLOW");
         VpnSessionStatistics.updateTransferredByteTotals(old, 1000, 1000, true);
-        VpnActivityLog.add(current, "TEST", "synthetic");
-        VpnActivityLog.clear();
+        VpnActivityLog.recordActivityLogEvent(current, "TEST", "synthetic");
+        VpnActivityLog.clearActivityLog();
         TestExpectations.equal(1, VpnSessionStatistics.allowedEventCount.get(), "Old session and log clear cannot corrupt current count");
         TestExpectations.equal(0, VpnSessionStatistics.sentBytes, "Old final sample rejected");
         current.cancel();
     }
 
     public static void boundedDatedSessionLog() {
-        VpnActivityLog.clear();
+        VpnActivityLog.clearActivityLog();
         VpnSessionCancellationToken token = new VpnSessionCancellationToken();
-        for (int index = 0; index < 501; index++) VpnActivityLog.add(token, "TEST", "synthetic");
-        String snapshot = VpnActivityLog.snapshot();
+        for (int index = 0; index < 501; index++) VpnActivityLog.recordActivityLogEvent(token, "TEST", "synthetic");
+        String snapshot = VpnActivityLog.getActivityLogText();
         TestExpectations.require(snapshot.startsWith("Evicted events: 1\n"), "Eviction is visible");
         TestExpectations.require(snapshot.contains("session=" + token.id), "Session identity exported");
         String event = snapshot.split("\n")[1];
         java.time.OffsetDateTime.parse(event.substring(0, event.indexOf(' ')));
         TestExpectations.equal(501, snapshot.split("\n").length, "Five hundred events retained");
-        VpnActivityLog.clear();
+        VpnActivityLog.clearActivityLog();
         token.cancel();
     }
 

@@ -122,6 +122,6 @@ public final class DnsPacketHandler {
 
         VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, eventType);
 
-        VpnActivityLog.add(sessionCancellationToken, eventType, eventDetails);
+        VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, eventType, eventDetails);
     }
 }

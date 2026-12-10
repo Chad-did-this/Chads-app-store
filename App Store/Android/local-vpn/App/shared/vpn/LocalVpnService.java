@@ -39,7 +39,7 @@ public final class LocalVpnService extends VpnService {
         if (!VpnRuntimeStatus.publish(newLifecycleStatus)) {
             return;
         }
-        VpnActivityLog.add(newLifecycleStatus.state == VpnLifecycleState.FAILED ? "ERROR" : "STATE",
+        VpnActivityLog.recordActivityLogEvent(newLifecycleStatus.state == VpnLifecycleState.FAILED ? "ERROR" : "STATE",
             "session=" + newLifecycleStatus.generation + " " + newLifecycleStatus.state + " " + newLifecycleStatus.message);
         mainThreadHandler.post(() -> {
             if (sessionLifecycleManager == null || sessionLifecycleManager.snapshot() != newLifecycleStatus || VpnRuntimeStatus.snapshot() != newLifecycleStatus) {

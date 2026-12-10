@@ -75,7 +75,7 @@ public final class VpnPacketReader implements AutoCloseable {
         } catch (IOException | RuntimeException packetReadFailure) {
 
             if (sessionCancellationToken.isActive()) {
-                VpnActivityLog.add(sessionCancellationToken, "ERROR", "VPN interface read failed");
+                VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, "ERROR", "VPN interface read failed");
             }
 
         } finally {
@@ -128,7 +128,7 @@ public final class VpnPacketReader implements AutoCloseable {
 
             VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, "DNS ERROR");
 
-            VpnActivityLog.add(sessionCancellationToken, "DNS ERROR", "DNS queue unavailable");
+            VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, "DNS ERROR", "DNS queue unavailable");
         }
     }
 }

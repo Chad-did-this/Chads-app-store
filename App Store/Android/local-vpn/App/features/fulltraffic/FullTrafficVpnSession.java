@@ -81,7 +81,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
                 VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, eventType);
 
-                VpnActivityLog.add(sessionCancellationToken, eventType, eventDetails);
+                VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, eventType, eventDetails);
             });
 
         localSocksServer = new LocalSocksServer(socketProtection, trafficForwardingPolicy);
