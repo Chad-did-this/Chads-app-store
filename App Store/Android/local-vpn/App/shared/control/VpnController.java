@@ -11,17 +11,20 @@ import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.vpn.LocalVpnService;
 
 public final class VpnController {
+
     private static final int VPN_PERMISSION_REQUEST_CODE = 10;
     private final Activity hostActivity;
     private final SavedVpnSettings savedVpnSettings;
     private boolean isVpnPermissionRequestPending;
 
     public VpnController(Activity hostActivity, SavedVpnSettings savedVpnSettings) {
+
         this.hostActivity = hostActivity;
         this.savedVpnSettings = savedVpnSettings;
     }
 
     public void saveSelectedOperatingMode(String selectedOperatingMode) {
+
         savedVpnSettings.saveVpnSettings(
             selectedOperatingMode,
             savedVpnSettings.getSavedDomainBlockingRules(),
@@ -95,10 +98,12 @@ public final class VpnController {
     }
 
     public void requestVpnStop() {
+
         hostActivity.startService(new Intent(hostActivity, LocalVpnService.class).setAction(LocalVpnService.STOP_VPN_SERVICE_ACTION));
     }
 
     public void handleVpnPermissionResult(int vpnPermissionRequest, int permissionResultCode) {
+
         if (vpnPermissionRequest != VPN_PERMISSION_REQUEST_CODE) {
             return;
         }
@@ -112,10 +117,12 @@ public final class VpnController {
     }
 
     private void launchVpnForegroundService() {
+
         hostActivity.startForegroundService(new Intent(hostActivity, LocalVpnService.class).setAction(LocalVpnService.START_VPN_SERVICE_ACTION));
     }
 
     private void showUserMessage(String messageText) {
+
         Toast.makeText(hostActivity, messageText, Toast.LENGTH_SHORT).show();
     }
 }

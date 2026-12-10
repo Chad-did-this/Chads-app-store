@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 public final class VpnSessionLifecycleManager {
+
     private static final AtomicLong SERVICE_OWNER_ID_SEQUENCE = new AtomicLong();
     private static final AtomicReference<VpnSessionLifecycleManager> CURRENT_VPN_RESOURCE_OWNER = new AtomicReference<>();
     private final long serviceOwnerId = SERVICE_OWNER_ID_SEQUENCE.incrementAndGet();
@@ -24,6 +25,7 @@ public final class VpnSessionLifecycleManager {
     private VpnLifecycleStatusSnapshot currentLifecycleStatus;
 
     public VpnSessionLifecycleManager(Executor sessionLifecycleWorker, Consumer<VpnLifecycleStatusSnapshot> lifecycleStatusObserver) {
+
         this.sessionLifecycleWorker = sessionLifecycleWorker;
         this.lifecycleStatusObserver = lifecycleStatusObserver;
         currentLifecycleStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STOPPED, "Stopped", true);
@@ -48,6 +50,7 @@ public final class VpnSessionLifecycleManager {
     }
 
     private void notifyLifecycleStatusObserver(VpnLifecycleStatusSnapshot nextLifecycleStatus) {
+
         try {
 
             lifecycleStatusObserver.accept(nextLifecycleStatus);
@@ -57,6 +60,7 @@ public final class VpnSessionLifecycleManager {
     }
 
     public boolean requestVpnSessionStart(String sessionDisplayLabel, ManagedVpnSession.Factory sessionFactory) {
+
         VpnSessionCancellationToken requestedSessionToken;
         VpnLifecycleStatusSnapshot nextLifecycleStatus;
         synchronized (this) {
@@ -148,6 +152,7 @@ public final class VpnSessionLifecycleManager {
     }
 
     private void requestSessionShutdown(VpnSessionCancellationToken expectedSessionToken, String shutdownReason, boolean isFailureTriggeredShutdown) {
+
         VpnSessionCancellationToken closingSessionToken;
         VpnLifecycleStatusSnapshot nextLifecycleStatus;
         synchronized (this) {
@@ -178,6 +183,7 @@ public final class VpnSessionLifecycleManager {
     }
 
     private void closeSessionAndReleaseResourceOwnership(VpnSessionCancellationToken closingSessionToken) {
+
         ManagedVpnSession ownedVpnSession;
         synchronized (this) {
             if (sessionCancellationToken != closingSessionToken) {
@@ -235,6 +241,7 @@ public final class VpnSessionLifecycleManager {
     }
 
     public void scheduleSessionHealthCheck() {
+
         VpnSessionCancellationToken expectedSessionToken;
         synchronized (this) {
             if (currentLifecycleStatus.lifecycleState != VpnLifecycleState.RUNNING_UNVERIFIED || sessionCancellationToken == null) {
@@ -285,6 +292,7 @@ public final class VpnSessionLifecycleManager {
     }
 
     public void handleServiceDestruction() {
+
         synchronized (this) {
             serviceDestroyed = true;
             if (sessionCancellationToken == null) {

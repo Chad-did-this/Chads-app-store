@@ -16,6 +16,7 @@ import java.io.FileOutputStream;
 import java.util.concurrent.ThreadPoolExecutor;
 
 public final class PacketVpnSession implements ManagedVpnSession {
+
     private final VpnService vpnService;
     private final VpnConfiguration vpnConfiguration;
     private final VpnSessionCancellationToken sessionCancellationToken;
@@ -28,6 +29,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
     private FileOutputStream vpnPacketOutput;
 
     public PacketVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration, VpnSessionCancellationToken sessionCancellationToken, Runnable onPacketReaderFailure) {
+
         this.vpnService = vpnService;
         this.vpnConfiguration = vpnConfiguration;
         this.sessionCancellationToken = sessionCancellationToken;

@@ -38,6 +38,7 @@ public final class LocalVpnService extends VpnService {
 
     @Override
     public void onCreate() {
+
         super.onCreate();
         sessionLifecycleManager = new VpnSessionLifecycleManager(VPN_SESSION_LIFECYCLE_WORKER, this::onSessionStateChanged);
         mainThreadHandler.post(sessionHealthMonitor);
@@ -139,12 +140,14 @@ public final class LocalVpnService extends VpnService {
 
     @Override
     public void onRevoke() {
+
         sessionLifecycleManager.requestVpnSessionStop("VPN permission revoked");
         super.onRevoke();
     }
 
     @Override
     public void onDestroy() {
+
         mainThreadHandler.removeCallbacks(sessionHealthMonitor);
         sessionLifecycleManager.handleServiceDestruction();
         super.onDestroy();

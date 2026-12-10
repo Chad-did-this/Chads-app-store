@@ -9,6 +9,7 @@ import com.chads.localvpn.ui.MainActivity;
 import com.chads.localvpn.data.SavedVpnSettings;
 
 public abstract class FeaturePage {
+
     private static final int PAGE_TITLE_TEXT_SIZE_SP = 26;
     private static final int LABEL_TOP_PADDING_PIXELS = 12;
     private static final int LABEL_BOTTOM_PADDING_PIXELS = 8;
@@ -25,6 +26,7 @@ public abstract class FeaturePage {
     protected LinearLayout pageContentLayout;
 
     protected FeaturePage(MainActivity hostActivity) {
+
         this.hostActivity = hostActivity;
         this.savedVpnSettings = hostActivity.getSavedVpnSettings();
     }
@@ -34,6 +36,7 @@ public abstract class FeaturePage {
     public void refreshDisplayedPageData() {}
 
     public final void attachPageToContentLayout(LinearLayout contentLayoutToAttach) {
+
         pageContentLayout = contentLayoutToAttach;
         addTextLabel(getPageTitle(), PAGE_TITLE_TEXT_SIZE_SP);
         buildPageContent();
@@ -80,10 +83,12 @@ public abstract class FeaturePage {
     }
 
     protected void showSettingsSavedMessage() {
+
         Toast.makeText(hostActivity, "Saved. Restart VPN to apply rules.", Toast.LENGTH_SHORT).show();
     }
 
     protected void showUserMessage(String messageText) {
+
         Toast.makeText(hostActivity, messageText, Toast.LENGTH_LONG).show();
     }
 }

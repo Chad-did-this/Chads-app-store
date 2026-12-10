@@ -1,10 +1,12 @@
 package com.chads.localvpn.vpn.lifecycle;
 
 public interface ManagedVpnSession extends AutoCloseable {
+
     void startSessionEngine() throws Exception;
     boolean isSessionEngineHealthy();
     void updateSessionTrafficStatistics();
     default String getSessionDisplayName() {
+
         return "VPN";
     }
     void close() throws Exception;
