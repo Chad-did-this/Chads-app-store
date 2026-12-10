@@ -68,7 +68,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         if (sessionCancellationToken.isActive()) {
 
-            vpnPacketReader.start();
+            vpnPacketReader.startPacketReaderThread();
         }
     }
 
@@ -111,7 +111,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
     public boolean isSessionEngineHealthy() {
 
-        return vpnPacketReader != null && vpnPacketReader.healthy();
+        return vpnPacketReader != null && vpnPacketReader.isPacketReaderThreadAlive();
     }
     public String getSessionDisplayName() {
 

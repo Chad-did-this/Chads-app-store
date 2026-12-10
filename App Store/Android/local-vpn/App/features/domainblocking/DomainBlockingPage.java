@@ -25,7 +25,7 @@ public final class DomainBlockingPage extends FeaturePage {
 
         addTextLabel("Blocked domains (one per line; includes subdomains)", 14);
 
-        EditText domainBlockingRulesInput = addEditableTextField(settings.getSavedDomainBlockingRules(), false);
+        EditText domainBlockingRulesInput = addEditableTextField(savedVpnSettings.getSavedDomainBlockingRules(), false);
 
         domainBlockingRulesInput.setHint("example.com");
 
@@ -46,11 +46,11 @@ public final class DomainBlockingPage extends FeaturePage {
 
     private void saveEnteredDomainBlockingRules(EditText domainBlockingRulesInput) {
 
-        settings.saveVpnSettings(
-            settings.getSavedOperatingMode(),
+        savedVpnSettings.saveVpnSettings(
+            savedVpnSettings.getSavedOperatingMode(),
             domainBlockingRulesInput.getText().toString(),
-            settings.getSavedDnsResolverAddress(),
-            settings.getSavedBlockedApplicationPackages());
+            savedVpnSettings.getSavedDnsResolverAddress(),
+            savedVpnSettings.getSavedBlockedApplicationPackages());
 
         showSettingsSavedMessage();
     }

@@ -22,7 +22,7 @@ public final class AppFirewallPage extends FeaturePage {
         addTextLabel("Applies only in App Firewall mode. Blocks all routed traffic from selected launcher apps; other apps bypass the VPN.", 16);
 
         TextView selectedApplicationCountLabel = addTextLabel(
-            settings.getSavedBlockedApplicationPackages().size() + " apps selected", 16);
+            savedVpnSettings.getSavedBlockedApplicationPackages().size() + " apps selected", 16);
 
         addActionButton("Choose apps to block", () -> showBlockedApplicationPicker(selectedApplicationCountLabel));
     }
@@ -30,8 +30,8 @@ public final class AppFirewallPage extends FeaturePage {
     private void showBlockedApplicationPicker(TextView selectedApplicationCountLabel) {
 
         InstalledAppPicker.showInstalledApplicationPicker(
-            host,
-            settings.getSavedBlockedApplicationPackages(),
+            hostActivity,
+            savedVpnSettings.getSavedBlockedApplicationPackages(),
             selectedBlockedApplicationPackages -> saveSelectedBlockedApplications(
                 selectedBlockedApplicationPackages, selectedApplicationCountLabel));
     }
@@ -39,10 +39,10 @@ public final class AppFirewallPage extends FeaturePage {
     private void saveSelectedBlockedApplications(Set<String> selectedBlockedApplicationPackages,
             TextView selectedApplicationCountLabel) {
 
-        settings.saveVpnSettings(
-            settings.getSavedOperatingMode(),
-            settings.getSavedDomainBlockingRules(),
-            settings.getSavedDnsResolverAddress(),
+        savedVpnSettings.saveVpnSettings(
+            savedVpnSettings.getSavedOperatingMode(),
+            savedVpnSettings.getSavedDomainBlockingRules(),
+            savedVpnSettings.getSavedDnsResolverAddress(),
             selectedBlockedApplicationPackages);
 
         selectedApplicationCountLabel.setText(selectedBlockedApplicationPackages.size() + " apps selected");

@@ -24,7 +24,7 @@ public final class DnsManagerPage extends FeaturePage {
 
         addTextLabel("IPv4 DNS resolver", 14);
 
-        EditText dnsResolverAddressInput = addEditableTextField(settings.getSavedDnsResolverAddress(), true);
+        EditText dnsResolverAddressInput = addEditableTextField(savedVpnSettings.getSavedDnsResolverAddress(), true);
 
         addActionButton("Save resolver", () -> saveEnteredDnsResolverAddress(dnsResolverAddressInput));
     }
@@ -38,11 +38,11 @@ public final class DnsManagerPage extends FeaturePage {
             return;
         }
 
-        settings.saveVpnSettings(
-            settings.getSavedOperatingMode(),
-            settings.getSavedDomainBlockingRules(),
+        savedVpnSettings.saveVpnSettings(
+            savedVpnSettings.getSavedOperatingMode(),
+            savedVpnSettings.getSavedDomainBlockingRules(),
             enteredDnsResolverAddress,
-            settings.getSavedBlockedApplicationPackages());
+            savedVpnSettings.getSavedBlockedApplicationPackages());
 
         showSettingsSavedMessage();
     }

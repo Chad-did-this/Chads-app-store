@@ -16,7 +16,7 @@ public final class VpnNotificationFactory {
 
     private VpnNotificationFactory() {}
 
-    public static Notification create(VpnService vpnService) {
+    public static Notification createVpnForegroundNotification(VpnService vpnService) {
 
         createVpnNotificationChannel(vpnService);
 

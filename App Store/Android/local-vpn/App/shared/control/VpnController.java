@@ -21,11 +21,15 @@ public final class VpnController {
         this.savedVpnSettings = savedVpnSettings;
     }
 
-    public void selectMode(String selectedOperatingMode) {
-        savedVpnSettings.saveVpnSettings(selectedOperatingMode, savedVpnSettings.getSavedDomainBlockingRules(), savedVpnSettings.getSavedDnsResolverAddress(), savedVpnSettings.getSavedBlockedApplicationPackages());
+    public void saveSelectedOperatingMode(String selectedOperatingMode) {
+        savedVpnSettings.saveVpnSettings(
+            selectedOperatingMode,
+            savedVpnSettings.getSavedDomainBlockingRules(),
+            savedVpnSettings.getSavedDnsResolverAddress(),
+            savedVpnSettings.getSavedBlockedApplicationPackages());
     }
 
-    public void start() {
+    public void requestVpnStart() {
 
         if (isVpnPermissionRequestPending || !VpnRuntimeStatus.canStartNewVpnSession()) {
 
@@ -90,11 +94,11 @@ public final class VpnController {
         }
     }
 
-    public void stop() {
+    public void requestVpnStop() {
         hostActivity.startService(new Intent(hostActivity, LocalVpnService.class).setAction("stop"));
     }
 
-    public void permissionResult(int vpnPermissionRequest, int permissionResultCode) {
+    public void handleVpnPermissionResult(int vpnPermissionRequest, int permissionResultCode) {
         if (vpnPermissionRequest != VPN_PERMISSION_REQUEST_CODE) {
             return;
         }

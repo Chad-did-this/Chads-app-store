@@ -28,12 +28,12 @@ public final class VpnPacketReader implements AutoCloseable {
             "vpn-reader-" + sessionCancellationToken.id);
     }
 
-    public void start() {
+    public void startPacketReaderThread() {
 
         packetReaderThread.start();
     }
 
-    public boolean healthy() {
+    public boolean isPacketReaderThreadAlive() {
 
         return packetReaderThread.isAlive();
     }

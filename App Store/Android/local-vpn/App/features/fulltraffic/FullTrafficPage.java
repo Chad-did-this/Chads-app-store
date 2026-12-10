@@ -4,7 +4,9 @@ import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
 
 public final class FullTrafficPage extends FeaturePage {
-    public FullTrafficPage(MainActivity host) { super(host); }
+    public FullTrafficPage(MainActivity hostActivity) {
+        super(hostActivity);
+    }
     @Override
     public String getPageTitle() {
 

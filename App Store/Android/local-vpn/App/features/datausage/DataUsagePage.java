@@ -8,9 +8,9 @@ import com.chads.localvpn.ui.MainActivity;
 
 public final class DataUsagePage extends FeaturePage {
     private TextView displayedTrafficStatistics;
-    public DataUsagePage(MainActivity host) {
+    public DataUsagePage(MainActivity hostActivity) {
 
-        super(host);
+        super(hostActivity);
     }
 
     @Override

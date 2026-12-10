@@ -2,7 +2,9 @@ package com.chads.localvpn.home;
 
 import android.content.Intent;
 import android.view.View;
-import android.widget.*;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.TextView;
 import com.chads.localvpn.data.VpnSessionStatistics;
 import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.shared.pages.FeaturePage;
@@ -19,7 +21,9 @@ import com.chads.localvpn.features.fulltraffic.FullTrafficPage;
 public final class HomePage extends FeaturePage {
     private TextView vpnStatusText;
 
-    public HomePage(MainActivity host) { super(host); }
+    public HomePage(MainActivity hostActivity) {
+        super(hostActivity);
+    }
 
     @Override
     public String getPageTitle() {
@@ -47,14 +51,14 @@ public final class HomePage extends FeaturePage {
 
         addTextLabel("Operating mode (choose one)", 18);
 
-        RadioGroup operatingModeChoices = new RadioGroup(host);
+        RadioGroup operatingModeChoices = new RadioGroup(hostActivity);
         RadioButton fullTrafficChoice = createOperatingModeChoice(operatingModeChoices, "Full traffic (experimental)");
         RadioButton dnsFilterChoice = createOperatingModeChoice(operatingModeChoices, "DNS filter");
         RadioButton appFirewallChoice = createOperatingModeChoice(operatingModeChoices, "App firewall");
 
-        root.addView(operatingModeChoices);
+        pageContentLayout.addView(operatingModeChoices);
 
-        String savedOperatingMode = settings.getSavedOperatingMode();
+        String savedOperatingMode = savedVpnSettings.getSavedOperatingMode();
 
         if ("firewall".equals(savedOperatingMode)) {
 
@@ -78,7 +82,7 @@ public final class HomePage extends FeaturePage {
             String selectedOperatingMode = selectedButtonId == appFirewallChoice.getId()
                 ? "firewall" : selectedButtonId == dnsFilterChoice.getId() ? "dns" : "full";
 
-            host.getVpnController().selectMode(selectedOperatingMode);
+            hostActivity.getVpnController().saveSelectedOperatingMode(selectedOperatingMode);
 
             refreshDisplayedPageData();
         });
@@ -86,8 +90,8 @@ public final class HomePage extends FeaturePage {
 
     private void addVpnStartAndStopControls() {
 
-        addActionButton("Start VPN", () -> host.getVpnController().start());
-        addActionButton("Stop VPN", () -> host.getVpnController().stop());
+        addActionButton("Start VPN", () -> hostActivity.getVpnController().requestVpnStart());
+        addActionButton("Stop VPN", () -> hostActivity.getVpnController().requestVpnStop());
 
         addTextLabel("Mode and rule changes require a stop and restart. Opening a page does not change the active mode.", 14);
     }
@@ -96,42 +100,44 @@ public final class HomePage extends FeaturePage {
 
         addTextLabel("Network controls", 20);
 
-        addActionButton("Domain Blocking", () -> host.displayFeaturePage(new DomainBlockingPage(host)));
-        addActionButton("IP Blocking", () -> host.displayFeaturePage(new IpBlockingPage(host)));
-        addActionButton("Port Blocking", () -> host.displayFeaturePage(new PortBlockingPage(host)));
-        addActionButton("App Firewall", () -> host.displayFeaturePage(new AppFirewallPage(host)));
-        addActionButton("DNS Manager", () -> host.displayFeaturePage(new DnsManagerPage(host)));
+        addActionButton("Domain Blocking", () -> hostActivity.displayFeaturePage(new DomainBlockingPage(hostActivity)));
+        addActionButton("IP Blocking", () -> hostActivity.displayFeaturePage(new IpBlockingPage(hostActivity)));
+        addActionButton("Port Blocking", () -> hostActivity.displayFeaturePage(new PortBlockingPage(hostActivity)));
+        addActionButton("App Firewall", () -> hostActivity.displayFeaturePage(new AppFirewallPage(hostActivity)));
+        addActionButton("DNS Manager", () -> hostActivity.displayFeaturePage(new DnsManagerPage(hostActivity)));
     }
 
     private void addMonitoringFeatureNavigation() {
 
         addTextLabel("Monitoring", 20);
 
-        addActionButton("Data Usage", () -> host.displayFeaturePage(new DataUsagePage(host)));
-        addActionButton("Activity Log", () -> host.displayFeaturePage(new ActivityLogPage(host)));
+        addActionButton("Data Usage", () -> hostActivity.displayFeaturePage(new DataUsagePage(hostActivity)));
+        addActionButton("Activity Log", () -> hostActivity.displayFeaturePage(new ActivityLogPage(hostActivity)));
     }
 
     private void addEngineAndAndroidSettingsNavigation() {
 
         addTextLabel("Engine and settings", 20);
 
-        addActionButton("Full Traffic / Local Proxy", () -> host.displayFeaturePage(new FullTrafficPage(host)));
-        addActionButton("Android VPN Settings", () -> host.startActivity(new Intent(android.provider.Settings.ACTION_VPN_SETTINGS)));
+        addActionButton("Full Traffic / Local Proxy", () -> hostActivity.displayFeaturePage(new FullTrafficPage(hostActivity)));
+        addActionButton("Android VPN Settings", () -> hostActivity.startActivity(new Intent(android.provider.Settings.ACTION_VPN_SETTINGS)));
 
         addTextLabel("Experimental. Do not rely on this app as a trusted firewall until device testing is complete.", 14);
     }
 
     private RadioButton createOperatingModeChoice(RadioGroup operatingModeChoices, String choiceLabel) {
-        RadioButton button = new RadioButton(host);
-        button.setId(View.generateViewId());
-        button.setText(choiceLabel);
-        operatingModeChoices.addView(button);
-        return button;
+        RadioButton operatingModeButton = new RadioButton(hostActivity);
+
+        operatingModeButton.setId(View.generateViewId());
+        operatingModeButton.setText(choiceLabel);
+        operatingModeChoices.addView(operatingModeButton);
+
+        return operatingModeButton;
     }
 
     @Override
     public void refreshDisplayedPageData() {
-        vpnStatusText.setText(VpnRuntimeStatus.getCurrentRuntimeStatus().message + "\nConfigured mode: " + settings.getSavedOperatingMode()
+        vpnStatusText.setText(VpnRuntimeStatus.getCurrentRuntimeStatus().message + "\nConfigured mode: " + savedVpnSettings.getSavedOperatingMode()
             + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()
             + " | Blocked events: " + VpnSessionStatistics.blockedEventCount.get());
     }

@@ -11,9 +11,9 @@ public final class ActivityLogPage extends FeaturePage {
     private TextView activityLogText;
     private long displayedLogRevision = -1;
 
-    public ActivityLogPage(MainActivity host) {
+    public ActivityLogPage(MainActivity hostActivity) {
 
-        super(host);
+        super(hostActivity);
     }
 
     @Override
@@ -42,7 +42,7 @@ public final class ActivityLogPage extends FeaturePage {
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, VpnActivityLog.getActivityLogText());
 
-        host.startActivity(Intent.createChooser(shareActivityLogIntent, "Export activity"));
+        hostActivity.startActivity(Intent.createChooser(shareActivityLogIntent, "Export activity"));
     }
 
     private void clearAndRefreshActivityLog() {
