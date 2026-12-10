@@ -26,12 +26,12 @@ public final class WorkerTerminationChecks {
             });
             TestExpectations.require(entered.await(2, TimeUnit.SECONDS), "Controlled worker started");
             boolean rejected = false;
-            try { WorkerShutdownManager.shutdown(pool, 25); }
+            try { WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(pool, 25); }
             catch (IOException unconfirmed) { rejected = true; }
             TestExpectations.require(rejected, "Shutdown request alone cannot confirm termination");
             TestExpectations.require(!pool.isTerminated(), "Fixture still owns live worker");
             release.countDown();
-            WorkerShutdownManager.shutdown(pool, 2000);
+            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(pool, 2000);
             TestExpectations.require(pool.isTerminated(), "Retry confirms actual exit");
         } finally {
             release.countDown();
@@ -49,11 +49,11 @@ public final class WorkerTerminationChecks {
         thread.start();
         try {
             boolean rejected = false;
-            try { WorkerShutdownManager.await(thread, 25); }
+            try { WorkerShutdownManager.awaitWorkerThreadTermination(thread, 25); }
             catch (IOException unconfirmed) { rejected = true; }
             TestExpectations.require(rejected, "Live reader cannot be declared closed");
             release.countDown();
-            WorkerShutdownManager.await(thread, 2000);
+            WorkerShutdownManager.awaitWorkerThreadTermination(thread, 2000);
         } finally {
             release.countDown();
             thread.interrupt();

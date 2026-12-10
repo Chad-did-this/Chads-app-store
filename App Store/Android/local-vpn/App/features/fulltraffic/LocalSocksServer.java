@@ -94,12 +94,12 @@ public final class LocalSocksServer implements AutoCloseable {
     public void close() throws IOException {
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
         cleanupErrors.attemptResourceCleanup(this::cancelProxyConnections);
-        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.await(connectionAcceptorThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
         for (Socket clientSocket : connectionAdmission.getAdmittedClientSockets()) {
             cleanupErrors.attemptResourceCleanup(clientSocket::close);
         }
-        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.shutdown(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
-        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.shutdown(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
         cleanupErrors.attemptResourceCleanup(upstreamSocketRegistry);
         cleanupErrors.attemptResourceCleanup(trafficForwardingPolicy);
         cleanupErrors.throwCollectedCleanupErrors();

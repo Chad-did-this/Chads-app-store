@@ -159,7 +159,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         if (dnsRequestWorkers != null) {
             cleanupErrors.attemptResourceCleanup(() -> {
-                WorkerShutdownManager.shutdown(dnsRequestWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+                WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(dnsRequestWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
                 dnsRequestWorkers = null;
             });
         }

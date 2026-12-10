@@ -43,7 +43,7 @@ public final class VpnPacketReader implements AutoCloseable {
 
         packetReaderThread.interrupt();
 
-        WorkerShutdownManager.await(packetReaderThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+        WorkerShutdownManager.awaitWorkerThreadTermination(packetReaderThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
     }
 
     private void readIncomingNetworkPackets(VpnSessionCancellationToken sessionCancellationToken,
