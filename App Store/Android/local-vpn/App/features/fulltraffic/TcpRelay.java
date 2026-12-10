@@ -17,6 +17,11 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class TcpRelay {
+    private static final int TCP_TRANSFER_BUFFER_BYTES = 16384;
+    private static final int SOCKS_CONNECTION_SUCCEEDED = 0;
+    private static final int SOCKS_GENERAL_FAILURE = 1;
+    private static final int SOCKS_NETWORK_UNREACHABLE = 3;
+
     private final SocketProtection socketProtection;
     private final TrafficForwardingPolicy trafficForwardingPolicy;
     private final ExecutorService trafficRelayWorkers;
@@ -36,50 +41,120 @@ public final class TcpRelay {
         this.tcpIdleTimeoutMilliseconds = tcpIdleTimeoutMilliseconds;
     }
 
-    public void forwardTcpConnection(Socket clientSocket, SocksEndpointAddress destinationEndpoint, DataOutputStream clientResponseOutput) throws IOException {
-        try (SessionResourceRegistry.Lease<Socket> registeredUpstreamSocket = upstreamSocketRegistry.registerOwnedSessionResource(new Socket())) {
+    public void forwardTcpConnection(Socket clientSocket, SocksEndpointAddress destinationEndpoint,
+            DataOutputStream clientResponseOutput) throws IOException {
+
+        try (SessionResourceRegistry.Lease<Socket> registeredUpstreamSocket =
+                upstreamSocketRegistry.registerOwnedSessionResource(new Socket())) {
+
             Socket upstreamSocket = registeredUpstreamSocket.get();
-            try {
-                if (!socketProtection.protect(upstreamSocket)) {
-                    trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
-                    LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
-                    return;
-                }
-                upstreamSocket.connect(new InetSocketAddress(destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber), NetworkLimits.TCP_CONNECT_TIMEOUT_MS);
-            } catch (IOException error) {
-                trafficForwardingPolicy.recordNetworkFailure(error instanceof SocketTimeoutException
-                    ? NetworkFailureReason.UPSTREAM_CONNECT_TIMEOUT : NetworkFailureReason.UPSTREAM_CONNECT_FAILED);
-                int reply = error instanceof NoRouteToHostException ? 3 : 1;
-                LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, reply, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+
+            if (!connectProtectedUpstreamSocket(upstreamSocket, destinationEndpoint, clientResponseOutput)) {
                 return;
             }
+
             clientSocket.setSoTimeout(tcpIdleTimeoutMilliseconds);
             upstreamSocket.setSoTimeout(tcpIdleTimeoutMilliseconds);
-            try (TcpConnectionProgressMonitor connectionProgressMonitor = new TcpConnectionProgressMonitor(tcpIdleTimeoutMilliseconds, () -> {
-                closeBothSockets(clientSocket, upstreamSocket);
-                trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.TCP_IDLE_TIMEOUT);
-            })) {
-                LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 0, new SocksEndpointAddress(upstreamSocket.getLocalAddress(), upstreamSocket.getLocalPort()));
-                trafficForwardingPolicy.recordNetworkEvent("TCP", destinationEndpoint.toString());
-                Future<?> downloadTransferTask = trafficRelayWorkers.submit(() -> transferDataBetweenSockets(upstreamSocket, clientSocket, receivedByteCounter, connectionProgressMonitor));
-                try {
-                    transferDataBetweenSockets(clientSocket, upstreamSocket, sentByteCounter, connectionProgressMonitor);
-                    downloadTransferTask.get();
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                } catch (ExecutionException failedWorker) {
-                    trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.CONNECTION_IO_FAILED);
-                } finally {
-                    closeBothSockets(clientSocket, upstreamSocket);
-                    downloadTransferTask.cancel(true);
-                }
+
+            forwardConnectedTcpSession(clientSocket, upstreamSocket, destinationEndpoint, clientResponseOutput);
+        }
+    }
+
+    private boolean connectProtectedUpstreamSocket(Socket upstreamSocket, SocksEndpointAddress destinationEndpoint,
+            DataOutputStream clientResponseOutput) throws IOException {
+
+        try {
+
+            if (!socketProtection.protect(upstreamSocket)) {
+
+                trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
+
+                sendConnectionFailureReply(clientResponseOutput, SOCKS_GENERAL_FAILURE);
+
+                return false;
             }
+
+            upstreamSocket.connect(
+                new InetSocketAddress(destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber),
+                NetworkLimits.TCP_CONNECT_TIMEOUT_MS);
+
+            return true;
+
+        } catch (IOException connectionFailure) {
+
+            trafficForwardingPolicy.recordNetworkFailure(connectionFailure instanceof SocketTimeoutException
+                ? NetworkFailureReason.UPSTREAM_CONNECT_TIMEOUT : NetworkFailureReason.UPSTREAM_CONNECT_FAILED);
+
+            int socksReplyCode = connectionFailure instanceof NoRouteToHostException
+                ? SOCKS_NETWORK_UNREACHABLE : SOCKS_GENERAL_FAILURE;
+
+            sendConnectionFailureReply(clientResponseOutput, socksReplyCode);
+
+            return false;
+        }
+    }
+
+    private void sendConnectionFailureReply(DataOutputStream clientResponseOutput, int socksReplyCode)
+            throws IOException {
+
+        LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, socksReplyCode,
+            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+    }
+
+    private void forwardConnectedTcpSession(Socket clientSocket, Socket upstreamSocket,
+            SocksEndpointAddress destinationEndpoint, DataOutputStream clientResponseOutput) throws IOException {
+
+        try (TcpConnectionProgressMonitor connectionProgressMonitor =
+                new TcpConnectionProgressMonitor(tcpIdleTimeoutMilliseconds,
+                    () -> handleIdleConnectionTimeout(clientSocket, upstreamSocket))) {
+
+            LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_CONNECTION_SUCCEEDED,
+                new SocksEndpointAddress(upstreamSocket.getLocalAddress(), upstreamSocket.getLocalPort()));
+
+            trafficForwardingPolicy.recordNetworkEvent("TCP", destinationEndpoint.toString());
+
+            transferDataInBothDirections(clientSocket, upstreamSocket, connectionProgressMonitor);
+        }
+    }
+
+    private void handleIdleConnectionTimeout(Socket clientSocket, Socket upstreamSocket) {
+
+        closeBothSockets(clientSocket, upstreamSocket);
+
+        trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.TCP_IDLE_TIMEOUT);
+    }
+
+    private void transferDataInBothDirections(Socket clientSocket, Socket upstreamSocket,
+            TcpConnectionProgressMonitor connectionProgressMonitor) {
+
+        Future<?> downloadTransferTask = trafficRelayWorkers.submit(() ->
+            transferDataBetweenSockets(upstreamSocket, clientSocket, receivedByteCounter, connectionProgressMonitor));
+
+        try {
+
+            transferDataBetweenSockets(clientSocket, upstreamSocket, sentByteCounter, connectionProgressMonitor);
+
+            downloadTransferTask.get();
+
+        } catch (InterruptedException interrupted) {
+
+            Thread.currentThread().interrupt();
+
+        } catch (ExecutionException failedWorker) {
+
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.CONNECTION_IO_FAILED);
+
+        } finally {
+
+            closeBothSockets(clientSocket, upstreamSocket);
+
+            downloadTransferTask.cancel(true);
         }
     }
 
     private void transferDataBetweenSockets(Socket sourceSocket, Socket destinationSocket, AtomicLong transferredByteCounter, TcpConnectionProgressMonitor connectionProgressMonitor) {
         try {
-            byte[] transferBuffer = new byte[16384];
+            byte[] transferBuffer = new byte[TCP_TRANSFER_BUFFER_BYTES];
             InputStream sourceInputStream = sourceSocket.getInputStream();
             OutputStream destinationOutputStream = destinationSocket.getOutputStream();
             while (connectionProgressMonitor.isConnectionProgressMonitorActive()) {
