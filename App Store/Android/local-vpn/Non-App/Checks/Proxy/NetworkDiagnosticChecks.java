@@ -13,10 +13,10 @@ public final class NetworkDiagnosticChecks {
         NetworkDiagnostics diagnostics = new NetworkDiagnostics((kind, detail) -> emitted.incrementAndGet());
 
         for (int index = 0; index < 100000; index++) {
-            diagnostics.failure(NetworkFailureReason.ADMISSION_FULL);
+            diagnostics.recordNetworkFailure(NetworkFailureReason.ADMISSION_FULL);
         }
 
-        TestExpectations.equal(100000, diagnostics.occurrences(NetworkFailureReason.ADMISSION_FULL),
+        TestExpectations.equal(100000, diagnostics.getFailureOccurrenceCount(NetworkFailureReason.ADMISSION_FULL),
             "All occurrences counted");
         TestExpectations.equal(17, emitted.get(), "Repeated log emissions grow logarithmically");
     }
@@ -25,9 +25,9 @@ public final class NetworkDiagnosticChecks {
         NetworkDiagnostics diagnostics = new NetworkDiagnostics((kind, detail) -> {
             throw new IllegalStateException("Synthetic logger failure");
         });
-        diagnostics.failure(NetworkFailureReason.AUTH_REJECTED);
-        TestExpectations.equal(1, diagnostics.callbackFailures(), "Callback failure remains observable");
-        TestExpectations.equal(1, diagnostics.occurrences(NetworkFailureReason.AUTH_REJECTED),
+        diagnostics.recordNetworkFailure(NetworkFailureReason.AUTH_REJECTED);
+        TestExpectations.equal(1, diagnostics.getEventCallbackFailureCount(), "Callback failure remains observable");
+        TestExpectations.equal(1, diagnostics.getFailureOccurrenceCount(NetworkFailureReason.AUTH_REJECTED),
             "Failure counting survives broken logging");
     }
 }

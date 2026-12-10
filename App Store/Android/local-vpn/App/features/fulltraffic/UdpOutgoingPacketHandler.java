@@ -52,7 +52,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
             } catch (PortUnreachableException unreachable) {
 
-                trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
+                trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
 
             } catch (IOException | RuntimeException socketFailure) {
 
@@ -60,7 +60,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
                     handleRelayFailure.run();
 
-                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_SOCKET_FAILED);
+                    trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_SOCKET_FAILED);
                 }
 
                 return;
@@ -73,7 +73,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         if (!isExpectedClientDatagramSource(clientDatagram)) {
 
-            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
 
             return;
         }
@@ -117,7 +117,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         } catch (IOException malformedFrame) {
 
-            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_INVALID_FRAME);
 
             return null;
         }
@@ -134,7 +134,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         } catch (IOException invalidQuery) {
 
-            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_INVALID_FRAME);
 
             return;
         }
@@ -153,16 +153,16 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         if (destinationAdmissionResult == UdpDestinationHistory.Admission.FULL) {
 
-            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_DESTINATION_FULL);
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_DESTINATION_FULL);
 
-            trafficForwardingPolicy.event("DROP", "UDP destination history full");
+            trafficForwardingPolicy.recordNetworkEvent("DROP", "UDP destination history full");
 
             return;
         }
 
         if (destinationAdmissionResult == UdpDestinationHistory.Admission.NEW) {
 
-            trafficForwardingPolicy.event("UDP", destinationEndpoint.toString());
+            trafficForwardingPolicy.recordNetworkEvent("UDP", destinationEndpoint.toString());
         }
 
         upstreamSocket.send(new DatagramPacket(udpPayload, udpPayload.length, upstreamDestinationAddress));

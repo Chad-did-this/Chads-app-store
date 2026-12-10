@@ -13,7 +13,7 @@ public final class TrafficForwardingPolicy implements Closeable {
 
     public interface Events {
 
-        void event(String eventType, String eventDetails);
+        void recordNetworkEvent(String eventType, String eventDetails);
     }
 
 
@@ -31,7 +31,7 @@ public final class TrafficForwardingPolicy implements Closeable {
 
     public boolean isDestinationConnectionAllowed(SocksEndpointAddress destinationEndpoint) {
         if (isInvalidOrBlockedDestination(destinationEndpoint)) {
-            networkDiagnostics.event("BLOCK", destinationEndpoint.toString());
+            networkDiagnostics.recordNetworkEvent("BLOCK", destinationEndpoint.toString());
             return false;
         }
         return true;
@@ -47,12 +47,12 @@ public final class TrafficForwardingPolicy implements Closeable {
         return dnsForwardingPolicy.resolveQueryWithDomainBlockingRules(dnsQueryBytes);
     }
 
-    public void event(String eventType, String eventDetails) {
-        networkDiagnostics.event(eventType, eventDetails);
+    public void recordNetworkEvent(String eventType, String eventDetails) {
+        networkDiagnostics.recordNetworkEvent(eventType, eventDetails);
     }
 
-    public void failure(NetworkFailureReason networkFailureReason) {
-        networkDiagnostics.failure(networkFailureReason);
+    public void recordNetworkFailure(NetworkFailureReason networkFailureReason) {
+        networkDiagnostics.recordNetworkFailure(networkFailureReason);
     }
 
     @Override

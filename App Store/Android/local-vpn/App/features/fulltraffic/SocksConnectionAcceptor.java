@@ -46,7 +46,7 @@ final class SocksConnectionAcceptor implements Runnable {
                 submitAdmittedConnectionToWorker(clientSocket);
             } catch (IOException listenerFailure) {
                 if (isProxyRunning.getAsBoolean()) {
-                    trafficForwardingPolicy.failure(NetworkFailureReason.PROXY_LISTENER_FAILED);
+                    trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROXY_LISTENER_FAILED);
                 }
                 break;
             }
@@ -83,7 +83,7 @@ final class SocksConnectionAcceptor implements Runnable {
 
     private void rejectConnectionBecauseAdmissionIsFull(Socket clientSocket) throws IOException {
 
-        trafficForwardingPolicy.failure(NetworkFailureReason.ADMISSION_FULL);
+        trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.ADMISSION_FULL);
 
         clientSocket.close();
     }

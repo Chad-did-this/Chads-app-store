@@ -40,11 +40,11 @@ public final class UdpIncomingPacketHandler implements Runnable {
 
                 forwardReplyFromKnownDestination(upstreamDatagram, receiveBuffer);
             } catch (PortUnreachableException unreachable) {
-                trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
+                trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
             } catch (IOException | RuntimeException socketFailure) {
                 if (!upstreamSocket.isClosed()) {
                     handleRelayFailure.run();
-                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_SOCKET_FAILED);
+                    trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_SOCKET_FAILED);
                 }
                 return;
             }
@@ -58,7 +58,7 @@ public final class UdpIncomingPacketHandler implements Runnable {
 
         if (!destinationHistory.acceptReplyFromTrackedDestination(replySourceEndpoint)) {
 
-            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
 
             return;
         }

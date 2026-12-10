@@ -58,7 +58,7 @@ final class SocksClientHandler {
 
         if (!usernamePasswordAuthenticator.authenticate(clientRequestInput, clientResponseOutput)) {
 
-            trafficForwardingPolicy.failure(NetworkFailureReason.AUTH_REJECTED);
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.AUTH_REJECTED);
 
             return false;
         }
@@ -70,7 +70,7 @@ final class SocksClientHandler {
 
         if (isProxyRunning.getAsBoolean()) {
 
-            trafficForwardingPolicy.failure(networkFailureReason);
+            trafficForwardingPolicy.recordNetworkFailure(networkFailureReason);
         }
     }
 }

@@ -12,28 +12,28 @@ public final class NetworkDiagnostics {
         this.networkEventListener = networkEventListener;
     }
 
-    public void failure(NetworkFailureReason networkFailureReason) {
+    public void recordNetworkFailure(NetworkFailureReason networkFailureReason) {
         long failureOccurrenceCount = failureOccurrenceCounts.incrementAndGet(networkFailureReason.ordinal());
 
         if (isPowerOfTwoOccurrence(failureOccurrenceCount)) {
             String logSeverityPrefix = networkFailureReason == NetworkFailureReason.EXPECTED_EOF ? "INFO " : "ERROR ";
-            event(logSeverityPrefix + networkFailureReason.name(), "occurrences=" + failureOccurrenceCount);
+            recordNetworkEvent(logSeverityPrefix + networkFailureReason.name(), "occurrences=" + failureOccurrenceCount);
         }
     }
 
-    public void event(String eventType, String eventDetails) {
+    public void recordNetworkEvent(String eventType, String eventDetails) {
         try {
-            networkEventListener.event(eventType, eventDetails);
+            networkEventListener.recordNetworkEvent(eventType, eventDetails);
         } catch (RuntimeException failedCallback) {
             callbackFailures.incrementAndGet();
         }
     }
 
-    public long occurrences(NetworkFailureReason networkFailureReason) {
+    public long getFailureOccurrenceCount(NetworkFailureReason networkFailureReason) {
         return failureOccurrenceCounts.get(networkFailureReason.ordinal());
     }
 
-    public long callbackFailures() {
+    public long getEventCallbackFailureCount() {
         return callbackFailures.get();
     }
     private boolean isPowerOfTwoOccurrence(long failureOccurrenceCount) {

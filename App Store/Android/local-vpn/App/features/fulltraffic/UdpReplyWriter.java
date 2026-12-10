@@ -22,8 +22,8 @@ public final class UdpReplyWriter {
             return false;
         }
         if (!SocksUdpPacket.canEncodePayloadWithinUdpSizeLimit(sourceEndpoint, replyPayload.length)) {
-            trafficForwardingPolicy.failure(NetworkFailureReason.UDP_REPLY_TOO_LARGE);
-            trafficForwardingPolicy.event("DROP", "UDP reply exceeds encapsulation limit");
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_REPLY_TOO_LARGE);
+            trafficForwardingPolicy.recordNetworkEvent("DROP", "UDP reply exceeds encapsulation limit");
             return false;
         }
         byte[] encodedSocksUdpReply = SocksUdpPacket.encodeSocksUdpFrame(sourceEndpoint, replyPayload);
