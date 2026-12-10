@@ -1,0 +1,33 @@
+name: Local VPN source verification
+on:
+  push:
+    branches: [local-vpn-naming-verification]
+    paths:
+      - 'App Store/Android/local-vpn/**'
+      - '.github/workflows/local-vpn-source-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Source structure and host regressions
+        run: bash "App Store/Android/local-vpn/Non-App/Checks/run.sh"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Fetch packet engine
+        run: bash "App Store/Android/local-vpn/Non-App/Build/Dependencies/fetch-engine.sh"
+      - name: Clean Android compilation and lint
+        run: gradle -p "App Store/Android/local-vpn/Non-App/Build" --no-daemon :app:clean :app:assembleDebug :app:lintDebug :app:lintRelease
