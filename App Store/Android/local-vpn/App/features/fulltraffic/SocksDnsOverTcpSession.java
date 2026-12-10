@@ -5,20 +5,26 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 
 public final class SocksDnsOverTcpSession {
+
+    private static final int MINIMUM_DNS_MESSAGE_BYTES = 17;
+
     private SocksDnsOverTcpSession() {}
 
-    public static void run(DataInputStream input, DataOutputStream output, TrafficForwardingPolicy policy) throws IOException {
+    public static void run(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput, TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
         while (true) {
-            int size = input.readUnsignedShort();
-            if (size < 17) {
+            int dnsQueryLength = clientDnsInput.readUnsignedShort();
+            if (dnsQueryLength < MINIMUM_DNS_MESSAGE_BYTES) {
                 throw new IOException("Invalid DNS message length");
             }
-            byte[] request = new byte[size];
-            input.readFully(request);
-            byte[] response = policy.resolveDnsQueryWithBlockingRules(request);
-            output.writeShort(response.length);
-            output.write(response);
-            output.flush();
+
+            byte[] dnsQueryBytes = new byte[dnsQueryLength];
+            clientDnsInput.readFully(dnsQueryBytes);
+
+            byte[] dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(dnsQueryBytes);
+
+            clientDnsOutput.writeShort(dnsResponseBytes.length);
+            clientDnsOutput.write(dnsResponseBytes);
+            clientDnsOutput.flush();
         }
     }
 }

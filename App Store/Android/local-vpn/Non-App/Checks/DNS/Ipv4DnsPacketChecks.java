@@ -25,7 +25,7 @@ public final class Ipv4DnsPacketChecks {
 
         Ipv4DnsPacket parsed = Ipv4DnsPacket.parse(packet, packet.length);
         TestExpectations.require(parsed != null, "Virtual resolver packet parses");
-        byte[] response = parsed.response(DnsQueryMessage.parseDnsQuery(query).failure(query, 3));
+        byte[] response = parsed.response(DnsQueryMessage.parseDnsQuery(query).createDnsFailureResponse(query, 3));
         TestExpectations.equal(53, DnsQueryMessage.readUnsigned16BitValue(response, 20), "Reply source port");
         TestExpectations.equal(12345, DnsQueryMessage.readUnsigned16BitValue(response, 22), "Reply client port");
         TestExpectations.require(response[12] == 10 && response[13] == 77, "Reply source address");

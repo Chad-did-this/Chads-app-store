@@ -11,15 +11,15 @@ final class NativeTunnelConfigWriter {
 
     private NativeTunnelConfigWriter() {}
 
-    static void write(File config, LocalSocksServer proxy) throws IOException {
-        String yaml = "tunnel:\n  mtu: " + NetworkLimits.TUN_MTU + "\n  ipv4: 10.77.0.1\n  ipv6: 'fd77::1'\nsocks5:\n  port: "
-            + proxy.port() + "\n  address: 127.0.0.1\n  udp: udp\n  username: localvpn\n  password: '"
-            + proxy.password() + "'\nmisc:\n  max-session-count: " + NetworkLimits.NATIVE_SESSION_LIMIT
+    static void write(File nativeConfigurationFile, LocalSocksServer localSocksServer) throws IOException {
+        String nativeTunnelConfigurationYaml = "tunnel:\n  mtu: " + NetworkLimits.TUN_MTU + "\n  ipv4: 10.77.0.1\n  ipv6: 'fd77::1'\nsocks5:\n  port: "
+            + localSocksServer.port() + "\n  address: 127.0.0.1\n  udp: udp\n  username: localvpn\n  password: '"
+            + localSocksServer.password() + "'\nmisc:\n  max-session-count: " + NetworkLimits.NATIVE_SESSION_LIMIT
             + "\n  connect-timeout: " + NetworkLimits.TCP_CONNECT_TIMEOUT_MS
             + "\n  tcp-read-write-timeout: " + NetworkLimits.TCP_IDLE_TIMEOUT_MS
             + "\n  udp-read-write-timeout: " + NetworkLimits.NATIVE_UDP_IDLE_TIMEOUT_MS + "\n";
-        try (FileOutputStream output = new FileOutputStream(config)) {
-            output.write(yaml.getBytes(StandardCharsets.UTF_8));
+        try (FileOutputStream configurationFileOutput = new FileOutputStream(nativeConfigurationFile)) {
+            configurationFileOutput.write(nativeTunnelConfigurationYaml.getBytes(StandardCharsets.UTF_8));
         }
     }
 }
