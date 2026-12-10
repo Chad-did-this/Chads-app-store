@@ -120,14 +120,38 @@ public final class PacketVpnSession implements ManagedVpnSession {
     public void updateSessionTrafficStatistics() {}
 
     public void close() throws Exception {
+
         sessionCancellationToken.cancel();
+
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
+
+        closeProtectedDnsResolver(cleanupErrors);
+
+        closeVpnInterfaceDescriptor(cleanupErrors);
+
+        closeVpnPacketInput(cleanupErrors);
+
+        closeVpnPacketOutput(cleanupErrors);
+
+        closeVpnPacketReader(cleanupErrors);
+
+        stopDnsRequestWorkers(cleanupErrors);
+
+        cleanupErrors.throwCollectedCleanupErrors();
+    }
+
+    private void closeProtectedDnsResolver(ResourceCleanupErrorCollector cleanupErrors) {
+
         if (protectedDnsResolver != null) {
             cleanupErrors.attemptResourceCleanup(() -> {
                 protectedDnsResolver.close();
                 protectedDnsResolver = null;
             });
         }
+
+    }
+
+    private void closeVpnInterfaceDescriptor(ResourceCleanupErrorCollector cleanupErrors) {
 
         if (vpnInterfaceDescriptor != null) {
             cleanupErrors.attemptResourceCleanup(() -> {
@@ -136,12 +160,20 @@ public final class PacketVpnSession implements ManagedVpnSession {
             });
         }
 
+    }
+
+    private void closeVpnPacketInput(ResourceCleanupErrorCollector cleanupErrors) {
+
         if (vpnPacketInput != null) {
             cleanupErrors.attemptResourceCleanup(() -> {
                 vpnPacketInput.close();
                 vpnPacketInput = null;
             });
         }
+
+    }
+
+    private void closeVpnPacketOutput(ResourceCleanupErrorCollector cleanupErrors) {
 
         if (vpnPacketOutput != null) {
             cleanupErrors.attemptResourceCleanup(() -> {
@@ -150,12 +182,20 @@ public final class PacketVpnSession implements ManagedVpnSession {
             });
         }
 
+    }
+
+    private void closeVpnPacketReader(ResourceCleanupErrorCollector cleanupErrors) {
+
         if (vpnPacketReader != null) {
             cleanupErrors.attemptResourceCleanup(() -> {
                 vpnPacketReader.close();
                 vpnPacketReader = null;
             });
         }
+
+    }
+
+    private void stopDnsRequestWorkers(ResourceCleanupErrorCollector cleanupErrors) {
 
         if (dnsRequestWorkers != null) {
             cleanupErrors.attemptResourceCleanup(() -> {
@@ -164,6 +204,5 @@ public final class PacketVpnSession implements ManagedVpnSession {
             });
         }
 
-        cleanupErrors.throwCollectedCleanupErrors();
     }
 }

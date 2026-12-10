@@ -18,28 +18,12 @@ public final class VpnInterfaceFactory {
             .setMtu(NetworkLimits.TUN_MTU).setBlocking(true).addAddress("10.77.0.1", 32);
 
         if (vpnConfiguration.operatingMode == VpnOperatingMode.FIREWALL) {
-            int numberOfIncludedApplications = 0;
-            for (String selectedApplicationPackage : vpnConfiguration.blockedApplicationPackages) {
-                if (selectedApplicationPackage.equals(vpnService.getPackageName())) {
-                    continue;
-                }
-                try {
 
-                    vpnInterfaceBuilder.addAllowedApplication(selectedApplicationPackage);
+            configureAppFirewallInterface(vpnService, vpnConfiguration, vpnInterfaceBuilder);
 
-                    numberOfIncludedApplications++;
-
-                } catch (PackageManager.NameNotFoundException missingSelection) {
-                }
-            }
-            if (numberOfIncludedApplications == 0) {
-                throw new IOException("Select at least one installed app");
-            }
-            vpnInterfaceBuilder.addRoute("0.0.0.0", 0).addAddress("fd77::1", 128)
-                .addRoute("::", 0).addDnsServer("10.77.0.2");
         } else {
-            vpnInterfaceBuilder.addRoute("10.77.0.2", 32).addDnsServer("10.77.0.2")
-                .allowFamily(OsConstants.AF_INET6).addDisallowedApplication(vpnService.getPackageName());
+
+            configureDnsFilterInterface(vpnService, vpnInterfaceBuilder);
         }
 
         ParcelFileDescriptor vpnInterfaceDescriptor = vpnInterfaceBuilder.establish();
@@ -47,5 +31,36 @@ public final class VpnInterfaceFactory {
             throw new IOException("VPN permission unavailable");
         }
         return vpnInterfaceDescriptor;
+    }
+
+    private static void configureAppFirewallInterface(VpnService vpnService,
+            VpnConfiguration vpnConfiguration, VpnService.Builder vpnInterfaceBuilder) throws IOException {
+
+        int numberOfIncludedApplications = 0;
+        for (String selectedApplicationPackage : vpnConfiguration.blockedApplicationPackages) {
+            if (selectedApplicationPackage.equals(vpnService.getPackageName())) {
+                continue;
+            }
+            try {
+
+                vpnInterfaceBuilder.addAllowedApplication(selectedApplicationPackage);
+
+                numberOfIncludedApplications++;
+
+            } catch (PackageManager.NameNotFoundException missingSelection) {
+            }
+        }
+        if (numberOfIncludedApplications == 0) {
+            throw new IOException("Select at least one installed app");
+        }
+        vpnInterfaceBuilder.addRoute("0.0.0.0", 0).addAddress("fd77::1", 128)
+            .addRoute("::", 0).addDnsServer("10.77.0.2");
+    }
+
+    private static void configureDnsFilterInterface(VpnService vpnService,
+            VpnService.Builder vpnInterfaceBuilder) throws PackageManager.NameNotFoundException {
+
+        vpnInterfaceBuilder.addRoute("10.77.0.2", 32).addDnsServer("10.77.0.2")
+            .allowFamily(OsConstants.AF_INET6).addDisallowedApplication(vpnService.getPackageName());
     }
 }
