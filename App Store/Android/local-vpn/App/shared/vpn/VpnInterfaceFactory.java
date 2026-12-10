@@ -10,6 +10,7 @@ import com.chads.localvpn.data.VpnOperatingMode;
 import java.io.IOException;
 
 public final class VpnInterfaceFactory {
+
     private VpnInterfaceFactory() {}
 
     public static ParcelFileDescriptor establishPacketVpnInterface(VpnService vpnService, VpnConfiguration vpnConfiguration) throws IOException,
