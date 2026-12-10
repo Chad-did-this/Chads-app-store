@@ -7,47 +7,47 @@ import java.io.Closeable;
 import java.io.IOException;
 
 public final class TrafficForwardingPolicy implements Closeable {
-    private final IpAndPortBlockingRules destinations;
-    private final DnsForwardingPolicy dns;
+    private final IpAndPortBlockingRules destinationBlockingRules;
+    private final DnsForwardingPolicy dnsForwardingPolicy;
     public interface Events {
-        void event(String kind, String detail);
+        void event(String eventType, String eventDetails);
     }
-    private final NetworkDiagnostics diagnostics;
+    private final NetworkDiagnostics networkDiagnostics;
 
-    public TrafficForwardingPolicy(String domains, String destinations, String resolver,
-            SocketProtection protection, Events events) throws IOException {
-        this(domains, destinations, new UpstreamDnsTransport(resolver, protection), events);
-    }
-
-    public TrafficForwardingPolicy(String domains, String destinations, UpstreamDnsTransport resolver, Events events) {
-        DomainBlockingRules domainRules = new DomainBlockingRules(domains);
-        this.destinations = new IpAndPortBlockingRules(destinations);
-        diagnostics = new NetworkDiagnostics(events);
-        dns = new DnsForwardingPolicy(domainRules, resolver, diagnostics);
+    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRules, String upstreamDnsResolver,
+            SocketProtection socketProtection, Events networkEventListener) throws IOException {
+        this(domainBlockingRulesText, destinationBlockingRules, new UpstreamDnsTransport(upstreamDnsResolver, socketProtection), networkEventListener);
     }
 
-    public boolean allows(SocksEndpointAddress target) {
-        if (target.port == 0 || destinations.blocks(target.address, target.port)) {
-            diagnostics.event("BLOCK", target.toString());
+    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRules, UpstreamDnsTransport upstreamDnsResolver, Events networkEventListener) {
+        DomainBlockingRules domainBlockingRules = new DomainBlockingRules(domainBlockingRulesText);
+        this.destinationBlockingRules = new IpAndPortBlockingRules(destinationBlockingRules);
+        networkDiagnostics = new NetworkDiagnostics(networkEventListener);
+        dnsForwardingPolicy = new DnsForwardingPolicy(domainBlockingRules, upstreamDnsResolver, networkDiagnostics);
+    }
+
+    public boolean allows(SocksEndpointAddress destinationEndpoint) {
+        if (destinationEndpoint.port == 0 || destinationBlockingRules.blocks(destinationEndpoint.address, destinationEndpoint.port)) {
+            networkDiagnostics.event("BLOCK", destinationEndpoint.toString());
             return false;
         }
         return true;
     }
 
-    public byte[] dns(byte[] request) throws IOException {
-        return dns.resolve(request);
+    public byte[] dns(byte[] dnsQueryBytes) throws IOException {
+        return dnsForwardingPolicy.resolve(dnsQueryBytes);
     }
 
-    public void event(String kind, String detail) {
-        diagnostics.event(kind, detail);
+    public void event(String eventType, String eventDetails) {
+        networkDiagnostics.event(eventType, eventDetails);
     }
 
-    public void failure(NetworkFailureReason reason) {
-        diagnostics.failure(reason);
+    public void failure(NetworkFailureReason networkFailureReason) {
+        networkDiagnostics.failure(networkFailureReason);
     }
 
     @Override
     public void close() throws IOException {
-        dns.close();
+        dnsForwardingPolicy.close();
     }
 }

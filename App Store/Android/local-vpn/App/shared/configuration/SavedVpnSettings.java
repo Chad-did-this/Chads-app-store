@@ -29,8 +29,8 @@ public final class SavedVpnSettings {
         return preferences.getString(VpnSettingsPreferenceKeys.DESTINATIONS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
     }
 
-    public void saveDestinations(String rules) {
-        preferences.edit().putString(VpnSettingsPreferenceKeys.DESTINATIONS, rules).apply();
+    public void saveDestinations(String ipAndPortBlockingRules) {
+        preferences.edit().putString(VpnSettingsPreferenceKeys.DESTINATIONS, ipAndPortBlockingRules).apply();
     }
 
     public String resolver() {
@@ -41,12 +41,12 @@ public final class SavedVpnSettings {
         return new HashSet<>(preferences.getStringSet(VpnSettingsPreferenceKeys.APPS, Set.of()));
     }
 
-    public void save(String mode, String domains, String resolver, Set<String> apps) {
+    public void save(String selectedOperatingMode, String domainBlockingRules, String dnsResolverAddress, Set<String> blockedApplicationPackages) {
         preferences.edit()
-            .putString(VpnSettingsPreferenceKeys.MODE, mode)
-            .putString(VpnSettingsPreferenceKeys.DOMAINS, domains)
-            .putString(VpnSettingsPreferenceKeys.RESOLVER, resolver)
-            .putStringSet(VpnSettingsPreferenceKeys.APPS, new HashSet<>(apps))
+            .putString(VpnSettingsPreferenceKeys.MODE, selectedOperatingMode)
+            .putString(VpnSettingsPreferenceKeys.DOMAINS, domainBlockingRules)
+            .putString(VpnSettingsPreferenceKeys.RESOLVER, dnsResolverAddress)
+            .putStringSet(VpnSettingsPreferenceKeys.APPS, new HashSet<>(blockedApplicationPackages))
             .apply();
     }
 }

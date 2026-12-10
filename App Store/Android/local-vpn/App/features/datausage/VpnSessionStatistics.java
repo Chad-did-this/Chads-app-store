@@ -4,18 +4,19 @@ import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class VpnSessionStatistics {
+
     public static final AtomicLong allowed = new AtomicLong();
     public static final AtomicLong blocked = new AtomicLong();
     public static final AtomicLong errors = new AtomicLong();
     public static final AtomicLong dropped = new AtomicLong();
     public static volatile long sentBytes;
     public static volatile long receivedBytes;
-    private static long generation;
+    private static long currentSessionGeneration;
 
     private VpnSessionStatistics() {}
 
-    public static synchronized void begin(VpnSessionCancellationToken token) {
-        generation = token.id;
+    public static synchronized void begin(VpnSessionCancellationToken sessionCancellationToken) {
+        currentSessionGeneration = sessionCancellationToken.id;
         allowed.set(0);
         blocked.set(0);
         errors.set(0);
@@ -24,28 +25,28 @@ public final class VpnSessionStatistics {
         receivedBytes = 0;
     }
 
-    public static synchronized void event(VpnSessionCancellationToken token, String kind) {
-        if (generation != token.id || !token.isActive()) {
+    public static synchronized void event(VpnSessionCancellationToken sessionCancellationToken, String networkEventType) {
+        if (currentSessionGeneration != sessionCancellationToken.id || !sessionCancellationToken.isActive()) {
             return;
         }
 
-        if (kind.equals("BLOCK") || kind.equals("DNS BLOCK")) {
+        if (networkEventType.equals("BLOCK") || networkEventType.equals("DNS BLOCK")) {
             blocked.incrementAndGet();
-        } else if (kind.equals("ALLOW") || kind.equals("DNS ALLOW")) {
+        } else if (networkEventType.equals("ALLOW") || networkEventType.equals("DNS ALLOW")) {
             allowed.incrementAndGet();
-        } else if (kind.equals("DROP")) {
+        } else if (networkEventType.equals("DROP")) {
             dropped.incrementAndGet();
-        } else if (kind.contains("ERROR")) {
+        } else if (networkEventType.contains("ERROR")) {
             errors.incrementAndGet();
         }
     }
 
-    public static synchronized void bytes(VpnSessionCancellationToken token, long sent, long received, boolean finalSample) {
-        if (generation != token.id || (!finalSample && !token.isActive())) {
+    public static synchronized void bytes(VpnSessionCancellationToken sessionCancellationToken, long totalSentBytes, long totalReceivedBytes, boolean isFinalByteCountSample) {
+        if (currentSessionGeneration != sessionCancellationToken.id || (!isFinalByteCountSample && !sessionCancellationToken.isActive())) {
             return;
         }
 
-        sentBytes = sent;
-        receivedBytes = received;
+        sentBytes = totalSentBytes;
+        receivedBytes = totalReceivedBytes;
     }
 }
