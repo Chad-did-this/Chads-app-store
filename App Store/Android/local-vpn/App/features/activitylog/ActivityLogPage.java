@@ -17,21 +17,21 @@ public final class ActivityLogPage extends FeaturePage {
     }
 
     @Override
-    public String title() {
+    public String getPageTitle() {
 
         return "Activity Log";
     }
 
     @Override
-    protected void build() {
+    protected void buildPageContent() {
 
-        label("Latest 500 events; RAM only. Logs may reveal browsing destinations. Share only when intended.", 16);
+        addTextLabel("Latest 500 events; RAM only. Logs may reveal browsing destinations. Share only when intended.", 16);
 
-        button("Share activity log", this::shareActivityLog);
+        addActionButton("Share activity log", this::shareActivityLog);
 
-        button("Clear activity", this::clearAndRefreshActivityLog);
+        addActionButton("Clear activity", this::clearAndRefreshActivityLog);
 
-        activityLogText = label("", 13);
+        activityLogText = addTextLabel("", 13);
 
         activityLogText.setTextIsSelectable(true);
     }
@@ -49,11 +49,11 @@ public final class ActivityLogPage extends FeaturePage {
 
         VpnActivityLog.clearActivityLog();
 
-        refresh();
+        refreshDisplayedPageData();
     }
 
     @Override
-    public void refresh() {
+    public void refreshDisplayedPageData() {
 
         long currentLogRevision = VpnActivityLog.getActivityLogRevision();
 

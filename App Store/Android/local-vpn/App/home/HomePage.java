@@ -22,15 +22,15 @@ public final class HomePage extends FeaturePage {
     public HomePage(MainActivity host) { super(host); }
 
     @Override
-    public String title() {
+    public String getPageTitle() {
 
         return "Local VPN";
     }
 
     @Override
-    protected void build() {
+    protected void buildPageContent() {
 
-        vpnStatusText = label("", 18);
+        vpnStatusText = addTextLabel("", 18);
 
         addOperatingModeSelection();
 
@@ -45,7 +45,7 @@ public final class HomePage extends FeaturePage {
 
     private void addOperatingModeSelection() {
 
-        label("Operating mode (choose one)", 18);
+        addTextLabel("Operating mode (choose one)", 18);
 
         RadioGroup operatingModeChoices = new RadioGroup(host);
         RadioButton fullTrafficChoice = createOperatingModeChoice(operatingModeChoices, "Full traffic (experimental)");
@@ -70,7 +70,7 @@ public final class HomePage extends FeaturePage {
 
         } else {
 
-            label("Saved mode is invalid. Choose a mode before starting.", 14);
+            addTextLabel("Saved mode is invalid. Choose a mode before starting.", 14);
         }
 
         operatingModeChoices.setOnCheckedChangeListener((radioGroup, selectedButtonId) -> {
@@ -78,47 +78,47 @@ public final class HomePage extends FeaturePage {
             String selectedOperatingMode = selectedButtonId == appFirewallChoice.getId()
                 ? "firewall" : selectedButtonId == dnsFilterChoice.getId() ? "dns" : "full";
 
-            host.controller().selectMode(selectedOperatingMode);
+            host.getVpnController().selectMode(selectedOperatingMode);
 
-            refresh();
+            refreshDisplayedPageData();
         });
     }
 
     private void addVpnStartAndStopControls() {
 
-        button("Start VPN", () -> host.controller().start());
-        button("Stop VPN", () -> host.controller().stop());
+        addActionButton("Start VPN", () -> host.getVpnController().start());
+        addActionButton("Stop VPN", () -> host.getVpnController().stop());
 
-        label("Mode and rule changes require a stop and restart. Opening a page does not change the active mode.", 14);
+        addTextLabel("Mode and rule changes require a stop and restart. Opening a page does not change the active mode.", 14);
     }
 
     private void addNetworkFeatureNavigation() {
 
-        label("Network controls", 20);
+        addTextLabel("Network controls", 20);
 
-        button("Domain Blocking", () -> host.open(new DomainBlockingPage(host)));
-        button("IP Blocking", () -> host.open(new IpBlockingPage(host)));
-        button("Port Blocking", () -> host.open(new PortBlockingPage(host)));
-        button("App Firewall", () -> host.open(new AppFirewallPage(host)));
-        button("DNS Manager", () -> host.open(new DnsManagerPage(host)));
+        addActionButton("Domain Blocking", () -> host.displayFeaturePage(new DomainBlockingPage(host)));
+        addActionButton("IP Blocking", () -> host.displayFeaturePage(new IpBlockingPage(host)));
+        addActionButton("Port Blocking", () -> host.displayFeaturePage(new PortBlockingPage(host)));
+        addActionButton("App Firewall", () -> host.displayFeaturePage(new AppFirewallPage(host)));
+        addActionButton("DNS Manager", () -> host.displayFeaturePage(new DnsManagerPage(host)));
     }
 
     private void addMonitoringFeatureNavigation() {
 
-        label("Monitoring", 20);
+        addTextLabel("Monitoring", 20);
 
-        button("Data Usage", () -> host.open(new DataUsagePage(host)));
-        button("Activity Log", () -> host.open(new ActivityLogPage(host)));
+        addActionButton("Data Usage", () -> host.displayFeaturePage(new DataUsagePage(host)));
+        addActionButton("Activity Log", () -> host.displayFeaturePage(new ActivityLogPage(host)));
     }
 
     private void addEngineAndAndroidSettingsNavigation() {
 
-        label("Engine and settings", 20);
+        addTextLabel("Engine and settings", 20);
 
-        button("Full Traffic / Local Proxy", () -> host.open(new FullTrafficPage(host)));
-        button("Android VPN Settings", () -> host.startActivity(new Intent(android.provider.Settings.ACTION_VPN_SETTINGS)));
+        addActionButton("Full Traffic / Local Proxy", () -> host.displayFeaturePage(new FullTrafficPage(host)));
+        addActionButton("Android VPN Settings", () -> host.startActivity(new Intent(android.provider.Settings.ACTION_VPN_SETTINGS)));
 
-        label("Experimental. Do not rely on this app as a trusted firewall until device testing is complete.", 14);
+        addTextLabel("Experimental. Do not rely on this app as a trusted firewall until device testing is complete.", 14);
     }
 
     private RadioButton createOperatingModeChoice(RadioGroup operatingModeChoices, String choiceLabel) {
@@ -130,7 +130,7 @@ public final class HomePage extends FeaturePage {
     }
 
     @Override
-    public void refresh() {
+    public void refreshDisplayedPageData() {
         vpnStatusText.setText(VpnRuntimeStatus.snapshot().message + "\nConfigured mode: " + settings.getSavedOperatingMode()
             + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()
             + " | Blocked events: " + VpnSessionStatistics.blockedEventCount.get());

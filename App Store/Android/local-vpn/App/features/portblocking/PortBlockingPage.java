@@ -8,25 +8,25 @@ import com.chads.localvpn.ui.MainActivity;
 public final class PortBlockingPage extends FeaturePage {
     public PortBlockingPage(MainActivity host) { super(host); }
     @Override
-    public String title() {
+    public String getPageTitle() {
 
         return "Port Blocking";
     }
 
     @Override
-    protected void build() {
-        label("Applies in Full Traffic mode only.", 16);
-        label("Destination ports (one per line, 1–65535)", 14);
-        EditText portBlockingRulesInput = field(IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(), true), false);
+    protected void buildPageContent() {
+        addTextLabel("Applies in Full Traffic mode only.", 16);
+        addTextLabel("Destination ports (one per line, 1–65535)", 14);
+        EditText portBlockingRulesInput = addEditableTextField(IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(), true), false);
         portBlockingRulesInput.setHint("443");
-        button("Save rules", () -> {
+        addActionButton("Save rules", () -> {
             try {
                 String updatedCombinedBlockingRules = IpAndPortBlockingRuleEditor.replaceRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(),
                     portBlockingRulesInput.getText().toString(), true);
                 settings.saveIpAndPortBlockingRules(updatedCombinedBlockingRules);
                 showSettingsSavedMessage();
             } catch (IllegalArgumentException error) {
-                message(error.getMessage());
+                showUserMessage(error.getMessage());
             }
         });
     }

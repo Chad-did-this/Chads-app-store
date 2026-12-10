@@ -15,20 +15,20 @@ public abstract class FeaturePage {
 
     protected FeaturePage(MainActivity host) {
         this.host = host;
-        this.settings = host.settings();
+        this.settings = host.getSavedVpnSettings();
     }
 
-    public abstract String title();
-    protected abstract void build();
-    public void refresh() {}
+    public abstract String getPageTitle();
+    protected abstract void buildPageContent();
+    public void refreshDisplayedPageData() {}
 
-    public final void attach(LinearLayout layout) {
+    public final void attachPageToContentLayout(LinearLayout layout) {
         root = layout;
-        label(title(), 26);
-        build();
+        addTextLabel(getPageTitle(), 26);
+        buildPageContent();
     }
 
-    protected TextView label(String labelText, int textSize) {
+    protected TextView addTextLabel(String labelText, int textSize) {
 
         TextView textLabel = new TextView(host);
 
@@ -41,7 +41,7 @@ public abstract class FeaturePage {
         return textLabel;
     }
 
-    protected void button(String buttonLabel, Runnable onButtonPressed) {
+    protected void addActionButton(String buttonLabel, Runnable onButtonPressed) {
 
         Button actionButton = new Button(host);
 
@@ -51,7 +51,7 @@ public abstract class FeaturePage {
         root.addView(actionButton);
     }
 
-    protected EditText field(String initialFieldText, boolean isSingleLineField) {
+    protected EditText addEditableTextField(String initialFieldText, boolean isSingleLineField) {
 
         EditText editableTextField = new EditText(host);
 
@@ -72,7 +72,7 @@ public abstract class FeaturePage {
         Toast.makeText(host, "Saved. Restart VPN to apply rules.", Toast.LENGTH_SHORT).show();
     }
 
-    protected void message(String text) {
+    protected void showUserMessage(String text) {
         Toast.makeText(host, text, Toast.LENGTH_LONG).show();
     }
 }

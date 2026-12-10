@@ -17,7 +17,7 @@ public final class InstalledAppPicker {
 
     private InstalledAppPicker() {}
 
-    public static void show(Activity activity, Set<String> selectedApplicationPackages,
+    public static void showInstalledApplicationPicker(Activity activity, Set<String> selectedApplicationPackages,
             Consumer<Set<String>> onApplySelection) {
 
         Map<String, String> applicationLabelsByPackage = findSelectableInstalledApplications(activity);
@@ -102,6 +102,6 @@ public final class InstalledAppPicker {
             .setPositiveButton("Apply", (dialog, buttonIndex) ->
                 onApplySelection.accept(draftApplicationSelection))
             .setNegativeButton("Cancel", null)
-            .show();
+            .showInstalledApplicationPicker();
     }
 }

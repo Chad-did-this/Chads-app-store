@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
 
             if (currentFeaturePage != null) {
 
-                currentFeaturePage.refresh();
+                currentFeaturePage.refreshDisplayedPageData();
             }
 
             pageRefreshHandler.postDelayed(this, PAGE_REFRESH_INTERVAL_MILLISECONDS);
@@ -46,25 +46,25 @@ public final class MainActivity extends Activity {
 
         vpnController = new VpnController(this, savedVpnSettings);
 
-        home();
+        displayHomePage();
     }
 
-    public SavedVpnSettings settings() {
+    public SavedVpnSettings getSavedVpnSettings() {
 
         return savedVpnSettings;
     }
 
-    public VpnController controller() {
+    public VpnController getVpnController() {
 
         return vpnController;
     }
 
-    public void home() {
+    public void displayHomePage() {
 
-        open(new HomePage(this));
+        displayFeaturePage(new HomePage(this));
     }
 
-    public void open(FeaturePage pageToDisplay) {
+    public void displayFeaturePage(FeaturePage pageToDisplay) {
 
         currentFeaturePage = pageToDisplay;
 
@@ -75,9 +75,9 @@ public final class MainActivity extends Activity {
             addReturnToHomeButton(pageContentLayout);
         }
 
-        pageToDisplay.attach(pageContentLayout);
+        pageToDisplay.attachPageToContentLayout(pageContentLayout);
 
-        pageToDisplay.refresh();
+        pageToDisplay.refreshDisplayedPageData();
     }
 
     private LinearLayout createScrollablePageLayout() {
@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
 
         returnToHomeButton.setText("Back to Home");
 
-        returnToHomeButton.setOnClickListener(clickedView -> home());
+        returnToHomeButton.setOnClickListener(clickedView -> displayHomePage());
 
         pageContentLayout.addView(returnToHomeButton);
     }
@@ -115,7 +115,7 @@ public final class MainActivity extends Activity {
 
         } else {
 
-            home();
+            displayHomePage();
         }
     }
 

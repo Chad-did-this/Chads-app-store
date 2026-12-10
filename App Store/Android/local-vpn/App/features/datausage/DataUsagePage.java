@@ -14,19 +14,19 @@ public final class DataUsagePage extends FeaturePage {
     }
 
     @Override
-    public String title() {
+    public String getPageTitle() {
 
         return "Data Usage";
     }
 
     @Override
-    protected void build() {
-        label("Full Traffic mode reports forwarded payload bytes, not total device or per-app usage. DNS counters are in memory.", 16);
-        displayedTrafficStatistics = label("", 18);
+    protected void buildPageContent() {
+        addTextLabel("Full Traffic mode reports forwarded payload bytes, not total device or per-app usage. DNS counters are in memory.", 16);
+        displayedTrafficStatistics = addTextLabel("", 18);
     }
 
     @Override
-    public void refresh() {
+    public void refreshDisplayedPageData() {
         displayedTrafficStatistics.setText(formatTrafficStatistics());
     }
 
