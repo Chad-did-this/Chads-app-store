@@ -45,7 +45,7 @@ public final class UdpDestinationHistory {
         return isKnownDestination ? Admission.EXISTING : Admission.NEW;
     }
 
-    public synchronized boolean acceptReply(InetSocketAddress destinationEndpoint) {
+    public synchronized boolean acceptReplyFromTrackedDestination(InetSocketAddress destinationEndpoint) {
         long currentTimeNanoseconds = monotonicClock.getAsLong();
         Long lastContactTimeNanoseconds = lastContactTimeByDestination.get(destinationEndpoint);
         if (lastContactTimeNanoseconds == null) {

@@ -139,7 +139,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
             return;
         }
 
-        replyWriter.send(destinationEndpoint, dnsResponseBytes);
+        replyWriter.sendSocksUdpReply(destinationEndpoint, dnsResponseBytes);
     }
 
     private void forwardOrdinaryUdpPayload(SocksEndpointAddress destinationEndpoint,

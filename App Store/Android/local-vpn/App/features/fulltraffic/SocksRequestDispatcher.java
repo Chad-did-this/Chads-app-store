@@ -89,7 +89,7 @@ final class SocksRequestDispatcher {
 
         sendReplyWithoutBoundPort(clientResponseOutput, CONNECTION_SUCCEEDED);
 
-        SocksDnsOverTcpSession.run(clientRequestInput, clientResponseOutput, trafficForwardingPolicy);
+        SocksDnsOverTcpSession.processDnsOverTcpSession(clientRequestInput, clientResponseOutput, trafficForwardingPolicy);
     }
 
     private void forwardOrdinaryTcpConnection(Socket clientSocket,
@@ -111,7 +111,7 @@ final class SocksRequestDispatcher {
         UdpRelay udpRelay = new UdpRelay(socketProtection, trafficForwardingPolicy,
             trafficRelayWorkers, sentByteCounter, receivedByteCounter, upstreamSocketRegistry);
 
-        udpRelay.run(clientSocket, clientResponseOutput, requestedEndpoint.endpointPortNumber);
+        udpRelay.runUdpAssociation(clientSocket, clientResponseOutput, requestedEndpoint.endpointPortNumber);
     }
 
     private void sendReplyWithoutBoundPort(DataOutputStream clientResponseOutput, int replyCode)

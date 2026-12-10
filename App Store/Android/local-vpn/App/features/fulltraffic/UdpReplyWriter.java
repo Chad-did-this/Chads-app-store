@@ -16,7 +16,7 @@ public final class UdpReplyWriter {
         this.trafficForwardingPolicy = trafficForwardingPolicy;
     }
 
-    public boolean send(SocksEndpointAddress sourceEndpoint, byte[] replyPayload) throws IOException {
+    public boolean sendSocksUdpReply(SocksEndpointAddress sourceEndpoint, byte[] replyPayload) throws IOException {
         int destinationClientPort = clientPortNumber.get();
         if (destinationClientPort == 0 || clientRelaySocket.isClosed()) {
             return false;

@@ -10,7 +10,7 @@ public final class SocksDnsOverTcpSession {
 
     private SocksDnsOverTcpSession() {}
 
-    public static void run(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput, TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
+    public static void processDnsOverTcpSession(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput, TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
         while (true) {
             int dnsQueryLength = clientDnsInput.readUnsignedShort();
             if (dnsQueryLength < MINIMUM_DNS_MESSAGE_BYTES) {

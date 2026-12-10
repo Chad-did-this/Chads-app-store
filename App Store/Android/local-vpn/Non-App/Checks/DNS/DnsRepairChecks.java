@@ -207,7 +207,7 @@ public final class DnsRepairChecks {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             boolean ended = false;
             try {
-                SocksDnsOverTcpSession.run(new DataInputStream(new ByteArrayInputStream(wire.toByteArray())),
+                SocksDnsOverTcpSession.processDnsOverTcpSession(new DataInputStream(new ByteArrayInputStream(wire.toByteArray())),
                     new DataOutputStream(output), policy);
             } catch (EOFException expectedEnd) { ended = true; }
             TestExpectations.require(ended, "Persistent stream ends at controlled EOF");

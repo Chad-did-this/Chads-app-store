@@ -58,14 +58,14 @@ public final class UdpRepairChecks {
         history.registerOutgoingUdpDestination(second);
         TestExpectations.require(history.registerOutgoingUdpDestination(third) == UdpDestinationHistory.Admission.FULL, "History capacity bounded");
         clock.set(90);
-        TestExpectations.require(history.acceptReply(first), "Authorized incoming packet accepted");
+        TestExpectations.require(history.acceptReplyFromTrackedDestination(first), "Authorized incoming packet accepted");
         clock.set(180);
-        TestExpectations.require(history.acceptReply(first), "Inbound activity survives outbound silence");
-        TestExpectations.require(!history.acceptReply(second), "Unrefreshed endpoint expires");
-        TestExpectations.require(!history.acceptReply(third), "Unsolicited endpoint remains rejected");
+        TestExpectations.require(history.acceptReplyFromTrackedDestination(first), "Inbound activity survives outbound silence");
+        TestExpectations.require(!history.acceptReplyFromTrackedDestination(second), "Unrefreshed endpoint expires");
+        TestExpectations.require(!history.acceptReplyFromTrackedDestination(third), "Unsolicited endpoint remains rejected");
         TestExpectations.require(history.registerOutgoingUdpDestination(third) == UdpDestinationHistory.Admission.NEW, "Expired slot reclaimed");
         clock.set(280);
-        TestExpectations.require(!history.acceptReply(first), "Exact idle boundary expires");
+        TestExpectations.require(!history.acceptReplyFromTrackedDestination(first), "Exact idle boundary expires");
     }
 
     public static void oversizedReplyNotCounted() throws Exception {

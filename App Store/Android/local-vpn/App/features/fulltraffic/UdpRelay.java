@@ -30,7 +30,7 @@ public final class UdpRelay {
         this.upstreamSocketRegistry = upstreamSocketRegistry;
     }
 
-    public void run(Socket clientControlSocket, DataOutputStream clientResponseOutput, int requestedClientPort) throws IOException {
+    public void runUdpAssociation(Socket clientControlSocket, DataOutputStream clientResponseOutput, int requestedClientPort) throws IOException {
         try (SessionResourceRegistry.Lease<DatagramSocket> registeredLocalSocket = upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(0, LocalSocksServer.LOOPBACK));
              SessionResourceRegistry.Lease<DatagramSocket> registeredRemoteSocket = upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
             DatagramSocket clientRelaySocket = registeredLocalSocket.get();

@@ -27,7 +27,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
         }
     }
 
-    public synchronized boolean active() {
+    public synchronized boolean isConnectionProgressMonitorActive() {
 
         return !monitorClosed;
     }

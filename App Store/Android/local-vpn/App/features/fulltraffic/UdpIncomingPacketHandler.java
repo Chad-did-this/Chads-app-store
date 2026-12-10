@@ -56,7 +56,7 @@ public final class UdpIncomingPacketHandler implements Runnable {
 
         InetSocketAddress replySourceEndpoint = (InetSocketAddress) upstreamDatagram.getSocketAddress();
 
-        if (!destinationHistory.acceptReply(replySourceEndpoint)) {
+        if (!destinationHistory.acceptReplyFromTrackedDestination(replySourceEndpoint)) {
 
             trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
 
@@ -68,7 +68,7 @@ public final class UdpIncomingPacketHandler implements Runnable {
         SocksEndpointAddress sourceEndpoint = new SocksEndpointAddress(
             upstreamDatagram.getAddress(), upstreamDatagram.getPort());
 
-        if (replyWriter.send(sourceEndpoint, receivedPayload)) {
+        if (replyWriter.sendSocksUdpReply(sourceEndpoint, receivedPayload)) {
 
             receivedByteCounter.addAndGet(receivedPayload.length);
         }

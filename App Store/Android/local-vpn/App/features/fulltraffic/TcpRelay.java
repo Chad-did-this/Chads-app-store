@@ -82,12 +82,12 @@ public final class TcpRelay {
             byte[] transferBuffer = new byte[16384];
             InputStream sourceInputStream = sourceSocket.getInputStream();
             OutputStream destinationOutputStream = destinationSocket.getOutputStream();
-            while (connectionProgressMonitor.active()) {
+            while (connectionProgressMonitor.isConnectionProgressMonitorActive()) {
                 int numberOfBytesRead;
                 try {
                     numberOfBytesRead = sourceInputStream.read(transferBuffer);
                 } catch (SocketTimeoutException quietDirection) {
-                    if (connectionProgressMonitor.active()) {
+                    if (connectionProgressMonitor.isConnectionProgressMonitorActive()) {
                         continue;
                     }
 
@@ -106,7 +106,7 @@ public final class TcpRelay {
                 connectionProgressMonitor.recordSuccessfulDataTransfer();
             }
         } catch (IOException failure) {
-            boolean unexpectedTransferFailure = connectionProgressMonitor.active() && !sourceSocket.isClosed() && !destinationSocket.isClosed();
+            boolean unexpectedTransferFailure = connectionProgressMonitor.isConnectionProgressMonitorActive() && !sourceSocket.isClosed() && !destinationSocket.isClosed();
             closeBothSockets(sourceSocket, destinationSocket);
             if (unexpectedTransferFailure) {
                 trafficForwardingPolicy.failure(NetworkFailureReason.CONNECTION_IO_FAILED);
