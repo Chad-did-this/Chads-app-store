@@ -3,24 +3,23 @@ package com.chads.localvpn.vpn.lifecycle;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class VpnRuntimeStatus {
-    private static final AtomicReference<VpnLifecycleStatusSnapshot> CURRENT = new AtomicReference<>(
+    private static final AtomicReference<VpnLifecycleStatusSnapshot> CURRENT_LIFECYCLE_STATUS = new AtomicReference<>(
         new VpnLifecycleStatusSnapshot(0, 0, 0, VpnLifecycleState.STOPPED, "Stopped", true));
 
     private VpnRuntimeStatus() {}
 
     public static VpnLifecycleStatusSnapshot snapshot() {
 
-        return CURRENT.get();
+        return CURRENT_LIFECYCLE_STATUS.get();
     }
 
-    public static boolean publish(VpnLifecycleStatusSnapshot next) {
+    public static boolean publish(VpnLifecycleStatusSnapshot nextLifecycleStatus) {
         while (true) {
-            VpnLifecycleStatusSnapshot previous = CURRENT.get();
-            if (next.ownerId < previous.ownerId
-                    || (next.ownerId == previous.ownerId && next.revision <= previous.revision)) {
+            VpnLifecycleStatusSnapshot previousLifecycleStatus = CURRENT_LIFECYCLE_STATUS.get();
+            if (isOutdatedLifecycleStatus(nextLifecycleStatus, previousLifecycleStatus)) {
                 return false;
             }
-            if (CURRENT.compareAndSet(previous, next)) {
+            if (CURRENT_LIFECYCLE_STATUS.compareAndSet(previousLifecycleStatus, nextLifecycleStatus)) {
                 return true;
             }
         }
@@ -28,5 +27,13 @@ public final class VpnRuntimeStatus {
 
     public static boolean canStart() {
         return snapshot().canStart() && VpnSessionLifecycleManager.resourcesAvailable();
+    }
+
+    private static boolean isOutdatedLifecycleStatus(VpnLifecycleStatusSnapshot nextLifecycleStatus,
+            VpnLifecycleStatusSnapshot previousLifecycleStatus) {
+
+        return nextLifecycleStatus.ownerId < previousLifecycleStatus.ownerId
+            || (nextLifecycleStatus.ownerId == previousLifecycleStatus.ownerId
+                && nextLifecycleStatus.revision <= previousLifecycleStatus.revision);
     }
 }

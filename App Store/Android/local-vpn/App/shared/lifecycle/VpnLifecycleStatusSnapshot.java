@@ -19,6 +19,11 @@ public final class VpnLifecycleStatusSnapshot {
     }
 
     public boolean canStart() {
-        return resourcesReleased && (state == VpnLifecycleState.STOPPED || state == VpnLifecycleState.FAILED);
+        return resourcesReleased && isRestartableLifecycleState();
+    }
+
+    private boolean isRestartableLifecycleState() {
+
+        return state == VpnLifecycleState.STOPPED || state == VpnLifecycleState.FAILED;
     }
 }

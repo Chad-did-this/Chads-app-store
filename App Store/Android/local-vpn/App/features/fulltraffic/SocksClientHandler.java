@@ -33,8 +33,7 @@ final class SocksClientHandler {
             DataInputStream clientRequestInput = new DataInputStream(clientSocket.getInputStream());
             DataOutputStream clientResponseOutput = new DataOutputStream(clientSocket.getOutputStream());
 
-            if (!usernamePasswordAuthenticator.authenticate(clientRequestInput, clientResponseOutput)) {
-                trafficForwardingPolicy.failure(NetworkFailureReason.AUTH_REJECTED);
+            if (!authenticateClientConnection(clientRequestInput, clientResponseOutput)) {
                 return;
             }
 
@@ -44,19 +43,34 @@ final class SocksClientHandler {
 
             requestDispatcher.dispatchClientRequest(clientSocket, clientRequestInput, clientResponseOutput, clientProxyRequest);
         } catch (EOFException expectedClose) {
-            if (isProxyRunning.getAsBoolean()) {
-                trafficForwardingPolicy.failure(NetworkFailureReason.EXPECTED_EOF);
-            }
+            recordFailureIfProxyRunning(NetworkFailureReason.EXPECTED_EOF);
         } catch (SocketTimeoutException clientReadTimeout) {
-            if (isProxyRunning.getAsBoolean()) {
-                trafficForwardingPolicy.failure(clientAuthenticationSucceeded ? NetworkFailureReason.CONNECTION_IO_FAILED
-                    : NetworkFailureReason.HANDSHAKE_TIMEOUT);
-            }
+            recordFailureIfProxyRunning(clientAuthenticationSucceeded
+                ? NetworkFailureReason.CONNECTION_IO_FAILED : NetworkFailureReason.HANDSHAKE_TIMEOUT);
         } catch (IOException | RuntimeException clientConnectionFailure) {
-            if (isProxyRunning.getAsBoolean()) {
-                trafficForwardingPolicy.failure(clientAuthenticationSucceeded ? NetworkFailureReason.CONNECTION_IO_FAILED
-                    : NetworkFailureReason.MALFORMED_REQUEST);
-            }
+            recordFailureIfProxyRunning(clientAuthenticationSucceeded
+                ? NetworkFailureReason.CONNECTION_IO_FAILED : NetworkFailureReason.MALFORMED_REQUEST);
+        }
+    }
+
+    private boolean authenticateClientConnection(DataInputStream clientRequestInput,
+            DataOutputStream clientResponseOutput) throws IOException {
+
+        if (!usernamePasswordAuthenticator.authenticate(clientRequestInput, clientResponseOutput)) {
+
+            trafficForwardingPolicy.failure(NetworkFailureReason.AUTH_REJECTED);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private void recordFailureIfProxyRunning(NetworkFailureReason networkFailureReason) {
+
+        if (isProxyRunning.getAsBoolean()) {
+
+            trafficForwardingPolicy.failure(networkFailureReason);
         }
     }
 }

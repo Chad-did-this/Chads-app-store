@@ -4,14 +4,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class VpnSessionCancellationToken {
-    private static final AtomicLong SEQUENCE = new AtomicLong();
-    public final long id = SEQUENCE.incrementAndGet();
-    private final AtomicBoolean active = new AtomicBoolean(true);
+    private static final AtomicLong SESSION_ID_SEQUENCE = new AtomicLong();
+    public final long id = SESSION_ID_SEQUENCE.incrementAndGet();
+    private final AtomicBoolean sessionActive = new AtomicBoolean(true);
 
     public boolean isActive() {
 
-        return active.get();
+        return sessionActive.get();
     }
 
-    public void cancel() { active.set(false); }
+    public void cancel() {
+
+        sessionActive.set(false);
+    }
 }
