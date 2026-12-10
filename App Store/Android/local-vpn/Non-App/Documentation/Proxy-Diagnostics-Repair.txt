@@ -1,0 +1,26 @@
+LOCAL VPN — FIRST APPLICATION DIAGNOSTICS REPAIR
+
+Baseline update: user reports fresh Chrome and ChatGPT requests both work with Local VPN off. Record B01 connectivity as PASS, user-reported. Exact installed versionName/code/hash, current network class/Private DNS and B02/B03 comparisons remain unconfirmed. The screenshot supports installed detection and available release 2.0.5 only.
+
+The user explicitly requested starting repairs after supplying the off-control result. Existing architecture/static native contracts are recorded in the project logs. This increment implements independent WP DIAG work and removes the known lint blocker; it does not promote G0/G1 to fully passed, waive Android verification or diagnose the original failure. Native FD ownership, lifecycle and protocol behavior are not redesigned here.
+
+PRODUCTION CHANGES
+SocksAuthenticator now owns SOCKS username/password negotiation instead of keeping that responsibility in the listener. Wire method/reply behavior and existing credentials remain unchanged. No credentials are logged.
+FailureReason defines diagnostic categories for authentication rejection, read timeout during handshake, admission saturation, malformed pre-authentication input, socket protection failure, upstream connect timeout/failure, connection I/O failure, listener failure and expected EOF. Generic Java connect exceptions are not claimed to prove a specific remote refusal cause.
+NetworkDiagnostics owns per-reason counters and callback isolation. It emits the first occurrence and powers-of-two repeats, with a cumulative occurrence count; fixed-size counters prevent per-event memory growth. It catches runtime failures from the logging callback and counts them, so those failures do not change forwarding/policy outcomes. It does not add an asynchronous dispatcher, session IDs, full timestamps or guaranteed nonblocking disk/log behavior.
+LocalSocksServer reports previously silent authentication and capacity rejections, listener errors and categorized handler failures. Expected EOF is informational. Shutdown paths suppress expected failure noise while inactive.
+TcpRelay now reports protection and upstream connection failures before preserving the existing SOCKS failure reply. Timeout classification uses the exception type; other connect failures remain generic. Relay progress/cancellation behavior and placeholder success-bound endpoint remain for later packages.
+UdpRelay replaces API-33-only InputStream.readAllBytes on its bounded ByteArrayInputStream view with available-length allocation and readFully. This preserves payload behavior and supports the declared minSdk 29. It is the narrow compatibility prerequisite for successful lint, not the G2 UDP redesign or an identified cause on Android 15.
+
+TEST EVIDENCE
+Before production edits, three new integration scenarios failed: missing AUTH_REJECTED, ADMISSION_FULL and PROTECT_FAILED events. After changes all pass.
+Existing nine regression scenarios still pass, including TCP/UDP payloads, byte accounting and half-close.
+Five new scenarios cover the three failure events, 100000 repeated events with 17 emitted cumulative messages, and a failing logger callback with a retained callback-failure count.
+Fourteen scenarios pass in each of -ea and -da configurations. These are not 28 independent catalog cases or Android routing tests.
+assembleDebug, lintDebug and lintRelease succeed on the declared toolchain. Lint: 0 errors, 10 warnings. No suppressions, SDK/version increases or dependency changes.
+The separate baseline suite still exposes root-name DNS rejection and placeholder SOCKS bound-port failures. Its two fixed-port DNS fixture checks remain BLOCKED by host loopback-port-53 binding permission. These failures are retained, not relabeled PASS.
+
+SCOPE AND REMAINING WORK
+Feature pages/folders, App/Non-App separation, three modes, saved rules, resolver, native engine/config/FD ownership, 16-session admission cap and release version are preserved. No remote endpoint/probe or payload capture was added. The existing activity log receives the new Full Traffic proxy reasons. Its generic error counter counts emitted messages, not every suppressed occurrence; per-reason cumulative counts are held in NetworkDiagnostics. Full session-aware metrics/export and UI presentation remain open.
+The new reporter is bounded by reason and repetition; the callback still executes synchronously. A slow callback is not isolated from timing in this increment. Callback failure counters are available internally and not yet exposed in the user interface.
+No claim is made that complete E01-E03, G1 lifecycle, native runtime or phone acceptance passed. Next dependency work is generation-tagged lifecycle/diagnostics, safe startup/teardown and the remaining phone/native comparisons. The user's confirmed off-control must not be silently replaced by a claim that the VPN-on tests succeeded.

@@ -1,0 +1,46 @@
+LOCAL VPN — HOST VERIFICATION AND KNOWN FAILURE REPRODUCTIONS
+
+Application reference: c7fec5edc8498946e1220388157deb5c3a1f06a3.
+The verification foundation changes Non-App tests only. App source, manifest, native dependency selection and installed behavior are unchanged.
+
+RUN REGRESSION CHECKS
+Install JDK 17 and run from the Local VPN project root:
+
+    bash Non-App/Checks/run.sh
+
+The runner compiles unchanged portable DNS/forwarding source and the checks into an isolated temporary directory, then removes it. It executes the regression suite in two separate JVMs, first with -ea and then with -da. Essential I/O and verification use explicit checks; Java assertions cannot suppress protocol reads or skip authentication.
+
+Nine regression scenarios preserve the original DNS matching/parser/packet, destination-rule, wrong-password, destination-denial, TCP/UDP echo and payload-counter coverage. Exact sent/reply byte counters are checked in each isolated echo fixture with a bounded wait for asynchronous accounting. The additional upstream DNS fixture belongs to the separate baseline suite because it needs the production resolver's fixed port 53; an unavailable port must not silently skip a required check.
+
+RUN KNOWN REQUIREMENT FAILURES
+
+    bash Non-App/Checks/run.sh baseline
+
+This intentionally returns nonzero while a required behavior fails or a fixture is blocked. It is separate from the default historical regression checks so existing behavior can be checked without disguising known acceptance failures as passing tests.
+
+D02 controlled DNS response: return a synthetic valid question-only NOERROR response from the loopback fixture. This verifies byte preservation, not successful resolution of a public hostname.
+D04 root question: send a valid root-name NS question to the production parser. The target requirement is acceptance. Baseline parser rejects it.
+D04 response correlation: a loopback UDP DNS fixture preserves transaction ID but changes the QTYPE from A to AAAA. The required behavior is rejection rather than a successful answer. The current Full Traffic resolver accepts the mismatched question.
+T03 bound endpoint: an owned loopback TCP echo server observes the actual upstream source port; compare that with SOCKS CONNECT success BND.PORT. The current proxy returns port zero.
+C01 observation: hold sixteen authenticated local sessions, then attempt a seventeenth. Report whether it is admitted or closed before authentication reply. This is a measured host observation, not an assertion that seventeen must be the production capacity or proof of the phone incident's cause. The production budget still requires measurement/native agreement.
+
+Optional single assertion mode, for reproducing a harness issue:
+
+    JAVA_ASSERTION_MODE=-da bash Non-App/Checks/run.sh
+
+Unknown suite names or assertion modes fail explicitly. Neither suite changes phone settings, contacts a public service, loads Android native code or proves Android routing. Full catalog C01/D04/T03 and physical-device acceptance remain incomplete until every specified case/environment is covered.
+
+FIXTURE BOUNDARIES AND CLEANUP
+TCP/UDP echo fixtures bind ephemeral ports on 127.0.0.1. The DNS fixture binds only 127.0.0.1:53 because the current production resolver has a fixed upstream port. It does not modify system DNS. If port 53 cannot be bound, report BLOCKED and return nonzero; do not silently skip or bind publicly. Fixtures have finite socket/read/completion/join limits, close owned sockets and verify their own worker terminates. The app's socket-protection interface is substituted for host tests, so these do not validate real VpnService.protect.
+
+LAYOUT
+Checks/DNS: query/reply fixtures and DNS checks.
+Checks/Policy: destination rules.
+Checks/Proxy: authentication, destination denial and capacity observation.
+Checks/TCP and Checks/UDP: forwarding checks.
+Checks/Support: explicit expectations, SOCKS test client, proxy composition, socket-protection substitute and separately owned echo fixtures.
+VerificationSuite: execute named scenarios and report PASS/FAIL/BLOCKED.
+run.sh: compile/execute host suites, with no persistent generated files in App.
+
+GATE STATUS
+This change implements WP VERIFY regression scaffolding and fixes the assertion-dependent execution defect within B07 without application edits. These results do not close the complete B07 requirement or G0: installed phone version, VPN-off/DNS Filter/Full Traffic comparisons and Android native runtime evidence are still needed. G1 and application networking repairs remain gated. No APK is published by these scripts.

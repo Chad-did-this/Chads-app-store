@@ -1,15 +1,32 @@
 plugins { id 'com.android.application' }
 
 def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '2').toInteger()
+def appSourceRoot = rootProject.file('../../App')
+def stagedJavaRoot = layout.buildDirectory.dir('generated/readable-app-sources')
+def stageAppSources = tasks.register('stageReadableAppSources', Sync) {
+    from(appSourceRoot) {
+        include '**/*.java'
+        eachFile { details ->
+            def declaration = (details.file.getText('UTF-8') =~ /(?m)^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)\s*;/)
+            if (!declaration.find()) {
+                throw new GradleException("Missing Java package declaration: ${details.file}")
+            }
+            details.path = declaration.group(1).replace('.', '/') + '/' + details.name
+        }
+    }
+    includeEmptyDirs = false
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    into stagedJavaRoot
+}
+
 android {
     namespace 'com.chads.localvpn'
     compileSdk 35
     sourceSets {
         main {
-            def sourceRoot = rootProject.file('../../App/src/main')
-            manifest.srcFile new File(sourceRoot, 'AndroidManifest.xml')
-            java.srcDirs = [new File(sourceRoot, 'java')]
-            res.srcDirs = [new File(sourceRoot, 'res')]
+            manifest.srcFile new File(appSourceRoot, 'AndroidManifest.xml')
+            java.srcDirs = [stagedJavaRoot]
+            res.srcDirs = [new File(appSourceRoot, 'res')]
         }
     }
     defaultConfig {
@@ -20,6 +37,9 @@ android {
         versionName = "2.0.${buildNumber}"
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkGeneratedSources = true }
 }
+
+tasks.named('preBuild') { dependsOn stageAppSources }
 
 dependencies { implementation files(rootProject.file("Dependencies/hev-socks5-tunnel.aar")) }
