@@ -28,7 +28,8 @@ public final class LocalVpnService extends VpnService {
         }
     };
 
-    @Override public void onCreate() {
+    @Override
+    public void onCreate() {
         super.onCreate();
         sessionLifecycleManager = new VpnSessionLifecycleManager(WORKER, this::onSessionStateChanged);
         mainThreadHandler.post(sessionHealthMonitor);
@@ -51,7 +52,8 @@ public final class LocalVpnService extends VpnService {
         });
     }
 
-    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
         lastStartId = startId;
         if (intent == null || "stop".equals(intent.getAction())) {
             sessionLifecycleManager.stop("Stopped by user");
@@ -62,8 +64,8 @@ public final class LocalVpnService extends VpnService {
         }
         startForeground(1, VpnNotificationFactory.create(this));
         boolean sessionStartAccepted = sessionLifecycleManager.start("VPN", sessionCancellationToken -> {
-            VpnSessionStatistics.begin(sessionCancellationToken);
-            VpnConfiguration savedVpnConfiguration = new SavedVpnSettings(this).snapshot();
+            VpnSessionStatistics.resetStatisticsForNewSession(sessionCancellationToken);
+            VpnConfiguration savedVpnConfiguration = new SavedVpnSettings(this).loadSavedVpnConfiguration();
             if (savedVpnConfiguration.mode == VpnOperatingMode.FULL) {
                 return new FullTrafficVpnSession(this, savedVpnConfiguration, sessionCancellationToken);
             }
@@ -77,12 +79,14 @@ public final class LocalVpnService extends VpnService {
         return START_NOT_STICKY;
     }
 
-    @Override public void onRevoke() {
+    @Override
+    public void onRevoke() {
         sessionLifecycleManager.stop("VPN permission revoked");
         super.onRevoke();
     }
 
-    @Override public void onDestroy() {
+    @Override
+    public void onDestroy() {
         mainThreadHandler.removeCallbacks(sessionHealthMonitor);
         sessionLifecycleManager.destroy();
         super.onDestroy();

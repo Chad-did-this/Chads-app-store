@@ -46,7 +46,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
         };
         TrafficForwardingPolicy trafficForwardingPolicy = new TrafficForwardingPolicy(vpnConfiguration.domains, vpnConfiguration.destinations,
             vpnConfiguration.resolver, socketProtection, (eventType, eventDetails) -> {
-                VpnSessionStatistics.event(sessionCancellationToken, eventType);
+                VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, eventType);
                 VpnActivityLog.add(sessionCancellationToken, eventType, eventDetails);
             });
         localSocksServer = new LocalSocksServer(socketProtection, trafficForwardingPolicy);
@@ -82,7 +82,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     }
 
     public void sample() {
-        if (localSocksServer != null) VpnSessionStatistics.bytes(sessionCancellationToken, localSocksServer.sent.get(), localSocksServer.received.get(), false);
+        if (localSocksServer != null) VpnSessionStatistics.updateTransferredByteTotals(sessionCancellationToken, localSocksServer.sent.get(), localSocksServer.received.get(), false);
     }
 
     public void close() throws Exception {
@@ -112,7 +112,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
         }
         if (localSocksServer != null) cleanupErrors.attempt(() -> {
             localSocksServer.close();
-            VpnSessionStatistics.bytes(sessionCancellationToken, localSocksServer.sent.get(), localSocksServer.received.get(), true);
+            VpnSessionStatistics.updateTransferredByteTotals(sessionCancellationToken, localSocksServer.sent.get(), localSocksServer.received.get(), true);
             localSocksServer = null;
         });
         if (vpnInterfaceDescriptor != null) {

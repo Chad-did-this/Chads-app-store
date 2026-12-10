@@ -1,8 +1,8 @@
 package com.chads.localvpn.dns;
 
 import java.util.Arrays;
-import static com.chads.localvpn.dns.DnsQueryMessage.put16;
-import static com.chads.localvpn.dns.DnsQueryMessage.u16;
+import static com.chads.localvpn.dns.DnsQueryMessage.writeUnsigned16BitValue;
+import static com.chads.localvpn.dns.DnsQueryMessage.readUnsigned16BitValue;
 
 public final class Ipv4DnsPacket {
 
@@ -29,10 +29,10 @@ public final class Ipv4DnsPacket {
         }
 
         int headerLength = (packet[0] & 15) * 4;
-        int totalLength = u16(packet, 2);
+        int totalLength = readUnsigned16BitValue(packet, 2);
 
         if (headerLength < IPV4_HEADER_BYTES || headerLength + UDP_HEADER_BYTES > length
-                || totalLength > length || (u16(packet, 6) & 0x3fff) != 0) {
+                || totalLength > length || (readUnsigned16BitValue(packet, 6) & 0x3fff) != 0) {
             return null;
         }
 
@@ -41,9 +41,9 @@ public final class Ipv4DnsPacket {
             return null;
         }
 
-        int udpLength = u16(packet, headerLength + 4);
+        int udpLength = readUnsigned16BitValue(packet, headerLength + 4);
 
-        if (u16(packet, headerLength + 2) != DNS_PORT || udpLength < UDP_HEADER_BYTES
+        if (readUnsigned16BitValue(packet, headerLength + 2) != DNS_PORT || udpLength < UDP_HEADER_BYTES
                 || headerLength + udpLength != totalLength) {
             return null;
         }
@@ -61,16 +61,16 @@ public final class Ipv4DnsPacket {
         packet[0] = 0x45;
         packet[8] = 64;
         packet[9] = UDP_PROTOCOL;
-        put16(packet, 2, packet.length);
+        writeUnsigned16BitValue(packet, 2, packet.length);
 
         System.arraycopy(request, 16, packet, 12, 4);
         System.arraycopy(request, 12, packet, 16, 4);
 
-        put16(packet, 20, DNS_PORT);
-        put16(packet, 22, u16(request, headerLength));
-        put16(packet, 24, UDP_HEADER_BYTES + dns.length);
+        writeUnsigned16BitValue(packet, 20, DNS_PORT);
+        writeUnsigned16BitValue(packet, 22, readUnsigned16BitValue(request, headerLength));
+        writeUnsigned16BitValue(packet, 24, UDP_HEADER_BYTES + dns.length);
         System.arraycopy(dns, 0, packet, MIN_PACKET_BYTES, dns.length);
-        put16(packet, 10, checksum(packet, 0, IPV4_HEADER_BYTES));
+        writeUnsigned16BitValue(packet, 10, checksum(packet, 0, IPV4_HEADER_BYTES));
 
         return packet;
     }
@@ -79,7 +79,7 @@ public final class Ipv4DnsPacket {
         long sum = 0;
 
         for (int index = start; index < start + length; index += 2) {
-            sum += u16(data, index);
+            sum += readUnsigned16BitValue(data, index);
         }
 
         while ((sum >>> 16) != 0) {

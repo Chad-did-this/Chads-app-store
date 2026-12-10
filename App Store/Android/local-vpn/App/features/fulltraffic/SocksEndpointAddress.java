@@ -15,7 +15,9 @@ public final class SocksEndpointAddress {
     public static SocksEndpointAddress read(DataInputStream in) throws IOException {
         int type = in.readUnsignedByte();
         int size = type == 1 ? 4 : type == 4 ? 16 : 0;
-        if (size == 0) throw new IOException("Only literal IP destinations supported");
+        if (size == 0) {
+            throw new IOException("Only literal IP destinations supported");
+        }
         byte[] bytes = new byte[size];
         in.readFully(bytes);
         return new SocksEndpointAddress(InetAddress.getByAddress(bytes), in.readUnsignedShort());

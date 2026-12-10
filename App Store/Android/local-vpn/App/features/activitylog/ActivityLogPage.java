@@ -10,9 +10,14 @@ public final class ActivityLogPage extends FeaturePage {
     private TextView log;
     private long renderedRevision = -1;
     public ActivityLogPage(MainActivity host) { super(host); }
-    @Override public String title() { return "Activity Log"; }
+    @Override
+    public String title() {
 
-    @Override protected void build() {
+        return "Activity Log";
+    }
+
+    @Override
+    protected void build() {
         label("Latest 500 events; RAM only. Logs may reveal browsing destinations. Share only when intended.", 16);
         button("Share activity log", () -> {
             Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -24,7 +29,8 @@ public final class ActivityLogPage extends FeaturePage {
         log.setTextIsSelectable(true);
     }
 
-    @Override public void refresh() {
+    @Override
+    public void refresh() {
         long revision = VpnActivityLog.revision();
         if (revision != renderedRevision) {
             log.setText(VpnActivityLog.snapshot());

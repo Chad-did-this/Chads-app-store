@@ -14,7 +14,9 @@ final class FullTrafficInterfaceFactory {
             .addAddress("10.77.0.1", 32).addAddress("fd77::1", 128)
             .addRoute("0.0.0.0", 0).addRoute("::", 0).addDnsServer("10.77.0.2")
             .addDisallowedApplication(service.getPackageName()).establish();
-        if (tun == null) throw new IOException("VPN permission unavailable");
+        if (tun == null) {
+            throw new IOException("VPN permission unavailable");
+        }
         return tun;
     }
 }

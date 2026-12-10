@@ -17,21 +17,29 @@ public final class MainActivity extends Activity {
     private FeaturePage current;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable refresh = new Runnable() {
-        @Override public void run() {
+        @Override
+        public void run() {
             if (current != null) current.refresh();
             timer.postDelayed(this, 1000);
         }
     };
 
-    @Override public void onCreate(Bundle state) {
+    @Override
+    public void onCreate(Bundle state) {
         super.onCreate(state);
         settings = new SavedVpnSettings(this);
         controller = new VpnController(this, settings);
         home();
     }
 
-    public SavedVpnSettings settings() { return settings; }
-    public VpnController controller() { return controller; }
+    public SavedVpnSettings settings() {
+
+        return settings;
+    }
+    public VpnController controller() {
+
+        return controller;
+    }
 
     public void home() { open(new HomePage(this)); }
 
@@ -55,23 +63,27 @@ public final class MainActivity extends Activity {
         page.refresh();
     }
 
-    @Override public void onBackPressed() {
+    @Override
+    public void onBackPressed() {
         if (current instanceof HomePage) super.onBackPressed();
         else home();
     }
 
-    @Override protected void onActivityResult(int request, int result, Intent data) {
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         controller.permissionResult(request, result);
     }
 
-    @Override protected void onResume() {
+    @Override
+    protected void onResume() {
         super.onResume();
         timer.removeCallbacks(refresh);
         timer.post(refresh);
     }
 
-    @Override protected void onPause() {
+    @Override
+    protected void onPause() {
         timer.removeCallbacks(refresh);
         super.onPause();
     }

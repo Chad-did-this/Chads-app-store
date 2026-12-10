@@ -8,7 +8,10 @@ public final class VpnRuntimeStatus {
 
     private VpnRuntimeStatus() {}
 
-    public static VpnLifecycleStatusSnapshot snapshot() { return CURRENT.get(); }
+    public static VpnLifecycleStatusSnapshot snapshot() {
+
+        return CURRENT.get();
+    }
 
     public static boolean publish(VpnLifecycleStatusSnapshot next) {
         while (true) {
@@ -17,7 +20,9 @@ public final class VpnRuntimeStatus {
                     || (next.ownerId == previous.ownerId && next.revision <= previous.revision)) {
                 return false;
             }
-            if (CURRENT.compareAndSet(previous, next)) return true;
+            if (CURRENT.compareAndSet(previous, next)) {
+                return true;
+            }
         }
     }
 

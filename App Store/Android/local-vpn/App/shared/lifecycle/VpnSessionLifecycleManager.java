@@ -30,9 +30,15 @@ public final class VpnSessionLifecycleManager {
         publish(snapshot);
     }
 
-    public static boolean resourcesAvailable() { return RESOURCE_OWNER.get() == null; }
+    public static boolean resourcesAvailable() {
 
-    public synchronized VpnLifecycleStatusSnapshot snapshot() { return snapshot; }
+        return RESOURCE_OWNER.get() == null;
+    }
+
+    public synchronized VpnLifecycleStatusSnapshot snapshot() {
+
+        return snapshot;
+    }
 
     private VpnLifecycleStatusSnapshot state(VpnLifecycleState state, String reason, boolean released) {
         snapshot = new VpnLifecycleStatusSnapshot(ownerId, generation,
@@ -48,7 +54,9 @@ public final class VpnSessionLifecycleManager {
         VpnSessionCancellationToken requested;
         VpnLifecycleStatusSnapshot next;
         synchronized (this) {
-            if (destroyed || !snapshot.canStart() || !resourcesAvailable()) return false;
+            if (destroyed || !snapshot.canStart() || !resourcesAvailable()) {
+                return false;
+            }
             token = requested = new VpnSessionCancellationToken();
             generation = requested.id;
             failed = false;
@@ -62,7 +70,9 @@ public final class VpnSessionLifecycleManager {
     }
 
     private void startOwned(VpnSessionCancellationToken requested, String label, ManagedVpnSession.Factory factory) {
-        if (!requested.isActive()) return;
+        if (!requested.isActive()) {
+            return;
+        }
         if (!RESOURCE_OWNER.compareAndSet(null, this)) {
             fail(requested, "Previous session cleanup incomplete");
             return;
@@ -93,13 +103,17 @@ public final class VpnSessionLifecycleManager {
         VpnSessionCancellationToken closing;
         VpnLifecycleStatusSnapshot next;
         synchronized (this) {
-            if (expected != null && token != expected) return;
+            if (expected != null && token != expected) {
+                return;
+            }
             closing = token;
             if (closing == null) {
                 next = state(failed ? VpnLifecycleState.FAILED : VpnLifecycleState.STOPPED,
                     failed ? stopReason : reason, true);
             } else {
-                if (snapshot.state == VpnLifecycleState.STOPPING) return;
+                if (snapshot.state == VpnLifecycleState.STOPPING) {
+                    return;
+                }
                 closing.cancel();
                 failed |= failure;
                 if (!failed || failure) stopReason = reason;
@@ -113,7 +127,9 @@ public final class VpnSessionLifecycleManager {
     private void closeOwned(VpnSessionCancellationToken closing) {
         ManagedVpnSession owned;
         synchronized (this) {
-            if (token != closing) return;
+            if (token != closing) {
+                return;
+            }
             closing.cancel();
             owned = backend;
         }
@@ -132,7 +148,9 @@ public final class VpnSessionLifecycleManager {
         }
         VpnLifecycleStatusSnapshot next;
         synchronized (this) {
-            if (token != closing) return;
+            if (token != closing) {
+                return;
+            }
             backend = null;
             RESOURCE_OWNER.compareAndSet(this, null);
             token = null;
@@ -145,10 +163,14 @@ public final class VpnSessionLifecycleManager {
     public void poll() {
         VpnSessionCancellationToken expected;
         synchronized (this) {
-            if (snapshot.state != VpnLifecycleState.RUNNING_UNVERIFIED || token == null) return;
+            if (snapshot.state != VpnLifecycleState.RUNNING_UNVERIFIED || token == null) {
+                return;
+            }
             expected = token;
         }
-        if (!pollQueued.compareAndSet(false, true)) return;
+        if (!pollQueued.compareAndSet(false, true)) {
+            return;
+        }
         worker.execute(() -> {
             try {
                 ManagedVpnSession owned;
@@ -166,7 +188,9 @@ public final class VpnSessionLifecycleManager {
     public void destroy() {
         synchronized (this) {
             destroyed = true;
-            if (token == null) return;
+            if (token == null) {
+                return;
+            }
         }
         stop("Service destroyed");
     }

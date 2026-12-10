@@ -26,22 +26,22 @@ public final class DnsQueryMessage {
         questionClass = queryRecordClass;
     }
 
-    public static DnsQueryMessage parse(byte[] dnsQueryBytes) {
+    public static DnsQueryMessage parseDnsQuery(byte[] dnsQueryBytes) {
 
         if (!hasValidQueryHeader(dnsQueryBytes)) {
             return null;
         }
 
         DnsWireFormatName decodedQuestionName =
-            DnsWireFormatName.read(dnsQueryBytes, DNS_HEADER_BYTES);
+            DnsWireFormatName.readDomainNameFromPacket(dnsQueryBytes, DNS_HEADER_BYTES);
 
         if (decodedQuestionName == null
                 || decodedQuestionName.end + QUESTION_METADATA_BYTES > dnsQueryBytes.length) {
             return null;
         }
 
-        int queryRecordType = u16(dnsQueryBytes, decodedQuestionName.end);
-        int queryRecordClass = u16(dnsQueryBytes, decodedQuestionName.end + 2);
+        int queryRecordType = readUnsigned16BitValue(dnsQueryBytes, decodedQuestionName.end);
+        int queryRecordClass = readUnsigned16BitValue(dnsQueryBytes, decodedQuestionName.end + 2);
 
         return new DnsQueryMessage(decodedQuestionName, queryRecordType, queryRecordClass);
     }
@@ -52,7 +52,7 @@ public final class DnsQueryMessage {
             && dnsQueryBytes.length >= MINIMUM_QUERY_BYTES
             && dnsQueryBytes.length <= MAXIMUM_DNS_MESSAGE_BYTES
             && (dnsQueryBytes[2] & 0xf8) == 0
-            && u16(dnsQueryBytes, QUESTION_COUNT_OFFSET) == 1;
+            && readUnsigned16BitValue(dnsQueryBytes, QUESTION_COUNT_OFFSET) == 1;
     }
 
     public byte[] failure(byte[] originalQueryBytes, int responseCode) {
@@ -67,12 +67,12 @@ public final class DnsQueryMessage {
         return failureResponse;
     }
 
-    public static int u16(byte[] packetBytes, int byteOffset) {
+    public static int readUnsigned16BitValue(byte[] packetBytes, int byteOffset) {
 
         return ((packetBytes[byteOffset] & 255) << 8) | (packetBytes[byteOffset + 1] & 255);
     }
 
-    public static void put16(byte[] packetBytes, int byteOffset, int unsignedValue) {
+    public static void writeUnsigned16BitValue(byte[] packetBytes, int byteOffset, int unsignedValue) {
 
         packetBytes[byteOffset] = (byte) (unsignedValue >>> 8);
         packetBytes[byteOffset + 1] = (byte) unsignedValue;

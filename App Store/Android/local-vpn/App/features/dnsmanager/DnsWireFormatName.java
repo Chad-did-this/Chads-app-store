@@ -25,12 +25,12 @@ public final class DnsWireFormatName {
         this.canonicalNameBytes = canonicalNameBytes;
     }
 
-    public boolean same(DnsWireFormatName otherDomainName) {
+    public boolean hasSameCanonicalDomainName(DnsWireFormatName otherDomainName) {
 
         return Arrays.equals(canonicalNameBytes, otherDomainName.canonicalNameBytes);
     }
 
-    public static DnsWireFormatName read(byte[] dnsPacket, int nameStartOffset) {
+    public static DnsWireFormatName readDomainNameFromPacket(byte[] dnsPacket, int nameStartOffset) {
 
         if (dnsPacket == null) {
             return null;

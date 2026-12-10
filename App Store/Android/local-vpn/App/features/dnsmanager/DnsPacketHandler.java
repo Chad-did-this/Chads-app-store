@@ -24,7 +24,7 @@ public final class DnsPacketHandler {
     }
 
     private void recordDnsEvent(String eventType, String eventDetails) {
-        VpnSessionStatistics.event(sessionCancellationToken, eventType);
+        VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, eventType);
         VpnActivityLog.add(sessionCancellationToken, eventType, eventDetails);
     }
 
@@ -33,7 +33,7 @@ public final class DnsPacketHandler {
         if (!sessionCancellationToken.isActive()) {
             return;
         }
-        DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parse(incomingDnsPacket.payload);
+        DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parseDnsQuery(incomingDnsPacket.payload);
         if (parsedDnsQuery == null) {
             recordDnsEvent("DNS ERROR", "Invalid query");
             return;

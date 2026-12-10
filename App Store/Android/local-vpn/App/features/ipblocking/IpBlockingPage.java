@@ -7,18 +7,23 @@ import com.chads.localvpn.ui.MainActivity;
 
 public final class IpBlockingPage extends FeaturePage {
     public IpBlockingPage(MainActivity host) { super(host); }
-    @Override public String title() { return "IP Blocking"; }
+    @Override
+    public String title() {
 
-    @Override protected void build() {
+        return "IP Blocking";
+    }
+
+    @Override
+    protected void build() {
         label("Applies in Full Traffic mode only.", 16);
         label("Destination IP addresses (one per line)", 14);
-        EditText rules = field(IpAndPortBlockingRuleEditor.select(settings.destinations(), false), false);
+        EditText rules = field(IpAndPortBlockingRuleEditor.select(settings.getSavedIpAndPortBlockingRules(), false), false);
         rules.setHint("192.0.2.10");
         button("Save rules", () -> {
             try {
-                String updated = IpAndPortBlockingRuleEditor.replace(settings.destinations(),
+                String updated = IpAndPortBlockingRuleEditor.replace(settings.getSavedIpAndPortBlockingRules(),
                     rules.getText().toString(), false);
-                settings.saveDestinations(updated);
+                settings.saveIpAndPortBlockingRules(updated);
                 saved();
             } catch (IllegalArgumentException error) {
                 message(error.getMessage());

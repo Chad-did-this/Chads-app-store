@@ -39,7 +39,7 @@ public final class SessionResourceRegistry implements Closeable {
         }
     }
 
-    public <T extends Closeable> Lease<T> track(T resourceToRegister) throws IOException {
+    public <T extends Closeable> Lease<T> registerOwnedSessionResource(T resourceToRegister) throws IOException {
 
         Lease<T> resourceLease = new Lease<>(this, resourceToRegister);
         boolean registryWasAlreadyClosed;
@@ -61,7 +61,7 @@ public final class SessionResourceRegistry implements Closeable {
         return resourceLease;
     }
 
-    public synchronized int retained() {
+    public synchronized int getRetainedResourceCount() {
 
         return registeredResources.size();
     }

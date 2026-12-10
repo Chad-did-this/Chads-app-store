@@ -26,7 +26,7 @@ public final class TrafficForwardingPolicy implements Closeable {
         dnsForwardingPolicy = new DnsForwardingPolicy(domainBlockingRules, upstreamDnsResolver, networkDiagnostics);
     }
 
-    public boolean allows(SocksEndpointAddress destinationEndpoint) {
+    public boolean isDestinationConnectionAllowed(SocksEndpointAddress destinationEndpoint) {
         if (destinationEndpoint.port == 0 || destinationBlockingRules.blocks(destinationEndpoint.address, destinationEndpoint.port)) {
             networkDiagnostics.event("BLOCK", destinationEndpoint.toString());
             return false;
@@ -34,7 +34,7 @@ public final class TrafficForwardingPolicy implements Closeable {
         return true;
     }
 
-    public byte[] dns(byte[] dnsQueryBytes) throws IOException {
+    public byte[] resolveDnsQueryWithBlockingRules(byte[] dnsQueryBytes) throws IOException {
         return dnsForwardingPolicy.resolve(dnsQueryBytes);
     }
 

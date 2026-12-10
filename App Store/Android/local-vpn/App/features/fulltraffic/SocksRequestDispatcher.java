@@ -66,7 +66,7 @@ final class SocksRequestDispatcher {
             DataOutputStream clientResponseOutput, SocksEndpointAddress destinationEndpoint)
             throws IOException {
 
-        if (!trafficForwardingPolicy.allows(destinationEndpoint)) {
+        if (!trafficForwardingPolicy.isDestinationConnectionAllowed(destinationEndpoint)) {
 
             sendReplyWithoutBoundPort(clientResponseOutput, CONNECTION_BLOCKED_BY_RULE);
             return;

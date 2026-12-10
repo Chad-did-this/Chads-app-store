@@ -37,7 +37,7 @@ public final class TcpRelay {
     }
 
     public void forwardTcpConnection(Socket clientSocket, SocksEndpointAddress destinationEndpoint, DataOutputStream clientResponseOutput) throws IOException {
-        try (SessionResourceRegistry.Lease<Socket> registeredUpstreamSocket = upstreamSocketRegistry.track(new Socket())) {
+        try (SessionResourceRegistry.Lease<Socket> registeredUpstreamSocket = upstreamSocketRegistry.registerOwnedSessionResource(new Socket())) {
             Socket upstreamSocket = registeredUpstreamSocket.get();
             try {
                 if (!socketProtection.protect(upstreamSocket)) {

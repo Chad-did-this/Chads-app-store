@@ -31,8 +31,8 @@ public final class UdpRelay {
     }
 
     public void run(Socket clientControlSocket, DataOutputStream clientResponseOutput, int requestedClientPort) throws IOException {
-        try (SessionResourceRegistry.Lease<DatagramSocket> registeredLocalSocket = upstreamSocketRegistry.track(new DatagramSocket(0, LocalSocksServer.LOOPBACK));
-             SessionResourceRegistry.Lease<DatagramSocket> registeredRemoteSocket = upstreamSocketRegistry.track(new DatagramSocket(null))) {
+        try (SessionResourceRegistry.Lease<DatagramSocket> registeredLocalSocket = upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(0, LocalSocksServer.LOOPBACK));
+             SessionResourceRegistry.Lease<DatagramSocket> registeredRemoteSocket = upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
             DatagramSocket clientRelaySocket = registeredLocalSocket.get();
             DatagramSocket upstreamSocket = registeredRemoteSocket.get();
             if (!socketProtection.protect(upstreamSocket)) {

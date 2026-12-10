@@ -53,7 +53,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
                 }
 
                 SocksEndpointAddress destinationEndpoint = decodedSocksUdpFrame.destination;
-                if (!trafficForwardingPolicy.allows(destinationEndpoint)) {
+                if (!trafficForwardingPolicy.isDestinationConnectionAllowed(destinationEndpoint)) {
                     continue;
                 }
 
@@ -61,7 +61,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
                 if (destinationEndpoint.port == 53) {
                     byte[] dnsResponseBytes;
                     try {
-                        dnsResponseBytes = trafficForwardingPolicy.dns(decodedSocksUdpFrame.payload);
+                        dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(decodedSocksUdpFrame.payload);
                     } catch (IOException invalidQuery) {
                         trafficForwardingPolicy.failure(NetworkFailureReason.UDP_INVALID_FRAME);
                         continue;

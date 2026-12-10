@@ -11,11 +11,20 @@ public final class VpnProtectedDnsResolver implements AutoCloseable {
 
     public VpnProtectedDnsResolver(VpnService service, String address) throws IOException {
         transport = new UpstreamDnsTransport(address, new SocketProtection() {
-            public boolean protect(Socket socket) { return service.protect(socket); }
-            public boolean protect(DatagramSocket socket) { return service.protect(socket); }
+            public boolean protect(Socket socket) {
+
+                return service.protect(socket);
+            }
+            public boolean protect(DatagramSocket socket) {
+
+                return service.protect(socket);
+            }
         });
     }
 
-    public byte[] resolve(byte[] query) throws IOException { return transport.resolve(query); }
+    public byte[] resolve(byte[] query) throws IOException {
+
+        return transport.resolve(query);
+    }
     public void close() throws IOException { transport.close(); }
 }

@@ -18,7 +18,9 @@ public final class UdpReplyWriter {
 
     public boolean send(SocksEndpointAddress source, byte[] payload) throws IOException {
         int port = clientPort.get();
-        if (port == 0 || relay.isClosed()) return false;
+        if (port == 0 || relay.isClosed()) {
+            return false;
+        }
         if (!SocksUdpPacket.fits(source, payload.length)) {
             policy.failure(NetworkFailureReason.UDP_REPLY_TOO_LARGE);
             policy.event("DROP", "UDP reply exceeds encapsulation limit");

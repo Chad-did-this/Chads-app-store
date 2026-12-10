@@ -34,15 +34,15 @@ public final class UpstreamDnsTransport implements Closeable {
     }
 
     public byte[] resolve(byte[] dnsQueryBytes) throws IOException {
-        if (DnsQueryMessage.parse(dnsQueryBytes) == null) {
+        if (DnsQueryMessage.parseDnsQuery(dnsQueryBytes) == null) {
             throw new IOException("Invalid DNS query");
         }
-        try (SessionResourceRegistry.Lease<SessionResourceRegistry> registeredQueryResources = activeDnsQueryResources.track(new SessionResourceRegistry());
+        try (SessionResourceRegistry.Lease<SessionResourceRegistry> registeredQueryResources = activeDnsQueryResources.registerOwnedSessionResource(new SessionResourceRegistry());
              DnsQueryDeadline queryDeadline = new DnsQueryDeadline(queryTimeoutMilliseconds, registeredQueryResources.get())) {
             if (dnsQueryBytes.length > 65507) {
                 return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
             }
-            try (SessionResourceRegistry.Lease<DatagramSocket> registeredSocket = registeredQueryResources.get().track(new DatagramSocket(null))) {
+            try (SessionResourceRegistry.Lease<DatagramSocket> registeredSocket = registeredQueryResources.get().registerOwnedSessionResource(new DatagramSocket(null))) {
                 DatagramSocket resolverSocket = registeredSocket.get();
                 if (!socketProtection.protect(resolverSocket)) {
                     throw new IOException("Could not protect DNS socket");
@@ -57,11 +57,11 @@ public final class UpstreamDnsTransport implements Closeable {
                 resolverSocket.receive(responseDatagram);
                 byte[] dnsResponseBytes = Arrays.copyOf(responseBuffer, responseDatagram.getLength());
 
-                DnsResponseValidator.question(dnsQueryBytes, dnsResponseBytes);
+                DnsResponseValidator.validateResponseQuestion(dnsQueryBytes, dnsResponseBytes);
                 if ((dnsResponseBytes[2] & 2) != 0) {
                     return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
                 }
-                DnsResponseValidator.complete(dnsQueryBytes, dnsResponseBytes);
+                DnsResponseValidator.validateCompleteResponse(dnsQueryBytes, dnsResponseBytes);
                 queryDeadline.remainingMillis();
                 return dnsResponseBytes;
             } catch (IOException transportFailure) {
@@ -74,7 +74,7 @@ public final class UpstreamDnsTransport implements Closeable {
     }
 
     private byte[] resolveDnsOverTcp(byte[] dnsQueryBytes, SessionResourceRegistry queryResourceRegistry, DnsQueryDeadline queryDeadline) throws IOException {
-        try (SessionResourceRegistry.Lease<Socket> registeredSocket = queryResourceRegistry.track(new Socket())) {
+        try (SessionResourceRegistry.Lease<Socket> registeredSocket = queryResourceRegistry.registerOwnedSessionResource(new Socket())) {
             Socket resolverSocket = registeredSocket.get();
             if (!socketProtection.protect(resolverSocket)) {
                 throw new IOException("Could not protect DNS TCP socket");
@@ -87,12 +87,12 @@ public final class UpstreamDnsTransport implements Closeable {
             resolverOutputStream.flush();
 
             byte[] responseLengthPrefix = readExactNumberOfBytes(resolverSocket, 2, queryDeadline);
-            int responseLength = DnsQueryMessage.u16(responseLengthPrefix, 0);
+            int responseLength = DnsQueryMessage.readUnsigned16BitValue(responseLengthPrefix, 0);
             if (responseLength < 17) {
                 throw new IOException("Invalid DNS TCP response size");
             }
             byte[] dnsResponseBytes = readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline);
-            DnsResponseValidator.complete(dnsQueryBytes, dnsResponseBytes);
+            DnsResponseValidator.validateCompleteResponse(dnsQueryBytes, dnsResponseBytes);
             queryDeadline.remainingMillis();
             return dnsResponseBytes;
         }

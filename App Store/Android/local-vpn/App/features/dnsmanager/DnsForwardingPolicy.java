@@ -19,7 +19,7 @@ final class DnsForwardingPolicy implements Closeable {
     }
 
     byte[] resolve(byte[] dnsQueryBytes) throws IOException {
-        DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parse(dnsQueryBytes);
+        DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parseDnsQuery(dnsQueryBytes);
 
         if (parsedDnsQuery == null) {
             throw new IOException("Invalid DNS query");

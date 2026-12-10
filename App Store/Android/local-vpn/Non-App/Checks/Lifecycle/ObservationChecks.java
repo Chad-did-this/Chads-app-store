@@ -21,17 +21,17 @@ public final class ObservationChecks {
 
     public static void retiredMetricsAndIndependentLogClear() {
         VpnSessionCancellationToken old = new VpnSessionCancellationToken();
-        VpnSessionStatistics.begin(old);
-        VpnSessionStatistics.event(old, "ALLOW");
+        VpnSessionStatistics.resetStatisticsForNewSession(old);
+        VpnSessionStatistics.recordNetworkEventStatistics(old, "ALLOW");
         old.cancel();
         VpnSessionCancellationToken current = new VpnSessionCancellationToken();
-        VpnSessionStatistics.begin(current);
-        VpnSessionStatistics.event(current, "ALLOW");
-        VpnSessionStatistics.event(old, "ALLOW");
-        VpnSessionStatistics.bytes(old, 1000, 1000, true);
+        VpnSessionStatistics.resetStatisticsForNewSession(current);
+        VpnSessionStatistics.recordNetworkEventStatistics(current, "ALLOW");
+        VpnSessionStatistics.recordNetworkEventStatistics(old, "ALLOW");
+        VpnSessionStatistics.updateTransferredByteTotals(old, 1000, 1000, true);
         VpnActivityLog.add(current, "TEST", "synthetic");
         VpnActivityLog.clear();
-        TestExpectations.equal(1, VpnSessionStatistics.allowed.get(), "Old session and log clear cannot corrupt current count");
+        TestExpectations.equal(1, VpnSessionStatistics.allowedEventCount.get(), "Old session and log clear cannot corrupt current count");
         TestExpectations.equal(0, VpnSessionStatistics.sentBytes, "Old final sample rejected");
         current.cancel();
     }

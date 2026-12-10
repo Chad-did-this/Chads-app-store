@@ -22,7 +22,7 @@ public final class VpnController {
     }
 
     public void selectMode(String mode) {
-        settings.save(mode, settings.domains(), settings.resolver(), settings.apps());
+        settings.saveVpnSettings(mode, settings.getSavedDomainBlockingRules(), settings.getSavedDnsResolverAddress(), settings.getSavedBlockedApplicationPackages());
     }
 
     public void start() {
@@ -32,13 +32,13 @@ public final class VpnController {
         }
 
         try {
-            VpnOperatingMode.parse(settings.mode());
+            VpnOperatingMode.parse(settings.getSavedOperatingMode());
         } catch (IllegalArgumentException invalidMode) {
             showUserMessage(invalidMode.getMessage());
             return;
         }
 
-        if (settings.mode().equals("firewall") && settings.apps().isEmpty()) {
+        if (settings.getSavedOperatingMode().equals("firewall") && settings.getSavedBlockedApplicationPackages().isEmpty()) {
             showUserMessage("Choose apps in App Firewall first");
             return;
         }

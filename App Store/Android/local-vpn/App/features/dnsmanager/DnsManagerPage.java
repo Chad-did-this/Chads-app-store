@@ -8,17 +8,22 @@ import com.chads.localvpn.ui.MainActivity;
 
 public final class DnsManagerPage extends FeaturePage {
     public DnsManagerPage(MainActivity host) { super(host); }
-    @Override public String title() { return "DNS Manager"; }
+    @Override
+    public String title() {
 
-    @Override protected void build() {
+        return "DNS Manager";
+    }
+
+    @Override
+    protected void build() {
         label("Applies in Full Traffic and DNS Filter modes. DNS traffic is unencrypted and uses only the resolver below.", 16);
         label("IPv4 DNS resolver", 14);
-        EditText resolver = field(settings.resolver(), true);
+        EditText resolver = field(settings.getSavedDnsResolverAddress(), true);
         button("Save resolver", () -> {
             String value = resolver.getText().toString().trim();
             try { DnsResolverAddressParser.parse(value); }
             catch (IOException invalid) { message("Enter a valid IPv4 address"); return; }
-            settings.save(settings.mode(), settings.domains(), value, settings.apps());
+            settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), value, settings.getSavedBlockedApplicationPackages());
             saved();
         });
     }

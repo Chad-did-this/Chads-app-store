@@ -13,35 +13,35 @@ public final class SavedVpnSettings {
         preferences = context.getSharedPreferences(VpnSettingsPreferenceKeys.STORE, Context.MODE_PRIVATE);
     }
 
-    public String mode() {
+    public String getSavedOperatingMode() {
         return preferences.getString(VpnSettingsPreferenceKeys.MODE, VpnSettingsPreferenceKeys.DEFAULT_MODE);
     }
 
-    public VpnConfiguration snapshot() {
+    public VpnConfiguration loadSavedVpnConfiguration() {
         return new VpnConfiguration(preferences.getAll());
     }
 
-    public String domains() {
+    public String getSavedDomainBlockingRules() {
         return preferences.getString(VpnSettingsPreferenceKeys.DOMAINS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
     }
 
-    public String destinations() {
+    public String getSavedIpAndPortBlockingRules() {
         return preferences.getString(VpnSettingsPreferenceKeys.DESTINATIONS, VpnSettingsPreferenceKeys.DEFAULT_RULES);
     }
 
-    public void saveDestinations(String ipAndPortBlockingRules) {
+    public void saveIpAndPortBlockingRules(String ipAndPortBlockingRules) {
         preferences.edit().putString(VpnSettingsPreferenceKeys.DESTINATIONS, ipAndPortBlockingRules).apply();
     }
 
-    public String resolver() {
+    public String getSavedDnsResolverAddress() {
         return preferences.getString(VpnSettingsPreferenceKeys.RESOLVER, VpnSettingsPreferenceKeys.DEFAULT_RESOLVER);
     }
 
-    public Set<String> apps() {
+    public Set<String> getSavedBlockedApplicationPackages() {
         return new HashSet<>(preferences.getStringSet(VpnSettingsPreferenceKeys.APPS, Set.of()));
     }
 
-    public void save(String selectedOperatingMode, String domainBlockingRules, String dnsResolverAddress, Set<String> blockedApplicationPackages) {
+    public void saveVpnSettings(String selectedOperatingMode, String domainBlockingRules, String dnsResolverAddress, Set<String> blockedApplicationPackages) {
         preferences.edit()
             .putString(VpnSettingsPreferenceKeys.MODE, selectedOperatingMode)
             .putString(VpnSettingsPreferenceKeys.DOMAINS, domainBlockingRules)
