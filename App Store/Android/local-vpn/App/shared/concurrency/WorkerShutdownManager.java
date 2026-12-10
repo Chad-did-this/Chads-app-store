@@ -5,9 +5,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public final class WorkerShutdownManager {
+
     private WorkerShutdownManager() {}
 
     public static void awaitWorkerThreadTermination(Thread workerThread, long shutdownTimeoutMilliseconds) throws IOException {
+
         if (shutdownTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive termination budget required");
         }
@@ -25,6 +27,7 @@ public final class WorkerShutdownManager {
     }
 
     public static void shutdownAndAwaitWorkerExecutorTermination(ExecutorService workerExecutor, long shutdownTimeoutMilliseconds) throws IOException {
+
         if (shutdownTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive termination budget required");
         }

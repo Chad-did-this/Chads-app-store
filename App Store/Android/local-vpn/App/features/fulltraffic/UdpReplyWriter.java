@@ -6,6 +6,7 @@ import java.net.DatagramSocket;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class UdpReplyWriter {
+
     private static final int CLIENT_UDP_PORT_NOT_SELECTED = 0;
 
     private final DatagramSocket clientRelaySocket;
@@ -13,12 +14,14 @@ public final class UdpReplyWriter {
     private final TrafficForwardingPolicy trafficForwardingPolicy;
 
     public UdpReplyWriter(DatagramSocket clientRelaySocket, AtomicInteger clientPortNumber, TrafficForwardingPolicy trafficForwardingPolicy) {
+
         this.clientRelaySocket = clientRelaySocket;
         this.clientPortNumber = clientPortNumber;
         this.trafficForwardingPolicy = trafficForwardingPolicy;
     }
 
     public boolean sendSocksUdpReply(SocksEndpointAddress sourceEndpoint, byte[] replyPayload) throws IOException {
+
         int destinationClientPort = clientPortNumber.get();
         if (destinationClientPort == CLIENT_UDP_PORT_NOT_SELECTED || clientRelaySocket.isClosed()) {
             return false;

@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class UdpRelay {
+
     private static final int AUTOMATIC_UDP_PORT = 0;
     private static final int SOCKS_ASSOCIATION_SUCCEEDED = 0;
     private static final int SOCKS_GENERAL_FAILURE = 1;
@@ -148,6 +149,7 @@ public final class UdpRelay {
     private void waitForClientControlConnectionToClose(Socket clientControlSocket) throws IOException {
 
         while (clientControlSocket.getInputStream().read() != -1) {
+
         }
     }
 }

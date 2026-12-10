@@ -20,9 +20,11 @@ import com.chads.localvpn.features.activitylog.ActivityLogPage;
 import com.chads.localvpn.features.fulltraffic.FullTrafficPage;
 
 public final class HomePage extends FeaturePage {
+
     private TextView vpnStatusTextLabel;
 
     public HomePage(MainActivity hostActivity) {
+
         super(hostActivity);
     }
 
@@ -140,6 +142,7 @@ public final class HomePage extends FeaturePage {
     }
 
     private RadioButton createOperatingModeChoice(RadioGroup operatingModeChoices, String choiceLabel) {
+
         RadioButton operatingModeButton = new RadioButton(hostActivity);
 
         operatingModeButton.setId(View.generateViewId());
@@ -151,6 +154,7 @@ public final class HomePage extends FeaturePage {
 
     @Override
     public void refreshDisplayedPageData() {
+
         vpnStatusTextLabel.setText(VpnRuntimeStatus.getCurrentRuntimeStatus().statusMessage + "\nConfigured mode: " + savedVpnSettings.getSavedOperatingMode()
             + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()
             + " | Blocked events: " + VpnSessionStatistics.blockedEventCount.get());

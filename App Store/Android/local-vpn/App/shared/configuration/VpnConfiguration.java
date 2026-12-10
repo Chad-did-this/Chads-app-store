@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class VpnConfiguration {
+
     public final VpnOperatingMode operatingMode;
     public final String domainBlockingRulesText;
     public final String ipAndPortBlockingRulesText;
@@ -13,6 +14,7 @@ public final class VpnConfiguration {
     public final Set<String> blockedApplicationPackages;
 
     public VpnConfiguration(Map<String, ?> savedPreferences) {
+
         operatingMode = VpnOperatingMode.parseSavedOperatingMode(readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.OPERATING_MODE_KEY, VpnSettingsPreferenceKeys.DEFAULT_VPN_OPERATING_MODE));
         domainBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.DOMAIN_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_BLOCKING_RULES_TEXT);
         ipAndPortBlockingRulesText = readSavedTextPreference(savedPreferences, VpnSettingsPreferenceKeys.IP_AND_PORT_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_BLOCKING_RULES_TEXT);
@@ -40,6 +42,7 @@ public final class VpnConfiguration {
     }
 
     private static String readSavedTextPreference(Map<String, ?> savedPreferences, String preferenceKey, String defaultPreferenceValue) {
+
         Object savedPreferenceValue = savedPreferences.get(preferenceKey);
         if (savedPreferenceValue == null) {
             return defaultPreferenceValue;

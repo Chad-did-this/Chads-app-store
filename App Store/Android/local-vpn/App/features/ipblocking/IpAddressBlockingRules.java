@@ -10,6 +10,7 @@ final class IpAddressBlockingRules {
     private final Set<InetAddress> blockedIpAddresses = new HashSet<>();
 
     void addBlockedIpAddress(String ipAddressText) throws UnknownHostException {
+
         if (!looksLikeNumericIpAddress(ipAddressText)) {
             throw new IllegalArgumentException();
         }
