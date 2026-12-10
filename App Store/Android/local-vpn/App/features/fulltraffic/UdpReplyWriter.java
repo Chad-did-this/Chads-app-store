@@ -6,6 +6,8 @@ import java.net.DatagramSocket;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class UdpReplyWriter {
+    private static final int CLIENT_UDP_PORT_NOT_SELECTED = 0;
+
     private final DatagramSocket clientRelaySocket;
     private final AtomicInteger clientPortNumber;
     private final TrafficForwardingPolicy trafficForwardingPolicy;
@@ -18,16 +20,26 @@ public final class UdpReplyWriter {
 
     public boolean sendSocksUdpReply(SocksEndpointAddress sourceEndpoint, byte[] replyPayload) throws IOException {
         int destinationClientPort = clientPortNumber.get();
-        if (destinationClientPort == 0 || clientRelaySocket.isClosed()) {
+        if (destinationClientPort == CLIENT_UDP_PORT_NOT_SELECTED || clientRelaySocket.isClosed()) {
             return false;
         }
-        if (!SocksUdpPacket.canEncodePayloadWithinUdpSizeLimit(sourceEndpoint, replyPayload.length)) {
-            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_REPLY_TOO_LARGE);
-            trafficForwardingPolicy.recordNetworkEvent("DROP", "UDP reply exceeds encapsulation limit");
+        if (!canSendReplyWithinFrameSizeLimit(sourceEndpoint, replyPayload)) {
             return false;
         }
         byte[] encodedSocksUdpReply = SocksUdpPacket.encodeSocksUdpFrame(sourceEndpoint, replyPayload);
         clientRelaySocket.send(new DatagramPacket(encodedSocksUdpReply, encodedSocksUdpReply.length, LocalSocksServer.LOOPBACK, destinationClientPort));
         return true;
+    }
+
+    private boolean canSendReplyWithinFrameSizeLimit(SocksEndpointAddress sourceEndpoint, byte[] replyPayload) {
+
+        if (SocksUdpPacket.canEncodePayloadWithinUdpSizeLimit(sourceEndpoint, replyPayload.length)) {
+            return true;
+        }
+
+        trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_REPLY_TOO_LARGE);
+        trafficForwardingPolicy.recordNetworkEvent("DROP", "UDP reply exceeds encapsulation limit");
+
+        return false;
     }
 }

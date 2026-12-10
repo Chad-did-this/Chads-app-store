@@ -11,6 +11,12 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 
 public final class DnsPacketHandler {
+    private static final int MAXIMUM_DNS_REPLY_PAYLOAD_BYTES = 1472;
+    private static final int DNS_FLAGS_BYTE_OFFSET = 2;
+    private static final int TRUNCATED_DNS_REPLY_FLAG = 2;
+    private static final int DNS_NAME_ERROR_RESPONSE_CODE = 3;
+    private static final int DNS_SERVER_FAILURE_RESPONSE_CODE = 2;
+
     private final VpnSessionCancellationToken sessionCancellationToken;
     private final DomainBlockingRules domainBlockingRules;
     private final VpnProtectedDnsResolver protectedDnsResolver;
@@ -22,12 +28,6 @@ public final class DnsPacketHandler {
         this.protectedDnsResolver = protectedDnsResolver;
         this.vpnPacketOutput = vpnPacketOutput;
     }
-
-    private static final int MAXIMUM_DNS_REPLY_PAYLOAD_BYTES = 1472;
-    private static final int DNS_FLAGS_BYTE_OFFSET = 2;
-    private static final int TRUNCATED_DNS_REPLY_FLAG = 2;
-    private static final int DNS_NAME_ERROR_RESPONSE_CODE = 3;
-    private static final int DNS_SERVER_FAILURE_RESPONSE_CODE = 2;
 
     public void processIncomingDnsPacket(Ipv4DnsPacket incomingDnsPacket) {
 
@@ -89,10 +89,15 @@ public final class DnsPacketHandler {
     private void validateReplyFitsVpnPacket(byte[] dnsResponseBytes) throws IOException {
 
         if (dnsResponseBytes.length > MAXIMUM_DNS_REPLY_PAYLOAD_BYTES
-                || (dnsResponseBytes[DNS_FLAGS_BYTE_OFFSET] & TRUNCATED_DNS_REPLY_FLAG) != 0) {
+                || isTruncatedDnsReply(dnsResponseBytes)) {
 
             throw new IOException("Large/truncated DNS response");
         }
+    }
+
+    private boolean isTruncatedDnsReply(byte[] dnsResponseBytes) {
+
+        return (dnsResponseBytes[DNS_FLAGS_BYTE_OFFSET] & TRUNCATED_DNS_REPLY_FLAG) != 0;
     }
 
     private void writeResponseToVpnInterface(Ipv4DnsPacket incomingDnsPacket,
