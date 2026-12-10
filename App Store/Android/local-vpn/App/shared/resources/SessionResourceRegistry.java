@@ -8,21 +8,21 @@ import java.util.List;
 
 public final class SessionResourceRegistry implements Closeable {
 
-    private final List<Lease<?>> registeredResources = new ArrayList<>();
+    private final List<OwnedResourceLease<?>> registeredResources = new ArrayList<>();
     private boolean registryClosed;
 
-    public static final class Lease<T extends Closeable> implements Closeable {
+    public static final class OwnedResourceLease<T extends Closeable> implements Closeable {
 
         private final SessionResourceRegistry owningRegistry;
         private final T ownedResource;
 
-        private Lease(SessionResourceRegistry owningRegistry, T ownedResource) {
+        private OwnedResourceLease(SessionResourceRegistry owningRegistry, T ownedResource) {
 
             this.owningRegistry = owningRegistry;
             this.ownedResource = ownedResource;
         }
 
-        public T get() {
+        public T getOwnedResource() {
 
             return ownedResource;
         }
@@ -39,9 +39,9 @@ public final class SessionResourceRegistry implements Closeable {
         }
     }
 
-    public <T extends Closeable> Lease<T> registerOwnedSessionResource(T resourceToRegister) throws IOException {
+    public <T extends Closeable> OwnedResourceLease<T> registerOwnedSessionResource(T resourceToRegister) throws IOException {
 
-        Lease<T> resourceLease = new Lease<>(this, resourceToRegister);
+        OwnedResourceLease<T> resourceLease = new OwnedResourceLease<>(this, resourceToRegister);
         boolean registryWasAlreadyClosed;
 
         synchronized (this) {
@@ -69,7 +69,7 @@ public final class SessionResourceRegistry implements Closeable {
     @Override
     public void close() throws IOException {
 
-        List<Lease<?>> resourcesToClose;
+        List<OwnedResourceLease<?>> resourcesToClose;
 
         synchronized (this) {
 
@@ -80,7 +80,7 @@ public final class SessionResourceRegistry implements Closeable {
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
 
-        for (Lease<?> resourceLease : resourcesToClose) {
+        for (OwnedResourceLease<?> resourceLease : resourcesToClose) {
 
             cleanupErrors.attemptResourceCleanup(resourceLease);
         }

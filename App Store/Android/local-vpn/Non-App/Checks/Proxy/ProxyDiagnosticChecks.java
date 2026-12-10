@@ -65,8 +65,8 @@ public final class ProxyDiagnosticChecks {
     public static void protectionFailureReason() throws Exception {
         CountDownLatch observed = new CountDownLatch(1);
         SocketProtection rejected = new SocketProtection() {
-            public boolean protect(Socket socket) { return false; }
-            public boolean protect(DatagramSocket socket) { return false; }
+            public boolean protectSocketFromVpnRouting(Socket socket) { return false; }
+            public boolean protectSocketFromVpnRouting(DatagramSocket socket) { return false; }
         };
         try (LocalSocksServer server = new LocalSocksServer(rejected, policy("PROTECT_FAILED", observed));
              SocksTestClient client = new SocksTestClient(server)) {

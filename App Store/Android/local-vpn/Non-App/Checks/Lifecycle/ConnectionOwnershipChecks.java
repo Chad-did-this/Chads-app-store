@@ -46,8 +46,8 @@ public final class ConnectionOwnershipChecks {
     public static void stopClosesBlockedTcp() throws Exception {
         AtomicReference<Socket> upstream = new AtomicReference<>();
         SocketProtection protection = new SocketProtection() {
-            public boolean protect(Socket socket) { upstream.set(socket); return true; }
-            public boolean protect(DatagramSocket socket) { return true; }
+            public boolean protectSocketFromVpnRouting(Socket socket) { upstream.set(socket); return true; }
+            public boolean protectSocketFromVpnRouting(DatagramSocket socket) { return true; }
         };
         try (ServerSocket listener = new ServerSocket(0, 1, ProxyFixture.loopback());
              LocalSocksServer proxy = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
@@ -70,12 +70,12 @@ public final class ConnectionOwnershipChecks {
         CountDownLatch release = new CountDownLatch(1);
         AtomicReference<Socket> upstream = new AtomicReference<>();
         SocketProtection protection = new SocketProtection() {
-            public boolean protect(Socket socket) {
+            public boolean protectSocketFromVpnRouting(Socket socket) {
                 upstream.set(socket); protecting.countDown();
                 try { return release.await(3, TimeUnit.SECONDS); }
                 catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return false; }
             }
-            public boolean protect(DatagramSocket socket) { return true; }
+            public boolean protectSocketFromVpnRouting(DatagramSocket socket) { return true; }
         };
         try (LocalSocksServer proxy = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
              SocksTestClient client = new SocksTestClient(proxy)) {

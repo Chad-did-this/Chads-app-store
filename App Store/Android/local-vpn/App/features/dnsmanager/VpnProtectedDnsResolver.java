@@ -17,13 +17,13 @@ public final class VpnProtectedDnsResolver implements AutoCloseable {
 
         return new SocketProtection() {
             @Override
-            public boolean protect(Socket socket) {
+            public boolean protectSocketFromVpnRouting(Socket socket) {
 
                 return vpnService.protect(socket);
             }
 
             @Override
-            public boolean protect(DatagramSocket socket) {
+            public boolean protectSocketFromVpnRouting(DatagramSocket socket) {
 
                 return vpnService.protect(socket);
             }

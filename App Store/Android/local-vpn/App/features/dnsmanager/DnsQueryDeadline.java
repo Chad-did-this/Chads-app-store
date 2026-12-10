@@ -18,7 +18,7 @@ public final class DnsQueryDeadline implements AutoCloseable {
             throw new IllegalArgumentException("Positive DNS deadline required");
         }
         deadlineNanoseconds = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(queryTimeoutMilliseconds);
-        scheduledResourceCancellation = NetworkDeadlineScheduler.schedule(
+        scheduledResourceCancellation = NetworkDeadlineScheduler.scheduleNetworkDeadlineCallback(
             () -> cancelQueryResourcesAtDeadline(queryResources), queryTimeoutMilliseconds, TimeUnit.MILLISECONDS);
     }
 

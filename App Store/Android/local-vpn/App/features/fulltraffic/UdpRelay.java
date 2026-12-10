@@ -37,13 +37,13 @@ public final class UdpRelay {
     public void runUdpAssociation(Socket clientControlSocket, DataOutputStream clientResponseOutput,
             int requestedClientPort) throws IOException {
 
-        try (SessionResourceRegistry.Lease<DatagramSocket> registeredLocalSocket =
+        try (SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredLocalSocket =
                 upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(AUTOMATIC_UDP_PORT, LocalSocksServer.LOOPBACK));
-             SessionResourceRegistry.Lease<DatagramSocket> registeredRemoteSocket =
+             SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredRemoteSocket =
                 upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
 
-            DatagramSocket clientRelaySocket = registeredLocalSocket.get();
-            DatagramSocket upstreamSocket = registeredRemoteSocket.get();
+            DatagramSocket clientRelaySocket = registeredLocalSocket.getOwnedResource();
+            DatagramSocket upstreamSocket = registeredRemoteSocket.getOwnedResource();
 
             if (!prepareProtectedUpstreamSocket(upstreamSocket, clientResponseOutput)) {
                 return;
@@ -57,7 +57,7 @@ public final class UdpRelay {
     private boolean prepareProtectedUpstreamSocket(DatagramSocket upstreamSocket,
             DataOutputStream clientResponseOutput) throws IOException {
 
-        if (!socketProtection.protect(upstreamSocket)) {
+        if (!socketProtection.protectSocketFromVpnRouting(upstreamSocket)) {
 
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
 

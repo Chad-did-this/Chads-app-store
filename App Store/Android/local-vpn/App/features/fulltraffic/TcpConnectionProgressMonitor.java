@@ -17,7 +17,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
         }
         idleTimeoutNanoseconds = TimeUnit.MILLISECONDS.toNanos(idleTimeoutMilliseconds);
         this.onConnectionIdleTimeout = onConnectionIdleTimeout;
-        scheduledIdleCheck = NetworkDeadlineScheduler.schedule(this::checkConnectionIdleDeadline, idleTimeoutNanoseconds, TimeUnit.NANOSECONDS);
+        scheduledIdleCheck = NetworkDeadlineScheduler.scheduleNetworkDeadlineCallback(this::checkConnectionIdleDeadline, idleTimeoutNanoseconds, TimeUnit.NANOSECONDS);
     }
 
     public synchronized void recordSuccessfulDataTransfer() {
@@ -39,7 +39,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
             }
             long remainingIdleTimeNanoseconds = calculateRemainingIdleTimeNanoseconds();
             if (remainingIdleTimeNanoseconds > 0) {
-                scheduledIdleCheck = NetworkDeadlineScheduler.schedule(this::checkConnectionIdleDeadline, remainingIdleTimeNanoseconds, TimeUnit.NANOSECONDS);
+                scheduledIdleCheck = NetworkDeadlineScheduler.scheduleNetworkDeadlineCallback(this::checkConnectionIdleDeadline, remainingIdleTimeNanoseconds, TimeUnit.NANOSECONDS);
                 return;
             }
             monitorClosed = true;

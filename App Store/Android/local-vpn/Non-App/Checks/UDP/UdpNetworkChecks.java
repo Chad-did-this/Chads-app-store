@@ -100,8 +100,8 @@ public final class UdpNetworkChecks {
         AtomicReference<DatagramSocket> upstream = new AtomicReference<>();
         CountDownLatch diagnosed = new CountDownLatch(1);
         SocketProtection protection = new SocketProtection() {
-            public boolean protect(Socket socket) { return false; }
-            public boolean protect(DatagramSocket socket) { upstream.set(socket); return false; }
+            public boolean protectSocketFromVpnRouting(Socket socket) { return false; }
+            public boolean protectSocketFromVpnRouting(DatagramSocket socket) { upstream.set(socket); return false; }
         };
         TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", "127.0.0.1", protection, (kind, detail) -> {
             if (kind.equals("ERROR PROTECT_FAILED")) diagnosed.countDown();
@@ -119,8 +119,8 @@ public final class UdpNetworkChecks {
     public static void stopClosesAssociationSockets() throws Exception {
         AtomicReference<DatagramSocket> upstream = new AtomicReference<>();
         SocketProtection protection = new SocketProtection() {
-            public boolean protect(Socket socket) { return true; }
-            public boolean protect(DatagramSocket socket) { upstream.set(socket); return true; }
+            public boolean protectSocketFromVpnRouting(Socket socket) { return true; }
+            public boolean protectSocketFromVpnRouting(DatagramSocket socket) { upstream.set(socket); return true; }
         };
         try (LocalSocksServer server = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
              SocksTestClient control = new SocksTestClient(server)) {

@@ -60,13 +60,13 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
         return new SocketProtection() {
 
             @Override
-            public boolean protect(Socket socket) {
+            public boolean protectSocketFromVpnRouting(Socket socket) {
 
                 return vpnService.protect(socket);
             }
 
             @Override
-            public boolean protect(DatagramSocket socket) {
+            public boolean protectSocketFromVpnRouting(DatagramSocket socket) {
 
                 return vpnService.protect(socket);
             }
