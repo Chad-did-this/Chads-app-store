@@ -6,7 +6,7 @@ import java.net.InetAddress;
 public final class DnsResolverAddressParser {
     private DnsResolverAddressParser() {}
 
-    public static InetAddress parse(String resolverAddressText) throws IOException {
+    public static InetAddress parseNumericDnsResolverAddress(String resolverAddressText) throws IOException {
         if (resolverAddressText == null || !resolverAddressText.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) {
             throw new IOException("Resolver must be an IPv4 address");
         }

@@ -26,12 +26,12 @@ public final class DnsQueryDeadline implements AutoCloseable {
         }, queryTimeoutMilliseconds, TimeUnit.MILLISECONDS);
     }
 
-    public boolean expired() {
+    public boolean hasQueryDeadlineExpired() {
 
         return deadlineNanoseconds - System.nanoTime() <= 0;
     }
 
-    public int remainingMillis() throws SocketTimeoutException {
+    public int getRemainingQueryTimeMilliseconds() throws SocketTimeoutException {
         long remainingTimeNanoseconds = deadlineNanoseconds - System.nanoTime();
         if (remainingTimeNanoseconds <= 0) {
             throw new SocketTimeoutException("DNS query deadline expired");

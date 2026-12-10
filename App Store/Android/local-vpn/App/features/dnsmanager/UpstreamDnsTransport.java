@@ -30,7 +30,7 @@ public final class UpstreamDnsTransport implements Closeable {
     private final SessionResourceRegistry activeDnsQueryResources = new SessionResourceRegistry();
 
     public UpstreamDnsTransport(String resolverAddress, SocketProtection socketProtection) throws IOException {
-        this(new InetSocketAddress(DnsResolverAddressParser.parse(resolverAddress), DNS_RESOLVER_PORT), socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
+        this(new InetSocketAddress(DnsResolverAddressParser.parseNumericDnsResolverAddress(resolverAddress), DNS_RESOLVER_PORT), socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
     }
 
     public UpstreamDnsTransport(InetSocketAddress upstreamResolverEndpoint, SocketProtection socketProtection, int queryTimeoutMilliseconds) {
@@ -67,10 +67,10 @@ public final class UpstreamDnsTransport implements Closeable {
                     return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.get(), queryDeadline);
                 }
                 DnsResponseValidator.validateCompleteResponse(dnsQueryBytes, dnsResponseBytes);
-                queryDeadline.remainingMillis();
+                queryDeadline.getRemainingQueryTimeMilliseconds();
                 return dnsResponseBytes;
             } catch (IOException transportFailure) {
-                if (queryDeadline.expired()) {
+                if (queryDeadline.hasQueryDeadlineExpired()) {
                     throw new SocketTimeoutException("DNS query deadline expired");
                 }
                 throw transportFailure;
@@ -84,7 +84,7 @@ public final class UpstreamDnsTransport implements Closeable {
             if (!socketProtection.protect(resolverSocket)) {
                 throw new IOException("Could not protect DNS TCP socket");
             }
-            resolverSocket.connect(upstreamResolverEndpoint, queryDeadline.remainingMillis());
+            resolverSocket.connect(upstreamResolverEndpoint, queryDeadline.getRemainingQueryTimeMilliseconds());
 
             sendTcpDnsQuery(resolverSocket, dnsQueryBytes);
 
@@ -95,7 +95,7 @@ public final class UpstreamDnsTransport implements Closeable {
             }
             byte[] dnsResponseBytes = readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline);
             DnsResponseValidator.validateCompleteResponse(dnsQueryBytes, dnsResponseBytes);
-            queryDeadline.remainingMillis();
+            queryDeadline.getRemainingQueryTimeMilliseconds();
             return dnsResponseBytes;
         }
     }
@@ -105,7 +105,7 @@ public final class UpstreamDnsTransport implements Closeable {
         InputStream resolverInputStream = resolverSocket.getInputStream();
         int numberOfBytesReceived = 0;
         while (numberOfBytesReceived < responseLength) {
-            resolverSocket.setSoTimeout(queryDeadline.remainingMillis());
+            resolverSocket.setSoTimeout(queryDeadline.getRemainingQueryTimeMilliseconds());
             int numberOfBytesRead = resolverInputStream.read(receivedBytes, numberOfBytesReceived, responseLength - numberOfBytesReceived);
             if (numberOfBytesRead < 0) {
                 throw new IOException("DNS TCP response ended early");
@@ -123,7 +123,7 @@ public final class UpstreamDnsTransport implements Closeable {
     private void sendUdpDnsQuery(DatagramSocket resolverSocket, byte[] dnsQueryBytes,
             DnsQueryDeadline queryDeadline) throws IOException {
 
-        resolverSocket.setSoTimeout(queryDeadline.remainingMillis());
+        resolverSocket.setSoTimeout(queryDeadline.getRemainingQueryTimeMilliseconds());
 
         resolverSocket.send(new DatagramPacket(dnsQueryBytes, dnsQueryBytes.length));
     }

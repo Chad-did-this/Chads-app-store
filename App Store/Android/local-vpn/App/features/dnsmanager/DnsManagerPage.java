@@ -21,7 +21,7 @@ public final class DnsManagerPage extends FeaturePage {
         EditText dnsResolverAddressInput = field(settings.getSavedDnsResolverAddress(), true);
         button("Save resolver", () -> {
             String enteredDnsResolverAddress = dnsResolverAddressInput.getText().toString().trim();
-            try { DnsResolverAddressParser.parse(enteredDnsResolverAddress); }
+            try { DnsResolverAddressParser.parseNumericDnsResolverAddress(enteredDnsResolverAddress); }
             catch (IOException invalid) { message("Enter a valid IPv4 address"); return; }
             settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), enteredDnsResolverAddress, settings.getSavedBlockedApplicationPackages());
             showSettingsSavedMessage();
