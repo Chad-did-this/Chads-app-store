@@ -37,7 +37,7 @@ public final class DnsWireFormatName {
             if (size > 63 || cursor + size > packet.length) return null;
             if (size == 0) {
                 canonical.write(0);
-                return new DnsWireFormatName(text.length() == 0 ? "." : text.function toString() { [native code] }(),
+                return new DnsWireFormatName(text.length() == 0 ? "." : text.toString(),
                     end < 0 ? cursor : end, canonical.toByteArray());
             }
             wireLength += size + 1;

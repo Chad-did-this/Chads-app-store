@@ -28,7 +28,7 @@ public final class TrafficForwardingPolicy implements Closeable {
 
     public boolean allows(SocksEndpointAddress target) {
         if (target.port == 0 || destinations.blocks(target.address, target.port)) {
-            diagnostics.event("BLOCK", target.function toString() { [native code] }());
+            diagnostics.event("BLOCK", target.toString());
             return false;
         }
         return true;

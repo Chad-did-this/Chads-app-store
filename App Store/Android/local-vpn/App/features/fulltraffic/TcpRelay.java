@@ -60,7 +60,7 @@ public final class TcpRelay {
                 policy.failure(NetworkFailureReason.TCP_IDLE_TIMEOUT);
             })) {
                 LocalSocksServer.reply(response, 0, new SocksEndpointAddress(upstream.getLocalAddress(), upstream.getLocalPort()));
-                policy.event("TCP", target.function toString() { [native code] }());
+                policy.event("TCP", target.toString());
                 Future<?> down = workers.submit(() -> copy(upstream, client, received, progress));
                 try {
                     copy(client, upstream, sent, progress);

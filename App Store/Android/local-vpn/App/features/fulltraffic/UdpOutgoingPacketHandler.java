@@ -68,7 +68,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
                     policy.event("DROP", "UDP destination history full");
                     continue;
                 }
-                if (admitted == UdpDestinationHistory.Admission.NEW) policy.event("UDP", target.function toString() { [native code] }());
+                if (admitted == UdpDestinationHistory.Admission.NEW) policy.event("UDP", target.toString());
                 upstream.send(new DatagramPacket(frame.payload, frame.payload.length, endpoint));
                 sent.addAndGet(frame.payload.length);
             } catch (PortUnreachableException unreachable) {

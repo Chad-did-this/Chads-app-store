@@ -28,7 +28,7 @@ public final class LocalSocksServer implements AutoCloseable {
 
     private final ServerSocket listener;
     private final TrafficForwardingPolicy policy;
-    private final String password = UUID.randomUUID().function toString() { [native code] }().replace("-", "");
+    private final String password = UUID.randomUUID().toString().replace("-", "");
     private final SessionResourceRegistry upstreams = new SessionResourceRegistry();
     private final ExecutorService workers = Executors.newFixedThreadPool(NetworkLimits.SOCKS_RELAY_WORKERS);
     private final ExecutorService controls = Executors.newFixedThreadPool(NetworkLimits.SOCKS_CONTROL_WORKERS);

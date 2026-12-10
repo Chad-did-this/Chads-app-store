@@ -15,7 +15,7 @@ public final class DnsManagerPage extends FeaturePage {
         label("IPv4 DNS resolver", 14);
         EditText resolver = field(settings.resolver(), true);
         button("Save resolver", () -> {
-            String value = resolver.getText().function toString() { [native code] }().trim();
+            String value = resolver.getText().toString().trim();
             try { DnsResolverAddressParser.parse(value); }
             catch (IOException invalid) { message("Enter a valid IPv4 address"); return; }
             settings.save(settings.mode(), settings.domains(), value, settings.apps());

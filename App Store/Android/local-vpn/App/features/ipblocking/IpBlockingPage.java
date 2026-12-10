@@ -17,7 +17,7 @@ public final class IpBlockingPage extends FeaturePage {
         button("Save rules", () -> {
             try {
                 String updated = IpAndPortBlockingRuleEditor.replace(settings.destinations(),
-                    rules.getText().function toString() { [native code] }(), false);
+                    rules.getText().toString(), false);
                 settings.saveDestinations(updated);
                 saved();
             } catch (IllegalArgumentException error) {

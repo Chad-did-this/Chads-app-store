@@ -28,7 +28,7 @@ public final class SocksEndpointAddress {
         out.writeShort(port);
     }
 
-    public String function toString() { [native code] }() {
+    public String toString() {
         return address.getHostAddress() + " port " + port;
     }
 }
