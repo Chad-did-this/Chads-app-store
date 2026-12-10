@@ -5,7 +5,6 @@ import com.chads.localvpn.core.resources.ResourceCleanupErrorCollector;
 import com.chads.localvpn.core.resources.SessionResourceRegistry;
 import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.data.NetworkLimits;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -17,8 +16,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public final class LocalSocksServer implements AutoCloseable {
 
-    private static final int SOCKS_PROTOCOL_VERSION = 5;
-    private static final int SOCKS_RESERVED_REPLY_BYTE = 0;
     private static final int AUTOMATIC_LISTENING_PORT = 0;
 
     static final InetAddress LOCAL_SOCKS_PROXY_IPV4_ADDRESS;
@@ -92,14 +89,11 @@ public final class LocalSocksServer implements AutoCloseable {
     }
 
     public boolean isProxyHealthy() {
-        return proxyRunning && !clientConnectionListener.isClosed() && connectionAcceptorThread.isAlive();
+        return proxyRunning
+            && !clientConnectionListener.isClosed()
+            && connectionAcceptorThread.isAlive();
     }
 
-    static void sendSocksProtocolReply(DataOutputStream clientResponseOutput, int replyCode, SocksEndpointAddress boundEndpoint) throws IOException {
-        clientResponseOutput.write(new byte[]{SOCKS_PROTOCOL_VERSION, (byte) replyCode, SOCKS_RESERVED_REPLY_BYTE});
-        boundEndpoint.writeSocksEndpointAddress(clientResponseOutput);
-        clientResponseOutput.flush();
-    }
 
     public void cancelProxyConnections() throws IOException {
         proxyRunning = false;

@@ -61,7 +61,7 @@ public final class UdpRelay {
 
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
 
-            LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_GENERAL_FAILURE,
+            SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, SOCKS_GENERAL_FAILURE,
                 new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, AUTOMATIC_UDP_PORT));
 
             return false;
@@ -84,7 +84,7 @@ public final class UdpRelay {
         Runnable handleRelayFailure = () -> closeSocketsAfterRelayFailure(
             clientRelaySocket, upstreamSocket, clientControlSocket);
 
-        LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_ASSOCIATION_SUCCEEDED,
+        SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, SOCKS_ASSOCIATION_SUCCEEDED,
             new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, clientRelaySocket.getLocalPort()));
 
         runPacketRelayWorkersUntilControlConnectionCloses(clientControlSocket,

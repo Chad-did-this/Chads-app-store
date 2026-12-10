@@ -68,26 +68,68 @@ public final class DnsResponseValidator {
 
     private static boolean hasMatchingResponseHeader(byte[] dnsQueryBytes, byte[] dnsResponseBytes) {
 
-        return (dnsResponseBytes[FLAGS_BYTE_OFFSET] & RESPONSE_FLAG) != 0
-            && (dnsResponseBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK) == (dnsQueryBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK)
-            && DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, TRANSACTION_ID_OFFSET)
-                == DnsQueryMessage.readUnsigned16BitValue(dnsQueryBytes, TRANSACTION_ID_OFFSET)
-            && DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, QUESTION_COUNT_OFFSET) == EXPECTED_QUESTION_COUNT;
+        return hasResponseFlag(dnsResponseBytes)
+            && hasMatchingOperationCode(dnsQueryBytes, dnsResponseBytes)
+            && hasMatchingTransactionId(dnsQueryBytes, dnsResponseBytes)
+            && hasExpectedQuestionCount(dnsResponseBytes);
+    }
+
+    private static boolean hasResponseFlag(byte[] dnsResponseBytes) {
+
+        return (dnsResponseBytes[FLAGS_BYTE_OFFSET] & RESPONSE_FLAG) != 0;
+    }
+
+    private static boolean hasMatchingOperationCode(byte[] dnsQueryBytes, byte[] dnsResponseBytes) {
+
+        return (dnsResponseBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK)
+            == (dnsQueryBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK);
+    }
+
+    private static boolean hasMatchingTransactionId(byte[] dnsQueryBytes, byte[] dnsResponseBytes) {
+
+        return DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, TRANSACTION_ID_OFFSET)
+            == DnsQueryMessage.readUnsigned16BitValue(dnsQueryBytes, TRANSACTION_ID_OFFSET);
+    }
+
+    private static boolean hasExpectedQuestionCount(byte[] dnsResponseBytes) {
+
+        return DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, QUESTION_COUNT_OFFSET)
+            == EXPECTED_QUESTION_COUNT;
     }
 
     private static void validateMatchingQuestion(DnsQueryMessage parsedDnsQuery,
             DnsWireFormatName responseQuestionName, byte[] dnsResponseBytes) throws IOException {
 
-        if (responseQuestionName == null
-                || responseQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES > dnsResponseBytes.length
+        if (!hasCompleteResponseQuestion(responseQuestionName, dnsResponseBytes)
                 || !parsedDnsQuery.questionName.hasSameCanonicalDomainName(responseQuestionName)
-                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, responseQuestionName.encodedDomainNameEndOffset)
-                    != parsedDnsQuery.requestedRecordType
-                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes,
-                    responseQuestionName.encodedDomainNameEndOffset + RECORD_CLASS_OFFSET) != parsedDnsQuery.requestedRecordClass) {
+                || !hasMatchingQuestionRecordType(parsedDnsQuery, responseQuestionName, dnsResponseBytes)
+                || !hasMatchingQuestionRecordClass(parsedDnsQuery, responseQuestionName, dnsResponseBytes)) {
 
             throw new IOException("DNS response question mismatch");
         }
+    }
+
+    private static boolean hasCompleteResponseQuestion(DnsWireFormatName responseQuestionName,
+            byte[] dnsResponseBytes) {
+
+        return responseQuestionName != null
+            && responseQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES
+                <= dnsResponseBytes.length;
+    }
+
+    private static boolean hasMatchingQuestionRecordType(DnsQueryMessage parsedDnsQuery,
+            DnsWireFormatName responseQuestionName, byte[] dnsResponseBytes) {
+
+        return DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes,
+            responseQuestionName.encodedDomainNameEndOffset) == parsedDnsQuery.requestedRecordType;
+    }
+
+    private static boolean hasMatchingQuestionRecordClass(DnsQueryMessage parsedDnsQuery,
+            DnsWireFormatName responseQuestionName, byte[] dnsResponseBytes) {
+
+        return DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes,
+            responseQuestionName.encodedDomainNameEndOffset + RECORD_CLASS_OFFSET)
+                == parsedDnsQuery.requestedRecordClass;
     }
 
     public static void validateCompleteResponse(byte[] dnsQueryBytes, byte[] dnsResponseBytes)

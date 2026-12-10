@@ -98,7 +98,7 @@ public final class TcpRelay {
     private void sendConnectionFailureReply(DataOutputStream clientResponseOutput, int socksReplyCode)
             throws IOException {
 
-        LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, socksReplyCode,
+        SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, socksReplyCode,
             new SocksEndpointAddress(LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, NO_BOUND_PORT));
     }
 
@@ -109,7 +109,7 @@ public final class TcpRelay {
                 new TcpConnectionProgressMonitor(tcpIdleTimeoutMilliseconds,
                     () -> handleIdleConnectionTimeout(clientSocket, upstreamSocket))) {
 
-            LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_CONNECTION_SUCCEEDED,
+            SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, SOCKS_CONNECTION_SUCCEEDED,
                 new SocksEndpointAddress(upstreamSocket.getLocalAddress(), upstreamSocket.getLocalPort()));
 
             trafficForwardingPolicy.recordNetworkEvent("TCP", destinationEndpoint.toString());
