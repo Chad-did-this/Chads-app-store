@@ -34,7 +34,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     }
 
     @Override
-    public void start() throws Exception {
+    public void startSessionEngine() throws Exception {
 
         SocketProtection socketProtection = createVpnSocketProtection();
 

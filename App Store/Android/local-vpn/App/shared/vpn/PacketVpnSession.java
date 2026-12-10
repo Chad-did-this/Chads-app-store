@@ -37,7 +37,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
     }
 
     @Override
-    public void start() throws Exception {
+    public void startSessionEngine() throws Exception {
 
         if (!sessionCancellationToken.isActive()) {
             return;

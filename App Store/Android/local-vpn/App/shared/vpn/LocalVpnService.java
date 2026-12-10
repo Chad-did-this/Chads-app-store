@@ -52,10 +52,10 @@ public final class LocalVpnService extends VpnService {
 
     private void recordSessionStateChange(VpnLifecycleStatusSnapshot newLifecycleStatus) {
 
-        String eventType = newLifecycleStatus.state == VpnLifecycleState.FAILED ? "ERROR" : "STATE";
+        String eventType = newLifecycleStatus.lifecycleState == VpnLifecycleState.FAILED ? "ERROR" : "STATE";
 
         VpnActivityLog.recordActivityLogEvent(eventType,
-            "session=" + newLifecycleStatus.generation + " " + newLifecycleStatus.state + " " + newLifecycleStatus.message);
+            "session=" + newLifecycleStatus.sessionGenerationId + " " + newLifecycleStatus.lifecycleState + " " + newLifecycleStatus.statusMessage);
     }
 
     private void stopForegroundServiceIfSessionReleased(VpnLifecycleStatusSnapshot newLifecycleStatus) {
@@ -64,7 +64,7 @@ public final class LocalVpnService extends VpnService {
             return;
         }
 
-        if (newLifecycleStatus.resourcesReleased && lastServiceStartRequestId > 0) {
+        if (newLifecycleStatus.areSessionResourcesReleased && lastServiceStartRequestId > 0) {
 
             stopForeground(STOP_FOREGROUND_REMOVE);
 
@@ -103,7 +103,7 @@ public final class LocalVpnService extends VpnService {
 
     private void startVpnSessionIfAllowed() {
 
-        if (!sessionLifecycleManager.getCurrentLifecycleStatus().canStart()) {
+        if (!sessionLifecycleManager.getCurrentLifecycleStatus().canStartFromLifecycleSnapshot()) {
             return;
         }
 

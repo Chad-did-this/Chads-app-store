@@ -12,7 +12,7 @@ public final class VpnActivityLog {
     private static long discardedLogEventCount;
 
     public static void recordActivityLogEvent(VpnSessionCancellationToken sessionCancellationToken, String eventType, String eventDetails) {
-        recordActivityLogEvent(eventType, "session=" + sessionCancellationToken.id + " " + eventDetails);
+        recordActivityLogEvent(eventType, "session=" + sessionCancellationToken.sessionGenerationId + " " + eventDetails);
     }
 
     public static synchronized void recordActivityLogEvent(String eventType, String eventDetails) {

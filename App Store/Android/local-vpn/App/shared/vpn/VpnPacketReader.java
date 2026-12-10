@@ -25,7 +25,7 @@ public final class VpnPacketReader implements AutoCloseable {
         packetReaderThread = new Thread(() -> readIncomingNetworkPackets(
             sessionCancellationToken, vpnPacketInput, isAppFirewallMode,
             dnsRequestWorkers, dnsPacketHandler, onPacketReaderFailure),
-            "vpn-reader-" + sessionCancellationToken.id);
+            "vpn-reader-" + sessionCancellationToken.sessionGenerationId);
     }
 
     public void startPacketReaderThread() {

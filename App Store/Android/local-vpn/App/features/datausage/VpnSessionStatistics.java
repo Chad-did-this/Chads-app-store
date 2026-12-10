@@ -23,7 +23,7 @@ public final class VpnSessionStatistics {
     private VpnSessionStatistics() {}
 
     public static synchronized void resetStatisticsForNewSession(VpnSessionCancellationToken sessionCancellationToken) {
-        currentSessionGeneration = sessionCancellationToken.id;
+        currentSessionGeneration = sessionCancellationToken.sessionGenerationId;
         allowedEventCount.set(0);
         blockedEventCount.set(0);
         errorEventCount.set(0);
@@ -66,7 +66,7 @@ public final class VpnSessionStatistics {
 
     private static boolean isCurrentSession(VpnSessionCancellationToken sessionCancellationToken) {
 
-        return currentSessionGeneration == sessionCancellationToken.id;
+        return currentSessionGeneration == sessionCancellationToken.sessionGenerationId;
     }
 
     private static boolean isBlockedTrafficEvent(String networkEventType) {

@@ -55,7 +55,7 @@ public final class VpnSessionLifecycleManager {
         }
     }
 
-    public boolean requestVpnSessionStart(String label, ManagedVpnSession.Factory factory) {
+    public boolean requestVpnSessionStart(String sessionDisplayLabel, ManagedVpnSession.Factory sessionFactory) {
         VpnSessionCancellationToken requestedSessionToken;
         VpnLifecycleStatusSnapshot nextStatus;
         synchronized (this) {
@@ -65,16 +65,16 @@ public final class VpnSessionLifecycleManager {
 
             requestedSessionToken = prepareNewSessionState();
 
-            nextStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STARTING, "Starting " + label, false);
+            nextStatus = createAndStoreLifecycleStatus(VpnLifecycleState.STARTING, "Starting " + sessionDisplayLabel, false);
         }
         notifyLifecycleStatusObserver(nextStatus);
-        sessionLifecycleWorker.execute(() -> startSessionWithExclusiveResourceOwnership(requestedSessionToken, label, factory));
+        sessionLifecycleWorker.execute(() -> startSessionWithExclusiveResourceOwnership(requestedSessionToken, sessionFactory));
         return true;
     }
 
     private boolean canAcceptNewSessionStart() {
 
-        return !serviceDestroyed && snapshot.canStart() && areVpnResourcesAvailable();
+        return !serviceDestroyed && snapshot.canStartFromLifecycleSnapshot() && areVpnResourcesAvailable();
     }
 
     private VpnSessionCancellationToken prepareNewSessionState() {
@@ -82,7 +82,7 @@ public final class VpnSessionLifecycleManager {
         VpnSessionCancellationToken newSessionToken = new VpnSessionCancellationToken();
 
         sessionCancellationToken = newSessionToken;
-        generation = newSessionToken.id;
+        generation = newSessionToken.sessionGenerationId;
         sessionFailed = false;
         sessionCleanupFailed = false;
         sessionStopReason = "Stopped";
@@ -99,13 +99,13 @@ public final class VpnSessionLifecycleManager {
             return;
         }
         try {
-            ManagedVpnSession createdVpnSession = factory.create(requestedSessionToken);
+            ManagedVpnSession createdVpnSession = sessionFactory.createSession(requestedSessionToken);
             synchronized (this) {
 
                 managedVpnSession = createdVpnSession;
             }
             if (requestedSessionToken.isActive()) {
-                createdVpnSession.start();
+                createdVpnSession.startSessionEngine();
             }
             publishRunningStatusIfSessionStillActive(requestedSessionToken, createdVpnSession);
         } catch (Exception | LinkageError startupFailure) {
@@ -157,7 +157,7 @@ public final class VpnSessionLifecycleManager {
                 nextStatus = createAndStoreLifecycleStatus(sessionFailed ? VpnLifecycleState.FAILED : VpnLifecycleState.STOPPED,
                     sessionFailed ? sessionStopReason : reason, true);
             } else {
-                if (snapshot.state == VpnLifecycleState.STOPPING) {
+                if (snapshot.lifecycleState == VpnLifecycleState.STOPPING) {
                     return;
                 }
                 closingSessionToken.cancel();
@@ -235,7 +235,7 @@ public final class VpnSessionLifecycleManager {
     public void scheduleSessionHealthCheck() {
         VpnSessionCancellationToken expectedSessionToken;
         synchronized (this) {
-            if (snapshot.state != VpnLifecycleState.RUNNING_UNVERIFIED || sessionCancellationToken == null) {
+            if (snapshot.lifecycleState != VpnLifecycleState.RUNNING_UNVERIFIED || sessionCancellationToken == null) {
                 return;
             }
             expectedSessionToken = sessionCancellationToken;

@@ -1,29 +1,29 @@
 package com.chads.localvpn.vpn.lifecycle;
 
 public final class VpnLifecycleStatusSnapshot {
-    public final long ownerId;
-    public final long generation;
-    public final long revision;
-    public final VpnLifecycleState state;
-    public final String message;
-    public final boolean resourcesReleased;
+    public final long serviceOwnerId;
+    public final long sessionGenerationId;
+    public final long statusRevision;
+    public final VpnLifecycleState lifecycleState;
+    public final String statusMessage;
+    public final boolean areSessionResourcesReleased;
 
-    public VpnLifecycleStatusSnapshot(long ownerId, long generation, long revision, VpnLifecycleState state,
-            String message, boolean resourcesReleased) {
-        this.ownerId = ownerId;
-        this.generation = generation;
-        this.revision = revision;
-        this.state = state;
-        this.message = message;
-        this.resourcesReleased = resourcesReleased;
+    public VpnLifecycleStatusSnapshot(long serviceOwnerId, long sessionGenerationId, long statusRevision, VpnLifecycleState lifecycleState,
+            String statusMessage, boolean areSessionResourcesReleased) {
+        this.serviceOwnerId = serviceOwnerId;
+        this.sessionGenerationId = sessionGenerationId;
+        this.statusRevision = statusRevision;
+        this.lifecycleState = lifecycleState;
+        this.statusMessage = statusMessage;
+        this.areSessionResourcesReleased = areSessionResourcesReleased;
     }
 
-    public boolean canStart() {
-        return resourcesReleased && isRestartableLifecycleState();
+    public boolean canStartFromLifecycleSnapshot() {
+        return areSessionResourcesReleased && isRestartableLifecycleState();
     }
 
     private boolean isRestartableLifecycleState() {
 
-        return state == VpnLifecycleState.STOPPED || state == VpnLifecycleState.FAILED;
+        return lifecycleState == VpnLifecycleState.STOPPED || lifecycleState == VpnLifecycleState.FAILED;
     }
 }
