@@ -6,19 +6,19 @@ import java.net.InetAddress;
 public final class DnsResolverAddressParser {
     private DnsResolverAddressParser() {}
 
-    public static InetAddress parse(String address) throws IOException {
-        if (address == null || !address.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) {
+    public static InetAddress parse(String resolverAddressText) throws IOException {
+        if (resolverAddressText == null || !resolverAddressText.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) {
             throw new IOException("Resolver must be an IPv4 address");
         }
-        String[] parts = address.split("\\.");
-        byte[] raw = new byte[4];
-        for (int index = 0; index < raw.length; index++) {
-            int value = Integer.parseInt(parts[index]);
-            if (value > 255) {
+        String[] addressOctetStrings = resolverAddressText.split("\\.");
+        byte[] addressOctetBytes = new byte[4];
+        for (int octetIndex = 0; octetIndex < addressOctetBytes.length; octetIndex++) {
+            int octetValue = Integer.parseInt(addressOctetStrings[octetIndex]);
+            if (octetValue > 255) {
                 throw new IOException("Invalid resolver IP");
             }
-            raw[index] = (byte) value;
+            addressOctetBytes[octetIndex] = (byte) octetValue;
         }
-        return InetAddress.getByAddress(raw);
+        return InetAddress.getByAddress(addressOctetBytes);
     }
 }

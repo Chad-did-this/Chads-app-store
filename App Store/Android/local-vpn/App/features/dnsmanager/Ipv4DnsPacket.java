@@ -12,27 +12,27 @@ public final class Ipv4DnsPacket {
     private static final int UDP_PROTOCOL = 17;
     private static final int DNS_PORT = 53;
 
-    private final byte[] request;
-    private final int headerLength;
+    private final byte[] originalRequestPacketBytes;
+    private final int ipv4HeaderLength;
     public final byte[] payload;
 
-    private Ipv4DnsPacket(byte[] request, int headerLength, byte[] payload) {
-        this.request = request;
-        this.headerLength = headerLength;
+    private Ipv4DnsPacket(byte[] originalRequestPacketBytes, int ipv4HeaderLength, byte[] payload) {
+        this.originalRequestPacketBytes = originalRequestPacketBytes;
+        this.ipv4HeaderLength = ipv4HeaderLength;
         this.payload = payload;
     }
 
-    public static Ipv4DnsPacket parse(byte[] packet, int length) {
-        if (packet == null || length < MIN_PACKET_BYTES || length > packet.length
+    public static Ipv4DnsPacket parse(byte[] packet, int packetByteCount) {
+        if (packet == null || packetByteCount < MIN_PACKET_BYTES || packetByteCount > packet.length
                 || (packet[0] >>> 4 & 15) != 4 || (packet[9] & 255) != UDP_PROTOCOL) {
             return null;
         }
 
-        int headerLength = (packet[0] & 15) * 4;
-        int totalLength = readUnsigned16BitValue(packet, 2);
+        int ipv4HeaderLength = (packet[0] & 15) * 4;
+        int ipv4TotalPacketLength = readUnsigned16BitValue(packet, 2);
 
-        if (headerLength < IPV4_HEADER_BYTES || headerLength + UDP_HEADER_BYTES > length
-                || totalLength > length || (readUnsigned16BitValue(packet, 6) & 0x3fff) != 0) {
+        if (ipv4HeaderLength < IPV4_HEADER_BYTES || ipv4HeaderLength + UDP_HEADER_BYTES > packetByteCount
+                || ipv4TotalPacketLength > packetByteCount || (readUnsigned16BitValue(packet, 6) & 0x3fff) != 0) {
             return null;
         }
 
@@ -41,51 +41,51 @@ public final class Ipv4DnsPacket {
             return null;
         }
 
-        int udpLength = readUnsigned16BitValue(packet, headerLength + 4);
+        int udpDatagramLength = readUnsigned16BitValue(packet, ipv4HeaderLength + 4);
 
-        if (readUnsigned16BitValue(packet, headerLength + 2) != DNS_PORT || udpLength < UDP_HEADER_BYTES
-                || headerLength + udpLength != totalLength) {
+        if (readUnsigned16BitValue(packet, ipv4HeaderLength + 2) != DNS_PORT || udpDatagramLength < UDP_HEADER_BYTES
+                || ipv4HeaderLength + udpDatagramLength != ipv4TotalPacketLength) {
             return null;
         }
 
         return new Ipv4DnsPacket(
-            Arrays.copyOf(packet, totalLength),
-            headerLength,
-            Arrays.copyOfRange(packet, headerLength + UDP_HEADER_BYTES, headerLength + udpLength)
+            Arrays.copyOf(packet, ipv4TotalPacketLength),
+            ipv4HeaderLength,
+            Arrays.copyOfRange(packet, ipv4HeaderLength + UDP_HEADER_BYTES, ipv4HeaderLength + udpDatagramLength)
         );
     }
 
-    public byte[] response(byte[] dns) {
-        byte[] packet = new byte[MIN_PACKET_BYTES + dns.length];
+    public byte[] response(byte[] dnsResponsePayload) {
+        byte[] packet = new byte[MIN_PACKET_BYTES + dnsResponsePayload.length];
 
         packet[0] = 0x45;
         packet[8] = 64;
         packet[9] = UDP_PROTOCOL;
         writeUnsigned16BitValue(packet, 2, packet.length);
 
-        System.arraycopy(request, 16, packet, 12, 4);
-        System.arraycopy(request, 12, packet, 16, 4);
+        System.arraycopy(originalRequestPacketBytes, 16, packet, 12, 4);
+        System.arraycopy(originalRequestPacketBytes, 12, packet, 16, 4);
 
         writeUnsigned16BitValue(packet, 20, DNS_PORT);
-        writeUnsigned16BitValue(packet, 22, readUnsigned16BitValue(request, headerLength));
-        writeUnsigned16BitValue(packet, 24, UDP_HEADER_BYTES + dns.length);
-        System.arraycopy(dns, 0, packet, MIN_PACKET_BYTES, dns.length);
-        writeUnsigned16BitValue(packet, 10, checksum(packet, 0, IPV4_HEADER_BYTES));
+        writeUnsigned16BitValue(packet, 22, readUnsigned16BitValue(originalRequestPacketBytes, ipv4HeaderLength));
+        writeUnsigned16BitValue(packet, 24, UDP_HEADER_BYTES + dnsResponsePayload.length);
+        System.arraycopy(dnsResponsePayload, 0, packet, MIN_PACKET_BYTES, dnsResponsePayload.length);
+        writeUnsigned16BitValue(packet, 10, calculateIpv4HeaderChecksum(packet, 0, IPV4_HEADER_BYTES));
 
         return packet;
     }
 
-    private static int checksum(byte[] data, int start, int length) {
-        long sum = 0;
+    private static int calculateIpv4HeaderChecksum(byte[] packetBytes, int checksumStartOffset, int packetByteCount) {
+        long checksumSum = 0;
 
-        for (int index = start; index < start + length; index += 2) {
-            sum += readUnsigned16BitValue(data, index);
+        for (int checksumByteOffset = checksumStartOffset; checksumByteOffset < checksumStartOffset + packetByteCount; checksumByteOffset += 2) {
+            checksumSum += readUnsigned16BitValue(packetBytes, checksumByteOffset);
         }
 
-        while ((sum >>> 16) != 0) {
-            sum = (sum & 65535) + (sum >>> 16);
+        while ((checksumSum >>> 16) != 0) {
+            checksumSum = (checksumSum & 65535) + (checksumSum >>> 16);
         }
 
-        return (int) (~sum) & 65535;
+        return (int) (~checksumSum) & 65535;
     }
 }

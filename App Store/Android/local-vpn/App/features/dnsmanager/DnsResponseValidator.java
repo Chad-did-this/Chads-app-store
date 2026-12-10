@@ -3,66 +3,167 @@ package com.chads.localvpn.dns;
 import java.io.IOException;
 
 public final class DnsResponseValidator {
+
+    private static final int DNS_HEADER_BYTES = 12;
+    private static final int MINIMUM_DNS_MESSAGE_BYTES = 17;
+    private static final int MAXIMUM_DNS_MESSAGE_BYTES = 65535;
+    private static final int FLAGS_BYTE_OFFSET = 2;
+    private static final int RESPONSE_FLAG = 128;
+    private static final int OPCODE_MASK = 120;
+    private static final int TRUNCATED_RESPONSE_FLAG = 2;
+    private static final int TRANSACTION_ID_OFFSET = 0;
+    private static final int QUESTION_COUNT_OFFSET = 4;
+    private static final int ANSWER_COUNT_OFFSET = 6;
+    private static final int AUTHORITY_COUNT_OFFSET = 8;
+    private static final int ADDITIONAL_COUNT_OFFSET = 10;
+    private static final int QUESTION_METADATA_BYTES = 4;
+    private static final int RECORD_HEADER_BYTES = 10;
+    private static final int RECORD_CLASS_OFFSET = 2;
+    private static final int RECORD_DATA_LENGTH_OFFSET = 8;
+    private static final int INTERNET_RECORD_CLASS = 1;
+    private static final int IPV4_ADDRESS_RECORD = 1;
+    private static final int IPV6_ADDRESS_RECORD = 28;
+    private static final int NAME_SERVER_RECORD = 2;
+    private static final int CANONICAL_NAME_RECORD = 5;
+    private static final int POINTER_RECORD = 12;
+
     private DnsResponseValidator() {}
 
-    public static int validateResponseQuestion(byte[] dnsQueryBytes, byte[] dnsResponseBytes) throws IOException {
+    public static int validateResponseQuestion(byte[] dnsQueryBytes, byte[] dnsResponseBytes)
+            throws IOException {
+
         DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parseDnsQuery(dnsQueryBytes);
-        if (parsedDnsQuery == null || dnsResponseBytes == null || dnsResponseBytes.length < 17 || dnsResponseBytes.length > 65535
-                || (dnsResponseBytes[2] & 128) == 0 || (dnsResponseBytes[2] & 120) != (dnsQueryBytes[2] & 120)
-                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, 0) != DnsQueryMessage.readUnsigned16BitValue(dnsQueryBytes, 0)
-                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, 4) != 1) {
-            throw new IOException("DNS response header mismatch");
-        }
-        DnsWireFormatName responseQuestionName = DnsWireFormatName.readDomainNameFromPacket(dnsResponseBytes, 12);
-        if (responseQuestionName == null || responseQuestionName.end + 4 > dnsResponseBytes.length || !parsedDnsQuery.questionName.hasSameCanonicalDomainName(responseQuestionName)
-                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, responseQuestionName.end) != parsedDnsQuery.type
-                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, responseQuestionName.end + 2) != parsedDnsQuery.questionClass) {
-            throw new IOException("DNS response question mismatch");
-        }
-        return responseQuestionName.end + 4;
+
+        validateResponseHeader(parsedDnsQuery, dnsQueryBytes, dnsResponseBytes);
+
+        DnsWireFormatName responseQuestionName =
+            DnsWireFormatName.readDomainNameFromPacket(dnsResponseBytes, DNS_HEADER_BYTES);
+
+        validateMatchingQuestion(parsedDnsQuery, responseQuestionName, dnsResponseBytes);
+
+        return responseQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES;
     }
 
-    public static void validateCompleteResponse(byte[] dnsQueryBytes, byte[] dnsResponseBytes) throws IOException {
+    private static void validateResponseHeader(DnsQueryMessage parsedDnsQuery,
+            byte[] dnsQueryBytes, byte[] dnsResponseBytes) throws IOException {
+
+        if (parsedDnsQuery == null || dnsResponseBytes == null
+                || dnsResponseBytes.length < MINIMUM_DNS_MESSAGE_BYTES
+                || dnsResponseBytes.length > MAXIMUM_DNS_MESSAGE_BYTES
+                || (dnsResponseBytes[FLAGS_BYTE_OFFSET] & RESPONSE_FLAG) == 0
+                || (dnsResponseBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK)
+                    != (dnsQueryBytes[FLAGS_BYTE_OFFSET] & OPCODE_MASK)
+                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, TRANSACTION_ID_OFFSET)
+                    != DnsQueryMessage.readUnsigned16BitValue(dnsQueryBytes, TRANSACTION_ID_OFFSET)
+                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, QUESTION_COUNT_OFFSET) != 1) {
+
+            throw new IOException("DNS response header mismatch");
+        }
+    }
+
+    private static void validateMatchingQuestion(DnsQueryMessage parsedDnsQuery,
+            DnsWireFormatName responseQuestionName, byte[] dnsResponseBytes) throws IOException {
+
+        if (responseQuestionName == null
+                || responseQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES > dnsResponseBytes.length
+                || !parsedDnsQuery.questionName.hasSameCanonicalDomainName(responseQuestionName)
+                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, responseQuestionName.encodedDomainNameEndOffset)
+                    != parsedDnsQuery.type
+                || DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes,
+                    responseQuestionName.encodedDomainNameEndOffset + RECORD_CLASS_OFFSET) != parsedDnsQuery.questionClass) {
+
+            throw new IOException("DNS response question mismatch");
+        }
+    }
+
+    public static void validateCompleteResponse(byte[] dnsQueryBytes, byte[] dnsResponseBytes)
+            throws IOException {
+
         int recordByteOffset = validateResponseQuestion(dnsQueryBytes, dnsResponseBytes);
 
-        if ((dnsResponseBytes[2] & 2) != 0) {
+        rejectTruncatedResponse(dnsResponseBytes);
 
-            throw new IOException("Incomplete DNS response");
-
-        }
-
-        int numberOfResourceRecords = DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, 6) + DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, 8)
-            + DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, 10);
+        int numberOfResourceRecords = countResourceRecords(dnsResponseBytes);
 
         for (int recordIndex = 0; recordIndex < numberOfResourceRecords; recordIndex++) {
-            DnsWireFormatName recordOwnerName = DnsWireFormatName.readDomainNameFromPacket(dnsResponseBytes, recordByteOffset);
-            if (recordOwnerName == null || recordOwnerName.end + 10 > dnsResponseBytes.length) {
-                throw new IOException("Invalid DNS record header");
-            }
 
-            int recordType = DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, recordOwnerName.end);
-            int recordClass = DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, recordOwnerName.end + 2);
-            int recordDataLength = DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, recordOwnerName.end + 8);
-
-            recordByteOffset = recordOwnerName.end + 10;
-            int recordDataEndOffset = recordByteOffset + recordDataLength;
-            if (recordDataEndOffset > dnsResponseBytes.length) {
-                throw new IOException("Invalid DNS record size");
-            }
-            if (recordClass == 1 && ((recordType == 1 && recordDataLength != 4) || (recordType == 28 && recordDataLength != 16))) {
-                throw new IOException("Invalid DNS address record size");
-            }
-            if (recordType == 2 || recordType == 5 || recordType == 12) {
-                DnsWireFormatName recordTargetName = DnsWireFormatName.readDomainNameFromPacket(dnsResponseBytes, recordByteOffset);
-                if (recordTargetName == null || recordTargetName.end != recordDataEndOffset) {
-                    throw new IOException("Invalid DNS name record");
-                }
-            }
-
-            recordByteOffset = recordDataEndOffset;
+            recordByteOffset = validateResourceRecordAndFindNextOffset(
+                dnsResponseBytes, recordByteOffset);
         }
+
         if (recordByteOffset != dnsResponseBytes.length) {
             throw new IOException("Unaccounted DNS trailing data");
+        }
+    }
+
+    private static void rejectTruncatedResponse(byte[] dnsResponseBytes) throws IOException {
+
+        if ((dnsResponseBytes[FLAGS_BYTE_OFFSET] & TRUNCATED_RESPONSE_FLAG) != 0) {
+            throw new IOException("Incomplete DNS response");
+        }
+    }
+
+    private static int countResourceRecords(byte[] dnsResponseBytes) {
+
+        return DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, ANSWER_COUNT_OFFSET)
+            + DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, AUTHORITY_COUNT_OFFSET)
+            + DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, ADDITIONAL_COUNT_OFFSET);
+    }
+
+    private static int validateResourceRecordAndFindNextOffset(byte[] dnsResponseBytes,
+            int recordByteOffset) throws IOException {
+
+        DnsWireFormatName recordOwnerName =
+            DnsWireFormatName.readDomainNameFromPacket(dnsResponseBytes, recordByteOffset);
+
+        if (recordOwnerName == null
+                || recordOwnerName.encodedDomainNameEndOffset + RECORD_HEADER_BYTES > dnsResponseBytes.length) {
+            throw new IOException("Invalid DNS record header");
+        }
+
+        int recordType = DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes, recordOwnerName.encodedDomainNameEndOffset);
+        int recordClass = DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes,
+            recordOwnerName.encodedDomainNameEndOffset + RECORD_CLASS_OFFSET);
+        int recordDataLength = DnsQueryMessage.readUnsigned16BitValue(dnsResponseBytes,
+            recordOwnerName.encodedDomainNameEndOffset + RECORD_DATA_LENGTH_OFFSET);
+
+        int recordDataStartOffset = recordOwnerName.encodedDomainNameEndOffset + RECORD_HEADER_BYTES;
+        int recordDataEndOffset = recordDataStartOffset + recordDataLength;
+
+        if (recordDataEndOffset > dnsResponseBytes.length) {
+            throw new IOException("Invalid DNS record size");
+        }
+
+        validateAddressRecordLength(recordClass, recordType, recordDataLength);
+
+        validateNameRecordData(dnsResponseBytes, recordType,
+            recordDataStartOffset, recordDataEndOffset);
+
+        return recordDataEndOffset;
+    }
+
+    private static void validateAddressRecordLength(int recordClass, int recordType,
+            int recordDataLength) throws IOException {
+
+        if (recordClass == INTERNET_RECORD_CLASS
+                && ((recordType == IPV4_ADDRESS_RECORD && recordDataLength != 4)
+                    || (recordType == IPV6_ADDRESS_RECORD && recordDataLength != 16))) {
+            throw new IOException("Invalid DNS address record size");
+        }
+    }
+
+    private static void validateNameRecordData(byte[] dnsResponseBytes, int recordType,
+            int recordDataStartOffset, int recordDataEndOffset) throws IOException {
+
+        if (recordType == NAME_SERVER_RECORD || recordType == CANONICAL_NAME_RECORD
+                || recordType == POINTER_RECORD) {
+
+            DnsWireFormatName recordTargetName = DnsWireFormatName.readDomainNameFromPacket(
+                dnsResponseBytes, recordDataStartOffset);
+
+            if (recordTargetName == null || recordTargetName.encodedDomainNameEndOffset != recordDataEndOffset) {
+                throw new IOException("Invalid DNS name record");
+            }
         }
     }
 }

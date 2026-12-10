@@ -7,25 +7,26 @@ import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 
 public final class VpnActivityLog {
     private static final int MAX_LOG_ROWS = 500;
-    private static final ArrayDeque<String> rows = new ArrayDeque<>();
+    private static final ArrayDeque<String> activityLogRows = new ArrayDeque<>();
     private static long revision;
-    private static long evicted;
+    private static long discardedLogEventCount;
 
-    public static void add(VpnSessionCancellationToken token, String type, String detail) {
-        add(type, "session=" + token.id + " " + detail);
+    public static void add(VpnSessionCancellationToken sessionCancellationToken, String eventType, String eventDetails) {
+        add(eventType, "session=" + sessionCancellationToken.id + " " + eventDetails);
     }
 
-    public static synchronized void add(String type, String detail) {
-        if (rows.size() >= MAX_LOG_ROWS) {
-            rows.removeLast();
-            evicted++;
+    public static synchronized void add(String eventType, String eventDetails) {
+        if (activityLogRows.size() >= MAX_LOG_ROWS) {
+            activityLogRows.removeLast();
+            discardedLogEventCount++;
         }
 
-        rows.addFirst(OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME) + " " + type + " " + detail);
+        activityLogRows.addFirst(OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME) + " " + eventType + " " + eventDetails);
         revision++;
     }
+
     public static synchronized String snapshot() {
-        return "Evicted events: " + evicted + "\n" + String.join("\n", rows);
+        return "Evicted events: " + discardedLogEventCount + "\n" + String.join("\n", activityLogRows);
     }
 
     public static synchronized long revision() {
@@ -33,8 +34,8 @@ public final class VpnActivityLog {
     }
 
     public static synchronized void clear() {
-        rows.clear();
-        evicted = 0;
+        activityLogRows.clear();
+        discardedLogEventCount = 0;
         revision++;
     }
 }

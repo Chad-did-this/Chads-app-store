@@ -35,7 +35,7 @@ public final class LifecycleChecks {
             if (failStart) throw new IOException("Synthetic startup failure");
         }
         public boolean healthy() { return true; }
-        public void sample() {}
+        public void updateSessionTrafficStatistics() {}
         public void close() throws Exception {
             closes++;
             if (failCloseOnce) { failCloseOnce = false; throw new IOException("Synthetic close failure"); }
@@ -159,7 +159,7 @@ public final class LifecycleChecks {
         VpnSessionLifecycleManager owner = new VpnSessionLifecycleManager(queue, ignored -> {});
         owner.start("test", token -> backend);
         queue.drain();
-        for (int index = 0; index < 1000; index++) owner.poll();
+        for (int index = 0; index < 1000; index++) owner.scheduleSessionHealthCheck();
         TestExpectations.equal(1, queue.tasks.size(), "One queued health operation at most");
         queue.drain();
         TestExpectations.require(owner.snapshot().state == VpnLifecycleState.FAILED, "Engine failure retained");

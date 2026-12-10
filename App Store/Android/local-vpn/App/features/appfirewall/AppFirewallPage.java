@@ -19,7 +19,7 @@ public final class AppFirewallPage extends FeaturePage {
         button("Choose apps to block", () -> InstalledAppPicker.show(host, settings.getSavedBlockedApplicationPackages(), apps -> {
             settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), settings.getSavedDnsResolverAddress(), apps);
             count.setText(apps.size() + " apps selected");
-            saved();
+            showSettingsSavedMessage();
         }));
     }
 }

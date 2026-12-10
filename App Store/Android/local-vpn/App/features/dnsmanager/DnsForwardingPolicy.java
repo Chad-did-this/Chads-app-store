@@ -27,7 +27,7 @@ final class DnsForwardingPolicy implements Closeable {
 
         if (domainBlockingRules.blocks(parsedDnsQuery.name)) {
             networkDiagnostics.event("DNS BLOCK", parsedDnsQuery.name);
-            return parsedDnsQuery.failure(dnsQueryBytes, 3);
+            return parsedDnsQuery.createDnsFailureResponse(dnsQueryBytes, 3);
         }
 
         try {
@@ -36,7 +36,7 @@ final class DnsForwardingPolicy implements Closeable {
             return dnsResponseBytes;
         } catch (IOException dnsResolutionFailure) {
             networkDiagnostics.event("DNS ERROR", parsedDnsQuery.name);
-            return parsedDnsQuery.failure(dnsQueryBytes, 2);
+            return parsedDnsQuery.createDnsFailureResponse(dnsQueryBytes, 2);
         }
     }
 

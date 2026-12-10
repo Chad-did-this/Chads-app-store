@@ -17,14 +17,14 @@ public final class PortBlockingPage extends FeaturePage {
     protected void build() {
         label("Applies in Full Traffic mode only.", 16);
         label("Destination ports (one per line, 1–65535)", 14);
-        EditText rules = field(IpAndPortBlockingRuleEditor.select(settings.getSavedIpAndPortBlockingRules(), true), false);
+        EditText rules = field(IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(), true), false);
         rules.setHint("443");
         button("Save rules", () -> {
             try {
-                String updated = IpAndPortBlockingRuleEditor.replace(settings.getSavedIpAndPortBlockingRules(),
+                String updated = IpAndPortBlockingRuleEditor.replaceRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(),
                     rules.getText().toString(), true);
                 settings.saveIpAndPortBlockingRules(updated);
-                saved();
+                showSettingsSavedMessage();
             } catch (IllegalArgumentException error) {
                 message(error.getMessage());
             }

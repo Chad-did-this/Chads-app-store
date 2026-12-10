@@ -67,11 +67,11 @@ public final class ObservationChecks {
     public static void independentCleanup() throws Exception {
         ResourceCleanupErrorCollector cleanup = new ResourceCleanupErrorCollector();
         AtomicLong closed = new AtomicLong();
-        cleanup.attempt(() -> { throw new IOException("Synthetic close failure"); });
-        cleanup.attempt(closed::incrementAndGet);
-        cleanup.attempt(closed::incrementAndGet);
+        cleanup.attemptResourceCleanup(() -> { throw new IOException("Synthetic close failure"); });
+        cleanup.attemptResourceCleanup(closed::incrementAndGet);
+        cleanup.attemptResourceCleanup(closed::incrementAndGet);
         boolean reported = false;
-        try { cleanup.throwIfAny(); } catch (IOException expected) { reported = true; }
+        try { cleanup.throwCollectedCleanupErrors(); } catch (IOException expected) { reported = true; }
         TestExpectations.require(reported, "Cleanup failure retained");
         TestExpectations.equal(2, closed.get(), "Other resources still cleaned");
     }

@@ -25,7 +25,7 @@ public final class DomainBlockingPage extends FeaturePage {
         });
         button("Save domain rules", () -> {
             settings.saveVpnSettings(settings.getSavedOperatingMode(), domains.getText().toString(), settings.getSavedDnsResolverAddress(), settings.getSavedBlockedApplicationPackages());
-            saved();
+            showSettingsSavedMessage();
         });
     }
 }

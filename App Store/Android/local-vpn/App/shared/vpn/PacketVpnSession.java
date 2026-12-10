@@ -36,36 +36,77 @@ public final class PacketVpnSession implements ManagedVpnSession {
         this.onPacketReaderFailure = onPacketReaderFailure;
     }
 
+    @Override
     public void start() throws Exception {
-        if (!sessionCancellationToken.isActive()) {
-            return;
-        }
-        boolean isAppFirewallMode = vpnConfiguration.mode == VpnOperatingMode.FIREWALL;
-        DomainBlockingRules domainBlockingRules = new DomainBlockingRules(vpnConfiguration.domains);
-        if (!isAppFirewallMode) {
-            protectedDnsResolver = new VpnProtectedDnsResolver(vpnService, vpnConfiguration.resolver);
-        }
 
         if (!sessionCancellationToken.isActive()) {
             return;
         }
-        vpnInterfaceDescriptor = VpnInterfaceFactory.open(vpnService, vpnConfiguration);
+
+        boolean isAppFirewallMode = vpnConfiguration.mode == VpnOperatingMode.FIREWALL;
+
+        DomainBlockingRules domainBlockingRules = new DomainBlockingRules(vpnConfiguration.domains);
+
+        initializeDnsResolverIfRequired(isAppFirewallMode);
+
         if (!sessionCancellationToken.isActive()) {
             return;
         }
-        vpnPacketInput = new ParcelFileDescriptor.AutoCloseInputStream(vpnInterfaceDescriptor.dup());
-        DnsPacketHandler dnsPacketHandler = null;
-        if (!isAppFirewallMode) {
-            vpnPacketOutput = new ParcelFileDescriptor.AutoCloseOutputStream(vpnInterfaceDescriptor.dup());
-            dnsRequestWorkers = new ThreadPoolExecutor(NetworkLimits.DNS_WORKERS, NetworkLimits.DNS_WORKERS, 0, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(NetworkLimits.DNS_QUEUE_CAPACITY), new ThreadPoolExecutor.AbortPolicy());
-            dnsPacketHandler = new DnsPacketHandler(sessionCancellationToken, domainBlockingRules, protectedDnsResolver, vpnPacketOutput);
+
+        vpnInterfaceDescriptor = VpnInterfaceFactory.open(vpnService, vpnConfiguration);
+
+        if (!sessionCancellationToken.isActive()) {
+            return;
         }
-        vpnPacketReader = new VpnPacketReader(sessionCancellationToken, vpnPacketInput,
-            isAppFirewallMode, dnsRequestWorkers, dnsPacketHandler, onPacketReaderFailure);
+
+        openVpnPacketInput();
+
+        DnsPacketHandler dnsPacketHandler =
+            initializeDnsPacketProcessingIfRequired(isAppFirewallMode, domainBlockingRules);
+
+        createVpnPacketReader(isAppFirewallMode, dnsPacketHandler);
+
         if (sessionCancellationToken.isActive()) {
+
             vpnPacketReader.start();
         }
+    }
+
+    private void initializeDnsResolverIfRequired(boolean isAppFirewallMode) throws java.io.IOException {
+
+        if (!isAppFirewallMode) {
+
+            protectedDnsResolver = new VpnProtectedDnsResolver(vpnService, vpnConfiguration.resolver);
+        }
+    }
+
+    private void openVpnPacketInput() throws java.io.IOException {
+
+        vpnPacketInput = new ParcelFileDescriptor.AutoCloseInputStream(vpnInterfaceDescriptor.dup());
+    }
+
+    private DnsPacketHandler initializeDnsPacketProcessingIfRequired(boolean isAppFirewallMode,
+            DomainBlockingRules domainBlockingRules) throws java.io.IOException {
+
+        if (isAppFirewallMode) {
+            return null;
+        }
+
+        vpnPacketOutput = new ParcelFileDescriptor.AutoCloseOutputStream(vpnInterfaceDescriptor.dup());
+
+        dnsRequestWorkers = new ThreadPoolExecutor(
+            NetworkLimits.DNS_WORKERS, NetworkLimits.DNS_WORKERS, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(NetworkLimits.DNS_QUEUE_CAPACITY),
+            new ThreadPoolExecutor.AbortPolicy());
+
+        return new DnsPacketHandler(sessionCancellationToken, domainBlockingRules,
+            protectedDnsResolver, vpnPacketOutput);
+    }
+
+    private void createVpnPacketReader(boolean isAppFirewallMode, DnsPacketHandler dnsPacketHandler) {
+
+        vpnPacketReader = new VpnPacketReader(sessionCancellationToken, vpnPacketInput,
+            isAppFirewallMode, dnsRequestWorkers, dnsPacketHandler, onPacketReaderFailure);
     }
 
     public boolean healthy() {
@@ -76,53 +117,53 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         return vpnConfiguration.mode.label;
     }
-    public void sample() {}
+    public void updateSessionTrafficStatistics() {}
 
     public void close() throws Exception {
         sessionCancellationToken.cancel();
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
         if (protectedDnsResolver != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 protectedDnsResolver.close();
                 protectedDnsResolver = null;
             });
         }
 
         if (vpnInterfaceDescriptor != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 vpnInterfaceDescriptor.close();
                 vpnInterfaceDescriptor = null;
             });
         }
 
         if (vpnPacketInput != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 vpnPacketInput.close();
                 vpnPacketInput = null;
             });
         }
 
         if (vpnPacketOutput != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 vpnPacketOutput.close();
                 vpnPacketOutput = null;
             });
         }
 
         if (vpnPacketReader != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 vpnPacketReader.close();
                 vpnPacketReader = null;
             });
         }
 
         if (dnsRequestWorkers != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 WorkerShutdownManager.shutdown(dnsRequestWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
                 dnsRequestWorkers = null;
             });
         }
 
-        cleanupErrors.throwIfAny();
+        cleanupErrors.throwCollectedCleanupErrors();
     }
 }

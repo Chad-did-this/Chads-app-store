@@ -1,14 +1,30 @@
 package com.chads.localvpn.data;
 
 public enum VpnOperatingMode {
-    FULL("full", "Full traffic"), DNS("dns", "DNS filter"), FIREWALL("firewall", "App firewall");
+
+    FULL("full", "Full traffic"),
+    DNS("dns", "DNS filter"),
+    FIREWALL("firewall", "App firewall");
+
     public final String value;
     public final String label;
 
-    VpnOperatingMode(String value, String label) { this.value = value; this.label = label; }
+    VpnOperatingMode(String savedModeValue, String displayLabel) {
 
-    public static VpnOperatingMode parse(String value) {
-        for (VpnOperatingMode mode : values()) if (mode.value.equals(value)) return mode;
+        this.value = savedModeValue;
+        this.label = displayLabel;
+    }
+
+    public static VpnOperatingMode parse(String savedOperatingMode) {
+
+        for (VpnOperatingMode availableMode : values()) {
+
+            if (availableMode.value.equals(savedOperatingMode)) {
+
+                return availableMode;
+            }
+        }
+
         throw new IllegalArgumentException("Unknown VPN mode; select a valid mode on Home");
     }
 }

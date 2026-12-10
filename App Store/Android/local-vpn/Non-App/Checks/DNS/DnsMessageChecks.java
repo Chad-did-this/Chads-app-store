@@ -12,7 +12,7 @@ public final class DnsMessageChecks {
         DnsQueryMessage message = DnsQueryMessage.parseDnsQuery(query);
         TestExpectations.require(message != null, "Valid example question parses");
         TestExpectations.require("example.com".equals(message.name), "Question name is preserved");
-        TestExpectations.equal(0x83, message.failure(query, 3)[3] & 255, "Denial response flags");
+        TestExpectations.equal(0x83, message.createDnsFailureResponse(query, 3)[3] & 255, "Denial response flags");
         TestExpectations.require(DnsQueryMessage.parseDnsQuery(Arrays.copyOf(query, 15)) == null,
             "Truncated question must be rejected");
     }

@@ -1,5 +1,6 @@
 package com.chads.localvpn.vpn;
 
+import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.data.VpnActivityLog;
 import com.chads.localvpn.core.concurrency.WorkerShutdownManager;
 import com.chads.localvpn.data.VpnSessionStatistics;
@@ -11,46 +12,123 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
 public final class VpnPacketReader implements AutoCloseable {
-    private final Thread reader;
 
-    public VpnPacketReader(VpnSessionCancellationToken token, FileInputStream input, boolean firewall,
-            Executor workers, DnsPacketHandler handler, Runnable failed) {
-        reader = new Thread(() -> read(token, input, firewall, workers, handler, failed), "vpn-reader-" + token.id);
+    private static final int NETWORK_PACKET_BUFFER_BYTES = 32768;
+
+    private final Thread packetReaderThread;
+
+    public VpnPacketReader(VpnSessionCancellationToken sessionCancellationToken,
+            FileInputStream vpnPacketInput, boolean isAppFirewallMode,
+            Executor dnsRequestWorkers, DnsPacketHandler dnsPacketHandler,
+            Runnable onPacketReaderFailure) {
+
+        packetReaderThread = new Thread(() -> readIncomingNetworkPackets(
+            sessionCancellationToken, vpnPacketInput, isAppFirewallMode,
+            dnsRequestWorkers, dnsPacketHandler, onPacketReaderFailure),
+            "vpn-reader-" + sessionCancellationToken.id);
     }
 
-    public void start() { reader.start(); }
+    public void start() {
+
+        packetReaderThread.start();
+    }
+
     public boolean healthy() {
 
-        return reader.isAlive();
-    }
-    public void close() throws IOException {
-        reader.interrupt();
-        WorkerShutdownManager.await(reader, 2000);
+        return packetReaderThread.isAlive();
     }
 
-    private void read(VpnSessionCancellationToken token, FileInputStream input, boolean firewall,
-            Executor workers, DnsPacketHandler handler, Runnable failed) {
+    @Override
+    public void close() throws IOException {
+
+        packetReaderThread.interrupt();
+
+        WorkerShutdownManager.await(packetReaderThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+    }
+
+    private void readIncomingNetworkPackets(VpnSessionCancellationToken sessionCancellationToken,
+            FileInputStream vpnPacketInput, boolean isAppFirewallMode,
+            Executor dnsRequestWorkers, DnsPacketHandler dnsPacketHandler,
+            Runnable onPacketReaderFailure) {
+
         try {
-            byte[] buffer = new byte[32768];
-            while (token.isActive()) {
-                int length = input.read(buffer);
-                if (length < 0) {
+
+            byte[] networkPacketBuffer = new byte[NETWORK_PACKET_BUFFER_BYTES];
+
+            while (sessionCancellationToken.isActive()) {
+
+                int numberOfPacketBytesRead = vpnPacketInput.read(networkPacketBuffer);
+
+                if (numberOfPacketBytesRead < 0) {
                     break;
                 }
-                if (length == 0) {
+
+                if (numberOfPacketBytesRead == 0) {
                     continue;
                 }
-                if (firewall) { VpnSessionStatistics.recordNetworkEventStatistics(token, "DROP"); continue; }
-                Ipv4DnsPacket packet = Ipv4DnsPacket.parse(buffer, length);
-                if (packet == null) { VpnSessionStatistics.recordNetworkEventStatistics(token, "DROP"); continue; }
-                try { workers.execute(() -> handler.handle(packet)); }
-                catch (RejectedExecutionException fullQueue) {
-                    VpnSessionStatistics.recordNetworkEventStatistics(token, "DNS ERROR");
-                    VpnActivityLog.add(token, "DNS ERROR", "DNS queue unavailable");
-                }
+
+                processOrDiscardNetworkPacket(sessionCancellationToken, isAppFirewallMode,
+                    dnsRequestWorkers, dnsPacketHandler, networkPacketBuffer,
+                    numberOfPacketBytesRead);
             }
-        } catch (IOException | RuntimeException readFailure) {
-            if (token.isActive()) VpnActivityLog.add(token, "ERROR", "VPN interface read failed");
-        } finally { if (token.isActive()) failed.run(); }
+
+        } catch (IOException | RuntimeException packetReadFailure) {
+
+            if (sessionCancellationToken.isActive()) {
+                VpnActivityLog.add(sessionCancellationToken, "ERROR", "VPN interface read failed");
+            }
+
+        } finally {
+
+            if (sessionCancellationToken.isActive()) {
+                onPacketReaderFailure.run();
+            }
+        }
+    }
+
+    private void processOrDiscardNetworkPacket(VpnSessionCancellationToken sessionCancellationToken,
+            boolean isAppFirewallMode, Executor dnsRequestWorkers, DnsPacketHandler dnsPacketHandler,
+            byte[] networkPacketBuffer, int numberOfPacketBytesRead) {
+
+        if (isAppFirewallMode) {
+
+            recordDiscardedPacket(sessionCancellationToken);
+
+            return;
+        }
+
+        Ipv4DnsPacket incomingDnsPacket =
+            Ipv4DnsPacket.parse(networkPacketBuffer, numberOfPacketBytesRead);
+
+        if (incomingDnsPacket == null) {
+
+            recordDiscardedPacket(sessionCancellationToken);
+
+            return;
+        }
+
+        submitDnsPacketForProcessing(sessionCancellationToken, dnsRequestWorkers,
+            dnsPacketHandler, incomingDnsPacket);
+    }
+
+    private void recordDiscardedPacket(VpnSessionCancellationToken sessionCancellationToken) {
+
+        VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, "DROP");
+    }
+
+    private void submitDnsPacketForProcessing(VpnSessionCancellationToken sessionCancellationToken,
+            Executor dnsRequestWorkers, DnsPacketHandler dnsPacketHandler,
+            Ipv4DnsPacket incomingDnsPacket) {
+
+        try {
+
+            dnsRequestWorkers.execute(() -> dnsPacketHandler.handle(incomingDnsPacket));
+
+        } catch (RejectedExecutionException unavailableDnsQueue) {
+
+            VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, "DNS ERROR");
+
+            VpnActivityLog.add(sessionCancellationToken, "DNS ERROR", "DNS queue unavailable");
+        }
     }
 }

@@ -12,34 +12,40 @@ import java.io.IOException;
 public final class VpnInterfaceFactory {
     private VpnInterfaceFactory() {}
 
-    public static ParcelFileDescriptor open(VpnService service, VpnConfiguration config) throws IOException,
+    public static ParcelFileDescriptor open(VpnService vpnService, VpnConfiguration vpnConfiguration) throws IOException,
             PackageManager.NameNotFoundException {
-        VpnService.Builder builder = service.new Builder().setSession("Local VPN")
+        VpnService.Builder vpnInterfaceBuilder = vpnService.new Builder().setSession("Local VPN")
             .setMtu(NetworkLimits.TUN_MTU).setBlocking(true).addAddress("10.77.0.1", 32);
 
-        if (config.mode == VpnOperatingMode.FIREWALL) {
-            int included = 0;
-            for (String app : config.apps) {
-                if (app.equals(service.getPackageName())) {
+        if (vpnConfiguration.mode == VpnOperatingMode.FIREWALL) {
+            int numberOfIncludedApplications = 0;
+            for (String selectedApplicationPackage : vpnConfiguration.apps) {
+                if (selectedApplicationPackage.equals(vpnService.getPackageName())) {
                     continue;
                 }
-                try { builder.addAllowedApplication(app); included++; }
-                catch (PackageManager.NameNotFoundException missingSelection) {}
+                try {
+
+                    vpnInterfaceBuilder.addAllowedApplication(selectedApplicationPackage);
+
+                    numberOfIncludedApplications++;
+
+                } catch (PackageManager.NameNotFoundException missingSelection) {
+                }
             }
-            if (included == 0) {
+            if (numberOfIncludedApplications == 0) {
                 throw new IOException("Select at least one installed app");
             }
-            builder.addRoute("0.0.0.0", 0).addAddress("fd77::1", 128)
+            vpnInterfaceBuilder.addRoute("0.0.0.0", 0).addAddress("fd77::1", 128)
                 .addRoute("::", 0).addDnsServer("10.77.0.2");
         } else {
-            builder.addRoute("10.77.0.2", 32).addDnsServer("10.77.0.2")
-                .allowFamily(OsConstants.AF_INET6).addDisallowedApplication(service.getPackageName());
+            vpnInterfaceBuilder.addRoute("10.77.0.2", 32).addDnsServer("10.77.0.2")
+                .allowFamily(OsConstants.AF_INET6).addDisallowedApplication(vpnService.getPackageName());
         }
 
-        ParcelFileDescriptor tun = builder.establish();
-        if (tun == null) {
+        ParcelFileDescriptor vpnInterfaceDescriptor = vpnInterfaceBuilder.establish();
+        if (vpnInterfaceDescriptor == null) {
             throw new IOException("VPN permission unavailable");
         }
-        return tun;
+        return vpnInterfaceDescriptor;
     }
 }

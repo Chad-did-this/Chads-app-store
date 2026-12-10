@@ -82,26 +82,26 @@ public final class LocalSocksServer implements AutoCloseable {
         proxyRunning = false;
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
-        cleanupErrors.attempt(clientConnectionListener::close);
+        cleanupErrors.attemptResourceCleanup(clientConnectionListener::close);
         for (Socket clientSocket : connectionAdmission.getAdmittedClientSockets()) {
-            cleanupErrors.attempt(clientSocket::close);
+            cleanupErrors.attemptResourceCleanup(clientSocket::close);
         }
-        cleanupErrors.attempt(upstreamSocketRegistry);
-        cleanupErrors.attempt(trafficForwardingPolicy);
-        cleanupErrors.throwIfAny();
+        cleanupErrors.attemptResourceCleanup(upstreamSocketRegistry);
+        cleanupErrors.attemptResourceCleanup(trafficForwardingPolicy);
+        cleanupErrors.throwCollectedCleanupErrors();
     }
 
     public void close() throws IOException {
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
-        cleanupErrors.attempt(this::cancel);
-        cleanupErrors.attempt(() -> WorkerShutdownManager.await(connectionAcceptorThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(this::cancel);
+        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.await(connectionAcceptorThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
         for (Socket clientSocket : connectionAdmission.getAdmittedClientSockets()) {
-            cleanupErrors.attempt(clientSocket::close);
+            cleanupErrors.attemptResourceCleanup(clientSocket::close);
         }
-        cleanupErrors.attempt(() -> WorkerShutdownManager.shutdown(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
-        cleanupErrors.attempt(() -> WorkerShutdownManager.shutdown(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
-        cleanupErrors.attempt(upstreamSocketRegistry);
-        cleanupErrors.attempt(trafficForwardingPolicy);
-        cleanupErrors.throwIfAny();
+        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.shutdown(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.shutdown(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(upstreamSocketRegistry);
+        cleanupErrors.attemptResourceCleanup(trafficForwardingPolicy);
+        cleanupErrors.throwCollectedCleanupErrors();
     }
 }

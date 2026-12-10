@@ -5,41 +5,99 @@ import java.util.List;
 import com.chads.localvpn.forward.IpAndPortBlockingRules;
 
 public final class IpAndPortBlockingRuleEditor {
+
+    private static final String PORT_RULE_PREFIX = "port:";
+
     private IpAndPortBlockingRuleEditor() {}
 
-    public static String select(String rules, boolean ports) {
-        List<String> selected = new ArrayList<>();
-        for (String token : rules.split("[\\s,]+")) {
-            if (!token.isEmpty() && token.startsWith("port:") == ports)
-                selected.add(ports ? token.substring(5) : token);
+    public static String extractRulesForSelectedBlockingType(String savedRules, boolean isPortRuleEditor) {
+
+        List<String> rulesForSelectedType = new ArrayList<>();
+
+        for (String ruleEntry : savedRules.split("[\\s,]+")) {
+
+            if (!ruleEntry.isEmpty() && isPortRule(ruleEntry) == isPortRuleEditor) {
+
+                rulesForSelectedType.add(isPortRuleEditor
+                    ? ruleEntry.substring(PORT_RULE_PREFIX.length()) : ruleEntry);
+            }
         }
-        return String.join("\n", selected);
+
+        return String.join("\n", rulesForSelectedType);
     }
 
-    public static String replace(String existing, String input, boolean ports) {
-        List<String> combined = new ArrayList<>();
-        for (String token : existing.split("[\\s,]+")) {
-            if (!token.isEmpty() && token.startsWith("port:") != ports) combined.add(token);
+    public static String replaceRulesForSelectedBlockingType(String savedRules,
+            String editedRules, boolean isPortRuleEditor) {
+
+        List<String> combinedRules = preserveRulesOfOtherType(savedRules, isPortRuleEditor);
+
+        appendEditedRules(combinedRules, editedRules, isPortRuleEditor);
+
+        String updatedRules = String.join("\n", combinedRules);
+
+        new IpAndPortBlockingRules(updatedRules);
+
+        return updatedRules;
+    }
+
+    private static List<String> preserveRulesOfOtherType(String savedRules, boolean isPortRuleEditor) {
+
+        List<String> preservedRules = new ArrayList<>();
+
+        for (String ruleEntry : savedRules.split("[\\s,]+")) {
+
+            if (!ruleEntry.isEmpty() && isPortRule(ruleEntry) != isPortRuleEditor) {
+
+                preservedRules.add(ruleEntry);
+            }
         }
-        for (String token : input.split("[\\s,]+")) {
-            if (token.isEmpty()) {
+
+        return preservedRules;
+    }
+
+    private static void appendEditedRules(List<String> combinedRules, String editedRules,
+            boolean isPortRuleEditor) {
+
+        for (String ruleEntry : editedRules.split("[\\s,]+")) {
+
+            if (ruleEntry.isEmpty()) {
                 continue;
             }
-            if (ports) {
-                String number = token.startsWith("port:") ? token.substring(5) : token;
-                if (!number.matches("[0-9]{1,5}")) {
-                    throw new IllegalArgumentException("Invalid port: " + token);
-                }
-                combined.add("port:" + number);
+
+            if (isPortRuleEditor) {
+
+                combinedRules.add(createPortRuleEntry(ruleEntry));
+
             } else {
-                if (token.startsWith("port:")) {
-                    throw new IllegalArgumentException("Enter IP addresses only");
-                }
-                combined.add(token);
+
+                combinedRules.add(validateIpRuleEntry(ruleEntry));
             }
         }
-        String result = String.join("\n", combined);
-        new IpAndPortBlockingRules(result);
-        return result;
+    }
+
+    private static boolean isPortRule(String ruleEntry) {
+
+        return ruleEntry.startsWith(PORT_RULE_PREFIX);
+    }
+
+    private static String createPortRuleEntry(String ruleEntry) {
+
+        String portNumberText = isPortRule(ruleEntry)
+            ? ruleEntry.substring(PORT_RULE_PREFIX.length()) : ruleEntry;
+
+        if (!portNumberText.matches("[0-9]{1,5}")) {
+            throw new IllegalArgumentException("Invalid port: " + ruleEntry);
+        }
+
+        return PORT_RULE_PREFIX + portNumberText;
+    }
+
+    private static String validateIpRuleEntry(String ruleEntry) {
+
+        if (isPortRule(ruleEntry)) {
+            throw new IllegalArgumentException("Enter IP addresses only");
+        }
+
+        return ruleEntry;
     }
 }

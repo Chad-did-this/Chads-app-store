@@ -4,36 +4,40 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongArray;
 
 public final class NetworkDiagnostics {
-    private final TrafficForwardingPolicy.Events sink;
-    private final AtomicLongArray occurrences = new AtomicLongArray(NetworkFailureReason.values().length);
+    private final TrafficForwardingPolicy.Events networkEventListener;
+    private final AtomicLongArray failureOccurrenceCounts = new AtomicLongArray(NetworkFailureReason.values().length);
     private final AtomicLong callbackFailures = new AtomicLong();
 
-    public NetworkDiagnostics(TrafficForwardingPolicy.Events sink) {
-        this.sink = sink;
+    public NetworkDiagnostics(TrafficForwardingPolicy.Events networkEventListener) {
+        this.networkEventListener = networkEventListener;
     }
 
-    public void failure(NetworkFailureReason reason) {
-        long count = occurrences.incrementAndGet(reason.ordinal());
+    public void failure(NetworkFailureReason networkFailureReason) {
+        long failureOccurrenceCount = failureOccurrenceCounts.incrementAndGet(networkFailureReason.ordinal());
 
-        if ((count & (count - 1)) == 0) {
-            String severity = reason == NetworkFailureReason.EXPECTED_EOF ? "INFO " : "ERROR ";
-            event(severity + reason.name(), "occurrences=" + count);
+        if (isPowerOfTwoOccurrence(failureOccurrenceCount)) {
+            String logSeverityPrefix = networkFailureReason == NetworkFailureReason.EXPECTED_EOF ? "INFO " : "ERROR ";
+            event(logSeverityPrefix + networkFailureReason.name(), "occurrences=" + failureOccurrenceCount);
         }
     }
 
-    public void event(String kind, String detail) {
+    public void event(String eventType, String eventDetails) {
         try {
-            sink.event(kind, detail);
+            networkEventListener.event(eventType, eventDetails);
         } catch (RuntimeException failedCallback) {
             callbackFailures.incrementAndGet();
         }
     }
 
-    public long occurrences(NetworkFailureReason reason) {
-        return occurrences.get(reason.ordinal());
+    public long occurrences(NetworkFailureReason networkFailureReason) {
+        return failureOccurrenceCounts.get(networkFailureReason.ordinal());
     }
 
     public long callbackFailures() {
         return callbackFailures.get();
+    }
+    private boolean isPowerOfTwoOccurrence(long failureOccurrenceCount) {
+
+        return (failureOccurrenceCount & (failureOccurrenceCount - 1)) == 0;
     }
 }

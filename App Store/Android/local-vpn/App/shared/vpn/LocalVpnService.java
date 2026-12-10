@@ -23,7 +23,7 @@ public final class LocalVpnService extends VpnService {
     private int lastStartId;
     private final Runnable sessionHealthMonitor = new Runnable() {
         public void run() {
-            sessionLifecycleManager.poll();
+            sessionLifecycleManager.scheduleSessionHealthCheck();
             mainThreadHandler.postDelayed(this, 1000);
         }
     };
