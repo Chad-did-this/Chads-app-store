@@ -8,8 +8,10 @@ import com.chads.localvpn.ui.MainActivity;
 
 public final class ActivityLogPage extends FeaturePage {
 
+    private static final long NO_DISPLAYED_LOG_REVISION = -1;
+
     private TextView activityLogText;
-    private long displayedLogRevision = -1;
+    private long displayedLogRevision = NO_DISPLAYED_LOG_REVISION;
 
     public ActivityLogPage(MainActivity hostActivity) {
 
@@ -25,13 +27,13 @@ public final class ActivityLogPage extends FeaturePage {
     @Override
     protected void buildPageContent() {
 
-        addTextLabel("Latest 500 events; RAM only. Logs may reveal browsing destinations. Share only when intended.", 16);
+        addTextLabel("Latest 500 events; RAM only. Logs may reveal browsing destinations. Share only when intended.", BODY_TEXT_SIZE_SP);
 
         addActionButton("Share activity log", this::shareActivityLog);
 
         addActionButton("Clear activity", this::clearAndRefreshActivityLog);
 
-        activityLogText = addTextLabel("", 13);
+        activityLogText = addTextLabel("", LOG_ENTRY_TEXT_SIZE_SP);
 
         activityLogText.setTextIsSelectable(true);
     }

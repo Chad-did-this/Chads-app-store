@@ -22,9 +22,9 @@ public final class PortBlockingPage extends FeaturePage {
     @Override
     protected void buildPageContent() {
 
-        addTextLabel("Applies in Full Traffic mode only.", 16);
+        addTextLabel("Applies in Full Traffic mode only.", BODY_TEXT_SIZE_SP);
 
-        addTextLabel("Destination ports (one per line, 1–65535)", 14);
+        addTextLabel("Destination ports (one per line, 1–65535)", HELP_TEXT_SIZE_SP);
 
         EditText portBlockingRulesInput = createPortBlockingRulesInput();
 

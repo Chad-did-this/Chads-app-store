@@ -20,9 +20,9 @@ public final class DnsManagerPage extends FeaturePage {
     @Override
     protected void buildPageContent() {
 
-        addTextLabel("Applies in Full Traffic and DNS Filter modes. DNS traffic is unencrypted and uses only the resolver below.", 16);
+        addTextLabel("Applies in Full Traffic and DNS Filter modes. DNS traffic is unencrypted and uses only the resolver below.", BODY_TEXT_SIZE_SP);
 
-        addTextLabel("IPv4 DNS resolver", 14);
+        addTextLabel("IPv4 DNS resolver", HELP_TEXT_SIZE_SP);
 
         EditText dnsResolverAddressInput = addEditableTextField(savedVpnSettings.getSavedDnsResolverAddress(), true);
 

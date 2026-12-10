@@ -9,10 +9,16 @@ import com.chads.localvpn.ui.MainActivity;
 import com.chads.localvpn.data.SavedVpnSettings;
 
 public abstract class FeaturePage {
-    private static final int PAGE_TITLE_TEXT_SIZE = 26;
-    private static final int LABEL_TOP_PADDING = 12;
-    private static final int LABEL_BOTTOM_PADDING = 8;
+    private static final int PAGE_TITLE_TEXT_SIZE_SP = 26;
+    private static final int LABEL_TOP_PADDING_PIXELS = 12;
+    private static final int LABEL_BOTTOM_PADDING_PIXELS = 8;
     private static final int MINIMUM_MULTILINE_INPUT_ROWS = 3;
+
+    protected static final int LOG_ENTRY_TEXT_SIZE_SP = 13;
+    protected static final int HELP_TEXT_SIZE_SP = 14;
+    protected static final int BODY_TEXT_SIZE_SP = 16;
+    protected static final int STATUS_TEXT_SIZE_SP = 18;
+    protected static final int SECTION_HEADING_TEXT_SIZE_SP = 20;
 
     protected final MainActivity hostActivity;
     protected final SavedVpnSettings savedVpnSettings;
@@ -29,17 +35,17 @@ public abstract class FeaturePage {
 
     public final void attachPageToContentLayout(LinearLayout contentLayoutToAttach) {
         pageContentLayout = contentLayoutToAttach;
-        addTextLabel(getPageTitle(), PAGE_TITLE_TEXT_SIZE);
+        addTextLabel(getPageTitle(), PAGE_TITLE_TEXT_SIZE_SP);
         buildPageContent();
     }
 
-    protected TextView addTextLabel(String labelText, int textSize) {
+    protected TextView addTextLabel(String labelText, int textSizeSp) {
 
         TextView textLabel = new TextView(hostActivity);
 
         textLabel.setText(labelText);
-        textLabel.setTextSize(textSize);
-        textLabel.setPadding(0, LABEL_TOP_PADDING, 0, LABEL_BOTTOM_PADDING);
+        textLabel.setTextSize(textSizeSp);
+        textLabel.setPadding(0, LABEL_TOP_PADDING_PIXELS, 0, LABEL_BOTTOM_PADDING_PIXELS);
 
         pageContentLayout.addView(textLabel);
 
