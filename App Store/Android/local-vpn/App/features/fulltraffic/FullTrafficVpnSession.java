@@ -18,92 +18,115 @@ import java.net.DatagramSocket;
 import java.net.Socket;
 
 public final class FullTrafficVpnSession implements ManagedVpnSession {
-    private final VpnService service;
-    private final VpnConfiguration settings;
-    private final VpnSessionCancellationToken token;
-    private LocalSocksServer proxy;
-    private ParcelFileDescriptor tun;
-    private File config;
-    private boolean nativeStarted;
-    private boolean nativeCleanupUncertain;
+    private final VpnService vpnService;
+    private final VpnConfiguration vpnConfiguration;
+    private final VpnSessionCancellationToken sessionCancellationToken;
+    private LocalSocksServer localSocksServer;
+    private ParcelFileDescriptor vpnInterfaceDescriptor;
+    private File nativeTunnelConfigurationFile;
+    private boolean nativeEngineStarted;
+    private boolean nativeEngineTerminationUnconfirmed;
 
-    public FullTrafficVpnSession(VpnService service, VpnConfiguration settings, VpnSessionCancellationToken token) {
-        this.service = service;
-        this.settings = settings;
-        this.token = token;
+    public FullTrafficVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration, VpnSessionCancellationToken sessionCancellationToken) {
+        this.vpnService = vpnService;
+        this.vpnConfiguration = vpnConfiguration;
+        this.sessionCancellationToken = sessionCancellationToken;
     }
 
     public void start() throws Exception {
-        SocketProtection protection = new SocketProtection() {
-            public boolean protect(Socket socket) { return service.protect(socket); }
-            public boolean protect(DatagramSocket socket) { return service.protect(socket); }
+        SocketProtection socketProtection = new SocketProtection() {
+            public boolean protect(Socket socket) {
+
+                return vpnService.protect(socket);
+            }
+            public boolean protect(DatagramSocket socket) {
+
+                return vpnService.protect(socket);
+            }
         };
-        TrafficForwardingPolicy policy = new TrafficForwardingPolicy(settings.domains, settings.destinations,
-            settings.resolver, protection, (kind, detail) -> {
-                VpnSessionStatistics.event(token, kind);
-                VpnActivityLog.add(token, kind, detail);
+        TrafficForwardingPolicy trafficForwardingPolicy = new TrafficForwardingPolicy(vpnConfiguration.domains, vpnConfiguration.destinations,
+            vpnConfiguration.resolver, socketProtection, (eventType, eventDetails) -> {
+                VpnSessionStatistics.event(sessionCancellationToken, eventType);
+                VpnActivityLog.add(sessionCancellationToken, eventType, eventDetails);
             });
-        proxy = new LocalSocksServer(protection, policy);
-        config = File.createTempFile("local-tunnel-", ".yml", service.getCacheDir());
-        NativeTunnelConfigWriter.write(config, proxy);
-        if (!token.isActive()) {
+        localSocksServer = new LocalSocksServer(socketProtection, trafficForwardingPolicy);
+
+        nativeTunnelConfigurationFile = File.createTempFile("local-tunnel-", ".yml", vpnService.getCacheDir());
+        NativeTunnelConfigWriter.write(nativeTunnelConfigurationFile, localSocksServer);
+
+        if (!sessionCancellationToken.isActive()) {
             return;
         }
-        tun = FullTrafficInterfaceFactory.open(service);
-        if (!token.isActive()) {
+        vpnInterfaceDescriptor = FullTrafficInterfaceFactory.open(vpnService);
+
+        if (!sessionCancellationToken.isActive()) {
             return;
         }
         try {
-            nativeStarted = TProxyService.TProxyStartService(config.getAbsolutePath(), tun.getFd());
+            nativeEngineStarted = TProxyService.TProxyStartService(nativeTunnelConfigurationFile.getAbsolutePath(), vpnInterfaceDescriptor.getFd());
         } catch (RuntimeException | LinkageError uncertainStart) {
-            nativeCleanupUncertain = true;
+            nativeEngineTerminationUnconfirmed = true;
             throw uncertainStart;
         }
-        if (!nativeStarted) throw new IOException("Packet engine did not start");
+        if (!nativeEngineStarted) {
+            throw new IOException("Packet engine did not start");
+        }
     }
 
     public boolean healthy() {
-        return nativeStarted && proxy != null && proxy.healthy() && TProxyService.TProxyIsRunning();
+        return nativeEngineStarted && localSocksServer != null && localSocksServer.healthy() && TProxyService.TProxyIsRunning();
     }
-    public String label() { return settings.mode.label; }
+    public String label() {
+
+        return vpnConfiguration.mode.label;
+    }
 
     public void sample() {
-        if (proxy != null) VpnSessionStatistics.bytes(token, proxy.sent.get(), proxy.received.get(), false);
+        if (localSocksServer != null) VpnSessionStatistics.bytes(sessionCancellationToken, localSocksServer.sent.get(), localSocksServer.received.get(), false);
     }
 
     public void close() throws Exception {
-        token.cancel();
-        ResourceCleanupErrorCollector cleanup = new ResourceCleanupErrorCollector();
-        if (proxy != null) cleanup.attempt(proxy::cancel);
-        if (nativeCleanupUncertain) {
-            IOException unconfirmed = new IOException("Native termination remains unconfirmed; TUN retained");
-            if (proxy != null) {
-                try { proxy.close(); } catch (IOException proxyFailure) { unconfirmed.addSuppressed(proxyFailure); }
+        sessionCancellationToken.cancel();
+        ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
+        if (localSocksServer != null) cleanupErrors.attempt(localSocksServer::cancel);
+        if (nativeEngineTerminationUnconfirmed) {
+            IOException terminationFailure = new IOException("Native termination remains unconfirmed; TUN retained");
+            if (localSocksServer != null) {
+                try { localSocksServer.close(); } catch (IOException proxyFailure) { terminationFailure.addSuppressed(proxyFailure); }
             }
-            throw unconfirmed;
+            throw terminationFailure;
         }
-        if (nativeStarted) {
+        if (nativeEngineStarted) {
             try {
-                if (!TProxyService.TProxyStopService()) throw new IOException("Native termination not confirmed");
-                nativeStarted = false;
+                if (!TProxyService.TProxyStopService()) {
+                    throw new IOException("Native termination not confirmed");
+                }
+                nativeEngineStarted = false;
             } catch (Exception | LinkageError error) {
-                nativeCleanupUncertain = true;
-                if (proxy != null) {
-                    try { proxy.close(); } catch (IOException proxyFailure) { error.addSuppressed(proxyFailure); }
+                nativeEngineTerminationUnconfirmed = true;
+                if (localSocksServer != null) {
+                    try { localSocksServer.close(); } catch (IOException proxyFailure) { error.addSuppressed(proxyFailure); }
                 }
                 throw new IOException("Native termination not confirmed; TUN retained", error);
             }
         }
-        if (proxy != null) cleanup.attempt(() -> {
-            proxy.close();
-            VpnSessionStatistics.bytes(token, proxy.sent.get(), proxy.received.get(), true);
-            proxy = null;
+        if (localSocksServer != null) cleanupErrors.attempt(() -> {
+            localSocksServer.close();
+            VpnSessionStatistics.bytes(sessionCancellationToken, localSocksServer.sent.get(), localSocksServer.received.get(), true);
+            localSocksServer = null;
         });
-        if (tun != null) cleanup.attempt(() -> { tun.close(); tun = null; });
-        if (config != null) cleanup.attempt(() -> {
-            if (config.exists() && !config.delete()) throw new IOException("Temporary configuration deletion failed");
-            config = null;
+        if (vpnInterfaceDescriptor != null) {
+            cleanupErrors.attempt(() -> {
+                vpnInterfaceDescriptor.close();
+                vpnInterfaceDescriptor = null;
+            });
+        }
+        if (nativeTunnelConfigurationFile != null) cleanupErrors.attempt(() -> {
+            if (nativeTunnelConfigurationFile.exists() && !nativeTunnelConfigurationFile.delete()) {
+                throw new IOException("Temporary configuration deletion failed");
+            }
+            nativeTunnelConfigurationFile = null;
         });
-        cleanup.throwIfAny();
+        cleanupErrors.throwIfAny();
     }
 }

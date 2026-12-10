@@ -9,43 +9,45 @@ import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class UdpIncomingPacketHandler implements Runnable {
-    private final DatagramSocket upstream;
-    private final UdpDestinationHistory history;
-    private final TrafficForwardingPolicy policy;
-    private final UdpReplyWriter replies;
-    private final AtomicLong received;
-    private final Runnable failed;
+    private final DatagramSocket upstreamSocket;
+    private final UdpDestinationHistory destinationHistory;
+    private final TrafficForwardingPolicy trafficForwardingPolicy;
+    private final UdpReplyWriter replyWriter;
+    private final AtomicLong receivedByteCounter;
+    private final Runnable handleRelayFailure;
 
-    public UdpIncomingPacketHandler(DatagramSocket upstream, UdpDestinationHistory history,
-            TrafficForwardingPolicy policy, UdpReplyWriter replies, AtomicLong received, Runnable failed) {
-        this.upstream = upstream;
-        this.history = history;
-        this.policy = policy;
-        this.replies = replies;
-        this.received = received;
-        this.failed = failed;
+    public UdpIncomingPacketHandler(DatagramSocket upstreamSocket, UdpDestinationHistory destinationHistory,
+            TrafficForwardingPolicy trafficForwardingPolicy, UdpReplyWriter replyWriter, AtomicLong receivedByteCounter, Runnable handleRelayFailure) {
+        this.upstreamSocket = upstreamSocket;
+        this.destinationHistory = destinationHistory;
+        this.trafficForwardingPolicy = trafficForwardingPolicy;
+        this.replyWriter = replyWriter;
+        this.receivedByteCounter = receivedByteCounter;
+        this.handleRelayFailure = handleRelayFailure;
     }
 
     public void run() {
-        byte[] buffer = new byte[65535];
-        while (!upstream.isClosed() && !Thread.currentThread().isInterrupted()) {
+        byte[] receiveBuffer = new byte[65535];
+        while (!upstreamSocket.isClosed() && !Thread.currentThread().isInterrupted()) {
             try {
-                DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
-                upstream.receive(packet);
-                if (!history.acceptReply((InetSocketAddress) packet.getSocketAddress())) {
-                    policy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
+                DatagramPacket upstreamDatagram = new DatagramPacket(receiveBuffer, receiveBuffer.length);
+                upstreamSocket.receive(upstreamDatagram);
+
+                if (!destinationHistory.acceptReply((InetSocketAddress) upstreamDatagram.getSocketAddress())) {
+                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
                     continue;
                 }
-                byte[] payload = Arrays.copyOf(buffer, packet.getLength());
-                if (replies.send(new SocksEndpointAddress(packet.getAddress(), packet.getPort()), payload)) {
-                    received.addAndGet(payload.length);
+
+                byte[] receivedPayload = Arrays.copyOf(receiveBuffer, upstreamDatagram.getLength());
+                if (replyWriter.send(new SocksEndpointAddress(upstreamDatagram.getAddress(), upstreamDatagram.getPort()), receivedPayload)) {
+                    receivedByteCounter.addAndGet(receivedPayload.length);
                 }
             } catch (PortUnreachableException unreachable) {
-                policy.failure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
+                trafficForwardingPolicy.failure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
             } catch (IOException | RuntimeException socketFailure) {
-                if (!upstream.isClosed()) {
-                    failed.run();
-                    policy.failure(NetworkFailureReason.UDP_SOCKET_FAILED);
+                if (!upstreamSocket.isClosed()) {
+                    handleRelayFailure.run();
+                    trafficForwardingPolicy.failure(NetworkFailureReason.UDP_SOCKET_FAILED);
                 }
                 return;
             }

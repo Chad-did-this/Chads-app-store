@@ -8,40 +8,40 @@ import java.io.IOException;
 
 final class DnsForwardingPolicy implements Closeable {
 
-    private final DomainBlockingRules domains;
-    private final UpstreamDnsTransport resolver;
-    private final NetworkDiagnostics diagnostics;
+    private final DomainBlockingRules domainBlockingRules;
+    private final UpstreamDnsTransport upstreamDnsResolver;
+    private final NetworkDiagnostics networkDiagnostics;
 
-    DnsForwardingPolicy(DomainBlockingRules domains, UpstreamDnsTransport resolver, NetworkDiagnostics diagnostics) {
-        this.domains = domains;
-        this.resolver = resolver;
-        this.diagnostics = diagnostics;
+    DnsForwardingPolicy(DomainBlockingRules domainBlockingRules, UpstreamDnsTransport upstreamDnsResolver, NetworkDiagnostics networkDiagnostics) {
+        this.domainBlockingRules = domainBlockingRules;
+        this.upstreamDnsResolver = upstreamDnsResolver;
+        this.networkDiagnostics = networkDiagnostics;
     }
 
-    byte[] resolve(byte[] request) throws IOException {
-        DnsQueryMessage question = DnsQueryMessage.parse(request);
+    byte[] resolve(byte[] dnsQueryBytes) throws IOException {
+        DnsQueryMessage parsedDnsQuery = DnsQueryMessage.parse(dnsQueryBytes);
 
-        if (question == null) {
+        if (parsedDnsQuery == null) {
             throw new IOException("Invalid DNS query");
         }
 
-        if (domains.blocks(question.name)) {
-            diagnostics.event("DNS BLOCK", question.name);
-            return question.failure(request, 3);
+        if (domainBlockingRules.blocks(parsedDnsQuery.name)) {
+            networkDiagnostics.event("DNS BLOCK", parsedDnsQuery.name);
+            return parsedDnsQuery.failure(dnsQueryBytes, 3);
         }
 
         try {
-            byte[] response = resolver.resolve(request);
-            diagnostics.event("DNS ALLOW", question.name);
-            return response;
-        } catch (IOException error) {
-            diagnostics.event("DNS ERROR", question.name);
-            return question.failure(request, 2);
+            byte[] dnsResponseBytes = upstreamDnsResolver.resolve(dnsQueryBytes);
+            networkDiagnostics.event("DNS ALLOW", parsedDnsQuery.name);
+            return dnsResponseBytes;
+        } catch (IOException dnsResolutionFailure) {
+            networkDiagnostics.event("DNS ERROR", parsedDnsQuery.name);
+            return parsedDnsQuery.failure(dnsQueryBytes, 2);
         }
     }
 
     @Override
     public void close() throws IOException {
-        resolver.close();
+        upstreamDnsResolver.close();
     }
 }

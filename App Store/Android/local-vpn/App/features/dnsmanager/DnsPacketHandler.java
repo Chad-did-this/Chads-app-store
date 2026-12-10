@@ -29,6 +29,7 @@ public final class DnsPacketHandler {
     }
 
     public void handle(Ipv4DnsPacket incomingDnsPacket) {
+
         if (!sessionCancellationToken.isActive()) {
             return;
         }
@@ -62,8 +63,16 @@ public final class DnsPacketHandler {
             if (!sessionCancellationToken.isActive()) {
                 return;
             }
-            try { vpnPacketOutput.write(incomingDnsPacket.dnsResponseBytes(dnsResponseBytes)); }
-            catch (IOException dnsFailure) { if (sessionCancellationToken.isActive()) recordDnsEvent("DNS ERROR", "VPN reply write failed"); }
+            try {
+
+                vpnPacketOutput.write(incomingDnsPacket.response(dnsResponseBytes));
+
+            } catch (IOException dnsFailure) {
+
+                if (sessionCancellationToken.isActive()) {
+                    recordDnsEvent("DNS ERROR", "VPN reply write failed");
+                }
+            }
         }
     }
 }

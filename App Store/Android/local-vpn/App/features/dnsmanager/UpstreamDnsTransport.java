@@ -1,8 +1,8 @@
 package com.chads.localvpn.dns;
 
 import com.chads.localvpn.data.NetworkLimits;
-import com.chads.localvpn.core.queryResourceRegistry.SessionResourceRegistry;
-import com.chads.localvpn.core.queryResourceRegistry.SocketProtection;
+import com.chads.localvpn.core.resources.SessionResourceRegistry;
+import com.chads.localvpn.core.resources.SocketProtection;
 import java.io.Closeable;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -91,10 +91,10 @@ public final class UpstreamDnsTransport implements Closeable {
             if (responseLength < 17) {
                 throw new IOException("Invalid DNS TCP response size");
             }
-            byte[] responseDatagram = readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline);
-            DnsResponseValidator.complete(dnsQueryBytes, responseDatagram);
+            byte[] dnsResponseBytes = readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline);
+            DnsResponseValidator.complete(dnsQueryBytes, dnsResponseBytes);
             queryDeadline.remainingMillis();
-            return responseDatagram;
+            return dnsResponseBytes;
         }
     }
 
