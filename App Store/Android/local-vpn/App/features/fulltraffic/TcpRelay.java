@@ -17,6 +17,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class TcpRelay {
+
     private static final int TCP_TRANSFER_BUFFER_BYTES = 16384;
     private static final int SOCKS_CONNECTION_SUCCEEDED = 0;
     private static final int SOCKS_GENERAL_FAILURE = 1;
@@ -154,6 +155,7 @@ public final class TcpRelay {
     }
 
     private void transferDataBetweenSockets(Socket sourceSocket, Socket destinationSocket, AtomicLong transferredByteCounter, TcpConnectionProgressMonitor connectionProgressMonitor) {
+
         try {
             byte[] transferBuffer = new byte[TCP_TRANSFER_BUFFER_BYTES];
             InputStream sourceInputStream = sourceSocket.getInputStream();
@@ -191,6 +193,7 @@ public final class TcpRelay {
     }
 
     private void closeBothSockets(Socket firstSocket, Socket secondSocket) {
+
         boolean socketCleanupFailed = false;
         try {
             firstSocket.close();

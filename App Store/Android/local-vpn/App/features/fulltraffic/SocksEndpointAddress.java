@@ -16,11 +16,13 @@ public final class SocksEndpointAddress {
     public final int endpointPortNumber;
 
     public SocksEndpointAddress(InetAddress endpointIpAddress, int endpointPortNumber) {
+
         this.endpointIpAddress = endpointIpAddress;
         this.endpointPortNumber = endpointPortNumber;
     }
 
     public static SocksEndpointAddress readSocksEndpointAddress(DataInputStream endpointInput) throws IOException {
+
         int addressTypeCode = endpointInput.readUnsignedByte();
         int addressByteCount = getAddressByteCountForType(addressTypeCode);
         byte[] ipAddressBytes = new byte[addressByteCount];
@@ -42,6 +44,7 @@ public final class SocksEndpointAddress {
     }
 
     public void writeSocksEndpointAddress(DataOutputStream endpointOutput) throws IOException {
+
         byte[] ipAddressBytes = endpointIpAddress.getAddress();
         endpointOutput.writeByte(ipAddressBytes.length == IPV4_ADDRESS_BYTES ? IPV4_ADDRESS_TYPE : IPV6_ADDRESS_TYPE);
         endpointOutput.write(ipAddressBytes);
@@ -49,6 +52,7 @@ public final class SocksEndpointAddress {
     }
 
     public String toString() {
+
         return endpointIpAddress.getHostAddress() + " port " + endpointPortNumber;
     }
 }

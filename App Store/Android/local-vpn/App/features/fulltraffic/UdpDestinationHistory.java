@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 public final class UdpDestinationHistory {
+
     public enum UdpDestinationAdmissionResult {
         NEW,
         EXISTING,
@@ -26,6 +27,7 @@ public final class UdpDestinationHistory {
     }
 
     public UdpDestinationHistory(int maximumTrackedDestinations, long destinationIdleTimeoutNanoseconds, LongSupplier monotonicClock) {
+
         if (maximumTrackedDestinations <= 0 || destinationIdleTimeoutNanoseconds <= 0) {
             throw new IllegalArgumentException("Positive UDP history budget required");
         }
@@ -35,6 +37,7 @@ public final class UdpDestinationHistory {
     }
 
     public synchronized UdpDestinationAdmissionResult registerOutgoingUdpDestination(InetSocketAddress destinationEndpoint) {
+
         long currentTimeNanoseconds = monotonicClock.getAsLong();
         removeExpiredDestinationHistory(currentTimeNanoseconds);
         boolean isKnownDestination = lastContactTimeByDestination.containsKey(destinationEndpoint);
@@ -52,6 +55,7 @@ public final class UdpDestinationHistory {
     }
 
     public synchronized boolean acceptReplyFromTrackedDestination(InetSocketAddress destinationEndpoint) {
+
         long currentTimeNanoseconds = monotonicClock.getAsLong();
         Long lastContactTimeNanoseconds = lastContactTimeByDestination.get(destinationEndpoint);
         if (lastContactTimeNanoseconds == null) {

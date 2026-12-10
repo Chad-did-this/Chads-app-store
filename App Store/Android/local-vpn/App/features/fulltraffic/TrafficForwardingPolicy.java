@@ -7,6 +7,7 @@ import java.io.Closeable;
 import java.io.IOException;
 
 public final class TrafficForwardingPolicy implements Closeable {
+
     private static final int INVALID_DESTINATION_PORT = 0;
 
     private final IpAndPortBlockingRules destinationBlockingRules;
@@ -18,13 +19,13 @@ public final class TrafficForwardingPolicy implements Closeable {
         void recordNetworkEvent(String eventType, String eventDetails);
     }
 
-
     public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, String upstreamDnsResolver,
             SocketProtection socketProtection, NetworkEventListener networkEventListener) throws IOException {
         this(domainBlockingRulesText, destinationBlockingRulesText, new UpstreamDnsTransport(upstreamDnsResolver, socketProtection), networkEventListener);
     }
 
     public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, UpstreamDnsTransport upstreamDnsResolver, NetworkEventListener networkEventListener) {
+
         DomainBlockingRules domainBlockingRules = new DomainBlockingRules(domainBlockingRulesText);
         this.destinationBlockingRules = new IpAndPortBlockingRules(destinationBlockingRulesText);
         networkDiagnostics = new NetworkDiagnostics(networkEventListener);
@@ -32,6 +33,7 @@ public final class TrafficForwardingPolicy implements Closeable {
     }
 
     public boolean isDestinationConnectionAllowed(SocksEndpointAddress destinationEndpoint) {
+
         if (isInvalidOrBlockedDestination(destinationEndpoint)) {
             networkDiagnostics.recordNetworkEvent("BLOCK", destinationEndpoint.toString());
             return false;
@@ -46,19 +48,23 @@ public final class TrafficForwardingPolicy implements Closeable {
     }
 
     public byte[] resolveDnsQueryWithBlockingRules(byte[] dnsQueryBytes) throws IOException {
+
         return dnsForwardingPolicy.resolveQueryWithDomainBlockingRules(dnsQueryBytes);
     }
 
     public void recordNetworkEvent(String eventType, String eventDetails) {
+
         networkDiagnostics.recordNetworkEvent(eventType, eventDetails);
     }
 
     public void recordNetworkFailure(NetworkFailureReason networkFailureReason) {
+
         networkDiagnostics.recordNetworkFailure(networkFailureReason);
     }
 
     @Override
     public void close() throws IOException {
+
         dnsForwardingPolicy.close();
     }
 }

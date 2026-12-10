@@ -7,10 +7,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 public final class SocksUsernamePasswordAuthenticator {
+
     private final byte[] expectedUsername = "localvpn".getBytes(StandardCharsets.US_ASCII);
     private final byte[] expectedPassword;
 
     public SocksUsernamePasswordAuthenticator(String proxyAuthenticationPassword) {
+
         expectedPassword = proxyAuthenticationPassword.getBytes(StandardCharsets.US_ASCII);
     }
 

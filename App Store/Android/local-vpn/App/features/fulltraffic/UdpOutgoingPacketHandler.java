@@ -130,7 +130,6 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         }
     }
 
-
     private void forwardOrdinaryUdpPayload(SocksEndpointAddress destinationEndpoint,
             byte[] udpPayload) throws IOException {
 
