@@ -18,12 +18,12 @@ public final class DnsManagerPage extends FeaturePage {
     protected void build() {
         label("Applies in Full Traffic and DNS Filter modes. DNS traffic is unencrypted and uses only the resolver below.", 16);
         label("IPv4 DNS resolver", 14);
-        EditText resolver = field(settings.getSavedDnsResolverAddress(), true);
+        EditText dnsResolverAddressInput = field(settings.getSavedDnsResolverAddress(), true);
         button("Save resolver", () -> {
-            String value = resolver.getText().toString().trim();
-            try { DnsResolverAddressParser.parse(value); }
+            String enteredDnsResolverAddress = dnsResolverAddressInput.getText().toString().trim();
+            try { DnsResolverAddressParser.parse(enteredDnsResolverAddress); }
             catch (IOException invalid) { message("Enter a valid IPv4 address"); return; }
-            settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), value, settings.getSavedBlockedApplicationPackages());
+            settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), enteredDnsResolverAddress, settings.getSavedBlockedApplicationPackages());
             showSettingsSavedMessage();
         });
     }

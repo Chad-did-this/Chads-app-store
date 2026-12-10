@@ -15,10 +15,10 @@ public final class AppFirewallPage extends FeaturePage {
     @Override
     protected void build() {
         label("Applies only in App Firewall mode. Blocks all routed traffic from selected launcher apps; other apps bypass the VPN.", 16);
-        TextView count = label(settings.getSavedBlockedApplicationPackages().size() + " apps selected", 16);
-        button("Choose apps to block", () -> InstalledAppPicker.show(host, settings.getSavedBlockedApplicationPackages(), apps -> {
-            settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), settings.getSavedDnsResolverAddress(), apps);
-            count.setText(apps.size() + " apps selected");
+        TextView selectedApplicationCountLabel = label(settings.getSavedBlockedApplicationPackages().size() + " apps selected", 16);
+        button("Choose apps to block", () -> InstalledAppPicker.show(host, settings.getSavedBlockedApplicationPackages(), selectedBlockedApplicationPackages -> {
+            settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), settings.getSavedDnsResolverAddress(), selectedBlockedApplicationPackages);
+            selectedApplicationCountLabel.setText(selectedBlockedApplicationPackages.size() + " apps selected");
             showSettingsSavedMessage();
         }));
     }
