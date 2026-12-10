@@ -13,6 +13,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class UdpRelay {
+    private static final int AUTOMATIC_UDP_PORT = 0;
+    private static final int SOCKS_ASSOCIATION_SUCCEEDED = 0;
+    private static final int SOCKS_GENERAL_FAILURE = 1;
+
     private final SocketProtection socketProtection;
     private final TrafficForwardingPolicy trafficForwardingPolicy;
     private final ExecutorService trafficRelayWorkers;
@@ -30,28 +34,62 @@ public final class UdpRelay {
         this.upstreamSocketRegistry = upstreamSocketRegistry;
     }
 
-    public void runUdpAssociation(Socket clientControlSocket, DataOutputStream clientResponseOutput, int requestedClientPort) throws IOException {
-        try (SessionResourceRegistry.Lease<DatagramSocket> registeredLocalSocket = upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(0, LocalSocksServer.LOOPBACK));
-             SessionResourceRegistry.Lease<DatagramSocket> registeredRemoteSocket = upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
+    public void runUdpAssociation(Socket clientControlSocket, DataOutputStream clientResponseOutput,
+            int requestedClientPort) throws IOException {
+
+        try (SessionResourceRegistry.Lease<DatagramSocket> registeredLocalSocket =
+                upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(AUTOMATIC_UDP_PORT, LocalSocksServer.LOOPBACK));
+             SessionResourceRegistry.Lease<DatagramSocket> registeredRemoteSocket =
+                upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
+
             DatagramSocket clientRelaySocket = registeredLocalSocket.get();
             DatagramSocket upstreamSocket = registeredRemoteSocket.get();
-            if (!socketProtection.protect(upstreamSocket)) {
-                trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
-                LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 1, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, 0));
+
+            if (!prepareProtectedUpstreamSocket(upstreamSocket, clientResponseOutput)) {
                 return;
             }
-            upstreamSocket.bind(new InetSocketAddress(0));
-            AtomicInteger clientPort = new AtomicInteger(requestedClientPort);
-            UdpDestinationHistory destinationHistory = new UdpDestinationHistory();
-            UdpReplyWriter replyWriter = new UdpReplyWriter(clientRelaySocket, clientPort, trafficForwardingPolicy);
-            Runnable handleRelayFailure = () -> closeSocketsAfterRelayFailure(
-                clientRelaySocket, upstreamSocket, clientControlSocket);
 
-            LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, 0, new SocksEndpointAddress(LocalSocksServer.LOOPBACK, clientRelaySocket.getLocalPort()));
-            runPacketRelayWorkersUntilControlConnectionCloses(clientControlSocket,
-                clientRelaySocket, upstreamSocket, clientPort, destinationHistory,
-                replyWriter, handleRelayFailure);
+            startUdpPacketRelay(clientControlSocket, clientResponseOutput, clientRelaySocket,
+                upstreamSocket, requestedClientPort);
         }
+    }
+
+    private boolean prepareProtectedUpstreamSocket(DatagramSocket upstreamSocket,
+            DataOutputStream clientResponseOutput) throws IOException {
+
+        if (!socketProtection.protect(upstreamSocket)) {
+
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROTECT_FAILED);
+
+            LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_GENERAL_FAILURE,
+                new SocksEndpointAddress(LocalSocksServer.LOOPBACK, AUTOMATIC_UDP_PORT));
+
+            return false;
+        }
+
+        upstreamSocket.bind(new InetSocketAddress(AUTOMATIC_UDP_PORT));
+
+        return true;
+    }
+
+    private void startUdpPacketRelay(Socket clientControlSocket, DataOutputStream clientResponseOutput,
+            DatagramSocket clientRelaySocket, DatagramSocket upstreamSocket, int requestedClientPort) throws IOException {
+
+        AtomicInteger selectedClientUdpPortNumber = new AtomicInteger(requestedClientPort);
+
+        UdpDestinationHistory destinationHistory = new UdpDestinationHistory();
+
+        UdpReplyWriter replyWriter = new UdpReplyWriter(clientRelaySocket, selectedClientUdpPortNumber, trafficForwardingPolicy);
+
+        Runnable handleRelayFailure = () -> closeSocketsAfterRelayFailure(
+            clientRelaySocket, upstreamSocket, clientControlSocket);
+
+        LocalSocksServer.sendSocksProtocolReply(clientResponseOutput, SOCKS_ASSOCIATION_SUCCEEDED,
+            new SocksEndpointAddress(LocalSocksServer.LOOPBACK, clientRelaySocket.getLocalPort()));
+
+        runPacketRelayWorkersUntilControlConnectionCloses(clientControlSocket,
+            clientRelaySocket, upstreamSocket, selectedClientUdpPortNumber, destinationHistory,
+            replyWriter, handleRelayFailure);
     }
 
     private void closeSocketsAfterRelayFailure(DatagramSocket clientRelaySocket,
