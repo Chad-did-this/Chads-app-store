@@ -17,14 +17,14 @@ public final class IpBlockingPage extends FeaturePage {
     protected void build() {
         label("Applies in Full Traffic mode only.", 16);
         label("Destination IP addresses (one per line)", 14);
-        EditText rules = field(IpAndPortBlockingRuleEditor.select(settings.getSavedIpAndPortBlockingRules(), false), false);
+        EditText rules = field(IpAndPortBlockingRuleEditor.extractRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(), false), false);
         rules.setHint("192.0.2.10");
         button("Save rules", () -> {
             try {
-                String updated = IpAndPortBlockingRuleEditor.replace(settings.getSavedIpAndPortBlockingRules(),
+                String updated = IpAndPortBlockingRuleEditor.replaceRulesForSelectedBlockingType(settings.getSavedIpAndPortBlockingRules(),
                     rules.getText().toString(), false);
                 settings.saveIpAndPortBlockingRules(updated);
-                saved();
+                showSettingsSavedMessage();
             } catch (IllegalArgumentException error) {
                 message(error.getMessage());
             }

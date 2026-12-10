@@ -191,7 +191,7 @@ public final class VpnSessionLifecycleManager {
         publish(nextStatus);
     }
 
-    public void poll() {
+    public void scheduleSessionHealthCheck() {
         VpnSessionCancellationToken expectedSessionToken;
         synchronized (this) {
             if (snapshot.state != VpnLifecycleState.RUNNING_UNVERIFIED || sessionCancellationToken == null) {
@@ -217,7 +217,7 @@ public final class VpnSessionLifecycleManager {
 
                     } else {
 
-                        ownedVpnSession.sample();
+                        ownedVpnSession.updateSessionTrafficStatistics();
                     }
                 }
             } catch (RuntimeException | LinkageError healthFailure) {

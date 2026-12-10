@@ -76,53 +76,53 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         return vpnConfiguration.mode.label;
     }
-    public void sample() {}
+    public void updateSessionTrafficStatistics() {}
 
     public void close() throws Exception {
         sessionCancellationToken.cancel();
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
         if (protectedDnsResolver != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 protectedDnsResolver.close();
                 protectedDnsResolver = null;
             });
         }
 
         if (vpnInterfaceDescriptor != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 vpnInterfaceDescriptor.close();
                 vpnInterfaceDescriptor = null;
             });
         }
 
         if (vpnPacketInput != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 vpnPacketInput.close();
                 vpnPacketInput = null;
             });
         }
 
         if (vpnPacketOutput != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 vpnPacketOutput.close();
                 vpnPacketOutput = null;
             });
         }
 
         if (vpnPacketReader != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 vpnPacketReader.close();
                 vpnPacketReader = null;
             });
         }
 
         if (dnsRequestWorkers != null) {
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
                 WorkerShutdownManager.shutdown(dnsRequestWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
                 dnsRequestWorkers = null;
             });
         }
 
-        cleanupErrors.throwIfAny();
+        cleanupErrors.throwCollectedCleanupErrors();
     }
 }

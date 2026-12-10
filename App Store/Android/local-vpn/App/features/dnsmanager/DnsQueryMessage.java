@@ -21,7 +21,7 @@ public final class DnsQueryMessage {
 
         name = decodedQuestionName.text;
         questionName = decodedQuestionName;
-        questionEnd = decodedQuestionName.end + QUESTION_METADATA_BYTES;
+        questionEnd = decodedQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES;
         type = queryRecordType;
         questionClass = queryRecordClass;
     }
@@ -36,12 +36,12 @@ public final class DnsQueryMessage {
             DnsWireFormatName.readDomainNameFromPacket(dnsQueryBytes, DNS_HEADER_BYTES);
 
         if (decodedQuestionName == null
-                || decodedQuestionName.end + QUESTION_METADATA_BYTES > dnsQueryBytes.length) {
+                || decodedQuestionName.encodedDomainNameEndOffset + QUESTION_METADATA_BYTES > dnsQueryBytes.length) {
             return null;
         }
 
-        int queryRecordType = readUnsigned16BitValue(dnsQueryBytes, decodedQuestionName.end);
-        int queryRecordClass = readUnsigned16BitValue(dnsQueryBytes, decodedQuestionName.end + 2);
+        int queryRecordType = readUnsigned16BitValue(dnsQueryBytes, decodedQuestionName.encodedDomainNameEndOffset);
+        int queryRecordClass = readUnsigned16BitValue(dnsQueryBytes, decodedQuestionName.encodedDomainNameEndOffset + 2);
 
         return new DnsQueryMessage(decodedQuestionName, queryRecordType, queryRecordClass);
     }
@@ -55,7 +55,7 @@ public final class DnsQueryMessage {
             && readUnsigned16BitValue(dnsQueryBytes, QUESTION_COUNT_OFFSET) == 1;
     }
 
-    public byte[] failure(byte[] originalQueryBytes, int responseCode) {
+    public byte[] createDnsFailureResponse(byte[] originalQueryBytes, int responseCode) {
 
         byte[] failureResponse = Arrays.copyOf(originalQueryBytes, questionEnd);
 

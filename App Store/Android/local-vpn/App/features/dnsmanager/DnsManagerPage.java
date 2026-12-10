@@ -24,7 +24,7 @@ public final class DnsManagerPage extends FeaturePage {
             try { DnsResolverAddressParser.parse(value); }
             catch (IOException invalid) { message("Enter a valid IPv4 address"); return; }
             settings.saveVpnSettings(settings.getSavedOperatingMode(), settings.getSavedDomainBlockingRules(), value, settings.getSavedBlockedApplicationPackages());
-            saved();
+            showSettingsSavedMessage();
         });
     }
 }

@@ -122,7 +122,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
         return vpnConfiguration.mode.label;
     }
 
-    public void sample() {
+    public void updateSessionTrafficStatistics() {
 
         if (localSocksServer != null) {
 
@@ -141,7 +141,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
         if (localSocksServer != null) {
 
-            cleanupErrors.attempt(localSocksServer::cancel);
+            cleanupErrors.attemptResourceCleanup(localSocksServer::cancel);
         }
 
         stopNativePacketEngineBeforeReleasingInterface();
@@ -152,7 +152,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
         deleteTemporaryNativeConfiguration(cleanupErrors);
 
-        cleanupErrors.throwIfAny();
+        cleanupErrors.throwCollectedCleanupErrors();
     }
 
     private void stopNativePacketEngineBeforeReleasingInterface() throws IOException {
@@ -208,7 +208,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
         if (localSocksServer != null) {
 
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
 
                 localSocksServer.close();
 
@@ -224,7 +224,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
         if (vpnInterfaceDescriptor != null) {
 
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
 
                 vpnInterfaceDescriptor.close();
 
@@ -237,7 +237,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
         if (nativeTunnelConfigurationFile != null) {
 
-            cleanupErrors.attempt(() -> {
+            cleanupErrors.attemptResourceCleanup(() -> {
 
                 if (nativeTunnelConfigurationFile.exists() && !nativeTunnelConfigurationFile.delete()) {
                     throw new IOException("Temporary configuration deletion failed");

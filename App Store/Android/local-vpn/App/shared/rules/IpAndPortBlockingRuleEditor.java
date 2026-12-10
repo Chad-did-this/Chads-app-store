@@ -7,7 +7,7 @@ import com.chads.localvpn.forward.IpAndPortBlockingRules;
 public final class IpAndPortBlockingRuleEditor {
     private IpAndPortBlockingRuleEditor() {}
 
-    public static String select(String rules, boolean ports) {
+    public static String extractRulesForSelectedBlockingType(String rules, boolean ports) {
         List<String> selected = new ArrayList<>();
         for (String token : rules.split("[\\s,]+")) {
             if (!token.isEmpty() && token.startsWith("port:") == ports)
@@ -16,7 +16,7 @@ public final class IpAndPortBlockingRuleEditor {
         return String.join("\n", selected);
     }
 
-    public static String replace(String existing, String input, boolean ports) {
+    public static String replaceRulesForSelectedBlockingType(String existing, String input, boolean ports) {
         List<String> combined = new ArrayList<>();
         for (String token : existing.split("[\\s,]+")) {
             if (!token.isEmpty() && token.startsWith("port:") != ports) combined.add(token);

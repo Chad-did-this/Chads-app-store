@@ -54,16 +54,16 @@ public final class UdpRepairChecks {
         InetSocketAddress first = new InetSocketAddress(ProxyFixture.loopback(), 10001);
         InetSocketAddress second = new InetSocketAddress(ProxyFixture.loopback(), 10002);
         InetSocketAddress third = new InetSocketAddress(ProxyFixture.loopback(), 10003);
-        TestExpectations.require(history.contact(first) == UdpDestinationHistory.Admission.NEW, "First destination admitted");
-        history.contact(second);
-        TestExpectations.require(history.contact(third) == UdpDestinationHistory.Admission.FULL, "History capacity bounded");
+        TestExpectations.require(history.registerOutgoingUdpDestination(first) == UdpDestinationHistory.Admission.NEW, "First destination admitted");
+        history.registerOutgoingUdpDestination(second);
+        TestExpectations.require(history.registerOutgoingUdpDestination(third) == UdpDestinationHistory.Admission.FULL, "History capacity bounded");
         clock.set(90);
         TestExpectations.require(history.acceptReply(first), "Authorized incoming packet accepted");
         clock.set(180);
         TestExpectations.require(history.acceptReply(first), "Inbound activity survives outbound silence");
         TestExpectations.require(!history.acceptReply(second), "Unrefreshed endpoint expires");
         TestExpectations.require(!history.acceptReply(third), "Unsolicited endpoint remains rejected");
-        TestExpectations.require(history.contact(third) == UdpDestinationHistory.Admission.NEW, "Expired slot reclaimed");
+        TestExpectations.require(history.registerOutgoingUdpDestination(third) == UdpDestinationHistory.Admission.NEW, "Expired slot reclaimed");
         clock.set(280);
         TestExpectations.require(!history.acceptReply(first), "Exact idle boundary expires");
     }
@@ -84,7 +84,7 @@ public final class UdpRepairChecks {
              };
              TrafficForwardingPolicy policy = ProxyFixture.policy("", "")) {
             UdpDestinationHistory history = new UdpDestinationHistory();
-            history.contact(expected);
+            history.registerOutgoingUdpDestination(expected);
             UdpReplyWriter writer = new UdpReplyWriter(relay, new AtomicInteger(12346), policy);
             new UdpIncomingPacketHandler(upstream, history, policy, writer, received, upstream::close).run();
             TestExpectations.equal(0, sends.get(), "Unencodable reply not sent");

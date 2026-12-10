@@ -34,7 +34,7 @@ public final class UdpDestinationHistory {
         this.monotonicClock = monotonicClock;
     }
 
-    public synchronized Admission contact(InetSocketAddress destinationEndpoint) {
+    public synchronized Admission registerOutgoingUdpDestination(InetSocketAddress destinationEndpoint) {
         long currentTimeNanoseconds = monotonicClock.getAsLong();
         lastContactTimeByDestination.entrySet().removeIf(entry -> currentTimeNanoseconds - entry.getValue() >= destinationIdleTimeoutNanoseconds);
         boolean isKnownDestination = lastContactTimeByDestination.containsKey(destinationEndpoint);

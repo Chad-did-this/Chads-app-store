@@ -6,7 +6,7 @@ public final class ResourceCleanupErrorCollector {
 
     private IOException collectedCleanupFailure;
 
-    public void attempt(AutoCloseable resourceToClose) {
+    public void attemptResourceCleanup(AutoCloseable resourceToClose) {
 
         try {
 
@@ -23,7 +23,7 @@ public final class ResourceCleanupErrorCollector {
         }
     }
 
-    public void throwIfAny() throws IOException {
+    public void throwCollectedCleanupErrors() throws IOException {
 
         if (collectedCleanupFailure != null) {
 

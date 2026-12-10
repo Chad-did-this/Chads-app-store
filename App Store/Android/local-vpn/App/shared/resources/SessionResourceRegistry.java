@@ -82,9 +82,9 @@ public final class SessionResourceRegistry implements Closeable {
 
         for (Lease<?> resourceLease : resourcesToClose) {
 
-            cleanupErrors.attempt(resourceLease);
+            cleanupErrors.attemptResourceCleanup(resourceLease);
         }
 
-        cleanupErrors.throwIfAny();
+        cleanupErrors.throwCollectedCleanupErrors();
     }
 }

@@ -70,7 +70,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
                     continue;
                 }
                 InetSocketAddress upstreamDestinationAddress = new InetSocketAddress(destinationEndpoint.address, destinationEndpoint.port);
-                UdpDestinationHistory.Admission destinationAdmissionResult = destinationHistory.contact(upstreamDestinationAddress);
+                UdpDestinationHistory.Admission destinationAdmissionResult = destinationHistory.registerOutgoingUdpDestination(upstreamDestinationAddress);
                 if (destinationAdmissionResult == UdpDestinationHistory.Admission.FULL) {
                     trafficForwardingPolicy.failure(NetworkFailureReason.UDP_DESTINATION_FULL);
                     trafficForwardingPolicy.event("DROP", "UDP destination history full");

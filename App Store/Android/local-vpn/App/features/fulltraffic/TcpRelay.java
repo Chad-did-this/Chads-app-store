@@ -103,7 +103,7 @@ public final class TcpRelay {
 
                 destinationOutputStream.write(transferBuffer, 0, numberOfBytesRead);
                 transferredByteCounter.addAndGet(numberOfBytesRead);
-                connectionProgressMonitor.transferred();
+                connectionProgressMonitor.recordSuccessfulDataTransfer();
             }
         } catch (IOException failure) {
             boolean unexpectedTransferFailure = connectionProgressMonitor.active() && !sourceSocket.isClosed() && !destinationSocket.isClosed();

@@ -49,7 +49,7 @@ public abstract class FeaturePage {
         return input;
     }
 
-    protected void saved() {
+    protected void showSettingsSavedMessage() {
         Toast.makeText(host, "Saved. Restart VPN to apply rules.", Toast.LENGTH_SHORT).show();
     }
 

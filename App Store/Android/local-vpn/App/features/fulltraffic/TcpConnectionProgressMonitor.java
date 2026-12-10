@@ -20,7 +20,7 @@ public final class TcpConnectionProgressMonitor implements AutoCloseable {
         scheduledIdleCheck = NetworkDeadlineScheduler.schedule(this::checkConnectionIdleDeadline, idleTimeoutNanoseconds, TimeUnit.NANOSECONDS);
     }
 
-    public synchronized void transferred() {
+    public synchronized void recordSuccessfulDataTransfer() {
         if (!monitorClosed) {
 
             lastSuccessfulTransferNanoseconds = System.nanoTime();

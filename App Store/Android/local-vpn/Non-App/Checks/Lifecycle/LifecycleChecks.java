@@ -35,7 +35,7 @@ public final class LifecycleChecks {
             if (failStart) throw new IOException("Synthetic startup failure");
         }
         public boolean healthy() { return true; }
-        public void sample() {}
+        public void updateSessionTrafficStatistics() {}
         public void close() throws Exception {
             closes++;
             if (failCloseOnce) { failCloseOnce = false; throw new IOException("Synthetic close failure"); }

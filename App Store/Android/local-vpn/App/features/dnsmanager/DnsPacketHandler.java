@@ -42,7 +42,7 @@ public final class DnsPacketHandler {
         byte[] dnsResponseBytes;
 
         if (domainBlockingRules.blocks(parsedDnsQuery.name)) {
-            dnsResponseBytes = parsedDnsQuery.failure(incomingDnsPacket.payload, 3);
+            dnsResponseBytes = parsedDnsQuery.createDnsFailureResponse(incomingDnsPacket.payload, 3);
             recordDnsEvent("BLOCK", parsedDnsQuery.name);
         } else {
             try {
@@ -52,7 +52,7 @@ public final class DnsPacketHandler {
                 }
                 recordDnsEvent("ALLOW", parsedDnsQuery.name);
             } catch (IOException dnsFailure) {
-                dnsResponseBytes = parsedDnsQuery.failure(incomingDnsPacket.payload, 2);
+                dnsResponseBytes = parsedDnsQuery.createDnsFailureResponse(incomingDnsPacket.payload, 2);
                 if (sessionCancellationToken.isActive()) {
                     recordDnsEvent("DNS ERROR", parsedDnsQuery.name);
                 }
