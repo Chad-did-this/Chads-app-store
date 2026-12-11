@@ -12,9 +12,10 @@ No Java statement or display-text line exceeds the prior 145-character audit aid
 Source check retains eight feature folders, unique package/class paths and a maximum
 of two authored directory levels below App. New native ownership code has one job
 and lives in the existing Full Traffic folder. No extra authored folder nesting.
-Category 1 closure requires the candidate's Android compilation and both lints to
-pass in the verification branch before integration. This is source acceptance,
-not a claim that networking or other categories are complete.
+Category 1 is CLOSED against its source acceptance criteria: the bounded review,
+source structure checks, Android compilation, debug lint and release lint passed.
+This is source acceptance, not a claim that networking or other categories are
+complete. Authored Java count is now 80, including the native ownership class.
 
 CATEGORY 2 — IMPLEMENTED FIRST SLICE; CATEGORY REMAINS OPEN
 - One process-owned lifecycle manager survives Android service replacement.
@@ -95,3 +96,16 @@ intentional. Successful retries recover cleanup only; cancelled sessions never
 restart. Native join failure/start uncertainty requires process-level recovery;
 no unsafe automatic release or in-process native retry is claimed.
 Categories 3–10 are not closed by this change.
+
+VERIFIED CANDIDATE EVIDENCE
+Source candidate: ec95eafc38974055155c2f34f8c8bd4b56b685e5
+Run: https://github.com/Chad-did-this/Chads-app-store/actions/runs/48739164171
+Job: 149826849653, completed successfully.
+65/65 regression scenarios passed with JVM assertions enabled and disabled.
+Clean Android Debug assembly, debug lint and release lint all passed.
+Local additional baseline controls: 4/4 passed in both assertion modes; capacity
+observation remains 16 admitted sessions with the seventeenth rejected. No claim
+that these controls close Category 3 or prove device networking.
+This acceptance addendum changes documentation only. App and check blobs remain
+identical to that tested candidate; final verification repeats on the complete
+project before main integration.
