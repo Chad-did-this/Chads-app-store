@@ -6,6 +6,7 @@ trap 'rm -rf "$OUT"' EXIT
 mapfile -d '' CHECK_FILES < <(find Non-App/Checks -name '*.java' -print0 | sort -z)
 python3 Non-App/Checks/CheckSourceOrganization.py
 HOST_SOURCES=(
+    "App/features/fulltraffic/NativePacketEngineOwner.java"
     "App/features/activitylog/VpnActivityLog.java"
     "App/features/datausage/VpnSessionStatistics.java"
     "App/features/dnsmanager/DnsForwardingPolicy.java"

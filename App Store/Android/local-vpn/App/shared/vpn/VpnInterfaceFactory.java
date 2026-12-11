@@ -29,6 +29,10 @@ public final class VpnInterfaceFactory {
             configureDnsFilterInterface(vpnService, vpnInterfaceBuilder);
         }
 
+        if (VpnService.prepare(vpnService) != null) {
+            throw new IOException("VPN permission unavailable");
+        }
+
         ParcelFileDescriptor vpnInterfaceDescriptor = vpnInterfaceBuilder.establish();
         if (vpnInterfaceDescriptor == null) {
             throw new IOException("VPN permission unavailable");

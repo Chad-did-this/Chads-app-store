@@ -44,7 +44,8 @@ public final class LocalSocksServer implements AutoCloseable {
         this(socketProtection, trafficForwardingPolicy, NetworkLimits.TCP_IDLE_TIMEOUT_MS);
     }
 
-    public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy, int tcpIdleTimeoutMilliseconds) throws IOException {
+    public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy,
+        int tcpIdleTimeoutMilliseconds) throws IOException {
 
         if (tcpIdleTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive TCP idle budget required");
@@ -123,10 +124,13 @@ public final class LocalSocksServer implements AutoCloseable {
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
         cleanupErrors.attemptResourceCleanup(this::cancelProxyConnections);
-        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread,
+            NetworkLimits.WORKER_STOP_TIMEOUT_MS));
         closeAdmittedClientSockets(cleanupErrors);
-        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
-        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(() ->
+            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        cleanupErrors.attemptResourceCleanup(() ->
+            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
         cleanupErrors.attemptResourceCleanup(upstreamSocketRegistry);
         cleanupErrors.attemptResourceCleanup(trafficForwardingPolicy);
         cleanupErrors.throwCollectedCleanupErrors();

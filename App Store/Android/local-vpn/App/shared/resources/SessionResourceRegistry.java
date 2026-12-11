@@ -15,6 +15,7 @@ public final class SessionResourceRegistry implements Closeable {
 
         private final SessionResourceRegistry owningRegistry;
         private final T ownedResource;
+        private boolean resourceReleased;
 
         private OwnedResourceLease(SessionResourceRegistry owningRegistry, T ownedResource) {
 
@@ -28,9 +29,14 @@ public final class SessionResourceRegistry implements Closeable {
         }
 
         @Override
-        public void close() throws IOException {
+        public synchronized void close() throws IOException {
+
+            if (resourceReleased) {
+                return;
+            }
 
             ownedResource.close();
+            resourceReleased = true;
 
             synchronized (owningRegistry) {
 

@@ -23,7 +23,8 @@ public final class DnsPacketHandler {
     private final VpnProtectedDnsResolver protectedDnsResolver;
     private final FileOutputStream vpnPacketOutput;
 
-    public DnsPacketHandler(VpnSessionCancellationToken sessionCancellationToken, DomainBlockingRules domainBlockingRules, VpnProtectedDnsResolver protectedDnsResolver, FileOutputStream vpnPacketOutput) {
+    public DnsPacketHandler(VpnSessionCancellationToken sessionCancellationToken, DomainBlockingRules domainBlockingRules,
+        VpnProtectedDnsResolver protectedDnsResolver, FileOutputStream vpnPacketOutput) {
 
         this.sessionCancellationToken = sessionCancellationToken;
         this.domainBlockingRules = domainBlockingRules;

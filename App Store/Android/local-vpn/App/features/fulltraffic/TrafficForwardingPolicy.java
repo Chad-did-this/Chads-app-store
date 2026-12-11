@@ -21,10 +21,12 @@ public final class TrafficForwardingPolicy implements Closeable {
 
     public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, String upstreamDnsResolver,
             SocketProtection socketProtection, NetworkEventListener networkEventListener) throws IOException {
-        this(domainBlockingRulesText, destinationBlockingRulesText, new UpstreamDnsTransport(upstreamDnsResolver, socketProtection), networkEventListener);
+        this(domainBlockingRulesText, destinationBlockingRulesText, new UpstreamDnsTransport(upstreamDnsResolver, socketProtection),
+            networkEventListener);
     }
 
-    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, UpstreamDnsTransport upstreamDnsResolver, NetworkEventListener networkEventListener) {
+    public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText,
+        UpstreamDnsTransport upstreamDnsResolver, NetworkEventListener networkEventListener) {
 
         DomainBlockingRules domainBlockingRules = new DomainBlockingRules(domainBlockingRulesText);
         this.destinationBlockingRules = new IpAndPortBlockingRules(destinationBlockingRulesText);

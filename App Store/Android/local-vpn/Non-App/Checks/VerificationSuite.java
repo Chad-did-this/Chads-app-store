@@ -12,6 +12,9 @@ import checks.proxy.ProxyAuthenticationChecks;
 import checks.proxy.ProxyDiagnosticChecks;
 import checks.proxy.NetworkDiagnosticChecks;
 import checks.lifecycle.LifecycleChecks;
+import checks.lifecycle.CategoryTwoLifecycleChecks;
+import checks.lifecycle.ServiceAttachmentChecks;
+import checks.lifecycle.NativeEngineOwnershipChecks;
 import checks.lifecycle.ObservationChecks;
 import checks.lifecycle.WorkerTerminationChecks;
 import checks.tcp.TcpForwardingChecks;
@@ -47,6 +50,18 @@ public final class VerificationSuite {
     }
 
     private void regression() {
+        check("Queued startup reserves process resources", CategoryTwoLifecycleChecks::queuedStartClaimsOwnership);
+        check("Rejected startup releases reservation", CategoryTwoLifecycleChecks::rejectedStartReleasesReservation);
+        check("Rejected cleanup retains ownership", CategoryTwoLifecycleChecks::rejectedCleanupRetainsOwnership);
+        check("Rejected health work recovers", CategoryTwoLifecycleChecks::rejectedHealthCheckCanRecover);
+        check("Original failure survives cleanup failure", CategoryTwoLifecycleChecks::primaryFailureSurvivesCleanupFailure);
+        check("Concurrent lease release is exclusive", CategoryTwoLifecycleChecks::concurrentLeaseCloseIsExclusive);
+        check("One hundred lifecycle cycles", CategoryTwoLifecycleChecks::repeatedCyclesReleaseOwners);
+        check("Service replacement recovers old owner", ServiceAttachmentChecks::replacementServiceRecoversOriginalOwner);
+        check("Native timeout retains owner and recovers", NativeEngineOwnershipChecks::timeoutRetainsOwnerAndLaterJoinRecovers);
+        check("Native join failure never becomes success", NativeEngineOwnershipChecks::failedJoinNeverBecomesFalseSuccess);
+        check("Uncertain native calls retain interface", NativeEngineOwnershipChecks::uncertainNativeCallsRetainInterface);
+        check("Exited native thread still requires join", NativeEngineOwnershipChecks::exitedThreadStillRequiresJoin);
         check("DNS domain matching", DomainRuleChecks::domainMatching);
         check("DNS message parsing", DnsMessageChecks::messageParsing);
         check("IPv4 DNS packet round trip", Ipv4DnsPacketChecks::ipv4PacketRoundTrip);

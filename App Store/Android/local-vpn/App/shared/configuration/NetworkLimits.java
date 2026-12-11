@@ -2,6 +2,8 @@ package com.chads.localvpn.data;
 
 public final class NetworkLimits {
 
+    public static final long NATIVE_TERMINATION_WAIT_MILLISECONDS = 2000;
+
     private NetworkLimits() {}
 
     public static final int SOCKS_SESSION_LIMIT = 16;

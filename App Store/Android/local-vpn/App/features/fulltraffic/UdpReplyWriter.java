@@ -30,7 +30,8 @@ public final class UdpReplyWriter {
             return false;
         }
         byte[] encodedSocksUdpReply = SocksUdpPacket.encodeSocksUdpFrame(sourceEndpoint, replyPayload);
-        clientRelaySocket.send(new DatagramPacket(encodedSocksUdpReply, encodedSocksUdpReply.length, LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, destinationClientPort));
+        clientRelaySocket.send(new DatagramPacket(encodedSocksUdpReply, encodedSocksUdpReply.length,
+            LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS, destinationClientPort));
         return true;
     }
 
