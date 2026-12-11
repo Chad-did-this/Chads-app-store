@@ -38,7 +38,7 @@ public final class UdpNetworkChecks {
             if (kind.equals("ERROR UDP_UNEXPECTED_SOURCE")) wrongSource.countDown();
             if (kind.equals("ERROR UDP_INVALID_FRAME")) malformed.countDown();
         });
-        try (LocalSocksServer server = new LocalSocksServer(new LoopbackProtection(), policy);
+        try (LocalSocksServer server = ProxyFixture.open(new LoopbackProtection(), policy);
              UdpEchoFixture echo = new UdpEchoFixture();
              SocksTestClient control = new SocksTestClient(server);
              DatagramSocket client = new DatagramSocket(0, ProxyFixture.loopback());
@@ -64,7 +64,7 @@ public final class UdpNetworkChecks {
         TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", "127.0.0.1", new LoopbackProtection(), (kind, detail) -> {
             if (kind.equals("ERROR UDP_UNEXPECTED_SOURCE")) rejected.countDown();
         });
-        try (LocalSocksServer server = new LocalSocksServer(new LoopbackProtection(), policy);
+        try (LocalSocksServer server = ProxyFixture.open(new LoopbackProtection(), policy);
              DatagramSocket target = new DatagramSocket(0, ProxyFixture.loopback());
              DatagramSocket rogue = new DatagramSocket(0, ProxyFixture.loopback());
              SocksTestClient control = new SocksTestClient(server);
@@ -106,7 +106,7 @@ public final class UdpNetworkChecks {
         TrafficForwardingPolicy policy = new TrafficForwardingPolicy("", "", "127.0.0.1", protection, (kind, detail) -> {
             if (kind.equals("ERROR PROTECT_FAILED")) diagnosed.countDown();
         });
-        try (LocalSocksServer server = new LocalSocksServer(protection, policy);
+        try (LocalSocksServer server = ProxyFixture.open(protection, policy);
              SocksTestClient control = new SocksTestClient(server)) {
             TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP protection authentication");
             control.request(3, 0, 1);
@@ -122,7 +122,7 @@ public final class UdpNetworkChecks {
             public boolean protectSocketFromVpnRouting(Socket socket) { return true; }
             public boolean protectSocketFromVpnRouting(DatagramSocket socket) { upstream.set(socket); return true; }
         };
-        try (LocalSocksServer server = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
+        try (LocalSocksServer server = ProxyFixture.open(protection, ProxyFixture.policy("", ""));
              SocksTestClient control = new SocksTestClient(server)) {
             TestExpectations.equal(0, control.authenticate(server.getProxyAuthenticationPassword()), "UDP cancellation authentication");
             SocksEndpointAddress relay = control.request(3, 0, 0);

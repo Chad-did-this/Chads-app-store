@@ -12,6 +12,10 @@ import checks.proxy.ProxyAuthenticationChecks;
 import checks.proxy.ProxyDiagnosticChecks;
 import checks.proxy.NetworkDiagnosticChecks;
 import checks.lifecycle.LifecycleChecks;
+import checks.lifecycle.IndependentCancellationChecks;
+import checks.lifecycle.LifecycleFailureProbes;
+import checks.lifecycle.LifecycleDeadlineChecks;
+import checks.lifecycle.ResourceAcquisitionChecks;
 import checks.lifecycle.CategoryTwoLifecycleChecks;
 import checks.lifecycle.ServiceAttachmentChecks;
 import checks.lifecycle.NativeEngineOwnershipChecks;
@@ -50,6 +54,21 @@ public final class VerificationSuite {
     }
 
     private void regression() {
+        check("Stop cancels networking during blocked startup", IndependentCancellationChecks::stopCancelsNetworkingWhileStartupIsBlocked);
+        check("Pending cancellation worker retains ownership", IndependentCancellationChecks::pendingCancellationWorkerRetainsSessionOwnership);
+        check("Failed cancellation still cleans backend", IndependentCancellationChecks::failedCancellationStillAttemptsBackendCleanup);
+        check("Recovery evidence survives repeated Stop", LifecycleFailureProbes::repeatedStopPreservesRecoveryReason);
+        check("Lifecycle observer failure is recorded", LifecycleFailureProbes::observerFailureIsRecordedWithoutInterruptingLifecycle);
+        check("Proxy listener acquired after construction", LifecycleFailureProbes::proxyDoesNotListenBeforeOwnerCanRegisterIt);
+        check("Stalled startup watchdog and late recovery", LifecycleDeadlineChecks::stalledStartupCancelsAndRetainsOwnership);
+        check("Stalled health watchdog and late recovery", LifecycleDeadlineChecks::stalledHealthCheckCancelsAndRetainsOwnership);
+        check("Overall cleanup deadline and exclusive retry", LifecycleDeadlineChecks::overallCleanupDeadlineDoesNotDuplicateClose);
+        check("Retired lifecycle deadlines are ignored", LifecycleDeadlineChecks::staleDeadlinesCannotCancelReplacement);
+        check("Rejected watchdog retains ownership", LifecycleDeadlineChecks::rejectedWatchdogNeverCertifiesCleanup);
+        check("Pending acquisition prevents false release", ResourceAcquisitionChecks::pendingAcquisitionPreventsFalseRelease);
+        check("Canceled registry prevents acquisition", ResourceAcquisitionChecks::canceledRegistryDoesNotBeginAcquisition);
+        check("Failed acquisition releases reservation", ResourceAcquisitionChecks::failedAcquisitionReleasesReservation);
+        check("Proxy construction has no listener", ResourceAcquisitionChecks::proxyConstructionDoesNotAcquireListener);
         check("Queued startup reserves process resources", CategoryTwoLifecycleChecks::queuedStartClaimsOwnership);
         check("Rejected startup releases reservation", CategoryTwoLifecycleChecks::rejectedStartReleasesReservation);
         check("Rejected cleanup retains ownership", CategoryTwoLifecycleChecks::rejectedCleanupRetainsOwnership);

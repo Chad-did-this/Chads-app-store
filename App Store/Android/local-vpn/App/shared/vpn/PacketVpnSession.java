@@ -22,9 +22,11 @@ public final class PacketVpnSession implements ManagedVpnSession {
     private final VpnSessionCancellationToken sessionCancellationToken;
     private final Runnable onPacketReaderFailure;
     private ParcelFileDescriptor vpnInterfaceDescriptor;
-    private VpnProtectedDnsResolver protectedDnsResolver;
+    private volatile VpnProtectedDnsResolver protectedDnsResolver;
     private ThreadPoolExecutor dnsRequestWorkers;
     private VpnPacketReader vpnPacketReader;
+    private ParcelFileDescriptor pendingPacketInputDescriptor;
+    private ParcelFileDescriptor pendingPacketOutputDescriptor;
     private FileInputStream vpnPacketInput;
     private FileOutputStream vpnPacketOutput;
 
@@ -83,7 +85,9 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
     private void openVpnPacketInput() throws java.io.IOException {
 
-        vpnPacketInput = new ParcelFileDescriptor.AutoCloseInputStream(vpnInterfaceDescriptor.dup());
+        pendingPacketInputDescriptor = vpnInterfaceDescriptor.dup();
+        vpnPacketInput = new ParcelFileDescriptor.AutoCloseInputStream(pendingPacketInputDescriptor);
+        pendingPacketInputDescriptor = null;
     }
 
     private DnsPacketHandler initializeDnsPacketProcessingIfRequired(boolean isAppFirewallMode,
@@ -93,7 +97,9 @@ public final class PacketVpnSession implements ManagedVpnSession {
             return null;
         }
 
-        vpnPacketOutput = new ParcelFileDescriptor.AutoCloseOutputStream(vpnInterfaceDescriptor.dup());
+        pendingPacketOutputDescriptor = vpnInterfaceDescriptor.dup();
+        vpnPacketOutput = new ParcelFileDescriptor.AutoCloseOutputStream(pendingPacketOutputDescriptor);
+        pendingPacketOutputDescriptor = null;
 
         dnsRequestWorkers = DnsRequestWorkerFactory.createDnsRequestWorkers();
 
@@ -123,6 +129,16 @@ public final class PacketVpnSession implements ManagedVpnSession {
     public void updateSessionTrafficStatistics() {}
 
     @Override
+    public void cancelSessionNetworkOperations() throws java.io.IOException {
+
+        VpnProtectedDnsResolver ownedResolver = protectedDnsResolver;
+
+        if (ownedResolver != null) {
+            ownedResolver.close();
+        }
+    }
+
+    @Override
     public void close() throws Exception {
 
         sessionCancellationToken.cancel();
@@ -136,6 +152,8 @@ public final class PacketVpnSession implements ManagedVpnSession {
         closeVpnPacketInput(cleanupErrors);
 
         closeVpnPacketOutput(cleanupErrors);
+
+        closeUntransferredPacketDescriptors(cleanupErrors);
 
         closeVpnPacketReader(cleanupErrors);
 
@@ -186,6 +204,23 @@ public final class PacketVpnSession implements ManagedVpnSession {
             });
         }
 
+    }
+
+    private void closeUntransferredPacketDescriptors(ResourceCleanupErrorCollector cleanupErrors) {
+
+        if (pendingPacketInputDescriptor != null) {
+            cleanupErrors.attemptResourceCleanup(() -> {
+                pendingPacketInputDescriptor.close();
+                pendingPacketInputDescriptor = null;
+            });
+        }
+
+        if (pendingPacketOutputDescriptor != null) {
+            cleanupErrors.attemptResourceCleanup(() -> {
+                pendingPacketOutputDescriptor.close();
+                pendingPacketOutputDescriptor = null;
+            });
+        }
     }
 
     private void closeVpnPacketReader(ResourceCleanupErrorCollector cleanupErrors) {

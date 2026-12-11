@@ -54,6 +54,8 @@ HOST_SOURCES=(
     "App/shared/lifecycle/VpnLifecycleState.java"
     "App/shared/lifecycle/ManagedVpnSession.java"
     "App/shared/lifecycle/VpnSessionLifecycleManager.java"
+    "App/shared/lifecycle/VpnLifecycleOperationWatchdog.java"
+    "App/shared/lifecycle/VpnSessionNetworkCancellation.java"
     "App/shared/lifecycle/VpnSessionCancellationToken.java"
     "App/shared/lifecycle/VpnRuntimeStatus.java"
     "App/shared/resources/ResourceCleanupErrorCollector.java"

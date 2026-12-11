@@ -1,6 +1,7 @@
 package com.chads.localvpn.vpn;
 
 import android.content.Intent;
+import android.app.NotificationManager;
 import android.net.VpnService;
 import android.os.Handler;
 import android.os.Looper;
@@ -31,6 +32,7 @@ public final class LocalVpnService extends VpnService {
     private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
     private VpnSessionLifecycleManager sessionLifecycleManager;
     private int lastServiceStartRequestId;
+    private boolean foregroundNotificationStarted;
     private volatile long serviceAttachmentId;
     private volatile boolean serviceDestroyed;
     private final Runnable sessionHealthMonitor = new Runnable() {
@@ -58,7 +60,7 @@ public final class LocalVpnService extends VpnService {
 
         recordSessionStateChange(newLifecycleStatus);
 
-        mainThreadHandler.post(() -> stopForegroundServiceIfSessionReleased(newLifecycleStatus));
+        mainThreadHandler.post(() -> updateForegroundServiceForSessionStatus(newLifecycleStatus));
     }
 
     private void recordSessionStateChange(VpnLifecycleStatusSnapshot newLifecycleStatus) {
@@ -67,6 +69,37 @@ public final class LocalVpnService extends VpnService {
 
         VpnActivityLog.recordActivityLogEvent(eventType,
             "session=" + newLifecycleStatus.sessionGenerationId + " " + newLifecycleStatus.lifecycleState + " " + newLifecycleStatus.statusMessage);
+    }
+
+    private void updateForegroundServiceForSessionStatus(VpnLifecycleStatusSnapshot newLifecycleStatus) {
+
+        if (!isCurrentSessionStatus(newLifecycleStatus)) {
+            return;
+        }
+
+        if (!newLifecycleStatus.areSessionResourcesReleased && foregroundNotificationStarted) {
+            try {
+                getSystemService(NotificationManager.class).notify(VPN_FOREGROUND_NOTIFICATION_ID,
+                    VpnNotificationFactory.createVpnForegroundNotification(this, newLifecycleStatus.statusMessage));
+            } catch (RuntimeException notificationFailure) {
+                recordNotificationFailure(notificationFailure);
+            }
+        }
+
+        stopForegroundServiceIfSessionReleased(newLifecycleStatus);
+    }
+
+    private void recordNotificationFailure(RuntimeException notificationFailure) {
+
+        VpnActivityLog.recordActivityLogEvent("ERROR",
+            "VPN notification failed: " + notificationFailure.getClass().getSimpleName());
+    }
+
+    private void startForegroundNotification(String statusMessage) {
+
+        startForeground(VPN_FOREGROUND_NOTIFICATION_ID,
+            VpnNotificationFactory.createVpnForegroundNotification(this, statusMessage));
+        foregroundNotificationStarted = true;
     }
 
     private void stopForegroundServiceIfSessionReleased(VpnLifecycleStatusSnapshot newLifecycleStatus) {
@@ -78,6 +111,7 @@ public final class LocalVpnService extends VpnService {
         if (newLifecycleStatus.areSessionResourcesReleased && lastServiceStartRequestId > 0) {
 
             stopForeground(STOP_FOREGROUND_REMOVE);
+            foregroundNotificationStarted = false;
 
             stopSelfResult(lastServiceStartRequestId);
         }
@@ -97,6 +131,18 @@ public final class LocalVpnService extends VpnService {
 
         if (!isAttachedService()) {
             return START_NOT_STICKY;
+        }
+
+        VpnLifecycleStatusSnapshot currentStatus = sessionLifecycleManager.getCurrentLifecycleStatus();
+
+        if (!currentStatus.areSessionResourcesReleased && !foregroundNotificationStarted) {
+            try {
+                startForegroundNotification(currentStatus.statusMessage);
+            } catch (RuntimeException notificationFailure) {
+                recordNotificationFailure(notificationFailure);
+                sessionLifecycleManager.requestVpnSessionStop("Foreground notification unavailable");
+                return START_NOT_STICKY;
+            }
         }
 
         String requestedAction = intent == null ? null : intent.getAction();
@@ -133,7 +179,7 @@ public final class LocalVpnService extends VpnService {
             }
 
             requestedConfiguration = new SavedVpnSettings(this).loadSavedVpnConfiguration();
-            startForeground(VPN_FOREGROUND_NOTIFICATION_ID, VpnNotificationFactory.createVpnForegroundNotification(this));
+            startForegroundNotification("Starting Local VPN; connectivity unverified");
         } catch (RuntimeException preparationFailure) {
             sessionLifecycleManager.rejectVpnStartRequest(
                 "VPN preparation failed: " + preparationFailure.getClass().getSimpleName());

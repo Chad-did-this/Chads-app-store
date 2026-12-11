@@ -10,6 +10,12 @@ public final class SessionResourceRegistry implements Closeable {
 
     private final List<OwnedResourceLease<?>> registeredResources = new ArrayList<>();
     private boolean registryClosed;
+    private int pendingAcquisitionCount;
+
+    public interface ResourceFactory<T extends Closeable> {
+
+        T acquireResource() throws IOException;
+    }
 
     public static final class OwnedResourceLease<T extends Closeable> implements Closeable {
 
@@ -43,6 +49,32 @@ public final class SessionResourceRegistry implements Closeable {
                 owningRegistry.registeredResources.remove(this);
             }
         }
+    }
+
+    public <T extends Closeable> OwnedResourceLease<T> acquireOwnedSessionResource(ResourceFactory<T> resourceFactory)
+            throws IOException {
+
+        synchronized (this) {
+
+            if (registryClosed) {
+                throw new SocketException("Session resources closed");
+            }
+
+            pendingAcquisitionCount++;
+        }
+
+        try {
+            return registerOwnedSessionResource(resourceFactory.acquireResource());
+        } finally {
+            synchronized (this) {
+                pendingAcquisitionCount--;
+            }
+        }
+    }
+
+    public synchronized int getPendingAcquisitionCount() {
+
+        return pendingAcquisitionCount;
     }
 
     public <T extends Closeable> OwnedResourceLease<T> registerOwnedSessionResource(T resourceToRegister) throws IOException {
@@ -89,6 +121,15 @@ public final class SessionResourceRegistry implements Closeable {
         for (OwnedResourceLease<?> resourceLease : resourcesToClose) {
 
             cleanupErrors.attemptResourceCleanup(resourceLease);
+        }
+
+        synchronized (this) {
+
+            if (pendingAcquisitionCount > 0 || !registeredResources.isEmpty()) {
+                cleanupErrors.attemptResourceCleanup(() -> {
+                    throw new IOException("Session resources or acquisitions remain owned");
+                });
+            }
         }
 
         cleanupErrors.throwCollectedCleanupErrors();

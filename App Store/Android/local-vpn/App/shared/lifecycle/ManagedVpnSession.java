@@ -5,6 +5,9 @@ public interface ManagedVpnSession extends AutoCloseable {
     void startSessionEngine() throws Exception;
     boolean isSessionEngineHealthy();
     void updateSessionTrafficStatistics();
+
+    default void cancelSessionNetworkOperations() throws Exception {}
+
     default String getSessionDisplayName() {
 
         return "VPN";

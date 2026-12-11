@@ -17,7 +17,7 @@ public final class TcpProgressChecks {
 
     public static void oneWayProgressSurvivesQuietReverse() throws Exception {
         try (ServerSocket target = new ServerSocket(0, 1, ProxyFixture.loopback());
-             LocalSocksServer proxy = new LocalSocksServer(new LoopbackProtection(), ProxyFixture.policy("", ""), 350);
+             LocalSocksServer proxy = ProxyFixture.open(new LoopbackProtection(), ProxyFixture.policy("", ""), 350);
              SocksTestClient client = new SocksTestClient(proxy)) {
             target.setSoTimeout(2000);
             CompletableFuture<Void> complete = new CompletableFuture<>();
@@ -51,7 +51,7 @@ public final class TcpProgressChecks {
 
     public static void idleFlowClosesBothSockets() throws Exception {
         try (ServerSocket target = new ServerSocket(0, 1, ProxyFixture.loopback());
-             LocalSocksServer proxy = new LocalSocksServer(new LoopbackProtection(), ProxyFixture.policy("", ""), 180);
+             LocalSocksServer proxy = ProxyFixture.open(new LoopbackProtection(), ProxyFixture.policy("", ""), 180);
              SocksTestClient client = new SocksTestClient(proxy)) {
             target.setSoTimeout(2000);
             TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Idle authentication");
@@ -66,7 +66,7 @@ public final class TcpProgressChecks {
 
     public static void blockedWriteIsCanceled() throws Exception {
         try (ServerSocket target = new ServerSocket(0, 1, ProxyFixture.loopback());
-             LocalSocksServer proxy = new LocalSocksServer(new LoopbackProtection(), ProxyFixture.policy("", ""), 200);
+             LocalSocksServer proxy = ProxyFixture.open(new LoopbackProtection(), ProxyFixture.policy("", ""), 200);
              SocksTestClient client = new SocksTestClient(proxy)) {
             target.setSoTimeout(2000);
             TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Blocked write authentication");

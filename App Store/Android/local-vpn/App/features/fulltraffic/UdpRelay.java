@@ -39,9 +39,10 @@ public final class UdpRelay {
             int requestedClientPort) throws IOException {
 
         try (SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredLocalSocket =
-                upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(AUTOMATIC_UDP_PORT, LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS));
+                upstreamSocketRegistry.acquireOwnedSessionResource(() ->
+                    new DatagramSocket(AUTOMATIC_UDP_PORT, LocalSocksServer.LOCAL_SOCKS_PROXY_IPV4_ADDRESS));
              SessionResourceRegistry.OwnedResourceLease<DatagramSocket> registeredRemoteSocket =
-                upstreamSocketRegistry.registerOwnedSessionResource(new DatagramSocket(null))) {
+                upstreamSocketRegistry.acquireOwnedSessionResource(() -> new DatagramSocket(null))) {
 
             DatagramSocket clientRelaySocket = registeredLocalSocket.getOwnedResource();
             DatagramSocket upstreamSocket = registeredRemoteSocket.getOwnedResource();

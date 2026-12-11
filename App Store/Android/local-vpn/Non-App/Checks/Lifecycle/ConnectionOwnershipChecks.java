@@ -50,7 +50,7 @@ public final class ConnectionOwnershipChecks {
             public boolean protectSocketFromVpnRouting(DatagramSocket socket) { return true; }
         };
         try (ServerSocket listener = new ServerSocket(0, 1, ProxyFixture.loopback());
-             LocalSocksServer proxy = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
+             LocalSocksServer proxy = ProxyFixture.open(protection, ProxyFixture.policy("", ""));
              SocksTestClient client = new SocksTestClient(proxy)) {
             listener.setSoTimeout(2000);
             TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Teardown authentication");
@@ -77,7 +77,7 @@ public final class ConnectionOwnershipChecks {
             }
             public boolean protectSocketFromVpnRouting(DatagramSocket socket) { return true; }
         };
-        try (LocalSocksServer proxy = new LocalSocksServer(protection, ProxyFixture.policy("", ""));
+        try (LocalSocksServer proxy = ProxyFixture.open(protection, ProxyFixture.policy("", ""));
              SocksTestClient client = new SocksTestClient(proxy)) {
             TestExpectations.equal(0, client.authenticate(proxy.getProxyAuthenticationPassword()), "Acquisition authentication");
             CompletableFuture<Boolean> request = new CompletableFuture<>();

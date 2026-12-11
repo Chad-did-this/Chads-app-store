@@ -16,7 +16,7 @@ public final class VpnNotificationFactory {
 
     private VpnNotificationFactory() {}
 
-    public static Notification createVpnForegroundNotification(VpnService vpnService) {
+    public static Notification createVpnForegroundNotification(VpnService vpnService, String sessionStatusMessage) {
 
         createVpnNotificationChannel(vpnService);
 
@@ -27,7 +27,8 @@ public final class VpnNotificationFactory {
         return new Notification.Builder(vpnService, VPN_NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("Local VPN")
-            .setContentText("Local VPN session active; connectivity unverified")
+            .setContentText(sessionStatusMessage)
+            .setStyle(new Notification.BigTextStyle().bigText(sessionStatusMessage))
             .setContentIntent(openApplicationAction)
             .setOngoing(true)
             .addAction(new Notification.Action.Builder(null, "Stop", stopVpnAction).build())

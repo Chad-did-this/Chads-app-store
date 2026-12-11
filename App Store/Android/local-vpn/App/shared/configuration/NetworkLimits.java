@@ -3,6 +3,7 @@ package com.chads.localvpn.data;
 public final class NetworkLimits {
 
     public static final long NATIVE_TERMINATION_WAIT_MILLISECONDS = 2000;
+    public static final long LIFECYCLE_OPERATION_TIMEOUT_MS = 10_000;
 
     private NetworkLimits() {}
 

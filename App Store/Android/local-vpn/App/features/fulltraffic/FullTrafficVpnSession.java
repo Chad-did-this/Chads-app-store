@@ -23,7 +23,7 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     private final VpnService vpnService;
     private final VpnConfiguration vpnConfiguration;
     private final VpnSessionCancellationToken sessionCancellationToken;
-    private LocalSocksServer localSocksServer;
+    private volatile LocalSocksServer localSocksServer;
     private ParcelFileDescriptor vpnInterfaceDescriptor;
     private File nativeTunnelConfigurationFile;
     private final NativePacketEngineOwner nativeEngineOwner = new NativePacketEngineOwner(
@@ -112,6 +112,10 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
             });
 
         localSocksServer = new LocalSocksServer(socketProtection, trafficForwardingPolicy);
+
+        if (sessionCancellationToken.isActive()) {
+            localSocksServer.startProxy();
+        }
     }
 
     private void writeNativeTunnelConfiguration() throws IOException {
@@ -148,6 +152,16 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
             VpnSessionStatistics.updateTransferredByteTotals(sessionCancellationToken,
                 localSocksServer.forwardedSentByteCount.get(), localSocksServer.forwardedReceivedByteCount.get(), false);
+        }
+    }
+
+    @Override
+    public void cancelSessionNetworkOperations() throws IOException {
+
+        LocalSocksServer ownedProxy = localSocksServer;
+
+        if (ownedProxy != null) {
+            ownedProxy.cancelProxyConnections();
         }
     }
 

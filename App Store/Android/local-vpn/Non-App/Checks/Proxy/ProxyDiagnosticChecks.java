@@ -32,7 +32,7 @@ public final class ProxyDiagnosticChecks {
 
     public static void rejectedPasswordReason() throws Exception {
         CountDownLatch observed = new CountDownLatch(1);
-        try (LocalSocksServer server = new LocalSocksServer(new LoopbackProtection(),
+        try (LocalSocksServer server = ProxyFixture.open(new LoopbackProtection(),
                  policy("AUTH_REJECTED", observed));
              SocksTestClient client = new SocksTestClient(server)) {
             TestExpectations.equal(1, client.authenticate("bad-password"), "Password remains rejected");
@@ -43,7 +43,7 @@ public final class ProxyDiagnosticChecks {
     public static void admissionReason() throws Exception {
         CountDownLatch observed = new CountDownLatch(1);
         List<SocksTestClient> held = new ArrayList<>();
-        try (LocalSocksServer server = new LocalSocksServer(new LoopbackProtection(),
+        try (LocalSocksServer server = ProxyFixture.open(new LoopbackProtection(),
                  policy("ADMISSION_FULL", observed))) {
             try {
                 for (int index = 0; index < 16; index++) {
@@ -68,7 +68,7 @@ public final class ProxyDiagnosticChecks {
             public boolean protectSocketFromVpnRouting(Socket socket) { return false; }
             public boolean protectSocketFromVpnRouting(DatagramSocket socket) { return false; }
         };
-        try (LocalSocksServer server = new LocalSocksServer(rejected, policy("PROTECT_FAILED", observed));
+        try (LocalSocksServer server = ProxyFixture.open(rejected, policy("PROTECT_FAILED", observed));
              SocksTestClient client = new SocksTestClient(server)) {
             TestExpectations.equal(0, client.authenticate(server.getProxyAuthenticationPassword()), "Authenticated control");
             client.request(1, 12345, 1);

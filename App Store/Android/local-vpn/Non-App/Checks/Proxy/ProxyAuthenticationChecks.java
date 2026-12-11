@@ -17,7 +17,7 @@ public final class ProxyAuthenticationChecks {
     }
 
     public static void destinationDenial() throws Exception {
-        try (LocalSocksServer server = new LocalSocksServer(new LoopbackProtection(),
+        try (LocalSocksServer server = ProxyFixture.open(new LoopbackProtection(),
                  ProxyFixture.policy("", "port:443"));
              SocksTestClient client = new SocksTestClient(server)) {
             TestExpectations.equal(0, client.authenticate(server.getProxyAuthenticationPassword()), "Valid password accepted");

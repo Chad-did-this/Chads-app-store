@@ -27,17 +27,22 @@ public final class LocalSocksServer implements AutoCloseable {
         }
     }
 
-    private final ServerSocket clientConnectionListener;
+    private volatile ServerSocket clientConnectionListener;
+    private final SessionResourceRegistry proxyListenerResources = new SessionResourceRegistry();
+    private final SocketProtection socketProtection;
+    private final int tcpIdleTimeoutMilliseconds;
+    private boolean proxyStartRequested;
+    private volatile boolean proxyClosed;
     private final TrafficForwardingPolicy trafficForwardingPolicy;
     private final String proxyAuthenticationPassword = UUID.randomUUID().toString().replace("-", "");
     private final SessionResourceRegistry upstreamSocketRegistry = new SessionResourceRegistry();
     private final ExecutorService trafficRelayWorkers = Executors.newFixedThreadPool(NetworkLimits.SOCKS_RELAY_WORKERS);
     private final ExecutorService clientConnectionWorkers = Executors.newFixedThreadPool(NetworkLimits.SOCKS_CONTROL_WORKERS);
     private final SocksConnectionAdmission connectionAdmission = new SocksConnectionAdmission(NetworkLimits.SOCKS_SESSION_LIMIT);
-    private final Thread connectionAcceptorThread;
+    private Thread connectionAcceptorThread;
     public final AtomicLong forwardedSentByteCount = new AtomicLong();
     public final AtomicLong forwardedReceivedByteCount = new AtomicLong();
-    private volatile boolean proxyRunning = true;
+    private volatile boolean proxyRunning;
 
     public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
 
@@ -52,9 +57,21 @@ public final class LocalSocksServer implements AutoCloseable {
         }
 
         this.trafficForwardingPolicy = trafficForwardingPolicy;
+        this.socketProtection = socketProtection;
+        this.tcpIdleTimeoutMilliseconds = tcpIdleTimeoutMilliseconds;
+    }
 
-        clientConnectionListener = new ServerSocket(
-            AUTOMATIC_LISTENING_PORT, NetworkLimits.SOCKS_LISTENER_BACKLOG, LOCAL_SOCKS_PROXY_IPV4_ADDRESS);
+    public void startProxy() throws IOException {
+
+        if (proxyStartRequested || proxyClosed) {
+            throw new IOException("Proxy startup already requested or proxy closed");
+        }
+
+        proxyStartRequested = true;
+        proxyRunning = true;
+
+        clientConnectionListener = proxyListenerResources.acquireOwnedSessionResource(() -> new ServerSocket(
+            AUTOMATIC_LISTENING_PORT, NetworkLimits.SOCKS_LISTENER_BACKLOG, LOCAL_SOCKS_PROXY_IPV4_ADDRESS)).getOwnedResource();
 
         SocksClientHandler clientConnectionHandler = createClientConnectionHandler(socketProtection, tcpIdleTimeoutMilliseconds);
 
@@ -85,6 +102,10 @@ public final class LocalSocksServer implements AutoCloseable {
 
     public int getProxyListeningPort() {
 
+        if (clientConnectionListener == null) {
+            throw new IllegalStateException("Proxy listener has not been established");
+        }
+
         return clientConnectionListener.getLocalPort();
     }
 
@@ -96,16 +117,19 @@ public final class LocalSocksServer implements AutoCloseable {
     public boolean isProxyHealthy() {
 
         return proxyRunning
+            && clientConnectionListener != null
             && !clientConnectionListener.isClosed()
+            && connectionAcceptorThread != null
             && connectionAcceptorThread.isAlive();
     }
 
     public void cancelProxyConnections() throws IOException {
 
         proxyRunning = false;
+        proxyClosed = true;
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
-        cleanupErrors.attemptResourceCleanup(clientConnectionListener::close);
+        cleanupErrors.attemptResourceCleanup(proxyListenerResources);
         closeAdmittedClientSockets(cleanupErrors);
         cleanupErrors.attemptResourceCleanup(upstreamSocketRegistry);
         cleanupErrors.attemptResourceCleanup(trafficForwardingPolicy);
@@ -124,8 +148,10 @@ public final class LocalSocksServer implements AutoCloseable {
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
         cleanupErrors.attemptResourceCleanup(this::cancelProxyConnections);
-        cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread,
-            NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        if (connectionAcceptorThread != null) {
+            cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread,
+                NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        }
         closeAdmittedClientSockets(cleanupErrors);
         cleanupErrors.attemptResourceCleanup(() ->
             WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));

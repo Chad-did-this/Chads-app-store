@@ -4,6 +4,8 @@ import com.chads.localvpn.forward.TrafficForwardingPolicy;
 import com.chads.localvpn.forward.LocalSocksServer;
 import java.io.IOException;
 import java.net.InetAddress;
+import com.chads.localvpn.core.resources.SocketProtection;
+import com.chads.localvpn.data.NetworkLimits;
 
 public final class ProxyFixture {
     private ProxyFixture() {}
@@ -17,7 +19,29 @@ public final class ProxyFixture {
             new LoopbackProtection(), (kind, detail) -> {});
     }
 
+    public static LocalSocksServer open(SocketProtection protection, TrafficForwardingPolicy policy) throws IOException {
+
+        return open(protection, policy, NetworkLimits.TCP_IDLE_TIMEOUT_MS);
+    }
+
+    public static LocalSocksServer open(SocketProtection protection, TrafficForwardingPolicy policy, int idleTimeout) throws IOException {
+
+        LocalSocksServer proxy = new LocalSocksServer(protection, policy, idleTimeout);
+
+        try {
+            proxy.startProxy();
+            return proxy;
+        } catch (IOException | RuntimeException | LinkageError startupFailure) {
+            try {
+                proxy.close();
+            } catch (IOException cleanupFailure) {
+                startupFailure.addSuppressed(cleanupFailure);
+            }
+            throw startupFailure;
+        }
+    }
+
     public static LocalSocksServer open() throws IOException {
-        return new LocalSocksServer(new LoopbackProtection(), policy("", ""));
+        return open(new LoopbackProtection(), policy("", ""));
     }
 }

@@ -47,7 +47,7 @@ public final class TcpRelay {
             DataOutputStream clientResponseOutput) throws IOException {
 
         try (SessionResourceRegistry.OwnedResourceLease<Socket> registeredUpstreamSocket =
-                upstreamSocketRegistry.registerOwnedSessionResource(new Socket())) {
+                upstreamSocketRegistry.acquireOwnedSessionResource(Socket::new)) {
 
             Socket upstreamSocket = registeredUpstreamSocket.getOwnedResource();
 

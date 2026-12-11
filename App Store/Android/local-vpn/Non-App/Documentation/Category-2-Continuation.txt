@@ -1,0 +1,104 @@
+LOCAL VPN — CATEGORY 2 CONTINUATION
+December 11, 2026
+Base main: 6fc56331d3cebe8f657f25da4d7fe6d15226cb74
+Scope: lifecycle, resource acquisition, cancellation, notification and verification.
+
+REQUIREMENTS AND EXISTING IMPLEMENTATION
+Retrieved all 155 TXT files and the original Google document from the Local VPN
+Drive folder: numbered 01–136, both distinct 134 files, and unnumbered originals.
+All 155 TXT UTF-8 byte counts match Drive metadata. Historical source patches,
+test failures, earlier planning restrictions and superseded layouts stay historical.
+TXT 88 fixes the ten categories; 123 preserves their order; 125–128 specify this
+implementation; 133–136 identify the previous implemented slice and remaining work.
+Category 1 was accepted in the previous main revision. Exclusive resource claims,
+service attachment identity, scheduling rejection handling, serialized leases,
+immutable startup settings and single native stop/join observation already existed.
+Those repairs were preserved rather than implemented again.
+
+IMPLEMENTED IN THIS CONTINUATION
+1. VpnLifecycleOperationWatchdog observes queued/running startup, health and cleanup
+   independently of the serialized lifecycle worker. Each observation is identified
+   by its object and session generation. Completed, superseded and retired callbacks
+   cannot affect a replacement operation/session. Timers are canceled and removed.
+2. The observation threshold is 10,000 ms, measured from scheduling rather than from
+   each individual wait. This is a conservative development failure-observation
+   threshold, aligned with the existing 10-second connection/handshake budgets.
+   It is NOT a measured device shutdown guarantee or a promise that native code
+   terminates within that interval. Target-device tuning remains outstanding.
+3. Overdue startup/health cancels the token and requests shutdown. Overdue cleanup
+   publishes FAILED with resources retained. The existing serialized owner still
+   controls resource release. An outstanding cleanup cannot be duplicated by Stop
+   after timeout. Late successful cleanup reports recovery without erasing cause.
+4. VpnSessionNetworkCancellation dispatches socket cancellation independently of
+   blocked lifecycle work. Its process worker has one thread and one queued slot.
+   Full Traffic cancels listener, clients, upstream sockets and DNS resources; packet
+   mode cancels DNS transport. This path never stops JNI or closes a native TUN.
+   Session ownership cannot be released until the cancellation worker has finished.
+   Failed early cancellation is recorded, and normal backend cleanup still runs.
+5. Health-check admission is generation-specific, so an old completion cannot reset
+   the queued-health flag for a replacement session.
+6. SessionResourceRegistry reserves ownership before invoking an acquisition factory.
+   Close detects pending acquisitions, prevents later acquisitions from starting,
+   reclaims resources returned after cancellation and retains failed releases.
+   TCP, UDP, DNS and the proxy listener use the acquisition API.
+   Factories must acquire one resource atomically or manage their own partial work;
+   they must not acquire several hidden resources and throw before returning them.
+7. LocalSocksServer construction only prepares state. FullTrafficVpnSession stores
+   the server before startProxy acquires its listener or starts its acceptor. Host
+   fixtures explicitly start proxies, preserving actual network test behavior.
+8. PacketVpnSession retains duplicated TUN descriptors until ownership transfers
+   successfully to AutoClose streams. A failed wrapper construction leaves the
+   duplicate accessible to rollback; independent close attempts continue.
+9. Notifications now display actual starting/stopping/running/failed status instead
+   of a constant active message. A replacement service with retained resources
+   establishes its foreground notification. Notification and observer failures
+   produce bounded diagnostics containing exception class, without private text.
+
+SOURCE AND NATIVE INVESTIGATION
+Fresh clone of heiher/hev-socks5-tunnel tag 2.20.0 resolves to
+75dbc1e9ace6c70d3d1b94df7c283efe1de7effc. Inspected src/hev-jni.c and
+src/hev-socks5-tunnel.c against NativePacketEngineOwner and the pinned AAR binding.
+Start acknowledges pthread creation, not tunnel readiness. IsRunning is cleared
+before final thread return and cannot replace join confirmation. Stop clears the
+joinable flag even after a failed join; repeated Stop must not manufacture success.
+External TUN descriptors are borrowed; native tunnel_fini does not close them.
+The previous single native stop operation and retained-TUN safeguards remain intact.
+No native replacement, dependency version change or binary/source equivalence claim.
+
+VERIFICATION
+Untouched base: 65/65 regression scenarios passed with assertions enabled/disabled.
+Three added probes compiled against original production code all failed: repeated
+Stop lost recovery evidence, observer failure was silently ignored, and construction
+opened the proxy listener before its owner received the object. Existing 65 still
+passed. Those probes pass on the repaired source.
+Final host suite: 80/80 in each JVM assertion mode; no failures or blocked fixtures.
+The 15 added scenarios cover the three probes, blocked startup/health/cleanup,
+retired deadlines, watchdog rejection, acquisition cancellation/failure, explicit
+proxy startup, independent cancellation, pending cancellation ownership and failed
+cancellation followed by backend cleanup. Barriers and controlled scheduling are
+used for failure order; host timing is not an Android performance benchmark.
+Android: Gradle 8.11.1, JDK 17, unchanged AGP 8.9.2, API/Build Tools 35.
+Debug assembly, debug lint and release lint passed; each lint report: 0 errors,
+8 warnings. Existing warning debt is retained rather than hidden or suppressed.
+Source organization: 82 Java files, eight feature folders, maximum authored folder
+depth two below App. No gratuitous folder nesting or generated packages tracked.
+
+STATUS AND GENUINE LIMITS
+Category 2 remains OPEN for actual Android rapid start/stop/revoke/recreation,
+native/TUN execution, descriptor/thread trends and routed connectivity acceptance.
+The watchdog makes a stall visible; it cannot forcibly kill JNI or an arbitrary
+blocking Closeable. If startup/close cannot return safely, ownership stays retained
+and restart stays blocked. The independent socket cancellation path can unblock
+cooperative network work but cannot prove every Android/native operation interruptible.
+Process death is distinct from service recreation; in-memory ownership does not
+survive process death. No fail-closed guarantee, external automatic probe or proven
+fix for the original browser/ChatGPT connectivity incident is introduced.
+Categories 3–10 remain open: pre-auth versus forwarding quotas and complete frame
+deadlines; DNS isolation/UDP budgets/client TCP; effective-resolver policy and input
+validation; compatible feature composition; exact metrics/redacted exports; settings
+and UI; network recovery/performance; full application acceptance.
+Continue in the established order. Do not treat host counts as closed defects or
+reopen already accepted naming work. Keep this source independent of distribution.
+Main integration uses a commit containing [skip ci] to avoid the existing automatic
+APK publication workflow. No release workflow, signing, storefront, version, APK
+publication or installation is part of this continuation.
