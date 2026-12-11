@@ -31,7 +31,8 @@ public final class SavedVpnSettings {
 
     public String getSavedIpAndPortBlockingRules() {
 
-        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.IP_AND_PORT_BLOCKING_RULES_KEY, VpnSettingsPreferenceKeys.DEFAULT_BLOCKING_RULES_TEXT);
+        return savedVpnPreferences.getString(VpnSettingsPreferenceKeys.IP_AND_PORT_BLOCKING_RULES_KEY,
+            VpnSettingsPreferenceKeys.DEFAULT_BLOCKING_RULES_TEXT);
     }
 
     public void saveIpAndPortBlockingRules(String ipAndPortBlockingRules) {
@@ -51,7 +52,8 @@ public final class SavedVpnSettings {
         return new HashSet<>(savedVpnPreferences.getStringSet(VpnSettingsPreferenceKeys.BLOCKED_APPLICATION_PACKAGES_KEY, Set.of()));
     }
 
-    public void saveVpnSettings(String selectedOperatingMode, String domainBlockingRules, String dnsResolverAddress, Set<String> blockedApplicationPackages) {
+    public void saveVpnSettings(String selectedOperatingMode, String domainBlockingRules, String dnsResolverAddress,
+        Set<String> blockedApplicationPackages) {
 
         savedVpnPreferences.edit()
             .putString(VpnSettingsPreferenceKeys.OPERATING_MODE_KEY, selectedOperatingMode)

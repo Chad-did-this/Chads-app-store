@@ -26,7 +26,8 @@ public final class WorkerShutdownManager {
         }
     }
 
-    public static void shutdownAndAwaitWorkerExecutorTermination(ExecutorService workerExecutor, long shutdownTimeoutMilliseconds) throws IOException {
+    public static void shutdownAndAwaitWorkerExecutorTermination(ExecutorService workerExecutor,
+        long shutdownTimeoutMilliseconds) throws IOException {
 
         if (shutdownTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Positive termination budget required");

@@ -1,0 +1,97 @@
+LOCAL VPN — CATEGORY 1 ACCEPTANCE AND FIRST CATEGORY 2 IMPLEMENTATION
+December 11, 2026
+Base main: f7633bb0d406e01f5155335ac5442ef0d6eff8ec
+Scope: application, host checks and documentation. No distribution or storefront changes.
+Records reviewed: Drive TXT 88, 119, 120, 123, 124, 125, 126, 127, 128, 132.
+
+CATEGORY 1 — FINAL SOURCE ACCEPTANCE
+Completed the bounded final pass requested in TXT 120: wrapped crowded parameter
+lists, preference reads, conditions, deadlines, shutdown calls and display strings.
+Preserved protocol values, evaluation order, routing behavior and folder structure.
+No Java statement or display-text line exceeds the prior 145-character audit aid.
+Source check retains eight feature folders, unique package/class paths and a maximum
+of two authored directory levels below App. New native ownership code has one job
+and lives in the existing Full Traffic folder. No extra authored folder nesting.
+Category 1 closure requires the candidate's Android compilation and both lints to
+pass in the verification branch before integration. This is source acceptance,
+not a claim that networking or other categories are complete.
+
+CATEGORY 2 — IMPLEMENTED FIRST SLICE; CATEGORY REMAINS OPEN
+- One process-owned lifecycle manager survives Android service replacement.
+  Observer attachment IDs prevent a retired service from detaching a newer one.
+  Replacement services recover the original owner instead of hiding its resources.
+  The manager publishes runtime state even while no service observer is attached.
+- The exclusive process resource reservation is claimed when Start is accepted,
+  before scheduling. Duplicate or competing queued starts cannot create two owners.
+- Explicitly rejected startup tasks release their unused reservation. Rejected
+  cleanup tasks retain ownership and expose a retryable failure. Rejected health
+  tasks clear the queued flag and cancel the affected session. No scheduling
+  rejection is treated as successful cleanup.
+- Resource leases serialize close operations and remember successful release.
+  Failed close remains registered; concurrent close cannot double-release a lease.
+- Primary startup/engine failure survives cleanup failure and subsequent recovery.
+- Android commands are explicit. Unknown/missing actions cannot become Start.
+  VPN permission is checked before scheduling and again before establishment;
+  establish returning null still reports revocation. Session settings are captured
+  as the immutable VpnConfiguration before queuing startup.
+- Native Stop runs once on a separate worker. The lifecycle worker waits at most
+  2,000 ms per attempt for its result. A timeout retains the same operation and TUN.
+  A later cleanup retry can observe that original operation's successful join.
+  A failed/exceptional native stop remains unresolved; it is never blindly invoked
+  again to manufacture a positive result. Startup uncertainty also retains TUN.
+
+NATIVE INVESTIGATION — PINNED UPSTREAM SOURCE
+Dependency: hev-socks5-tunnel 2.20.0
+Tag resolved to commit: 75dbc1e9ace6c70d3d1b94df7c283efe1de7effc
+Primary source:
+https://github.com/heiher/hev-socks5-tunnel/blob/75dbc1e9ace6c70d3d1b94df7c283efe1de7effc/src/hev-jni.c
+https://github.com/heiher/hev-socks5-tunnel/blob/75dbc1e9ace6c70d3d1b94df7c283efe1de7effc/src/hev-socks5-tunnel.c
+https://github.com/heiher/hev-socks5-tunnel/blob/75dbc1e9ace6c70d3d1b94df7c283efe1de7effc/src/hev-main.c
+Read the Android Java binding as well. The existing fetch script validates the
+release AAR digest and expected JNI layout. This investigation reviews source at
+the tag; it does not prove a reproducible binary-to-source correspondence.
+
+TProxyStartService returns true after pthread_create, before tunnel initialization
+or packet processing is confirmed. Running is an atomic flag, set before thread
+creation and cleared by thread_handler before its final frees/return. It is not
+thread-join evidence or a network readiness guarantee.
+TProxyStopService holds a native mutex, requests quit, then pthread_join with no
+native deadline. It returns true on a zero join result (also when no thread is
+joinable). Crucially, it clears thread_joinable even on a nonzero join result.
+Therefore, repeating Stop after a failed join could return true without joining.
+NativePacketEngineOwner preserves the single stop attempt and its outcome.
+The externally supplied TUN descriptor is borrowed, not duped: tunnel_init assigns
+extern_tun_fd, and tunnel_fini clears its reference without closing the caller's
+FD. Java must retain the descriptor until the original native join succeeds.
+No IsRunning check or Java timeout substitutes for this confirmation.
+
+VERIFICATION
+Original regression baseline: 53/53 in each JVM assertion mode.
+Six targeted defect probes were compiled against untouched base main and failed:
+queued reservation, rejected Start, rejected cleanup, rejected health work,
+primary failure retention, concurrent/repeated lease close (old close count: 2).
+The repaired host suite adds those six, 100 lifecycle cycles, service replacement,
+and four native ownership scenarios: total 65 checks, both assertion modes.
+The native checks inject controlled native outcomes; they do not execute Android
+JNI or validate real TUN behavior. Each test uses barriers/controlled scheduling.
+Verification command: bash Non-App/Checks/run.sh
+The source-only verification workflow builds Debug and runs debug/release lint;
+it does not sign, publish releases, upload APKs or trigger storefront deployment.
+Main integration must use [skip ci] because the existing Local VPN APK workflow
+publishes automatically on main. Preserve that workflow unchanged.
+
+REMAINING CATEGORY 2 ACCEPTANCE
+No physical Android device is attached. Stop/restart/recreate/revoke, descriptor
+and worker counts, and real network connectivity still require device evidence.
+Process death is separate from service recreation; the in-memory owner cannot
+survive process death. No fail-closed or connectivity guarantee is introduced.
+Overall shutdown/acquisition deadlines, independent stalled-start cancellation,
+full partial-construction rollback/acquisition tracking, notification diagnostics,
+and independent watchdogs need further implementation and failure tests.
+A lease close that blocks still blocks its callers; serialization is not a bound
+on resource.close. Existing Java worker waits are individual waits, not a verified
+overall shutdown budget. Retaining TUN on an unresolved native failure is
+intentional. Successful retries recover cleanup only; cancelled sessions never
+restart. Native join failure/start uncertainty requires process-level recovery;
+no unsafe automatic release or in-process native retry is claimed.
+Categories 3–10 are not closed by this change.

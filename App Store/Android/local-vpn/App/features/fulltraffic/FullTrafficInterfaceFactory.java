@@ -23,6 +23,10 @@ final class FullTrafficInterfaceFactory {
 
         vpnInterfaceBuilder.addDisallowedApplication(vpnService.getPackageName());
 
+        if (VpnService.prepare(vpnService) != null) {
+            throw new IOException("VPN permission unavailable");
+        }
+
         ParcelFileDescriptor vpnInterfaceDescriptor = vpnInterfaceBuilder.establish();
 
         if (vpnInterfaceDescriptor == null) {

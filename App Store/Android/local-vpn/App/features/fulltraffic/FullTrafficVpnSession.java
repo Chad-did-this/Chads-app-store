@@ -5,6 +5,7 @@ import android.os.ParcelFileDescriptor;
 import com.chads.localvpn.data.VpnActivityLog;
 import com.chads.localvpn.data.VpnSessionStatistics;
 import com.chads.localvpn.data.VpnConfiguration;
+import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.forward.TrafficForwardingPolicy;
 import com.chads.localvpn.forward.LocalSocksServer;
 import com.chads.localvpn.core.resources.SocketProtection;
@@ -25,8 +26,24 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     private LocalSocksServer localSocksServer;
     private ParcelFileDescriptor vpnInterfaceDescriptor;
     private File nativeTunnelConfigurationFile;
-    private boolean nativeEngineStarted;
-    private boolean nativeEngineTerminationUnconfirmed;
+    private final NativePacketEngineOwner nativeEngineOwner = new NativePacketEngineOwner(
+        new NativePacketEngineOwner.NativeEngineOperations() {
+
+            public boolean startEngine(String configurationPath, int interfaceDescriptor) {
+
+                return TProxyService.TProxyStartService(configurationPath, interfaceDescriptor);
+            }
+
+            public boolean stopEngineAndJoinThread() {
+
+                return TProxyService.TProxyStopService();
+            }
+
+            public boolean isEngineRunning() {
+
+                return TProxyService.TProxyIsRunning();
+            }
+        }, NetworkLimits.NATIVE_TERMINATION_WAIT_MILLISECONDS);
 
     public FullTrafficVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration, VpnSessionCancellationToken sessionCancellationToken) {
 
@@ -38,9 +55,17 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     @Override
     public void startSessionEngine() throws Exception {
 
+        if (!sessionCancellationToken.isActive()) {
+            return;
+        }
+
         SocketProtection socketProtection = createVpnSocketProtection();
 
         startLocalSocksProxy(socketProtection);
+
+        if (!sessionCancellationToken.isActive()) {
+            return;
+        }
 
         writeNativeTunnelConfiguration();
 
@@ -99,28 +124,12 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
     private void startNativePacketEngine() throws IOException {
 
-        try {
-
-            nativeEngineStarted = TProxyService.TProxyStartService(
-                nativeTunnelConfigurationFile.getAbsolutePath(), vpnInterfaceDescriptor.getFd());
-
-        } catch (RuntimeException | LinkageError uncertainStart) {
-
-            nativeEngineTerminationUnconfirmed = true;
-
-            throw uncertainStart;
-        }
-
-        if (!nativeEngineStarted) {
-            throw new IOException("Packet engine did not start");
-        }
+        nativeEngineOwner.startPacketEngine(nativeTunnelConfigurationFile.getAbsolutePath(), vpnInterfaceDescriptor.getFd());
     }
 
     public boolean isSessionEngineHealthy() {
 
-        return nativeEngineStarted
-            && isLocalSocksProxyHealthy()
-            && TProxyService.TProxyIsRunning();
+        return isLocalSocksProxyHealthy() && nativeEngineOwner.isPacketEngineRunning();
     }
 
     private boolean isLocalSocksProxyHealthy() {
@@ -167,35 +176,11 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
     private void stopNativePacketEngineBeforeReleasingInterface() throws IOException {
 
-        if (nativeEngineTerminationUnconfirmed) {
-
-            IOException terminationFailure = new IOException(
-                "Native termination remains unconfirmed; TUN retained");
-
-            closeProxyAndAttachFailure(terminationFailure);
-
-            throw terminationFailure;
-        }
-
-        if (nativeEngineStarted) {
-
-            try {
-
-                if (!TProxyService.TProxyStopService()) {
-                    throw new IOException("Native termination not confirmed");
-                }
-
-                nativeEngineStarted = false;
-
-            } catch (Exception | LinkageError nativeStopFailure) {
-
-                nativeEngineTerminationUnconfirmed = true;
-
-                closeProxyAndAttachFailure(nativeStopFailure);
-
-                throw new IOException("Native termination not confirmed; TUN retained",
-                    nativeStopFailure);
-            }
+        try {
+            nativeEngineOwner.confirmTerminationBeforeInterfaceRelease();
+        } catch (IOException nativeTerminationFailure) {
+            closeProxyAndAttachFailure(nativeTerminationFailure);
+            throw nativeTerminationFailure;
         }
     }
 

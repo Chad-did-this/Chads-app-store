@@ -10,7 +10,8 @@ public final class SocksDnsOverTcpSession {
 
     private SocksDnsOverTcpSession() {}
 
-    public static void processDnsOverTcpSession(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput, TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
+    public static void processDnsOverTcpSession(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput,
+        TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
 
         while (true) {
             byte[] dnsQueryBytes = readDnsQueryFrame(clientDnsInput);

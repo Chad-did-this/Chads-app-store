@@ -50,7 +50,8 @@ public final class VpnSessionStatistics {
         }
     }
 
-    public static synchronized void updateTransferredByteTotals(VpnSessionCancellationToken sessionCancellationToken, long totalSentBytes, long totalReceivedBytes, boolean isFinalByteCountSample) {
+    public static synchronized void updateTransferredByteTotals(VpnSessionCancellationToken sessionCancellationToken,
+        long totalSentBytes, long totalReceivedBytes, boolean isFinalByteCountSample) {
 
         if (!canRecordByteCountSample(sessionCancellationToken, isFinalByteCountSample)) {
             return;

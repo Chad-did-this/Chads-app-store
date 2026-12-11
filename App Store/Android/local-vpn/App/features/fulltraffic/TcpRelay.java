@@ -154,7 +154,8 @@ public final class TcpRelay {
         }
     }
 
-    private void transferDataBetweenSockets(Socket sourceSocket, Socket destinationSocket, AtomicLong transferredByteCounter, TcpConnectionProgressMonitor connectionProgressMonitor) {
+    private void transferDataBetweenSockets(Socket sourceSocket, Socket destinationSocket, AtomicLong transferredByteCounter,
+        TcpConnectionProgressMonitor connectionProgressMonitor) {
 
         try {
             byte[] transferBuffer = new byte[TCP_TRANSFER_BUFFER_BYTES];
@@ -184,7 +185,10 @@ public final class TcpRelay {
                 connectionProgressMonitor.recordSuccessfulDataTransfer();
             }
         } catch (IOException failure) {
-            boolean unexpectedTransferFailure = connectionProgressMonitor.isConnectionProgressMonitorActive() && !sourceSocket.isClosed() && !destinationSocket.isClosed();
+            boolean unexpectedTransferFailure =
+                connectionProgressMonitor.isConnectionProgressMonitorActive()
+                && !sourceSocket.isClosed()
+                && !destinationSocket.isClosed();
             closeBothSockets(sourceSocket, destinationSocket);
             if (unexpectedTransferFailure) {
                 trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.CONNECTION_IO_FAILED);

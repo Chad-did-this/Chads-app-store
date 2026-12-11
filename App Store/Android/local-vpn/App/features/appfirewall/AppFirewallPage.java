@@ -21,7 +21,8 @@ public final class AppFirewallPage extends FeaturePage {
     @Override
     protected void buildPageContent() {
 
-        addTextLabel("Applies only in App Firewall mode. Blocks all routed traffic from selected launcher apps; other apps bypass the VPN.", BODY_TEXT_SIZE_SP);
+        addTextLabel("Applies only in App Firewall mode. Blocks all routed traffic from selected launcher apps; other apps bypass "
+            + "the VPN.", BODY_TEXT_SIZE_SP);
 
         TextView selectedApplicationCountLabel = addTextLabel(
             savedVpnSettings.getSavedBlockedApplicationPackages().size() + " apps selected", BODY_TEXT_SIZE_SP);

@@ -16,6 +16,10 @@ public final class VpnRuntimeStatus {
 
     public static boolean publishRuntimeStatusIfNewer(VpnLifecycleStatusSnapshot nextLifecycleStatus) {
 
+        if (!VpnSessionLifecycleManager.canPublishResourceOwnerStatus(nextLifecycleStatus)) {
+            return false;
+        }
+
         while (true) {
             VpnLifecycleStatusSnapshot previousLifecycleStatus = CURRENT_LIFECYCLE_STATUS.get();
             if (isOutdatedLifecycleStatus(nextLifecycleStatus, previousLifecycleStatus)) {

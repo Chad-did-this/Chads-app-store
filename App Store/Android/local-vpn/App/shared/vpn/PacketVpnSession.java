@@ -28,7 +28,8 @@ public final class PacketVpnSession implements ManagedVpnSession {
     private FileInputStream vpnPacketInput;
     private FileOutputStream vpnPacketOutput;
 
-    public PacketVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration, VpnSessionCancellationToken sessionCancellationToken, Runnable onPacketReaderFailure) {
+    public PacketVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration,
+        VpnSessionCancellationToken sessionCancellationToken, Runnable onPacketReaderFailure) {
 
         this.vpnService = vpnService;
         this.vpnConfiguration = vpnConfiguration;

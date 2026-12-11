@@ -31,7 +31,8 @@ public final class UpstreamDnsTransport implements Closeable {
 
     public UpstreamDnsTransport(String resolverAddress, SocketProtection socketProtection) throws IOException {
 
-        this(new InetSocketAddress(DnsResolverAddressParser.parseNumericDnsResolverAddress(resolverAddress), DNS_RESOLVER_PORT), socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
+        this(new InetSocketAddress(DnsResolverAddressParser.parseNumericDnsResolverAddress(resolverAddress), DNS_RESOLVER_PORT),
+            socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
     }
 
     public UpstreamDnsTransport(InetSocketAddress upstreamResolverEndpoint, SocketProtection socketProtection, int queryTimeoutMilliseconds) {
@@ -49,7 +50,8 @@ public final class UpstreamDnsTransport implements Closeable {
         if (DnsQueryMessage.parseDnsQuery(dnsQueryBytes) == null) {
             throw new IOException("Invalid DNS query");
         }
-        try (SessionResourceRegistry.OwnedResourceLease<SessionResourceRegistry> registeredQueryResources = activeDnsQueryResources.registerOwnedSessionResource(new SessionResourceRegistry());
+        try (SessionResourceRegistry.OwnedResourceLease<SessionResourceRegistry> registeredQueryResources =
+                 activeDnsQueryResources.registerOwnedSessionResource(new SessionResourceRegistry());
              DnsQueryDeadline queryDeadline = new DnsQueryDeadline(queryTimeoutMilliseconds, registeredQueryResources.getOwnedResource())) {
             if (dnsQueryBytes.length > MAXIMUM_UDP_PAYLOAD_BYTES) {
 
@@ -105,7 +107,8 @@ public final class UpstreamDnsTransport implements Closeable {
         resolverSocket.connect(upstreamResolverEndpoint);
     }
 
-    private byte[] resolveDnsOverTcp(byte[] dnsQueryBytes, SessionResourceRegistry queryResourceRegistry, DnsQueryDeadline queryDeadline) throws IOException {
+    private byte[] resolveDnsOverTcp(byte[] dnsQueryBytes, SessionResourceRegistry queryResourceRegistry,
+        DnsQueryDeadline queryDeadline) throws IOException {
 
         try (SessionResourceRegistry.OwnedResourceLease<Socket> registeredSocket = queryResourceRegistry.registerOwnedSessionResource(new Socket())) {
             Socket resolverSocket = registeredSocket.getOwnedResource();
