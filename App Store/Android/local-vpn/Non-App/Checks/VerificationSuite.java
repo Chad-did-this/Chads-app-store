@@ -57,6 +57,7 @@ public final class VerificationSuite {
     }
 
     private void regression() {
+        check("VPN consent cancellation and recreation", checks.control.VpnConsentRequestChecks::consentCancellationAndRecreation);
         check("TCP and UDP DNS client write accounting", checks.dns.DnsClientDeliveryChecks::udpAndTcpRepliesCountAfterSuccessfulWrites);
         check("UDP source, malformed and policy drop outcomes", checks.udp.UdpDiscardOutcomeChecks::rejectedDatagramsCountOnceAndValidTrafficContinues);
         check("IP, port and invalid destination outcomes", checks.policy.ForwardingOutcomeChecks::ipPortAndInvalidRequestHaveDistinctOutcomes);

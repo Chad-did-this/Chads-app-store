@@ -56,6 +56,7 @@ HOST_SOURCES=(
     "App/shared/concurrency/SocketReadDeadline.java"
     "App/shared/concurrency/NetworkDeadlineScheduler.java"
     "App/shared/concurrency/WorkerShutdownManager.java"
+    "App/shared/control/VpnConsentRequestState.java"
     "App/shared/configuration/NetworkLimits.java"
     "App/shared/configuration/VpnSettingsPreferenceKeys.java"
     "App/shared/configuration/VpnConfiguration.java"

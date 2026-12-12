@@ -3,6 +3,7 @@ package com.chads.localvpn.core.control;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.VpnService;
+import android.os.Bundle;
 import android.widget.Toast;
 import com.chads.localvpn.data.VpnActivityLog;
 import com.chads.localvpn.data.SavedVpnSettings;
@@ -15,12 +16,30 @@ public final class VpnController {
     private static final int VPN_PERMISSION_REQUEST_CODE = 10;
     private final Activity hostActivity;
     private final SavedVpnSettings savedVpnSettings;
-    private boolean isVpnPermissionRequestPending;
+    private static final String SAVED_CONSENT_REQUEST_STATE = "vpnConsentRequestState";
+    private final VpnConsentRequestState consentRequestState;
 
     public VpnController(Activity hostActivity, SavedVpnSettings savedVpnSettings) {
 
+        this(hostActivity, savedVpnSettings, null);
+    }
+
+    public VpnController(Activity hostActivity, SavedVpnSettings savedVpnSettings,
+            Bundle savedActivityState) {
+
         this.hostActivity = hostActivity;
         this.savedVpnSettings = savedVpnSettings;
+
+        int savedRequestState = savedActivityState == null
+            ? VpnConsentRequestState.NO_REQUEST
+            : savedActivityState.getInt(SAVED_CONSENT_REQUEST_STATE, VpnConsentRequestState.NO_REQUEST);
+
+        consentRequestState = new VpnConsentRequestState(savedRequestState);
+    }
+
+    public void saveConsentRequestState(Bundle activityState) {
+
+        activityState.putInt(SAVED_CONSENT_REQUEST_STATE, consentRequestState.getSavedRequestState());
     }
 
     public void saveSelectedOperatingMode(String selectedOperatingMode) {
@@ -34,7 +53,7 @@ public final class VpnController {
 
     public void requestVpnStart() {
 
-        if (isVpnPermissionRequestPending || !VpnRuntimeStatus.canStartNewVpnSession()) {
+        if (consentRequestState.hasOutstandingRequest() || !VpnRuntimeStatus.canStartNewVpnSession()) {
 
             showUserMessage("Wait for the current VPN session to stop");
 
@@ -83,42 +102,95 @@ public final class VpnController {
 
     private void requestVpnPermissionOrStartService() {
 
-        Intent vpnPermissionRequest = VpnService.prepare(hostActivity);
+        try {
 
-        if (vpnPermissionRequest != null) {
+            Intent vpnPermissionRequest = VpnService.prepare(hostActivity);
 
-            isVpnPermissionRequestPending = true;
+            if (vpnPermissionRequest != null) {
 
-            hostActivity.startActivityForResult(vpnPermissionRequest, VPN_PERMISSION_REQUEST_CODE);
+                consentRequestState.beginRequest();
 
-        } else {
+                hostActivity.startActivityForResult(vpnPermissionRequest, VPN_PERMISSION_REQUEST_CODE);
 
-            launchVpnForegroundService();
+            } else {
+
+                launchVpnForegroundService();
+            }
+
+        } catch (RuntimeException permissionFailure) {
+
+            consentRequestState.finishRequest();
+
+            reportControlFailure("PERMISSION_REQUEST_FAILED", "Unable to request VPN permission", permissionFailure);
         }
     }
 
     public void requestVpnStop() {
 
-        hostActivity.startService(new Intent(hostActivity, LocalVpnService.class).setAction(LocalVpnService.STOP_VPN_SERVICE_ACTION));
+        consentRequestState.cancelRequest();
+
+        try {
+
+            hostActivity.startService(new Intent(hostActivity, LocalVpnService.class).setAction(LocalVpnService.STOP_VPN_SERVICE_ACTION));
+
+        } catch (RuntimeException stopFailure) {
+
+            reportControlFailure("VPN_STOP_REQUEST_FAILED", "Unable to request VPN stop", stopFailure);
+        }
     }
 
     public void handleVpnPermissionResult(int vpnPermissionRequest, int permissionResultCode) {
 
-        if (vpnPermissionRequest != VPN_PERMISSION_REQUEST_CODE) {
+        if (vpnPermissionRequest != VPN_PERMISSION_REQUEST_CODE || !consentRequestState.finishRequest()) {
             return;
         }
-        isVpnPermissionRequestPending = false;
-        if (permissionResultCode == Activity.RESULT_OK) {
-            launchVpnForegroundService();
-        } else {
+
+        if (permissionResultCode != Activity.RESULT_OK) {
+
             VpnActivityLog.recordActivityLogEvent("PERMISSION_DENIED", "VPN consent denied");
             showUserMessage("VPN permission denied");
+
+            return;
+        }
+
+        if (!VpnRuntimeStatus.canStartNewVpnSession() || !isSavedOperatingModeValid()
+                || !hasRequiredAppFirewallSelection()) {
+            return;
+        }
+
+        try {
+
+            if (VpnService.prepare(hostActivity) != null) {
+
+                showUserMessage("VPN permission is no longer available");
+
+                return;
+            }
+
+            launchVpnForegroundService();
+
+        } catch (RuntimeException permissionFailure) {
+
+            reportControlFailure("PERMISSION_CHECK_FAILED", "Unable to verify VPN permission", permissionFailure);
         }
     }
 
     private void launchVpnForegroundService() {
 
-        hostActivity.startForegroundService(new Intent(hostActivity, LocalVpnService.class).setAction(LocalVpnService.START_VPN_SERVICE_ACTION));
+        try {
+
+            hostActivity.startForegroundService(new Intent(hostActivity, LocalVpnService.class).setAction(LocalVpnService.START_VPN_SERVICE_ACTION));
+
+        } catch (RuntimeException launchFailure) {
+
+            reportControlFailure("VPN_START_REQUEST_FAILED", "Unable to start VPN service", launchFailure);
+        }
+    }
+
+    private void reportControlFailure(String eventName, String userMessage, RuntimeException failure) {
+
+        VpnActivityLog.recordActivityLogEvent(eventName, userMessage + ": " + failure.getClass().getSimpleName());
+        showUserMessage(userMessage);
     }
 
     private void showUserMessage(String messageText) {
