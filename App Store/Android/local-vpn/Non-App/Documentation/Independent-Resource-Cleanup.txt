@@ -1,0 +1,115 @@
+LOCAL VPN — INDEPENDENT RESOURCE CLEANUP
+December 11, 2026
+Base: 8657eead5585320c5e345698752099ab529fa19c
+
+IMPLEMENTATION PSEUDOCODE
+
+When cleanup is requested:
+
+    Stop admitting new resource acquisitions.
+
+    Snapshot the resources still owned by this session.
+
+    For each resource:
+
+        If release already succeeded, reuse that confirmation.
+
+        If release is still running, observe the same release operation.
+
+        Otherwise, claim one release operation for this resource.
+
+        Begin release without waiting for another resource to finish.
+
+        For a nested resource owner, compose its release results without
+        occupying a worker while waiting for its children.
+
+    Wait for the combined result within one observation deadline.
+
+    If any release is pending or failed, retain that ownership and report it.
+
+    Remove ownership only after the underlying release returned successfully.
+
+    A later cleanup request observes an outstanding operation, or safely retries
+    a completed failed attempt. It never duplicates an in-progress release.
+
+Use a bounded number of release workers and a bounded queue. Scheduling rejection
+is a retained failure. A timeout does not cancel the actual release operation or
+manufacture success. Native thread stop/join and dependent TUN/configuration release
+keep their existing ownership order; generic parallel cleanup never bypasses it.
+
+IMPLEMENTED SOURCE
+
+SessionResourceRegistry was rewritten around nonblocking release requests and one
+combined observation deadline. OwnedResourceLease remembers one release operation;
+no resource I/O runs while holding its ownership lock. Successful release removes
+its lease. Pending operations survive timeouts; completed failures can be retried.
+Acquisition reservations and late-resource rollback remain intact. A lease whose
+release cannot be confirmed closes admission to further acquisitions, preventing
+retained failures from growing resource usage through continued forwarding.
+
+ResourceReleaseOperation owns bounded release execution, result composition,
+exception aggregation and bounded observation. AsyncResourceCleanup lets nested
+owners compose child results directly, rather than occupy release workers while
+waiting for children queued to that same pool.
+
+Proxy shutdown starts listener, client, upstream and DNS cleanup together; worker
+termination is also owned and verified. After workers stop, a final registry pass
+catches acquisitions racing the first snapshot. Client leases own socket closure;
+client capacity is returned only after successful close. Failed client release
+stops further admission, and retired handlers do not start new networking work.
+DNS transport and policy wrappers expose the same asynchronous cleanup contract.
+
+PacketVpnSession registers its independent cleanup operations before startup and
+releases them through the registry. FullTrafficVpnSession starts independent proxy
+cleanup, then gates TUN/configuration cleanup through NativePacketEngineOwner's
+requestCleanupAfterConfirmedTermination method. Native uncertainty never submits
+dependent release jobs. The original single native Stop/join outcome remains the
+only authority; no repeated Stop or IsRunning=false shortcut was added.
+Session factories propagate constructor/setup failures to the existing rollback
+manager. Obsolete sequential cleanup helpers and raw admitted-client close loops
+were removed.
+
+BOUNDS AND TRADEOFFS
+
+Default release execution uses four process-lifetime daemon workers and a queue of
+128 jobs. These are development cleanup bounds, not a target-device throughput
+claim or a change to the Java16/native128 forwarding capacity contract.
+The existing Full Traffic sixteen-admission limit gives a conservative source
+budget of sixteen control sockets, thirty-two UDP association sockets, up to
+thirty-two transient DNS UDP/TCP sockets, one listener and six cleanup jobs (87).
+Packet mode has four DNS workers plus its owned cleanup jobs. These modes are
+mutually exclusive. Nested ownership objects do not occupy waiting pool workers.
+Tests also use a deliberately smaller one-worker/one-queued-job executor to verify
+rejection and retention. The worker/queue values are not measured Android budgets.
+
+Observation uses the existing 2,000 ms worker wait. Nested registries and proxy
+cancellation compose one result instead of adding waits per resource. Full session
+cleanup retains the existing separate native termination observation and bounded
+resource-result observation; the independent lifecycle watchdog remains in place.
+A timeout never cancels the underlying close, loses its reference or releases its
+owner. If all release workers become permanently blocked, queued work cannot make
+progress until capacity returns. Ownership remains retained and restart blocked;
+no unbounded fallback threads, queue growth or force-close of native TUN is used.
+Actual kernel/JNI termination is not guaranteed by a Java observation deadline.
+
+FAILED-BEFORE / PASSED-AFTER
+
+A new probe on unchanged production main held the first Closeable behind a barrier.
+The second independent Closeable was not reached until the first was released:
+80 existing checks passed, the new probe failed. The rewritten implementation
+passes that exact probe while the first close remains blocked and owned.
+
+Final suite: 95/95 scenarios pass with assertions enabled and disabled. The fifteen
+new scenarios cover blocked independent release; pending-operation reuse; rejected
+release/retry; twenty nested owners; multiple failure retention; interrupted waits;
+bounded worker saturation; failed late release; acquisition suppression after an
+unconfirmed close; three native dependency gates; client-slot retention; failed
+client admission retirement; and retired-handler cancellation.
+
+Debug assembly and debug/release lint run against the same candidate source.
+Device resource trends, Android lifecycle/revoke/recreation, JNI/TUN execution and
+routed browser/ChatGPT connectivity remain unverified. Category 2 therefore remains
+open for Android acceptance; the blocked-close source repair is implemented and
+host-verified. Category 3 authentication/active admission separation and absolute
+handshake deadlines remain the next connection/forwarding work. No new resolver,
+policy, feature-combination, signing, distribution or storefront decision is made.

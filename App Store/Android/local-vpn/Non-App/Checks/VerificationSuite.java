@@ -12,6 +12,9 @@ import checks.proxy.ProxyAuthenticationChecks;
 import checks.proxy.ProxyDiagnosticChecks;
 import checks.proxy.NetworkDiagnosticChecks;
 import checks.lifecycle.LifecycleChecks;
+import checks.lifecycle.NativeDependentCleanupChecks;
+import com.chads.localvpn.forward.ClientReleaseOwnershipChecks;
+import checks.lifecycle.BlockedResourceCleanupChecks;
 import checks.lifecycle.IndependentCancellationChecks;
 import checks.lifecycle.LifecycleFailureProbes;
 import checks.lifecycle.LifecycleDeadlineChecks;
@@ -54,6 +57,21 @@ public final class VerificationSuite {
     }
 
     private void regression() {
+        check("Failed native join retains dependent resources", NativeDependentCleanupChecks::failedJoinRetainsDependentResources);
+        check("Late native join releases dependencies once", NativeDependentCleanupChecks::lateJoinReleasesDependentResourcesOnce);
+        check("Uncertain native startup retains dependencies", NativeDependentCleanupChecks::uncertainStartupRetainsDependentResources);
+        check("Retired client handler starts no network work", ClientReleaseOwnershipChecks::retiredClientHandlerDoesNotBeginNetworking);
+        check("Pending client close retains capacity slot", ClientReleaseOwnershipChecks::pendingClientCloseRetainsCapacitySlot);
+        check("Failed client close stops further admission", ClientReleaseOwnershipChecks::failedClientCloseStopsFurtherAdmission);
+        check("Incomplete lease stops further acquisitions", BlockedResourceCleanupChecks::incompleteLeaseStopsFurtherAcquisition);
+        check("Pending release reuses original operation", BlockedResourceCleanupChecks::pendingReleaseIsObservedWithoutDuplicateClose);
+        check("Rejected release retains owner and retries", BlockedResourceCleanupChecks::rejectedReleaseRetainsAndCanRetry);
+        check("Nested registries avoid waiting-worker starvation", BlockedResourceCleanupChecks::nestedRegistriesDoNotConsumeWaitingWorkers);
+        check("Independent cleanup retains every failure", BlockedResourceCleanupChecks::allIndependentFailuresAreRetained);
+        check("Interrupted release observation retains ownership", BlockedResourceCleanupChecks::interruptedWaitDoesNotDiscardOwnership);
+        check("Saturated cleanup worker retains rejected owner", BlockedResourceCleanupChecks::saturatedReleaseWorkerNeverDropsOwnership);
+        check("Failed late release remains recoverable", BlockedResourceCleanupChecks::failedLateReleaseRemainsRecoverable);
+        check("Blocked close permits independent cleanup", BlockedResourceCleanupChecks::blockedCloseDoesNotPreventIndependentRelease);
         check("Stop cancels networking during blocked startup", IndependentCancellationChecks::stopCancelsNetworkingWhileStartupIsBlocked);
         check("Pending cancellation worker retains ownership", IndependentCancellationChecks::pendingCancellationWorkerRetainsSessionOwnership);
         check("Failed cancellation still cleans backend", IndependentCancellationChecks::failedCancellationStillAttemptsBackendCleanup);

@@ -62,11 +62,7 @@ final class SocksConnectionAcceptor implements Runnable {
 
         } catch (RejectedExecutionException workerRejectedConnection) {
 
-            connectionAdmission.unregisterClientConnection(clientSocket);
-
-            clientSocket.close();
-
-            connectionAdmission.releaseConnectionSlot();
+            connectionAdmission.releaseAdmittedClientConnection(clientSocket);
         }
     }
 
@@ -78,7 +74,13 @@ final class SocksConnectionAcceptor implements Runnable {
 
         } finally {
 
-            connectionAdmission.releaseAdmittedClientConnection(clientSocket);
+            try {
+                connectionAdmission.releaseAdmittedClientConnection(clientSocket);
+            } catch (IOException incompleteClientRelease) {
+                if (isProxyRunning.getAsBoolean()) {
+                    trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.CONNECTION_IO_FAILED);
+                }
+            }
         }
     }
 

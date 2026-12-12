@@ -1,26 +1,49 @@
 package com.chads.localvpn.core.resources;
 
+import com.chads.localvpn.data.NetworkLimits;
 import java.io.Closeable;
 import java.io.IOException;
 import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 
-public final class SessionResourceRegistry implements Closeable {
+public final class SessionResourceRegistry implements AsyncResourceCleanup {
 
     private final List<OwnedResourceLease<?>> registeredResources = new ArrayList<>();
+    private final Executor resourceReleaseWorker;
+    private final long releaseWaitMilliseconds;
     private boolean registryClosed;
     private int pendingAcquisitionCount;
+
+    public SessionResourceRegistry() {
+
+        this(ResourceReleaseOperation.getSharedReleaseWorkers(), NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+    }
+
+    public SessionResourceRegistry(Executor resourceReleaseWorker, long releaseWaitMilliseconds) {
+
+        if (releaseWaitMilliseconds <= 0) {
+            throw new IllegalArgumentException("Positive resource release wait required");
+        }
+
+        this.resourceReleaseWorker = Objects.requireNonNull(resourceReleaseWorker);
+        this.releaseWaitMilliseconds = releaseWaitMilliseconds;
+    }
 
     public interface ResourceFactory<T extends Closeable> {
 
         T acquireResource() throws IOException;
     }
 
-    public static final class OwnedResourceLease<T extends Closeable> implements Closeable {
+    public static final class OwnedResourceLease<T extends Closeable> implements AsyncResourceCleanup {
 
         private final SessionResourceRegistry owningRegistry;
         private final T ownedResource;
+        private ResourceReleaseOperation releaseOperation;
         private boolean resourceReleased;
 
         private OwnedResourceLease(SessionResourceRegistry owningRegistry, T ownedResource) {
@@ -35,18 +58,45 @@ public final class SessionResourceRegistry implements Closeable {
         }
 
         @Override
-        public synchronized void close() throws IOException {
+        public CompletableFuture<Void> requestResourceCleanup() {
 
-            if (resourceReleased) {
-                return;
+            ResourceReleaseOperation currentReleaseOperation;
+
+            synchronized (this) {
+                if (resourceReleased) {
+                    return CompletableFuture.completedFuture(null);
+                }
+
+                if (releaseOperation == null || releaseOperation.hasReleaseFailed()) {
+                    releaseOperation = new ResourceReleaseOperation(ownedResource,
+                        this::recordConfirmedResourceRelease, owningRegistry.resourceReleaseWorker);
+                }
+
+                currentReleaseOperation = releaseOperation;
             }
 
-            ownedResource.close();
-            resourceReleased = true;
+            return currentReleaseOperation.requestResourceRelease();
+        }
+
+        private void recordConfirmedResourceRelease() {
+
+            synchronized (this) {
+                resourceReleased = true;
+            }
 
             synchronized (owningRegistry) {
-
                 owningRegistry.registeredResources.remove(this);
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+
+            try {
+                ResourceReleaseOperation.awaitReleaseCompletion(requestResourceCleanup(), owningRegistry.releaseWaitMilliseconds);
+            } catch (IOException incompleteRelease) {
+                owningRegistry.stopResourceAcquisitions();
+                throw incompleteRelease;
             }
         }
     }
@@ -55,7 +105,6 @@ public final class SessionResourceRegistry implements Closeable {
             throws IOException {
 
         synchronized (this) {
-
             if (registryClosed) {
                 throw new SocketException("Session resources closed");
             }
@@ -72,31 +121,37 @@ public final class SessionResourceRegistry implements Closeable {
         }
     }
 
-    public synchronized int getPendingAcquisitionCount() {
-
-        return pendingAcquisitionCount;
-    }
-
     public <T extends Closeable> OwnedResourceLease<T> registerOwnedSessionResource(T resourceToRegister) throws IOException {
 
-        OwnedResourceLease<T> resourceLease = new OwnedResourceLease<>(this, resourceToRegister);
+        OwnedResourceLease<T> resourceLease = new OwnedResourceLease<>(this, Objects.requireNonNull(resourceToRegister));
         boolean registryWasAlreadyClosed;
 
         synchronized (this) {
-
             registeredResources.add(resourceLease);
-
             registryWasAlreadyClosed = registryClosed;
         }
 
         if (registryWasAlreadyClosed) {
-
             resourceLease.close();
-
             throw new SocketException("Session resources closed");
         }
 
         return resourceLease;
+    }
+
+    public synchronized boolean isAcceptingResourceAcquisitions() {
+
+        return !registryClosed;
+    }
+
+    private synchronized void stopResourceAcquisitions() {
+
+        registryClosed = true;
+    }
+
+    public synchronized int getPendingAcquisitionCount() {
+
+        return pendingAcquisitionCount;
     }
 
     public synchronized int getRetainedResourceCount() {
@@ -105,33 +160,34 @@ public final class SessionResourceRegistry implements Closeable {
     }
 
     @Override
+    public CompletableFuture<Void> requestResourceCleanup() {
+
+        List<OwnedResourceLease<?>> resourcesToRelease;
+
+        synchronized (this) {
+            registryClosed = true;
+            resourcesToRelease = new ArrayList<>(registeredResources);
+        }
+
+        List<CompletableFuture<Void>> releaseResults = new ArrayList<>();
+
+        for (OwnedResourceLease<?> resourceLease : resourcesToRelease) {
+            releaseResults.add(resourceLease.requestResourceCleanup());
+        }
+
+        return ResourceReleaseOperation.combineReleaseResults(releaseResults).thenRun(this::confirmAllResourcesReleased);
+    }
+
+    private synchronized void confirmAllResourcesReleased() {
+
+        if (pendingAcquisitionCount > 0 || !registeredResources.isEmpty()) {
+            throw new CompletionException(new IOException("Session resources or acquisitions remain owned"));
+        }
+    }
+
+    @Override
     public void close() throws IOException {
 
-        List<OwnedResourceLease<?>> resourcesToClose;
-
-        synchronized (this) {
-
-            registryClosed = true;
-
-            resourcesToClose = new ArrayList<>(registeredResources);
-        }
-
-        ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
-
-        for (OwnedResourceLease<?> resourceLease : resourcesToClose) {
-
-            cleanupErrors.attemptResourceCleanup(resourceLease);
-        }
-
-        synchronized (this) {
-
-            if (pendingAcquisitionCount > 0 || !registeredResources.isEmpty()) {
-                cleanupErrors.attemptResourceCleanup(() -> {
-                    throw new IOException("Session resources or acquisitions remain owned");
-                });
-            }
-        }
-
-        cleanupErrors.throwCollectedCleanupErrors();
+        ResourceReleaseOperation.awaitReleaseCompletion(requestResourceCleanup(), releaseWaitMilliseconds);
     }
 }

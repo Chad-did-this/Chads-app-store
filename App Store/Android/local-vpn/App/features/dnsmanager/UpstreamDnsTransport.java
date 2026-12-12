@@ -3,7 +3,8 @@ package com.chads.localvpn.dns;
 import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.core.resources.SessionResourceRegistry;
 import com.chads.localvpn.core.resources.SocketProtection;
-import java.io.Closeable;
+import com.chads.localvpn.core.resources.AsyncResourceCleanup;
+import java.util.concurrent.CompletableFuture;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,7 +15,7 @@ import java.net.SocketTimeoutException;
 import java.net.Socket;
 import java.util.Arrays;
 
-public final class UpstreamDnsTransport implements Closeable {
+public final class UpstreamDnsTransport implements AsyncResourceCleanup {
 
     private static final int DNS_RESOLVER_PORT = 53;
     private static final int MAXIMUM_UDP_PAYLOAD_BYTES = 65507;
@@ -155,6 +156,11 @@ public final class UpstreamDnsTransport implements Closeable {
             numberOfBytesReceived += numberOfBytesRead;
         }
         return receivedBytes;
+    }
+
+    public CompletableFuture<Void> requestResourceCleanup() {
+
+        return activeDnsQueryResources.requestResourceCleanup();
     }
 
     public void close() throws IOException {

@@ -1,7 +1,9 @@
 package com.chads.localvpn.forward;
 
 import com.chads.localvpn.core.concurrency.WorkerShutdownManager;
-import com.chads.localvpn.core.resources.ResourceCleanupErrorCollector;
+import com.chads.localvpn.core.resources.ResourceReleaseOperation;
+import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
 import com.chads.localvpn.core.resources.SessionResourceRegistry;
 import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.data.NetworkLimits;
@@ -36,6 +38,7 @@ public final class LocalSocksServer implements AutoCloseable {
     private final TrafficForwardingPolicy trafficForwardingPolicy;
     private final String proxyAuthenticationPassword = UUID.randomUUID().toString().replace("-", "");
     private final SessionResourceRegistry upstreamSocketRegistry = new SessionResourceRegistry();
+    private final SessionResourceRegistry workerResources = new SessionResourceRegistry();
     private final ExecutorService trafficRelayWorkers = Executors.newFixedThreadPool(NetworkLimits.SOCKS_RELAY_WORKERS);
     private final ExecutorService clientConnectionWorkers = Executors.newFixedThreadPool(NetworkLimits.SOCKS_CONTROL_WORKERS);
     private final SocksConnectionAdmission connectionAdmission = new SocksConnectionAdmission(NetworkLimits.SOCKS_SESSION_LIMIT);
@@ -59,6 +62,16 @@ public final class LocalSocksServer implements AutoCloseable {
         this.trafficForwardingPolicy = trafficForwardingPolicy;
         this.socketProtection = socketProtection;
         this.tcpIdleTimeoutMilliseconds = tcpIdleTimeoutMilliseconds;
+
+        workerResources.registerOwnedSessionResource(() -> {
+            if (connectionAcceptorThread != null) {
+                WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+            }
+        });
+        workerResources.registerOwnedSessionResource(() ->
+            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        workerResources.registerOwnedSessionResource(() ->
+            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
     }
 
     public void startProxy() throws IOException {
@@ -117,48 +130,39 @@ public final class LocalSocksServer implements AutoCloseable {
     public boolean isProxyHealthy() {
 
         return proxyRunning
+            && upstreamSocketRegistry.isAcceptingResourceAcquisitions()
+            && connectionAdmission.isClientAdmissionHealthy()
             && clientConnectionListener != null
             && !clientConnectionListener.isClosed()
             && connectionAcceptorThread != null
             && connectionAcceptorThread.isAlive();
     }
 
-    public void cancelProxyConnections() throws IOException {
+    public CompletableFuture<Void> requestProxyConnectionCancellation() {
 
         proxyRunning = false;
         proxyClosed = true;
 
-        ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
-        cleanupErrors.attemptResourceCleanup(proxyListenerResources);
-        closeAdmittedClientSockets(cleanupErrors);
-        cleanupErrors.attemptResourceCleanup(upstreamSocketRegistry);
-        cleanupErrors.attemptResourceCleanup(trafficForwardingPolicy);
-        cleanupErrors.throwCollectedCleanupErrors();
+        return ResourceReleaseOperation.combineReleaseResults(Arrays.asList(
+            proxyListenerResources.requestResourceCleanup(),
+            connectionAdmission.requestAdmittedClientCleanup(),
+            upstreamSocketRegistry.requestResourceCleanup(),
+            trafficForwardingPolicy.requestResourceCleanup()));
     }
 
-    private void closeAdmittedClientSockets(ResourceCleanupErrorCollector cleanupErrors) {
+    public void cancelProxyConnections() throws IOException {
 
-        for (Socket clientSocket : connectionAdmission.getAdmittedClientSockets()) {
-
-            cleanupErrors.attemptResourceCleanup(clientSocket::close);
-        }
+        ResourceReleaseOperation.awaitReleaseCompletion(requestProxyConnectionCancellation(), NetworkLimits.WORKER_STOP_TIMEOUT_MS);
     }
 
     public void close() throws IOException {
 
-        ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
-        cleanupErrors.attemptResourceCleanup(this::cancelProxyConnections);
-        if (connectionAcceptorThread != null) {
-            cleanupErrors.attemptResourceCleanup(() -> WorkerShutdownManager.awaitWorkerThreadTermination(connectionAcceptorThread,
-                NetworkLimits.WORKER_STOP_TIMEOUT_MS));
-        }
-        closeAdmittedClientSockets(cleanupErrors);
-        cleanupErrors.attemptResourceCleanup(() ->
-            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
-        cleanupErrors.attemptResourceCleanup(() ->
-            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
-        cleanupErrors.attemptResourceCleanup(upstreamSocketRegistry);
-        cleanupErrors.attemptResourceCleanup(trafficForwardingPolicy);
-        cleanupErrors.throwCollectedCleanupErrors();
+        CompletableFuture<Void> connectionCancellation = requestProxyConnectionCancellation();
+        CompletableFuture<Void> workerTermination = workerResources.requestResourceCleanup();
+
+        CompletableFuture<Void> completeCleanup = ResourceReleaseOperation.combineReleaseResults(
+            Arrays.asList(connectionCancellation, workerTermination)).thenCompose(ignored -> requestProxyConnectionCancellation());
+
+        ResourceReleaseOperation.awaitReleaseCompletion(completeCleanup, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
     }
 }

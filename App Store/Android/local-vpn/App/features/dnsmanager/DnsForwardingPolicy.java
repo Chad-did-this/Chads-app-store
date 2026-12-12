@@ -3,10 +3,11 @@ package com.chads.localvpn.forward;
 import com.chads.localvpn.dns.DnsQueryMessage;
 import com.chads.localvpn.dns.UpstreamDnsTransport;
 import com.chads.localvpn.dns.DomainBlockingRules;
-import java.io.Closeable;
+import com.chads.localvpn.core.resources.AsyncResourceCleanup;
+import java.util.concurrent.CompletableFuture;
 import java.io.IOException;
 
-final class DnsForwardingPolicy implements Closeable {
+final class DnsForwardingPolicy implements AsyncResourceCleanup {
 
     private static final int DNS_NAME_ERROR_RESPONSE_CODE = 3;
     private static final int DNS_SERVER_FAILURE_RESPONSE_CODE = 2;
@@ -52,6 +53,11 @@ final class DnsForwardingPolicy implements Closeable {
     }
 
     @Override
+    public CompletableFuture<Void> requestResourceCleanup() {
+
+        return upstreamDnsResolver.requestResourceCleanup();
+    }
+
     public void close() throws IOException {
 
         upstreamDnsResolver.close();

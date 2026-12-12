@@ -14,13 +14,17 @@ public final class ResourceCleanupErrorCollector {
 
         } catch (Exception | LinkageError resourceCleanupFailure) {
 
-            if (collectedCleanupFailure == null) {
-
-                collectedCleanupFailure = new IOException("Session cleanup incomplete");
-            }
-
-            collectedCleanupFailure.addSuppressed(resourceCleanupFailure);
+            recordCleanupFailure(resourceCleanupFailure);
         }
+    }
+
+    public void recordCleanupFailure(Throwable resourceCleanupFailure) {
+
+        if (collectedCleanupFailure == null) {
+            collectedCleanupFailure = new IOException("Session cleanup incomplete");
+        }
+
+        collectedCleanupFailure.addSuppressed(resourceCleanupFailure);
     }
 
     public void throwCollectedCleanupErrors() throws IOException {

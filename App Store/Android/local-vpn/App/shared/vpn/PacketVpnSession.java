@@ -8,7 +8,8 @@ import com.chads.localvpn.data.VpnConfiguration;
 import com.chads.localvpn.data.VpnOperatingMode;
 import com.chads.localvpn.dns.VpnProtectedDnsResolver;
 import com.chads.localvpn.dns.DomainBlockingRules;
-import com.chads.localvpn.core.resources.ResourceCleanupErrorCollector;
+import com.chads.localvpn.core.resources.SessionResourceRegistry;
+import java.io.IOException;
 import com.chads.localvpn.vpn.lifecycle.ManagedVpnSession;
 import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 import java.io.FileInputStream;
@@ -17,6 +18,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 
 public final class PacketVpnSession implements ManagedVpnSession {
 
+    private final SessionResourceRegistry sessionCleanupResources = new SessionResourceRegistry();
     private final VpnService vpnService;
     private final VpnConfiguration vpnConfiguration;
     private final VpnSessionCancellationToken sessionCancellationToken;
@@ -31,12 +33,21 @@ public final class PacketVpnSession implements ManagedVpnSession {
     private FileOutputStream vpnPacketOutput;
 
     public PacketVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration,
-        VpnSessionCancellationToken sessionCancellationToken, Runnable onPacketReaderFailure) {
+        VpnSessionCancellationToken sessionCancellationToken, Runnable onPacketReaderFailure) throws IOException {
 
         this.vpnService = vpnService;
         this.vpnConfiguration = vpnConfiguration;
         this.sessionCancellationToken = sessionCancellationToken;
         this.onPacketReaderFailure = onPacketReaderFailure;
+
+        sessionCleanupResources.registerOwnedSessionResource(this::closeProtectedDnsResolver);
+        sessionCleanupResources.registerOwnedSessionResource(this::closeVpnInterfaceDescriptor);
+        sessionCleanupResources.registerOwnedSessionResource(this::closeVpnPacketInput);
+        sessionCleanupResources.registerOwnedSessionResource(this::closeVpnPacketOutput);
+        sessionCleanupResources.registerOwnedSessionResource(this::closePendingPacketInputDescriptor);
+        sessionCleanupResources.registerOwnedSessionResource(this::closePendingPacketOutputDescriptor);
+        sessionCleanupResources.registerOwnedSessionResource(this::closeVpnPacketReader);
+        sessionCleanupResources.registerOwnedSessionResource(this::stopDnsRequestWorkers);
     }
 
     @Override
@@ -139,109 +150,74 @@ public final class PacketVpnSession implements ManagedVpnSession {
     }
 
     @Override
-    public void close() throws Exception {
+    public void close() throws IOException {
 
         sessionCancellationToken.cancel();
 
-        ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
-
-        closeProtectedDnsResolver(cleanupErrors);
-
-        closeVpnInterfaceDescriptor(cleanupErrors);
-
-        closeVpnPacketInput(cleanupErrors);
-
-        closeVpnPacketOutput(cleanupErrors);
-
-        closeUntransferredPacketDescriptors(cleanupErrors);
-
-        closeVpnPacketReader(cleanupErrors);
-
-        stopDnsRequestWorkers(cleanupErrors);
-
-        cleanupErrors.throwCollectedCleanupErrors();
+        sessionCleanupResources.close();
     }
 
-    private void closeProtectedDnsResolver(ResourceCleanupErrorCollector cleanupErrors) {
+    private void closeProtectedDnsResolver() throws IOException {
 
         if (protectedDnsResolver != null) {
-            cleanupErrors.attemptResourceCleanup(() -> {
-                protectedDnsResolver.close();
-                protectedDnsResolver = null;
-            });
+            protectedDnsResolver.close();
+            protectedDnsResolver = null;
         }
-
     }
 
-    private void closeVpnInterfaceDescriptor(ResourceCleanupErrorCollector cleanupErrors) {
+    private void closeVpnInterfaceDescriptor() throws IOException {
 
         if (vpnInterfaceDescriptor != null) {
-            cleanupErrors.attemptResourceCleanup(() -> {
-                vpnInterfaceDescriptor.close();
-                vpnInterfaceDescriptor = null;
-            });
+            vpnInterfaceDescriptor.close();
+            vpnInterfaceDescriptor = null;
         }
-
     }
 
-    private void closeVpnPacketInput(ResourceCleanupErrorCollector cleanupErrors) {
+    private void closeVpnPacketInput() throws IOException {
 
         if (vpnPacketInput != null) {
-            cleanupErrors.attemptResourceCleanup(() -> {
-                vpnPacketInput.close();
-                vpnPacketInput = null;
-            });
+            vpnPacketInput.close();
+            vpnPacketInput = null;
         }
-
     }
 
-    private void closeVpnPacketOutput(ResourceCleanupErrorCollector cleanupErrors) {
+    private void closeVpnPacketOutput() throws IOException {
 
         if (vpnPacketOutput != null) {
-            cleanupErrors.attemptResourceCleanup(() -> {
-                vpnPacketOutput.close();
-                vpnPacketOutput = null;
-            });
+            vpnPacketOutput.close();
+            vpnPacketOutput = null;
         }
-
     }
 
-    private void closeUntransferredPacketDescriptors(ResourceCleanupErrorCollector cleanupErrors) {
+    private void closePendingPacketInputDescriptor() throws IOException {
 
         if (pendingPacketInputDescriptor != null) {
-            cleanupErrors.attemptResourceCleanup(() -> {
-                pendingPacketInputDescriptor.close();
-                pendingPacketInputDescriptor = null;
-            });
+            pendingPacketInputDescriptor.close();
+            pendingPacketInputDescriptor = null;
         }
+    }
+
+    private void closePendingPacketOutputDescriptor() throws IOException {
 
         if (pendingPacketOutputDescriptor != null) {
-            cleanupErrors.attemptResourceCleanup(() -> {
-                pendingPacketOutputDescriptor.close();
-                pendingPacketOutputDescriptor = null;
-            });
+            pendingPacketOutputDescriptor.close();
+            pendingPacketOutputDescriptor = null;
         }
     }
 
-    private void closeVpnPacketReader(ResourceCleanupErrorCollector cleanupErrors) {
+    private void closeVpnPacketReader() throws IOException {
 
         if (vpnPacketReader != null) {
-            cleanupErrors.attemptResourceCleanup(() -> {
-                vpnPacketReader.close();
-                vpnPacketReader = null;
-            });
+            vpnPacketReader.close();
+            vpnPacketReader = null;
         }
-
     }
 
-    private void stopDnsRequestWorkers(ResourceCleanupErrorCollector cleanupErrors) {
+    private void stopDnsRequestWorkers() throws IOException {
 
         if (dnsRequestWorkers != null) {
-            cleanupErrors.attemptResourceCleanup(() -> {
-                WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(dnsRequestWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
-                dnsRequestWorkers = null;
-            });
+            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(dnsRequestWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+            dnsRequestWorkers = null;
         }
-
     }
 }

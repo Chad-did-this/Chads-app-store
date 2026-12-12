@@ -195,7 +195,7 @@ public final class LocalVpnService extends VpnService {
     }
 
     private ManagedVpnSession createConfiguredSession(VpnConfiguration requestedConfiguration,
-            VpnSessionCancellationToken sessionCancellationToken) {
+            VpnSessionCancellationToken sessionCancellationToken) throws java.io.IOException {
 
         VpnSessionStatistics.resetStatisticsForNewSession(sessionCancellationToken);
 

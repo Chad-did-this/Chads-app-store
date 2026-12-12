@@ -26,9 +26,13 @@ final class SocksClientHandler {
 
     void handleClientConnection(Socket clientSocket) {
 
+        if (!isProxyRunning.getAsBoolean()) {
+            return;
+        }
+
         boolean clientAuthenticationSucceeded = false;
 
-        try (Socket clientSocketToClose = clientSocket) {
+        try {
             clientSocket.setSoTimeout(NetworkLimits.HANDSHAKE_READ_TIMEOUT_MS);
 
             DataInputStream clientRequestInput = new DataInputStream(clientSocket.getInputStream());
@@ -42,7 +46,9 @@ final class SocksClientHandler {
 
             SocksProxyRequest clientProxyRequest = SocksProxyRequest.readClientRequest(clientRequestInput);
 
-            requestDispatcher.dispatchClientRequest(clientSocket, clientRequestInput, clientResponseOutput, clientProxyRequest);
+            if (isProxyRunning.getAsBoolean()) {
+                requestDispatcher.dispatchClientRequest(clientSocket, clientRequestInput, clientResponseOutput, clientProxyRequest);
+            }
         } catch (EOFException expectedClose) {
             recordFailureIfProxyRunning(NetworkFailureReason.EXPECTED_EOF);
         } catch (SocketTimeoutException clientReadTimeout) {

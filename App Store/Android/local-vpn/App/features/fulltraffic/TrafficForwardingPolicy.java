@@ -3,10 +3,11 @@ package com.chads.localvpn.forward;
 import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.dns.UpstreamDnsTransport;
 import com.chads.localvpn.dns.DomainBlockingRules;
-import java.io.Closeable;
+import com.chads.localvpn.core.resources.AsyncResourceCleanup;
+import java.util.concurrent.CompletableFuture;
 import java.io.IOException;
 
-public final class TrafficForwardingPolicy implements Closeable {
+public final class TrafficForwardingPolicy implements AsyncResourceCleanup {
 
     private static final int INVALID_DESTINATION_PORT = 0;
 
@@ -65,6 +66,11 @@ public final class TrafficForwardingPolicy implements Closeable {
     }
 
     @Override
+    public CompletableFuture<Void> requestResourceCleanup() {
+
+        return dnsForwardingPolicy.requestResourceCleanup();
+    }
+
     public void close() throws IOException {
 
         dnsForwardingPolicy.close();

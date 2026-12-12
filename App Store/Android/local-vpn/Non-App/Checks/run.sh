@@ -60,6 +60,8 @@ HOST_SOURCES=(
     "App/shared/lifecycle/VpnRuntimeStatus.java"
     "App/shared/resources/ResourceCleanupErrorCollector.java"
     "App/shared/resources/SessionResourceRegistry.java"
+    "App/shared/resources/ResourceReleaseOperation.java"
+    "App/shared/resources/AsyncResourceCleanup.java"
     "App/shared/resources/SocketProtection.java"
     "App/shared/rules/IpAndPortBlockingRules.java"
 )

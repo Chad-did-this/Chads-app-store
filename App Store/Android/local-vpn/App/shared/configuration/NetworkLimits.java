@@ -2,6 +2,8 @@ package com.chads.localvpn.data;
 
 public final class NetworkLimits {
 
+    public static final int RESOURCE_RELEASE_WORKERS = 4;
+    public static final int RESOURCE_RELEASE_QUEUE_CAPACITY = 128;
     public static final long NATIVE_TERMINATION_WAIT_MILLISECONDS = 2000;
     public static final long LIFECYCLE_OPERATION_TIMEOUT_MS = 10_000;
 

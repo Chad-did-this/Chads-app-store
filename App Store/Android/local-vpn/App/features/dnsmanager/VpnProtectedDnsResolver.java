@@ -1,12 +1,14 @@
 package com.chads.localvpn.dns;
 
+import com.chads.localvpn.core.resources.AsyncResourceCleanup;
+import java.util.concurrent.CompletableFuture;
 import android.net.VpnService;
 import com.chads.localvpn.core.resources.SocketProtection;
 import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.Socket;
 
-public final class VpnProtectedDnsResolver implements AutoCloseable {
+public final class VpnProtectedDnsResolver implements AsyncResourceCleanup {
 
     private final UpstreamDnsTransport upstreamDnsTransport;
 
@@ -38,6 +40,11 @@ public final class VpnProtectedDnsResolver implements AutoCloseable {
     }
 
     @Override
+    public CompletableFuture<Void> requestResourceCleanup() {
+
+        return upstreamDnsTransport.requestResourceCleanup();
+    }
+
     public void close() throws IOException {
 
         upstreamDnsTransport.close();

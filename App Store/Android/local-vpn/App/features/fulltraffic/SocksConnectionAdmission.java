@@ -1,14 +1,20 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.core.resources.SessionResourceRegistry;
+import com.chads.localvpn.core.resources.ResourceReleaseOperation;
+import com.chads.localvpn.data.NetworkLimits;
+import java.io.IOException;
 import java.net.Socket;
-import java.util.Set;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 
 final class SocksConnectionAdmission {
 
     private final Semaphore availableConnectionSlots;
-    private final Set<Socket> admittedClientSockets = ConcurrentHashMap.newKeySet();
+    private final Map<Socket, SessionResourceRegistry.OwnedResourceLease<Socket>> admittedClients = new ConcurrentHashMap<>();
+    private final SessionResourceRegistry admittedSocketResources = new SessionResourceRegistry();
 
     SocksConnectionAdmission(int maximumClientConnections) {
 
@@ -17,34 +23,56 @@ final class SocksConnectionAdmission {
 
     boolean tryAdmitClientConnection(Socket clientSocket) {
 
-        if (!availableConnectionSlots.tryAcquire()) {
+        if (!admittedSocketResources.isAcceptingResourceAcquisitions() || !availableConnectionSlots.tryAcquire()) {
             return false;
         }
 
-        admittedClientSockets.add(clientSocket);
-
-        return true;
+        try {
+            admittedClients.put(clientSocket, admittedSocketResources.registerOwnedSessionResource(clientSocket));
+            return true;
+        } catch (IOException canceledAdmission) {
+            availableConnectionSlots.release();
+            return false;
+        }
     }
 
-    void unregisterClientConnection(Socket clientSocket) {
+    void releaseAdmittedClientConnection(Socket clientSocket) throws IOException {
 
-        admittedClientSockets.remove(clientSocket);
+        SessionResourceRegistry.OwnedResourceLease<Socket> clientResource = admittedClients.get(clientSocket);
+
+        if (clientResource == null) {
+            return;
+        }
+
+        CompletableFuture<Void> clientRelease = clientResource.requestResourceCleanup()
+            .thenRun(() -> releaseConfirmedClientSlot(clientSocket, clientResource));
+
+        try {
+            ResourceReleaseOperation.awaitReleaseCompletion(clientRelease, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+        } catch (IOException incompleteRelease) {
+            admittedSocketResources.requestResourceCleanup();
+            throw incompleteRelease;
+        }
     }
 
-    void releaseConnectionSlot() {
+    private void releaseConfirmedClientSlot(Socket clientSocket, SessionResourceRegistry.OwnedResourceLease<Socket> clientResource) {
 
-        availableConnectionSlots.release();
+        if (admittedClients.remove(clientSocket, clientResource)) {
+            availableConnectionSlots.release();
+        }
     }
 
-    void releaseAdmittedClientConnection(Socket clientSocket) {
+    boolean isClientAdmissionHealthy() {
 
-        unregisterClientConnection(clientSocket);
-
-        releaseConnectionSlot();
+        return admittedSocketResources.isAcceptingResourceAcquisitions();
     }
 
-    Iterable<Socket> getAdmittedClientSockets() {
+    CompletableFuture<Void> requestAdmittedClientCleanup() {
 
-        return admittedClientSockets;
+        return admittedSocketResources.requestResourceCleanup().thenRun(() -> {
+            for (Map.Entry<Socket, SessionResourceRegistry.OwnedResourceLease<Socket>> client : admittedClients.entrySet()) {
+                releaseConfirmedClientSlot(client.getKey(), client.getValue());
+            }
+        });
     }
 }

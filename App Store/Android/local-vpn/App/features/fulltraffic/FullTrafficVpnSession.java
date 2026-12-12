@@ -10,6 +10,11 @@ import com.chads.localvpn.forward.TrafficForwardingPolicy;
 import com.chads.localvpn.forward.LocalSocksServer;
 import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.core.resources.ResourceCleanupErrorCollector;
+import com.chads.localvpn.core.resources.SessionResourceRegistry;
+import com.chads.localvpn.core.resources.ResourceReleaseOperation;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import com.chads.localvpn.vpn.lifecycle.ManagedVpnSession;
 import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 import hev.htproxy.TProxyService;
@@ -20,6 +25,8 @@ import java.net.Socket;
 
 public final class FullTrafficVpnSession implements ManagedVpnSession {
 
+    private final SessionResourceRegistry proxyCleanupResources = new SessionResourceRegistry();
+    private final SessionResourceRegistry interfaceCleanupResources = new SessionResourceRegistry();
     private final VpnService vpnService;
     private final VpnConfiguration vpnConfiguration;
     private final VpnSessionCancellationToken sessionCancellationToken;
@@ -45,11 +52,16 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
             }
         }, NetworkLimits.NATIVE_TERMINATION_WAIT_MILLISECONDS);
 
-    public FullTrafficVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration, VpnSessionCancellationToken sessionCancellationToken) {
+    public FullTrafficVpnSession(VpnService vpnService, VpnConfiguration vpnConfiguration,
+            VpnSessionCancellationToken sessionCancellationToken) throws IOException {
 
         this.vpnService = vpnService;
         this.vpnConfiguration = vpnConfiguration;
         this.sessionCancellationToken = sessionCancellationToken;
+
+        proxyCleanupResources.registerOwnedSessionResource(this::closeProxyAndRecordFinalStatistics);
+        interfaceCleanupResources.registerOwnedSessionResource(this::closeVpnInterface);
+        interfaceCleanupResources.registerOwnedSessionResource(this::deleteTemporaryNativeConfiguration);
     }
 
     @Override
@@ -166,94 +178,62 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     }
 
     @Override
-    public void close() throws Exception {
+    public void close() throws IOException {
 
         sessionCancellationToken.cancel();
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
+        List<CompletableFuture<Void>> independentCleanupResults = new ArrayList<>();
+        LocalSocksServer ownedProxy = localSocksServer;
 
-        if (localSocksServer != null) {
-
-            cleanupErrors.attemptResourceCleanup(localSocksServer::cancelProxyConnections);
+        if (ownedProxy != null) {
+            independentCleanupResults.add(ownedProxy.requestProxyConnectionCancellation());
         }
 
-        stopNativePacketEngineBeforeReleasingInterface();
+        independentCleanupResults.add(proxyCleanupResources.requestResourceCleanup());
 
-        closeProxyAndRecordFinalStatistics(cleanupErrors);
+        try {
+            independentCleanupResults.add(nativeEngineOwner.requestCleanupAfterConfirmedTermination(interfaceCleanupResources));
+        } catch (Exception | LinkageError nativeTerminationFailure) {
+            cleanupErrors.recordCleanupFailure(nativeTerminationFailure);
+        }
 
-        closeVpnInterface(cleanupErrors);
-
-        deleteTemporaryNativeConfiguration(cleanupErrors);
+        cleanupErrors.attemptResourceCleanup(() -> ResourceReleaseOperation.awaitReleaseCompletion(
+            ResourceReleaseOperation.combineReleaseResults(independentCleanupResults), NetworkLimits.WORKER_STOP_TIMEOUT_MS));
 
         cleanupErrors.throwCollectedCleanupErrors();
     }
 
-    private void stopNativePacketEngineBeforeReleasingInterface() throws IOException {
+    private void closeProxyAndRecordFinalStatistics() throws IOException {
 
-        try {
-            nativeEngineOwner.confirmTerminationBeforeInterfaceRelease();
-        } catch (IOException nativeTerminationFailure) {
-            closeProxyAndAttachFailure(nativeTerminationFailure);
-            throw nativeTerminationFailure;
+        LocalSocksServer ownedProxy = localSocksServer;
+
+        if (ownedProxy != null) {
+            ownedProxy.close();
+
+            VpnSessionStatistics.updateTransferredByteTotals(sessionCancellationToken,
+                ownedProxy.forwardedSentByteCount.get(), ownedProxy.forwardedReceivedByteCount.get(), true);
+
+            localSocksServer = null;
         }
     }
 
-    private void closeProxyAndAttachFailure(Throwable nativeTerminationFailure) {
-
-        if (localSocksServer != null) {
-
-            try {
-
-                localSocksServer.close();
-
-            } catch (IOException proxyCleanupFailure) {
-
-                nativeTerminationFailure.addSuppressed(proxyCleanupFailure);
-            }
-        }
-    }
-
-    private void closeProxyAndRecordFinalStatistics(ResourceCleanupErrorCollector cleanupErrors) {
-
-        if (localSocksServer != null) {
-
-            cleanupErrors.attemptResourceCleanup(() -> {
-
-                localSocksServer.close();
-
-                VpnSessionStatistics.updateTransferredByteTotals(sessionCancellationToken,
-                    localSocksServer.forwardedSentByteCount.get(), localSocksServer.forwardedReceivedByteCount.get(), true);
-
-                localSocksServer = null;
-            });
-        }
-    }
-
-    private void closeVpnInterface(ResourceCleanupErrorCollector cleanupErrors) {
+    private void closeVpnInterface() throws IOException {
 
         if (vpnInterfaceDescriptor != null) {
-
-            cleanupErrors.attemptResourceCleanup(() -> {
-
-                vpnInterfaceDescriptor.close();
-
-                vpnInterfaceDescriptor = null;
-            });
+            vpnInterfaceDescriptor.close();
+            vpnInterfaceDescriptor = null;
         }
     }
 
-    private void deleteTemporaryNativeConfiguration(ResourceCleanupErrorCollector cleanupErrors) {
+    private void deleteTemporaryNativeConfiguration() throws IOException {
 
         if (nativeTunnelConfigurationFile != null) {
+            if (nativeTunnelConfigurationFile.exists() && !nativeTunnelConfigurationFile.delete()) {
+                throw new IOException("Temporary configuration deletion failed");
+            }
 
-            cleanupErrors.attemptResourceCleanup(() -> {
-
-                if (nativeTunnelConfigurationFile.exists() && !nativeTunnelConfigurationFile.delete()) {
-                    throw new IOException("Temporary configuration deletion failed");
-                }
-
-                nativeTunnelConfigurationFile = null;
-            });
+            nativeTunnelConfigurationFile = null;
         }
     }
 }

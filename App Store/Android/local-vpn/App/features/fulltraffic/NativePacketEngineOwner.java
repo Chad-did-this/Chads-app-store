@@ -1,6 +1,8 @@
 package com.chads.localvpn.vpn;
 
 import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import com.chads.localvpn.core.resources.AsyncResourceCleanup;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -56,6 +58,13 @@ public final class NativePacketEngineOwner {
     public boolean isPacketEngineRunning() {
 
         return nativeThreadMayOwnInterface && nativeTermination == null && nativeEngine.isEngineRunning();
+    }
+
+    public CompletableFuture<Void> requestCleanupAfterConfirmedTermination(AsyncResourceCleanup dependentResources) throws IOException {
+
+        confirmTerminationBeforeInterfaceRelease();
+
+        return dependentResources.requestResourceCleanup();
     }
 
     public void confirmTerminationBeforeInterfaceRelease() throws IOException {
