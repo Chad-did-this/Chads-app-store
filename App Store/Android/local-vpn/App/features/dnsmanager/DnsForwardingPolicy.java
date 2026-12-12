@@ -7,6 +7,7 @@ import com.chads.localvpn.data.NetworkOutcome;
 import com.chads.localvpn.core.resources.ResourceReleaseOperation;
 import java.util.Arrays;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 import com.chads.localvpn.dns.UpstreamDnsTransport;
 import com.chads.localvpn.dns.DomainBlockingRules;
 import com.chads.localvpn.core.resources.AsyncResourceCleanup;
@@ -17,17 +18,21 @@ final class DnsForwardingPolicy implements AsyncResourceCleanup {
 
     private static final int DNS_NAME_ERROR_RESPONSE_CODE = 3;
     private static final int DNS_SERVER_FAILURE_RESPONSE_CODE = 2;
+    private static final int DNS_REFUSED_RESPONSE_CODE = 5;
 
     private final DomainBlockingRules domainBlockingRules;
     private final UpstreamDnsTransport upstreamDnsResolver;
     private final NetworkDiagnostics networkDiagnostics;
     private final DnsRequestScheduler dnsRequestScheduler;
+    private final BooleanSupplier isEffectiveResolverAllowed;
 
-    DnsForwardingPolicy(DomainBlockingRules domainBlockingRules, UpstreamDnsTransport upstreamDnsResolver, NetworkDiagnostics networkDiagnostics) throws IOException {
+    DnsForwardingPolicy(DomainBlockingRules domainBlockingRules, UpstreamDnsTransport upstreamDnsResolver,
+            NetworkDiagnostics networkDiagnostics, BooleanSupplier isEffectiveResolverAllowed) throws IOException {
 
         this.domainBlockingRules = domainBlockingRules;
         this.upstreamDnsResolver = upstreamDnsResolver;
         this.networkDiagnostics = networkDiagnostics;
+        this.isEffectiveResolverAllowed = isEffectiveResolverAllowed;
         dnsRequestScheduler = new DnsRequestScheduler();
     }
 
@@ -54,6 +59,12 @@ final class DnsForwardingPolicy implements AsyncResourceCleanup {
     }
 
     private byte[] resolveAllowedDnsQuery(byte[] dnsQueryBytes, DnsQueryMessage parsedDnsQuery, int remainingBudgetMilliseconds) {
+
+        if (!isEffectiveResolverAllowed.getAsBoolean()) {
+            networkDiagnostics.recordNetworkOutcome(NetworkOutcome.DNS_UPSTREAM_BLOCKED);
+            networkDiagnostics.recordNetworkEvent("DNS REFUSED", parsedDnsQuery.requestedDomainName);
+            return createLocalDnsReply(parsedDnsQuery, dnsQueryBytes, DNS_REFUSED_RESPONSE_CODE);
+        }
 
         try {
 

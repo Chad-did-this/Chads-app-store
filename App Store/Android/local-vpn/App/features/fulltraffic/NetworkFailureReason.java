@@ -10,6 +10,9 @@ public enum NetworkFailureReason {
     UPSTREAM_CONNECT_TIMEOUT,
     UPSTREAM_CONNECT_FAILED,
     TCP_IDLE_TIMEOUT,
+    UDP_IDLE_TIMEOUT,
+    DNS_CLIENT_READ_TIMEOUT,
+    DNS_CLIENT_WRITE_TIMEOUT,
     CONNECTION_IO_FAILED,
     PROXY_LISTENER_FAILED,
     UDP_INVALID_FRAME,
@@ -18,5 +21,10 @@ public enum NetworkFailureReason {
     UDP_REPLY_TOO_LARGE,
     UDP_UPSTREAM_UNREACHABLE,
     UDP_SOCKET_FAILED,
-    EXPECTED_EOF
+    EXPECTED_EOF;
+
+    public boolean isExpectedTermination() {
+
+        return this == EXPECTED_EOF || this == TCP_IDLE_TIMEOUT || this == UDP_IDLE_TIMEOUT;
+    }
 }

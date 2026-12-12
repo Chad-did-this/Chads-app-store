@@ -26,7 +26,14 @@ public final class ProxyFixture {
 
     public static LocalSocksServer open(SocketProtection protection, TrafficForwardingPolicy policy, int idleTimeout) throws IOException {
 
-        LocalSocksServer proxy = new LocalSocksServer(protection, policy, idleTimeout);
+        return open(protection, policy, idleTimeout, NetworkLimits.UDP_ASSOCIATION_IDLE_TIMEOUT_MS,
+            NetworkLimits.DNS_TCP_WRITE_TIMEOUT_MS);
+    }
+
+    public static LocalSocksServer open(SocketProtection protection, TrafficForwardingPolicy policy,
+            int tcpIdleTimeout, int udpIdleTimeout, int dnsWriteTimeout) throws IOException {
+
+        LocalSocksServer proxy = new LocalSocksServer(protection, policy, tcpIdleTimeout, udpIdleTimeout, dnsWriteTimeout);
 
         try {
             proxy.startProxy();

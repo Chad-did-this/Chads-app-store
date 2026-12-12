@@ -28,12 +28,16 @@ final class SocksRequestDispatcher {
     private final AtomicLong receivedByteCounter;
     private final SessionResourceRegistry upstreamSocketRegistry;
     private final int tcpIdleTimeoutMilliseconds;
+    private final int udpIdleTimeoutMilliseconds;
+    private final int dnsWriteTimeoutMilliseconds;
+    private final SocksConnectionAdmission connectionAdmission;
 
     SocksRequestDispatcher(SocketProtection socketProtection,
             TrafficForwardingPolicy trafficForwardingPolicy,
             ExecutorService trafficRelayWorkers, AtomicLong sentByteCounter,
             AtomicLong receivedByteCounter, SessionResourceRegistry upstreamSocketRegistry,
-            int tcpIdleTimeoutMilliseconds) {
+            int tcpIdleTimeoutMilliseconds, int udpIdleTimeoutMilliseconds,
+            int dnsWriteTimeoutMilliseconds, SocksConnectionAdmission connectionAdmission) {
 
         this.socketProtection = socketProtection;
         this.trafficForwardingPolicy = trafficForwardingPolicy;
@@ -42,6 +46,9 @@ final class SocksRequestDispatcher {
         this.receivedByteCounter = receivedByteCounter;
         this.upstreamSocketRegistry = upstreamSocketRegistry;
         this.tcpIdleTimeoutMilliseconds = tcpIdleTimeoutMilliseconds;
+        this.udpIdleTimeoutMilliseconds = udpIdleTimeoutMilliseconds;
+        this.dnsWriteTimeoutMilliseconds = dnsWriteTimeoutMilliseconds;
+        this.connectionAdmission = connectionAdmission;
     }
 
     void dispatchClientRequest(Socket clientSocket, DataInputStream clientRequestInput,
@@ -92,7 +99,8 @@ final class SocksRequestDispatcher {
         sendReplyWithoutBoundPort(clientResponseOutput, CONNECTION_SUCCEEDED);
 
         SocksDnsOverTcpSession.processDnsOverTcpSession(clientRequestInput, clientResponseOutput,
-            trafficForwardingPolicy, clientSocket, NetworkLimits.DNS_TCP_FRAME_TIMEOUT_MS);
+            trafficForwardingPolicy, clientSocket, NetworkLimits.DNS_TCP_FRAME_TIMEOUT_MS, dnsWriteTimeoutMilliseconds,
+            () -> connectionAdmission.requestClientConnectionCleanup(clientSocket));
     }
 
     private void forwardOrdinaryTcpConnection(Socket clientSocket,
@@ -101,7 +109,7 @@ final class SocksRequestDispatcher {
 
         TcpRelay tcpRelay = new TcpRelay(socketProtection, trafficForwardingPolicy,
             trafficRelayWorkers, sentByteCounter, receivedByteCounter,
-            upstreamSocketRegistry, tcpIdleTimeoutMilliseconds);
+            upstreamSocketRegistry, tcpIdleTimeoutMilliseconds, connectionAdmission::requestClientConnectionCleanup);
 
         tcpRelay.forwardTcpConnection(clientSocket, destinationEndpoint, clientResponseOutput);
     }
@@ -112,7 +120,8 @@ final class SocksRequestDispatcher {
         clientSocket.setSoTimeout(NO_SOCKET_READ_TIMEOUT_MILLISECONDS);
 
         UdpRelay udpRelay = new UdpRelay(socketProtection, trafficForwardingPolicy,
-            trafficRelayWorkers, sentByteCounter, receivedByteCounter, upstreamSocketRegistry);
+            trafficRelayWorkers, sentByteCounter, receivedByteCounter, upstreamSocketRegistry,
+            udpIdleTimeoutMilliseconds, connectionAdmission::requestClientConnectionCleanup);
 
         udpRelay.runUdpAssociation(clientSocket, clientResponseOutput, requestedEndpoint.endpointPortNumber);
     }

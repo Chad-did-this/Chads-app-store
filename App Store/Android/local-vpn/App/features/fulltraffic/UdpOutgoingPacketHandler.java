@@ -7,6 +7,7 @@ import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
 import java.net.PortUnreachableException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class UdpOutgoingPacketHandler implements Runnable {
@@ -23,10 +24,13 @@ public final class UdpOutgoingPacketHandler implements Runnable {
     private final UdpReplyWriter replyWriter;
     private final AtomicLong sentByteCounter;
     private final Runnable handleRelayFailure;
+    private final BooleanSupplier isAssociationActive;
+    private final Runnable recordSuccessfulTraffic;
 
     public UdpOutgoingPacketHandler(DatagramSocket clientRelaySocket, DatagramSocket upstreamSocket, AtomicInteger selectedClientUdpPortNumber,
             UdpDestinationHistory destinationHistory, TrafficForwardingPolicy trafficForwardingPolicy, UdpReplyWriter replyWriter,
-            AtomicLong sentByteCounter, Runnable handleRelayFailure) {
+            AtomicLong sentByteCounter, Runnable handleRelayFailure, BooleanSupplier isAssociationActive,
+            Runnable recordSuccessfulTraffic) {
         this.clientRelaySocket = clientRelaySocket;
         this.upstreamSocket = upstreamSocket;
         this.selectedClientUdpPortNumber = selectedClientUdpPortNumber;
@@ -35,6 +39,8 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         this.replyWriter = replyWriter;
         this.sentByteCounter = sentByteCounter;
         this.handleRelayFailure = handleRelayFailure;
+        this.isAssociationActive = isAssociationActive;
+        this.recordSuccessfulTraffic = recordSuccessfulTraffic;
     }
 
     @Override
@@ -42,7 +48,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         byte[] receiveBuffer = new byte[UDP_RECEIVE_BUFFER_BYTES];
 
-        while (!clientRelaySocket.isClosed() && !Thread.currentThread().isInterrupted()) {
+        while (isAssociationActive.getAsBoolean() && !clientRelaySocket.isClosed() && !Thread.currentThread().isInterrupted()) {
 
             try {
 
@@ -58,7 +64,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
             } catch (IOException | RuntimeException socketFailure) {
 
-                if (!clientRelaySocket.isClosed()) {
+                if (isAssociationActive.getAsBoolean() && !clientRelaySocket.isClosed()) {
 
                     handleRelayFailure.run();
 
@@ -73,8 +79,13 @@ public final class UdpOutgoingPacketHandler implements Runnable {
     private void processOutgoingClientDatagram(DatagramPacket clientDatagram,
             byte[] receiveBuffer) throws IOException {
 
+        if (!isAssociationActive.getAsBoolean()) {
+            return;
+        }
+
         if (!isExpectedClientDatagramSource(clientDatagram)) {
 
+            trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.UNEXPECTED_UDP_SOURCE_DROPPED);
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
 
             return;
@@ -89,6 +100,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         SocksEndpointAddress destinationEndpoint = decodedSocksUdpFrame.destinationEndpoint;
 
         if (!trafficForwardingPolicy.isDestinationConnectionAllowed(destinationEndpoint)) {
+            trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.POLICY_PACKET_DROPPED);
             return;
         }
 
@@ -125,6 +137,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
         } catch (IOException malformedFrame) {
 
+            trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.INVALID_UDP_PACKET_DROPPED);
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_INVALID_FRAME);
 
             return null;
@@ -158,6 +171,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         upstreamSocket.send(new DatagramPacket(udpPayload, udpPayload.length, upstreamDestinationAddress));
 
         sentByteCounter.addAndGet(udpPayload.length);
+        recordSuccessfulTraffic.run();
         trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.UDP_DATAGRAM_FORWARDED);
     }
 }

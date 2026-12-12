@@ -9,6 +9,7 @@ import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.data.NetworkOutcome;
 import com.chads.localvpn.data.DnsPayloadDirection;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import com.chads.localvpn.dns.VpnProtectedDnsResolver;
 import com.chads.localvpn.dns.DomainBlockingRules;
 import com.chads.localvpn.dns.Ipv4DnsPacket;
@@ -17,6 +18,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 
 public final class DnsPacketHandler {
+
+    private final AtomicLong writtenDnsReplyCount = new AtomicLong();
+    private final AtomicLong writtenDnsReplyPayloadBytes = new AtomicLong();
 
     private static final int DNS_NAME_ERROR_RESPONSE_CODE = 3;
     private static final int DNS_SERVER_FAILURE_RESPONSE_CODE = 2;
@@ -128,6 +132,9 @@ public final class DnsPacketHandler {
             try {
 
                 vpnPacketOutput.write(incomingDnsPacket.createIpv4UdpDnsResponsePacket(dnsResponseBytes));
+                writtenDnsReplyCount.incrementAndGet();
+                writtenDnsReplyPayloadBytes.addAndGet(dnsResponseBytes.length);
+                VpnSessionStatistics.recordDnsReplyWritten(sessionCancellationToken, dnsResponseBytes.length);
 
             } catch (IOException dnsFailure) {
 
@@ -139,6 +146,16 @@ public final class DnsPacketHandler {
                 }
             }
         }
+    }
+
+    public long getWrittenDnsReplyCount() {
+
+        return writtenDnsReplyCount.get();
+    }
+
+    public long getWrittenDnsReplyPayloadBytes() {
+
+        return writtenDnsReplyPayloadBytes.get();
     }
 
     private byte[] createLocalDnsReply(DnsQueryMessage query, byte[] queryBytes, int responseCode) {

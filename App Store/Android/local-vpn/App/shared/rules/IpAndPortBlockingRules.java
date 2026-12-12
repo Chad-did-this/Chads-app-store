@@ -7,6 +7,13 @@ import java.util.Set;
 
 public final class IpAndPortBlockingRules {
 
+    public enum DestinationBlockReason {
+
+        NONE,
+        IP_ADDRESS,
+        PORT
+    }
+
     private static final int MAXIMUM_RULE_TEXT_CHARACTERS = 262144;
     private static final int MAXIMUM_RULE_ENTRIES = 4096;
     private final Set<String> canonicalRuleEntries = new LinkedHashSet<>();
@@ -43,7 +50,20 @@ public final class IpAndPortBlockingRules {
 
     public boolean isDestinationBlockedByIpOrPort(InetAddress destinationIpAddress, int destinationPort) {
 
-        return portBlockingRules.isPortNumberBlocked(destinationPort) || ipAddressBlockingRules.isIpAddressBlocked(destinationIpAddress);
+        return getDestinationBlockReason(destinationIpAddress, destinationPort) != DestinationBlockReason.NONE;
+    }
+
+    public DestinationBlockReason getDestinationBlockReason(InetAddress destinationIpAddress, int destinationPort) {
+
+        if (portBlockingRules.isPortNumberBlocked(destinationPort)) {
+            return DestinationBlockReason.PORT;
+        }
+
+        if (ipAddressBlockingRules.isIpAddressBlocked(destinationIpAddress)) {
+            return DestinationBlockReason.IP_ADDRESS;
+        }
+
+        return DestinationBlockReason.NONE;
     }
 
     public String getCanonicalRulesText() {

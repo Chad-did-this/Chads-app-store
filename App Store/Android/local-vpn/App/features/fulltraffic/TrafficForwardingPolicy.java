@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.util.function.Consumer;
 import com.chads.localvpn.data.NetworkOutcome;
 import com.chads.localvpn.data.DnsTrafficObserver;
+import com.chads.localvpn.data.DnsPayloadDirection;
+import com.chads.localvpn.forward.IpAndPortBlockingRules.DestinationBlockReason;
 
 public final class TrafficForwardingPolicy implements AsyncResourceCleanup {
 
@@ -25,6 +27,12 @@ public final class TrafficForwardingPolicy implements AsyncResourceCleanup {
         default void recordNetworkFailureOccurrence(NetworkFailureReason reason) {}
 
         default void recordNetworkOutcome(NetworkOutcome outcome) {}
+
+        default void recordDnsReplyWritten(int payloadBytes) {
+
+            recordNetworkOutcome(NetworkOutcome.DNS_REPLY_WRITTEN);
+            recordDnsPayloadBytes(DnsPayloadDirection.CLIENT_REPLY_WRITTEN, payloadBytes);
+        }
     }
 
     public TrafficForwardingPolicy(String domainBlockingRulesText, String destinationBlockingRulesText, String upstreamDnsResolver,
@@ -39,23 +47,30 @@ public final class TrafficForwardingPolicy implements AsyncResourceCleanup {
         DomainBlockingRules domainBlockingRules = new DomainBlockingRules(domainBlockingRulesText);
         this.destinationBlockingRules = new IpAndPortBlockingRules(destinationBlockingRulesText);
         networkDiagnostics = new NetworkDiagnostics(networkEventListener);
-        dnsForwardingPolicy = new DnsForwardingPolicy(domainBlockingRules, upstreamDnsResolver, networkDiagnostics);
+        dnsForwardingPolicy = new DnsForwardingPolicy(domainBlockingRules, upstreamDnsResolver, networkDiagnostics,
+            () -> isDestinationConnectionAllowed(new SocksEndpointAddress(
+                upstreamDnsResolver.getUpstreamResolverEndpoint().getAddress(),
+                upstreamDnsResolver.getUpstreamResolverEndpoint().getPort())));
     }
 
     public boolean isDestinationConnectionAllowed(SocksEndpointAddress destinationEndpoint) {
 
-        if (isInvalidOrBlockedDestination(destinationEndpoint)) {
-            networkDiagnostics.recordNetworkOutcome(NetworkOutcome.DESTINATION_BLOCKED);
-            networkDiagnostics.recordNetworkEvent("BLOCK", destinationEndpoint.toString());
+        if (destinationEndpoint.endpointPortNumber == INVALID_DESTINATION_PORT) {
+            networkDiagnostics.recordNetworkFailure(NetworkFailureReason.MALFORMED_REQUEST);
             return false;
         }
-        return true;
-    }
 
-    private boolean isInvalidOrBlockedDestination(SocksEndpointAddress destinationEndpoint) {
+        DestinationBlockReason blockReason = destinationBlockingRules.getDestinationBlockReason(
+            destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber);
 
-        return destinationEndpoint.endpointPortNumber == INVALID_DESTINATION_PORT
-            || destinationBlockingRules.isDestinationBlockedByIpOrPort(destinationEndpoint.endpointIpAddress, destinationEndpoint.endpointPortNumber);
+        if (blockReason == DestinationBlockReason.NONE) {
+            return true;
+        }
+
+        networkDiagnostics.recordNetworkOutcome(blockReason == DestinationBlockReason.PORT
+            ? NetworkOutcome.PORT_RULE_BLOCKED : NetworkOutcome.IP_RULE_BLOCKED);
+        networkDiagnostics.recordNetworkEvent("BLOCK", blockReason + " " + destinationEndpoint);
+        return false;
     }
 
     public byte[] resolveDnsQueryWithBlockingRules(byte[] dnsQueryBytes) throws IOException {
@@ -76,6 +91,11 @@ public final class TrafficForwardingPolicy implements AsyncResourceCleanup {
     public void recordNetworkOutcome(NetworkOutcome outcome) {
 
         networkDiagnostics.recordNetworkOutcome(outcome);
+    }
+
+    public void recordDnsReplyWritten(int payloadBytes) {
+
+        networkDiagnostics.recordDnsReplyWritten(payloadBytes);
     }
 
     public void recordNetworkFailure(NetworkFailureReason networkFailureReason) {

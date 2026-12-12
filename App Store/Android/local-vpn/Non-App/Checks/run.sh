@@ -51,6 +51,8 @@ HOST_SOURCES=(
     "App/features/fulltraffic/UdpReplyWriter.java"
     "App/features/ipblocking/IpAddressBlockingRules.java"
     "App/features/portblocking/PortBlockingRules.java"
+    "App/shared/concurrency/NetworkActivityDeadline.java"
+    "App/shared/concurrency/SocketWriteDeadline.java"
     "App/shared/concurrency/SocketReadDeadline.java"
     "App/shared/concurrency/NetworkDeadlineScheduler.java"
     "App/shared/concurrency/WorkerShutdownManager.java"

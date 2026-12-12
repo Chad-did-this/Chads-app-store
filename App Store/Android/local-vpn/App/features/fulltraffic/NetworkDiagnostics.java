@@ -50,6 +50,15 @@ public final class NetworkDiagnostics {
         }
     }
 
+    public void recordDnsReplyWritten(int payloadBytes) {
+
+        try {
+            networkEventListener.recordDnsReplyWritten(payloadBytes);
+        } catch (RuntimeException failedCounterCallback) {
+            eventCallbackFailureCount.incrementAndGet();
+        }
+    }
+
     public void recordGeneratedDnsReplyBytes(int bytes) {
 
         try {
@@ -71,7 +80,7 @@ public final class NetworkDiagnostics {
 
     private String getFailureLogSeverityPrefix(NetworkFailureReason networkFailureReason) {
 
-        return networkFailureReason == NetworkFailureReason.EXPECTED_EOF ? "INFO " : "ERROR ";
+        return networkFailureReason.isExpectedTermination() ? "INFO " : "ERROR ";
     }
 
     private boolean isPowerOfTwoOccurrence(long failureOccurrenceCount) {

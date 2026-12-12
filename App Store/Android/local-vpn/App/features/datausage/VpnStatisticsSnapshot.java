@@ -2,7 +2,17 @@ package com.chads.localvpn.data;
 
 public final class VpnStatisticsSnapshot {
 
+    public enum SampleState {
+
+        NOT_STARTED,
+        LIVE,
+        STOPPING,
+        FINAL,
+        INCOMPLETE
+    }
+
     public final long sessionGenerationId;
+    public final SampleState sampleState;
     public final long forwardedSentBytes;
     public final long forwardedReceivedBytes;
     public final long allowedEvents;
@@ -12,11 +22,12 @@ public final class VpnStatisticsSnapshot {
     private final long[] outcomeCounts;
     private final long[] dnsPayloadBytes;
 
-    VpnStatisticsSnapshot(long sessionGenerationId, long forwardedSentBytes, long forwardedReceivedBytes,
+    VpnStatisticsSnapshot(long sessionGenerationId, SampleState sampleState, long forwardedSentBytes, long forwardedReceivedBytes,
             long allowedEvents, long blockedEvents, long networkErrors, long droppedPackets,
             long[] outcomeCounts, long[] dnsPayloadBytes) {
 
         this.sessionGenerationId = sessionGenerationId;
+        this.sampleState = sampleState;
         this.forwardedSentBytes = forwardedSentBytes;
         this.forwardedReceivedBytes = forwardedReceivedBytes;
         this.allowedEvents = allowedEvents;

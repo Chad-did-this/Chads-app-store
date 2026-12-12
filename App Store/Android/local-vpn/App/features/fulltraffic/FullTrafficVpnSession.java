@@ -1,5 +1,7 @@
 package com.chads.localvpn.vpn;
 
+import java.util.concurrent.atomic.AtomicLong;
+
 import com.chads.localvpn.forward.NetworkFailureReason;
 
 import com.chads.localvpn.data.DnsPayloadDirection;
@@ -28,6 +30,9 @@ import java.net.DatagramSocket;
 import java.net.Socket;
 
 public final class FullTrafficVpnSession implements ManagedVpnSession {
+
+    private final AtomicLong writtenDnsReplyCount = new AtomicLong();
+    private final AtomicLong writtenDnsReplyPayloadBytes = new AtomicLong();
 
     private final SessionResourceRegistry proxyCleanupResources = new SessionResourceRegistry();
     private final SessionResourceRegistry interfaceCleanupResources = new SessionResourceRegistry();
@@ -140,6 +145,14 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
                 }
 
                 @Override
+                public void recordDnsReplyWritten(int payloadBytes) {
+
+                    writtenDnsReplyCount.incrementAndGet();
+                    writtenDnsReplyPayloadBytes.addAndGet(payloadBytes);
+                    VpnSessionStatistics.recordDnsReplyWritten(sessionCancellationToken, payloadBytes);
+                }
+
+                @Override
                 public void recordDnsPayloadBytes(DnsPayloadDirection direction, int bytes) {
 
                     VpnSessionStatistics.recordDnsPayloadBytes(sessionCancellationToken, direction, bytes);
@@ -203,7 +216,19 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
     @Override
     public void close() throws IOException {
 
+        VpnSessionStatistics.markStatisticsStopping(sessionCancellationToken);
         sessionCancellationToken.cancel();
+
+        try {
+            closeOwnedSessionResources();
+            VpnSessionStatistics.markStatisticsFinal(sessionCancellationToken);
+        } catch (IOException | RuntimeException | LinkageError incompleteCleanup) {
+            VpnSessionStatistics.markStatisticsIncomplete(sessionCancellationToken);
+            throw incompleteCleanup;
+        }
+    }
+
+    private void closeOwnedSessionResources() throws IOException {
 
         ResourceCleanupErrorCollector cleanupErrors = new ResourceCleanupErrorCollector();
         List<CompletableFuture<Void>> independentCleanupResults = new ArrayList<>();
@@ -239,6 +264,9 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
             VpnSessionStatistics.updateFinalDnsPayloadTotals(sessionCancellationToken,
                 ownedProxy.getUpstreamQueryPayloadBytes(), ownedProxy.getUpstreamResponsePayloadBytes());
+
+            VpnSessionStatistics.updateFinalDnsReplyTotals(sessionCancellationToken,
+                writtenDnsReplyCount.get(), writtenDnsReplyPayloadBytes.get());
 
             localSocksServer = null;
         }

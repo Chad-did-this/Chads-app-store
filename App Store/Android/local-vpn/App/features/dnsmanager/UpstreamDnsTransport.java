@@ -234,6 +234,11 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
         }
     }
 
+    public InetSocketAddress getUpstreamResolverEndpoint() {
+
+        return upstreamResolverEndpoint;
+    }
+
     public long getUpstreamQueryPayloadBytes() {
 
         return upstreamQueryPayloadBytes.get();

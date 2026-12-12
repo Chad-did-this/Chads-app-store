@@ -96,7 +96,7 @@ public final class VpnPacketReader implements AutoCloseable {
 
         if (isAppFirewallMode) {
 
-            recordDiscardedPacket(sessionCancellationToken);
+            VpnSessionStatistics.recordNetworkOutcome(sessionCancellationToken, NetworkOutcome.FIREWALL_PACKET_DROPPED);
 
             return;
         }
@@ -106,18 +106,13 @@ public final class VpnPacketReader implements AutoCloseable {
 
         if (incomingDnsPacket == null) {
 
-            recordDiscardedPacket(sessionCancellationToken);
+            VpnSessionStatistics.recordNetworkOutcome(sessionCancellationToken, NetworkOutcome.UNSUPPORTED_PACKET_DROPPED);
 
             return;
         }
 
         submitDnsPacketForProcessing(sessionCancellationToken, dnsRequestWorkers,
             dnsPacketHandler, incomingDnsPacket);
-    }
-
-    private void recordDiscardedPacket(VpnSessionCancellationToken sessionCancellationToken) {
-
-        VpnSessionStatistics.recordNetworkOutcome(sessionCancellationToken, NetworkOutcome.PACKET_DROPPED);
     }
 
     private void submitDnsPacketForProcessing(VpnSessionCancellationToken sessionCancellationToken,
@@ -132,6 +127,7 @@ public final class VpnPacketReader implements AutoCloseable {
         } catch (RejectedExecutionException unavailableDnsQueue) {
 
             VpnSessionStatistics.recordNetworkOutcome(sessionCancellationToken, NetworkOutcome.DNS_QUERY_FAILED);
+            VpnSessionStatistics.recordNetworkOutcome(sessionCancellationToken, NetworkOutcome.DNS_QUEUE_PACKET_DROPPED);
 
             VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, "DNS ERROR", "DNS queue unavailable");
         }

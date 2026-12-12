@@ -57,6 +57,23 @@ public final class VerificationSuite {
     }
 
     private void regression() {
+        check("TCP and UDP DNS client write accounting", checks.dns.DnsClientDeliveryChecks::udpAndTcpRepliesCountAfterSuccessfulWrites);
+        check("UDP source, malformed and policy drop outcomes", checks.udp.UdpDiscardOutcomeChecks::rejectedDatagramsCountOnceAndValidTrafficContinues);
+        check("IP, port and invalid destination outcomes", checks.policy.ForwardingOutcomeChecks::ipPortAndInvalidRequestHaveDistinctOutcomes);
+        check("Effective DNS resolver obeys IP and port rules", checks.policy.ForwardingOutcomeChecks::effectiveResolverCannotBypassIpOrPortRules);
+        check("Local DNS and allowed upstream controls", checks.policy.ForwardingOutcomeChecks::localDomainReplyNeedsNoAllowedUpstreamAndPermittedControlStillWorks);
+        check("Incomplete cleanup and frozen final statistics", checks.lifecycle.FinalStatisticsChecks::failedCleanupIsIncompleteAndFinalTotalsFreeze);
+        check("DNS reply count and bytes are atomic", checks.lifecycle.FinalStatisticsChecks::dnsReplyCountAndBytesAreOneAtomicObservation);
+        check("Classified drops and normal idle termination", checks.lifecycle.FinalStatisticsChecks::classifiedDropsAndExpectedTerminationStayDistinct);
+        check("Timed client cleanup retains active capacity", com.chads.localvpn.forward.TimedClientOwnershipChecks::timedCleanupRetainsActiveCapacityWithoutBlockingDeadlines);
+        check("Completed writes retire cancellation", checks.proxy.SocketWriteGuardChecks::completedWriteRetiresCancellation);
+        check("Write deadline cancellation is exclusive", checks.proxy.SocketWriteGuardChecks::expiredWriteRequestsCancellationOnlyOnce);
+        check("Idle UDP expires and capacity recovers", checks.udp.UdpActivityChecks::idleAssociationClosesAndCapacityRecovers);
+        check("Outgoing UDP refreshes idle deadline", checks.udp.UdpActivityChecks::successfulOutgoingTrafficRefreshesDeadline);
+        check("Incoming UDP refreshes idle deadline", checks.udp.UdpActivityChecks::successfulIncomingTrafficRefreshesDeadline);
+        check("Rejected UDP client cannot refresh deadline", checks.udp.UdpActivityChecks::wrongClientCannotKeepAssociationAlive);
+        check("UDP control junk cannot refresh deadline", checks.udp.UdpActivityChecks::controlJunkCannotKeepAssociationAlive);
+        check("Stalled DNS client response is canceled", checks.dns.DnsClientWriteDeadlineChecks::stalledClientWriteIsCanceled);
         check("DNS cleanup leaves other deadlines responsive", checks.dns.DnsDeadlineCleanupChecks::blockedCleanupCannotDelayOtherDeadlines);
         check("Separate active limit and mixed shutdown", checks.proxy.ProxyCapacityChecks::activeLimitAndMixedShutdown);
         check("Strict canonical IP and port rules", checks.policy.CanonicalRuleChecks::numericRulesRejectAmbiguousInput);

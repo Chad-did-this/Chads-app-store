@@ -42,18 +42,40 @@ public final class DataUsagePage extends FeaturePage {
         VpnStatisticsSnapshot statistics = VpnSessionStatistics.getStatisticsSnapshot();
 
         return "Status: " + VpnRuntimeStatus.getCurrentRuntimeStatus().statusMessage
+            + "\nMeasurements: " + formatSampleState(statistics.sampleState)
             + "\nTCP/UDP payload sent: " + statistics.forwardedSentBytes + " bytes"
             + "\nTCP/UDP payload received: " + statistics.forwardedReceivedBytes + " bytes"
             + "\nDNS upstream queries: " + statistics.getDnsPayloadBytes(DnsPayloadDirection.UPSTREAM_QUERY) + " bytes"
             + "\nDNS upstream responses: " + statistics.getDnsPayloadBytes(DnsPayloadDirection.UPSTREAM_RESPONSE) + " bytes"
+            + "\nDNS replies written: " + statistics.getOutcomeCount(NetworkOutcome.DNS_REPLY_WRITTEN)
+            + " (" + statistics.getDnsPayloadBytes(DnsPayloadDirection.CLIENT_REPLY_WRITTEN) + " payload bytes)"
             + "\nLocal DNS replies generated: " + statistics.getDnsPayloadBytes(DnsPayloadDirection.LOCAL_REPLY_GENERATED) + " bytes"
             + "\nTCP connections established: " + statistics.getOutcomeCount(NetworkOutcome.TCP_CONNECTION_ESTABLISHED)
             + "\nUDP datagrams forwarded: " + statistics.getOutcomeCount(NetworkOutcome.UDP_DATAGRAM_FORWARDED)
             + "\nDNS queries resolved: " + statistics.getOutcomeCount(NetworkOutcome.DNS_QUERY_ALLOWED)
             + "\nDNS queries blocked: " + statistics.getOutcomeCount(NetworkOutcome.DNS_QUERY_BLOCKED)
             + "\nDNS queries failed: " + statistics.getOutcomeCount(NetworkOutcome.DNS_QUERY_FAILED)
-            + "\nDestinations blocked: " + statistics.getOutcomeCount(NetworkOutcome.DESTINATION_BLOCKED)
+            + "\nDNS resolver requests blocked: " + statistics.getOutcomeCount(NetworkOutcome.DNS_UPSTREAM_BLOCKED)
+            + "\nIP requests blocked: " + statistics.getOutcomeCount(NetworkOutcome.IP_RULE_BLOCKED)
+            + "\nPort requests blocked: " + statistics.getOutcomeCount(NetworkOutcome.PORT_RULE_BLOCKED)
+            + "\nFirewall packets discarded: " + statistics.getOutcomeCount(NetworkOutcome.FIREWALL_PACKET_DROPPED)
             + "\nNetwork errors: " + statistics.networkErrors
             + "\nDropped packets: " + statistics.droppedPackets;
+    }
+
+    private String formatSampleState(VpnStatisticsSnapshot.SampleState state) {
+
+        switch (state) {
+            case LIVE:
+                return "Live session";
+            case STOPPING:
+                return "Stopping; totals provisional";
+            case FINAL:
+                return "Final; workers and resources closed";
+            case INCOMPLETE:
+                return "Incomplete; cleanup still pending";
+            default:
+                return "No session started";
+        }
     }
 }

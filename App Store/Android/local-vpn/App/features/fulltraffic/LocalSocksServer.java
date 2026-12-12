@@ -36,6 +36,8 @@ public final class LocalSocksServer implements AutoCloseable {
     private final SessionResourceRegistry proxyListenerResources = new SessionResourceRegistry();
     private final SocketProtection socketProtection;
     private final int tcpIdleTimeoutMilliseconds;
+    private final int udpIdleTimeoutMilliseconds;
+    private final int dnsWriteTimeoutMilliseconds;
     private boolean proxyStartRequested;
     private volatile boolean proxyClosed;
     private final TrafficForwardingPolicy trafficForwardingPolicy;
@@ -59,13 +61,22 @@ public final class LocalSocksServer implements AutoCloseable {
     public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy,
         int tcpIdleTimeoutMilliseconds) throws IOException {
 
-        if (tcpIdleTimeoutMilliseconds <= 0) {
-            throw new IllegalArgumentException("Positive TCP idle budget required");
+        this(socketProtection, trafficForwardingPolicy, tcpIdleTimeoutMilliseconds,
+            NetworkLimits.UDP_ASSOCIATION_IDLE_TIMEOUT_MS, NetworkLimits.DNS_TCP_WRITE_TIMEOUT_MS);
+    }
+
+    public LocalSocksServer(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy,
+            int tcpIdleTimeoutMilliseconds, int udpIdleTimeoutMilliseconds, int dnsWriteTimeoutMilliseconds) throws IOException {
+
+        if (tcpIdleTimeoutMilliseconds <= 0 || udpIdleTimeoutMilliseconds <= 0 || dnsWriteTimeoutMilliseconds <= 0) {
+            throw new IllegalArgumentException("Positive TCP, UDP idle and DNS write budgets required");
         }
 
         this.trafficForwardingPolicy = trafficForwardingPolicy;
         this.socketProtection = socketProtection;
         this.tcpIdleTimeoutMilliseconds = tcpIdleTimeoutMilliseconds;
+        this.udpIdleTimeoutMilliseconds = udpIdleTimeoutMilliseconds;
+        this.dnsWriteTimeoutMilliseconds = dnsWriteTimeoutMilliseconds;
 
         workerResources.registerOwnedSessionResource(() -> {
             if (connectionAcceptorThread != null) {
@@ -109,7 +120,8 @@ public final class LocalSocksServer implements AutoCloseable {
 
         SocksRequestDispatcher requestDispatcher = new SocksRequestDispatcher(
             socketProtection, trafficForwardingPolicy, trafficRelayWorkers,
-            forwardedSentByteCount, forwardedReceivedByteCount, upstreamSocketRegistry, tcpIdleTimeoutMilliseconds);
+            forwardedSentByteCount, forwardedReceivedByteCount, upstreamSocketRegistry, tcpIdleTimeoutMilliseconds,
+            udpIdleTimeoutMilliseconds, dnsWriteTimeoutMilliseconds, connectionAdmission);
 
         return new SocksClientHandler(
             new SocksUsernamePasswordAuthenticator(proxyAuthenticationPassword),

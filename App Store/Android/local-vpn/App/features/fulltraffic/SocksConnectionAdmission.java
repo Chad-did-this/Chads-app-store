@@ -8,6 +8,9 @@ import java.net.Socket;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import com.chads.localvpn.core.concurrency.NetworkDeadlineScheduler;
 
 final class SocksConnectionAdmission {
 
@@ -15,6 +18,7 @@ final class SocksConnectionAdmission {
 
         final SessionResourceRegistry.OwnedResourceLease<Socket> socketResource;
         boolean activeConnection;
+        CompletableFuture<Void> cleanupResult;
 
         AdmittedClient(SessionResourceRegistry.OwnedResourceLease<Socket> socketResource) {
 
@@ -65,7 +69,7 @@ final class SocksConnectionAdmission {
 
         AdmittedClient admittedClient = admittedClients.get(clientSocket);
 
-        if (!isClientAdmissionHealthy() || admittedClient == null || admittedClient.activeConnection
+        if (!isClientAdmissionHealthy() || admittedClient == null || admittedClient.activeConnection || admittedClient.cleanupResult != null
                 || activeConnectionCount >= maximumActiveConnections) {
             return false;
         }
@@ -76,23 +80,51 @@ final class SocksConnectionAdmission {
         return true;
     }
 
-    void releaseAdmittedClientConnection(Socket clientSocket) throws IOException {
+    CompletableFuture<Void> requestClientConnectionCleanup(Socket clientSocket) {
 
         AdmittedClient admittedClient;
+        CompletableFuture<Void> clientRelease;
 
         synchronized (this) {
             admittedClient = admittedClients.get(clientSocket);
+
+            if (admittedClient == null) {
+                return CompletableFuture.completedFuture(null);
+            }
+
+            if (admittedClient.cleanupResult != null && !admittedClient.cleanupResult.isCompletedExceptionally()) {
+                return admittedClient.cleanupResult;
+            }
+
+            clientRelease = new CompletableFuture<>();
+            admittedClient.cleanupResult = clientRelease;
         }
 
-        if (admittedClient == null) {
-            return;
-        }
+        admittedClient.socketResource.requestResourceCleanup().whenComplete((ignored, failure) -> {
+            if (failure == null) {
+                releaseConfirmedClientSlot(clientSocket, admittedClient);
+                clientRelease.complete(null);
+            } else {
+                admittedSocketResources.requestResourceCleanup();
+                clientRelease.completeExceptionally(failure);
+            }
+        });
 
-        CompletableFuture<Void> clientRelease = admittedClient.socketResource.requestResourceCleanup()
-            .thenRun(() -> releaseConfirmedClientSlot(clientSocket, admittedClient));
+        ScheduledFuture<?> confirmationDeadline = NetworkDeadlineScheduler.scheduleNetworkDeadlineCallback(() -> {
+            if (!clientRelease.isDone()) {
+                admittedSocketResources.requestResourceCleanup();
+            }
+        }, NetworkLimits.WORKER_STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        clientRelease.whenComplete((ignored, failure) -> confirmationDeadline.cancel(false));
+        return clientRelease;
+    }
+
+    void releaseAdmittedClientConnection(Socket clientSocket) throws IOException {
 
         try {
-            ResourceReleaseOperation.awaitReleaseCompletion(clientRelease, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
+            ResourceReleaseOperation.awaitReleaseCompletion(
+                requestClientConnectionCleanup(clientSocket), NetworkLimits.WORKER_STOP_TIMEOUT_MS);
         } catch (IOException incompleteRelease) {
             admittedSocketResources.requestResourceCleanup();
             throw incompleteRelease;

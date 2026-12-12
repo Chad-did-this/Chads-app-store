@@ -1,12 +1,14 @@
 package com.chads.localvpn.forward;
 
 import java.io.IOException;
+import com.chads.localvpn.data.NetworkOutcome;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
 import java.net.PortUnreachableException;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 
 public final class UdpIncomingPacketHandler implements Runnable {
 
@@ -16,9 +18,19 @@ public final class UdpIncomingPacketHandler implements Runnable {
     private final UdpReplyWriter replyWriter;
     private final AtomicLong receivedByteCounter;
     private final Runnable handleRelayFailure;
+    private final BooleanSupplier isAssociationActive;
 
     public UdpIncomingPacketHandler(DatagramSocket upstreamSocket, UdpDestinationHistory destinationHistory,
             TrafficForwardingPolicy trafficForwardingPolicy, UdpReplyWriter replyWriter, AtomicLong receivedByteCounter, Runnable handleRelayFailure) {
+        this(upstreamSocket, destinationHistory, trafficForwardingPolicy, replyWriter, receivedByteCounter,
+            handleRelayFailure, () -> true);
+    }
+
+    public UdpIncomingPacketHandler(DatagramSocket upstreamSocket, UdpDestinationHistory destinationHistory,
+            TrafficForwardingPolicy trafficForwardingPolicy, UdpReplyWriter replyWriter, AtomicLong receivedByteCounter,
+            Runnable handleRelayFailure, BooleanSupplier isAssociationActive) {
+
+        this.isAssociationActive = isAssociationActive;
         this.upstreamSocket = upstreamSocket;
         this.destinationHistory = destinationHistory;
         this.trafficForwardingPolicy = trafficForwardingPolicy;
@@ -34,7 +46,7 @@ public final class UdpIncomingPacketHandler implements Runnable {
 
         byte[] receiveBuffer = new byte[UDP_RECEIVE_BUFFER_BYTES];
 
-        while (!upstreamSocket.isClosed() && !Thread.currentThread().isInterrupted()) {
+        while (isAssociationActive.getAsBoolean() && !upstreamSocket.isClosed() && !Thread.currentThread().isInterrupted()) {
             try {
                 DatagramPacket upstreamDatagram = new DatagramPacket(receiveBuffer, receiveBuffer.length);
                 upstreamSocket.receive(upstreamDatagram);
@@ -43,7 +55,7 @@ public final class UdpIncomingPacketHandler implements Runnable {
             } catch (PortUnreachableException unreachable) {
                 trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_UPSTREAM_UNREACHABLE);
             } catch (IOException | RuntimeException socketFailure) {
-                if (!upstreamSocket.isClosed()) {
+                if (isAssociationActive.getAsBoolean() && !upstreamSocket.isClosed()) {
                     handleRelayFailure.run();
                     trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_SOCKET_FAILED);
                 }
@@ -59,6 +71,7 @@ public final class UdpIncomingPacketHandler implements Runnable {
 
         if (!destinationHistory.acceptReplyFromTrackedDestination(replySourceEndpoint)) {
 
+            trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.UNEXPECTED_UDP_SOURCE_DROPPED);
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_UNEXPECTED_SOURCE);
 
             return;

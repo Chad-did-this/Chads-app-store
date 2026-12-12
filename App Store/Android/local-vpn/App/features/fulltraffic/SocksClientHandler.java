@@ -2,6 +2,7 @@ package com.chads.localvpn.forward;
 
 import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.core.concurrency.SocketReadDeadline;
+import com.chads.localvpn.core.concurrency.SocketWriteDeadline;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.RejectedExecutionException;
@@ -112,10 +113,15 @@ final class SocksClientHandler {
             if (isProxyRunning.getAsBoolean()) {
                 requestDispatcher.dispatchClientRequest(clientSocket, clientRequestInput, clientResponseOutput, clientProxyRequest);
             }
+        } catch (SocketWriteDeadline.WriteTimedOutException recordedWriteTimeout) {
+        } catch (SocketTimeoutException clientDnsReadTimeout) {
+            recordFailureIfProxyRunning(NetworkFailureReason.DNS_CLIENT_READ_TIMEOUT);
         } catch (EOFException expectedClose) {
             recordFailureIfProxyRunning(NetworkFailureReason.EXPECTED_EOF);
         } catch (IOException | RuntimeException connectionFailure) {
-            recordFailureIfProxyRunning(NetworkFailureReason.CONNECTION_IO_FAILED);
+            if (!clientSocket.isClosed()) {
+                recordFailureIfProxyRunning(NetworkFailureReason.CONNECTION_IO_FAILED);
+            }
         } finally {
             try {
                 connectionAdmission.releaseAdmittedClientConnection(clientSocket);

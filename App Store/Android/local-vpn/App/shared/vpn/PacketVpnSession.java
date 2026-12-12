@@ -30,6 +30,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
     private volatile VpnProtectedDnsResolver protectedDnsResolver;
     private ThreadPoolExecutor dnsRequestWorkers;
     private VpnPacketReader vpnPacketReader;
+    private DnsPacketHandler dnsPacketHandler;
     private ParcelFileDescriptor pendingPacketInputDescriptor;
     private ParcelFileDescriptor pendingPacketOutputDescriptor;
     private FileInputStream vpnPacketInput;
@@ -78,8 +79,7 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         openVpnPacketInput();
 
-        DnsPacketHandler dnsPacketHandler =
-            initializeDnsPacketProcessingIfRequired(isAppFirewallMode, domainBlockingRules);
+        dnsPacketHandler = initializeDnsPacketProcessingIfRequired(isAppFirewallMode, domainBlockingRules);
 
         createVpnPacketReader(isAppFirewallMode, dnsPacketHandler);
 
@@ -162,14 +162,28 @@ public final class PacketVpnSession implements ManagedVpnSession {
     @Override
     public void close() throws IOException {
 
+        VpnSessionStatistics.markStatisticsStopping(sessionCancellationToken);
         sessionCancellationToken.cancel();
 
-        sessionCleanupResources.close();
+        try {
+            sessionCleanupResources.close();
 
-        if (protectedDnsResolver != null) {
-            VpnSessionStatistics.updateFinalDnsPayloadTotals(sessionCancellationToken,
-                protectedDnsResolver.getUpstreamQueryPayloadBytes(), protectedDnsResolver.getUpstreamResponsePayloadBytes());
-            protectedDnsResolver = null;
+            if (protectedDnsResolver != null) {
+                VpnSessionStatistics.updateFinalDnsPayloadTotals(sessionCancellationToken,
+                    protectedDnsResolver.getUpstreamQueryPayloadBytes(), protectedDnsResolver.getUpstreamResponsePayloadBytes());
+                protectedDnsResolver = null;
+            }
+
+            if (dnsPacketHandler != null) {
+                VpnSessionStatistics.updateFinalDnsReplyTotals(sessionCancellationToken,
+                    dnsPacketHandler.getWrittenDnsReplyCount(), dnsPacketHandler.getWrittenDnsReplyPayloadBytes());
+                dnsPacketHandler = null;
+            }
+
+            VpnSessionStatistics.markStatisticsFinal(sessionCancellationToken);
+        } catch (IOException | RuntimeException | LinkageError incompleteCleanup) {
+            VpnSessionStatistics.markStatisticsIncomplete(sessionCancellationToken);
+            throw incompleteCleanup;
         }
     }
 

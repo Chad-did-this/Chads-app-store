@@ -13,6 +13,8 @@ import java.net.NoRouteToHostException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
@@ -32,9 +34,11 @@ public final class TcpRelay {
     private final AtomicLong receivedByteCounter;
     private final SessionResourceRegistry upstreamSocketRegistry;
     private final int tcpIdleTimeoutMilliseconds;
+    private final Function<Socket, CompletableFuture<Void>> requestClientCancellation;
 
     public TcpRelay(SocketProtection socketProtection, TrafficForwardingPolicy trafficForwardingPolicy, ExecutorService trafficRelayWorkers,
-            AtomicLong sentByteCounter, AtomicLong receivedByteCounter, SessionResourceRegistry upstreamSocketRegistry, int tcpIdleTimeoutMilliseconds) {
+            AtomicLong sentByteCounter, AtomicLong receivedByteCounter, SessionResourceRegistry upstreamSocketRegistry, int tcpIdleTimeoutMilliseconds,
+            Function<Socket, CompletableFuture<Void>> requestClientCancellation) {
         this.socketProtection = socketProtection;
         this.trafficForwardingPolicy = trafficForwardingPolicy;
         this.trafficRelayWorkers = trafficRelayWorkers;
@@ -42,6 +46,7 @@ public final class TcpRelay {
         this.receivedByteCounter = receivedByteCounter;
         this.upstreamSocketRegistry = upstreamSocketRegistry;
         this.tcpIdleTimeoutMilliseconds = tcpIdleTimeoutMilliseconds;
+        this.requestClientCancellation = requestClientCancellation;
     }
 
     public void forwardTcpConnection(Socket clientSocket, SocksEndpointAddress destinationEndpoint,
@@ -59,7 +64,13 @@ public final class TcpRelay {
             clientSocket.setSoTimeout(tcpIdleTimeoutMilliseconds);
             upstreamSocket.setSoTimeout(tcpIdleTimeoutMilliseconds);
 
-            forwardConnectedTcpSession(clientSocket, upstreamSocket, destinationEndpoint, clientResponseOutput);
+            Runnable requestConnectionCancellation = () -> {
+                registeredUpstreamSocket.requestResourceCleanup();
+                requestClientCancellation.apply(clientSocket);
+            };
+
+            forwardConnectedTcpSession(clientSocket, upstreamSocket, destinationEndpoint,
+                clientResponseOutput, requestConnectionCancellation);
         }
     }
 
@@ -105,11 +116,12 @@ public final class TcpRelay {
     }
 
     private void forwardConnectedTcpSession(Socket clientSocket, Socket upstreamSocket,
-            SocksEndpointAddress destinationEndpoint, DataOutputStream clientResponseOutput) throws IOException {
+            SocksEndpointAddress destinationEndpoint, DataOutputStream clientResponseOutput,
+            Runnable requestConnectionCancellation) throws IOException {
 
         try (TcpConnectionProgressMonitor connectionProgressMonitor =
                 new TcpConnectionProgressMonitor(tcpIdleTimeoutMilliseconds,
-                    () -> handleIdleConnectionTimeout(clientSocket, upstreamSocket))) {
+                    () -> handleIdleConnectionTimeout(requestConnectionCancellation))) {
 
             SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, SOCKS_CONNECTION_SUCCEEDED,
                 new SocksEndpointAddress(upstreamSocket.getLocalAddress(), upstreamSocket.getLocalPort()));
@@ -117,26 +129,26 @@ public final class TcpRelay {
             trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.TCP_CONNECTION_ESTABLISHED);
             trafficForwardingPolicy.recordNetworkEvent("TCP", destinationEndpoint.toString());
 
-            transferDataInBothDirections(clientSocket, upstreamSocket, connectionProgressMonitor);
+            transferDataInBothDirections(clientSocket, upstreamSocket, connectionProgressMonitor, requestConnectionCancellation);
         }
     }
 
-    private void handleIdleConnectionTimeout(Socket clientSocket, Socket upstreamSocket) {
+    private void handleIdleConnectionTimeout(Runnable requestConnectionCancellation) {
 
-        closeBothSockets(clientSocket, upstreamSocket);
+        requestConnectionCancellation.run();
 
         trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.TCP_IDLE_TIMEOUT);
     }
 
     private void transferDataInBothDirections(Socket clientSocket, Socket upstreamSocket,
-            TcpConnectionProgressMonitor connectionProgressMonitor) {
+            TcpConnectionProgressMonitor connectionProgressMonitor, Runnable requestConnectionCancellation) {
 
         Future<?> downloadTransferTask = trafficRelayWorkers.submit(() ->
-            transferDataBetweenSockets(upstreamSocket, clientSocket, receivedByteCounter, connectionProgressMonitor));
+            transferDataBetweenSockets(upstreamSocket, clientSocket, receivedByteCounter, connectionProgressMonitor, requestConnectionCancellation));
 
         try {
 
-            transferDataBetweenSockets(clientSocket, upstreamSocket, sentByteCounter, connectionProgressMonitor);
+            transferDataBetweenSockets(clientSocket, upstreamSocket, sentByteCounter, connectionProgressMonitor, requestConnectionCancellation);
 
             downloadTransferTask.get();
 
@@ -150,14 +162,14 @@ public final class TcpRelay {
 
         } finally {
 
-            closeBothSockets(clientSocket, upstreamSocket);
+            requestConnectionCancellation.run();
 
             downloadTransferTask.cancel(true);
         }
     }
 
     private void transferDataBetweenSockets(Socket sourceSocket, Socket destinationSocket, AtomicLong transferredByteCounter,
-        TcpConnectionProgressMonitor connectionProgressMonitor) {
+        TcpConnectionProgressMonitor connectionProgressMonitor, Runnable requestConnectionCancellation) {
 
         try {
             byte[] transferBuffer = new byte[TCP_TRANSFER_BUFFER_BYTES];
@@ -191,30 +203,11 @@ public final class TcpRelay {
                 connectionProgressMonitor.isConnectionProgressMonitorActive()
                 && !sourceSocket.isClosed()
                 && !destinationSocket.isClosed();
-            closeBothSockets(sourceSocket, destinationSocket);
+            requestConnectionCancellation.run();
             if (unexpectedTransferFailure) {
                 trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.CONNECTION_IO_FAILED);
             }
         }
     }
 
-    private void closeBothSockets(Socket firstSocket, Socket secondSocket) {
-
-        boolean socketCleanupFailed = false;
-        try {
-            firstSocket.close();
-        } catch (IOException failure) {
-            socketCleanupFailed = true;
-        }
-
-        try {
-            secondSocket.close();
-        } catch (IOException failure) {
-            socketCleanupFailed = true;
-        }
-
-        if (socketCleanupFailed) {
-            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.CONNECTION_IO_FAILED);
-        }
-    }
 }

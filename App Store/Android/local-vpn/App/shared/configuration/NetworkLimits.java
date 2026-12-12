@@ -18,6 +18,8 @@ public final class NetworkLimits {
     public static final int TCP_IDLE_TIMEOUT_MS = 120_000;
     public static final int DNS_TCP_IDLE_TIMEOUT_MS = 120_000;
     public static final int DNS_TCP_FRAME_TIMEOUT_MS = 10_000;
+    public static final int DNS_TCP_WRITE_TIMEOUT_MS = 10_000;
+    public static final int UDP_ASSOCIATION_IDLE_TIMEOUT_MS = 60_000;
     public static final int WORKER_STOP_TIMEOUT_MS = 2_000;
 
     public static final int NATIVE_SESSION_LIMIT = 128;

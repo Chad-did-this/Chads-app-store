@@ -7,6 +7,10 @@ import java.io.EOFException;
 import java.net.Socket;
 import com.chads.localvpn.core.concurrency.SocketReadDeadline;
 import com.chads.localvpn.data.NetworkLimits;
+import com.chads.localvpn.core.concurrency.SocketWriteDeadline;
+import com.chads.localvpn.core.resources.SessionResourceRegistry;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 public final class SocksDnsOverTcpSession {
 
@@ -24,13 +28,40 @@ public final class SocksDnsOverTcpSession {
     public static void processDnsOverTcpSession(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput,
             TrafficForwardingPolicy trafficForwardingPolicy, Socket clientSocket, int frameTimeoutMilliseconds) throws IOException {
 
+        if (clientSocket == null) {
+            processDnsOverTcpSession(clientDnsInput, clientDnsOutput, trafficForwardingPolicy, null,
+                frameTimeoutMilliseconds, frameTimeoutMilliseconds, () -> CompletableFuture.completedFuture(null));
+            return;
+        }
+
+        try (SessionResourceRegistry standaloneClientResources = new SessionResourceRegistry()) {
+            standaloneClientResources.registerOwnedSessionResource(clientSocket);
+            processDnsOverTcpSession(clientDnsInput, clientDnsOutput, trafficForwardingPolicy, clientSocket,
+                frameTimeoutMilliseconds, frameTimeoutMilliseconds, standaloneClientResources::requestResourceCleanup);
+        }
+    }
+
+    public static void processDnsOverTcpSession(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput,
+            TrafficForwardingPolicy trafficForwardingPolicy, Socket clientSocket, int frameTimeoutMilliseconds,
+            int writeTimeoutMilliseconds, Supplier<CompletableFuture<Void>> requestClientCancellation) throws IOException {
+
         while (true) {
             byte[] dnsQueryBytes = clientSocket == null ? readDnsQueryFrame(clientDnsInput)
                 : readDnsQueryFrame(clientDnsInput, clientSocket, frameTimeoutMilliseconds);
 
             byte[] dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(dnsQueryBytes);
 
-            writeDnsResponseFrame(clientDnsOutput, dnsResponseBytes);
+            if (clientSocket == null) {
+                writeDnsResponseFrame(clientDnsOutput, dnsResponseBytes);
+            } else {
+                SocketWriteDeadline.performWrite(writeTimeoutMilliseconds,
+                    () -> writeDnsResponseFrame(clientDnsOutput, dnsResponseBytes), () -> {
+                        trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.DNS_CLIENT_WRITE_TIMEOUT);
+                        return requestClientCancellation.get();
+                    });
+            }
+
+            trafficForwardingPolicy.recordDnsReplyWritten(dnsResponseBytes.length);
         }
     }
 
