@@ -22,6 +22,11 @@ public final class InstalledAppPicker {
 
         Map<String, String> applicationLabelsByPackage = findSelectableInstalledApplications(hostActivity);
 
+        for (String selectedPackage : selectedApplicationPackages) {
+            applicationLabelsByPackage.putIfAbsent(selectedPackage,
+                "Not in current app list (" + selectedPackage + ") — uncheck to remove");
+        }
+
         List<String> sortedApplicationPackages = sortPackagesByDisplayName(applicationLabelsByPackage);
 
         String[] applicationDisplayLabels = new String[sortedApplicationPackages.size()];

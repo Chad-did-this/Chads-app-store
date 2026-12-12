@@ -1,0 +1,12 @@
+package com.chads.localvpn.data;
+
+public enum NetworkOutcome {
+
+    TCP_CONNECTION_ESTABLISHED,
+    UDP_DATAGRAM_FORWARDED,
+    DNS_QUERY_ALLOWED,
+    DNS_QUERY_BLOCKED,
+    DNS_QUERY_FAILED,
+    DESTINATION_BLOCKED,
+    PACKET_DROPPED
+}

@@ -31,6 +31,12 @@ public final class VpnVirtualNetworkAddresses {
         return addressText.toString();
     }
 
+    public static boolean isVpnInterfaceOrVirtualDnsAddress(java.net.InetAddress address) {
+
+        return address.getHostAddress().equals(VPN_IPV4_ADDRESS)
+            || java.util.Arrays.equals(address.getAddress(), VIRTUAL_DNS_IPV4_ADDRESS_BYTES);
+    }
+
     public static boolean matchesVirtualDnsIpv4Address(byte[] packetBytes, int addressStartOffset) {
 
         for (int addressByteIndex = 0; addressByteIndex < VIRTUAL_DNS_IPV4_ADDRESS_BYTES.length;

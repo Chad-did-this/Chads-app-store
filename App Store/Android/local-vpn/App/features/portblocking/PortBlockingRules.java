@@ -12,6 +12,10 @@ final class PortBlockingRules {
 
     void addBlockedPortNumber(String portNumberText) {
 
+        if (portNumberText == null || !portNumberText.matches("[0-9]{1,5}")) {
+            throw new IllegalArgumentException("Enter a decimal port between 1 and 65535");
+        }
+
         int portNumber = Integer.parseInt(portNumberText);
 
         if (portNumber < MINIMUM_PORT_NUMBER || portNumber > MAXIMUM_PORT_NUMBER) {

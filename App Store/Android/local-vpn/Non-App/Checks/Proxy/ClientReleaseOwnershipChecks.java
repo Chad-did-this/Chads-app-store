@@ -60,7 +60,7 @@ public final class ClientReleaseOwnershipChecks {
 
     public static void retiredClientHandlerDoesNotBeginNetworking() throws Exception {
 
-        SocksClientHandler handler = new SocksClientHandler(null, null, null, () -> false);
+        SocksClientHandler handler = new SocksClientHandler(null, null, null, () -> false, null, null);
 
         try (Socket client = new Socket() {
             @Override

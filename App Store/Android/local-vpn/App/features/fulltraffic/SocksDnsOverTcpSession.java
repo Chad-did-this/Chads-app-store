@@ -3,6 +3,10 @@ package com.chads.localvpn.forward;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.EOFException;
+import java.net.Socket;
+import com.chads.localvpn.core.concurrency.SocketReadDeadline;
+import com.chads.localvpn.data.NetworkLimits;
 
 public final class SocksDnsOverTcpSession {
 
@@ -13,13 +17,44 @@ public final class SocksDnsOverTcpSession {
     public static void processDnsOverTcpSession(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput,
         TrafficForwardingPolicy trafficForwardingPolicy) throws IOException {
 
+        processDnsOverTcpSession(clientDnsInput, clientDnsOutput, trafficForwardingPolicy, null,
+            NetworkLimits.DNS_TCP_FRAME_TIMEOUT_MS);
+    }
+
+    public static void processDnsOverTcpSession(DataInputStream clientDnsInput, DataOutputStream clientDnsOutput,
+            TrafficForwardingPolicy trafficForwardingPolicy, Socket clientSocket, int frameTimeoutMilliseconds) throws IOException {
+
         while (true) {
-            byte[] dnsQueryBytes = readDnsQueryFrame(clientDnsInput);
+            byte[] dnsQueryBytes = clientSocket == null ? readDnsQueryFrame(clientDnsInput)
+                : readDnsQueryFrame(clientDnsInput, clientSocket, frameTimeoutMilliseconds);
 
             byte[] dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(dnsQueryBytes);
 
             writeDnsResponseFrame(clientDnsOutput, dnsResponseBytes);
         }
+    }
+
+    private static byte[] readDnsQueryFrame(DataInputStream clientDnsInput, Socket clientSocket,
+            int frameTimeoutMilliseconds) throws IOException {
+
+        int lengthHighByte = clientDnsInput.read();
+
+        if (lengthHighByte < 0) {
+            throw new EOFException("DNS client finished sending");
+        }
+
+        SocketReadDeadline frameInput = new SocketReadDeadline(clientDnsInput, clientSocket, frameTimeoutMilliseconds);
+        DataInputStream framedDnsInput = new DataInputStream(frameInput);
+        int dnsQueryLength = (lengthHighByte << 8) | framedDnsInput.readUnsignedByte();
+
+        if (dnsQueryLength < MINIMUM_DNS_MESSAGE_BYTES) {
+            throw new IOException("Invalid DNS message length");
+        }
+
+        byte[] dnsQueryBytes = new byte[dnsQueryLength];
+        framedDnsInput.readFully(dnsQueryBytes);
+        frameInput.finishReadDeadline();
+        return dnsQueryBytes;
     }
 
     private static byte[] readDnsQueryFrame(DataInputStream clientDnsInput) throws IOException {

@@ -1,5 +1,6 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.data.NetworkOutcome;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -143,6 +144,7 @@ public final class UdpOutgoingPacketHandler implements Runnable {
 
             trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_DESTINATION_FULL);
 
+            trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.PACKET_DROPPED);
             trafficForwardingPolicy.recordNetworkEvent("DROP", "UDP destination history full");
 
             return;
@@ -156,5 +158,6 @@ public final class UdpOutgoingPacketHandler implements Runnable {
         upstreamSocket.send(new DatagramPacket(udpPayload, udpPayload.length, upstreamDestinationAddress));
 
         sentByteCounter.addAndGet(udpPayload.length);
+        trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.UDP_DATAGRAM_FORWARDED);
     }
 }

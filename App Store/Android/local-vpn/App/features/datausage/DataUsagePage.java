@@ -2,6 +2,9 @@ package com.chads.localvpn.features.datausage;
 
 import android.widget.TextView;
 import com.chads.localvpn.data.VpnSessionStatistics;
+import com.chads.localvpn.data.VpnStatisticsSnapshot;
+import com.chads.localvpn.data.NetworkOutcome;
+import com.chads.localvpn.data.DnsPayloadDirection;
 import com.chads.localvpn.vpn.lifecycle.VpnRuntimeStatus;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
@@ -23,8 +26,8 @@ public final class DataUsagePage extends FeaturePage {
     @Override
     protected void buildPageContent() {
 
-        addTextLabel("Full Traffic mode reports forwarded payload bytes, not total device or per-app usage. DNS counters are in "
-            + "memory.", BODY_TEXT_SIZE_SP);
+        addTextLabel("Session payload measurements in RAM. TCP/UDP totals exclude intercepted DNS. DNS totals include upstream "
+            + "attempts and retries. These are not device, per-app or billing totals.", BODY_TEXT_SIZE_SP);
         displayedTrafficStatistics = addTextLabel("", STATUS_TEXT_SIZE_SP);
     }
 
@@ -36,12 +39,21 @@ public final class DataUsagePage extends FeaturePage {
 
     private String formatTrafficStatistics() {
 
+        VpnStatisticsSnapshot statistics = VpnSessionStatistics.getStatisticsSnapshot();
+
         return "Status: " + VpnRuntimeStatus.getCurrentRuntimeStatus().statusMessage
-            + "\nSent bytes: " + VpnSessionStatistics.totalForwardedSentBytes
-            + "\nReceived bytes: " + VpnSessionStatistics.totalForwardedReceivedBytes
-            + "\nAllowed events: " + VpnSessionStatistics.allowedEventCount.get()
-            + "\nBlocked events: " + VpnSessionStatistics.blockedEventCount.get()
-            + "\nError events: " + VpnSessionStatistics.errorEventCount.get()
-            + "\nDropped packets: " + VpnSessionStatistics.droppedPacketCount.get();
+            + "\nTCP/UDP payload sent: " + statistics.forwardedSentBytes + " bytes"
+            + "\nTCP/UDP payload received: " + statistics.forwardedReceivedBytes + " bytes"
+            + "\nDNS upstream queries: " + statistics.getDnsPayloadBytes(DnsPayloadDirection.UPSTREAM_QUERY) + " bytes"
+            + "\nDNS upstream responses: " + statistics.getDnsPayloadBytes(DnsPayloadDirection.UPSTREAM_RESPONSE) + " bytes"
+            + "\nLocal DNS replies generated: " + statistics.getDnsPayloadBytes(DnsPayloadDirection.LOCAL_REPLY_GENERATED) + " bytes"
+            + "\nTCP connections established: " + statistics.getOutcomeCount(NetworkOutcome.TCP_CONNECTION_ESTABLISHED)
+            + "\nUDP datagrams forwarded: " + statistics.getOutcomeCount(NetworkOutcome.UDP_DATAGRAM_FORWARDED)
+            + "\nDNS queries resolved: " + statistics.getOutcomeCount(NetworkOutcome.DNS_QUERY_ALLOWED)
+            + "\nDNS queries blocked: " + statistics.getOutcomeCount(NetworkOutcome.DNS_QUERY_BLOCKED)
+            + "\nDNS queries failed: " + statistics.getOutcomeCount(NetworkOutcome.DNS_QUERY_FAILED)
+            + "\nDestinations blocked: " + statistics.getOutcomeCount(NetworkOutcome.DESTINATION_BLOCKED)
+            + "\nNetwork errors: " + statistics.networkErrors
+            + "\nDropped packets: " + statistics.droppedPackets;
     }
 }

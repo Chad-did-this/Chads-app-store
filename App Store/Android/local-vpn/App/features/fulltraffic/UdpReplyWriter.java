@@ -1,5 +1,6 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.data.NetworkOutcome;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -42,6 +43,7 @@ public final class UdpReplyWriter {
         }
 
         trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_REPLY_TOO_LARGE);
+        trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.PACKET_DROPPED);
         trafficForwardingPolicy.recordNetworkEvent("DROP", "UDP reply exceeds encapsulation limit");
 
         return false;

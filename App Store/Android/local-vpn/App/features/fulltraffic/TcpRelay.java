@@ -1,5 +1,6 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.data.NetworkOutcome;
 import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.core.resources.SessionResourceRegistry;
 import com.chads.localvpn.core.resources.SocketProtection;
@@ -113,6 +114,7 @@ public final class TcpRelay {
             SocksProtocolReplyWriter.sendSocksProtocolReply(clientResponseOutput, SOCKS_CONNECTION_SUCCEEDED,
                 new SocksEndpointAddress(upstreamSocket.getLocalAddress(), upstreamSocket.getLocalPort()));
 
+            trafficForwardingPolicy.recordNetworkOutcome(NetworkOutcome.TCP_CONNECTION_ESTABLISHED);
             trafficForwardingPolicy.recordNetworkEvent("TCP", destinationEndpoint.toString());
 
             transferDataInBothDirections(clientSocket, upstreamSocket, connectionProgressMonitor);

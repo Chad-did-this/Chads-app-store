@@ -46,7 +46,7 @@ public final class VpnInterfaceFactory {
         int numberOfIncludedApplications = 0;
         for (String selectedApplicationPackage : vpnConfiguration.blockedApplicationPackages) {
             if (selectedApplicationPackage.equals(vpnService.getPackageName())) {
-                continue;
+                throw new IOException("The Local VPN app cannot block itself; remove it from the selection");
             }
             try {
 
@@ -55,6 +55,8 @@ public final class VpnInterfaceFactory {
                 numberOfIncludedApplications++;
 
             } catch (PackageManager.NameNotFoundException missingSelection) {
+                throw new IOException("Selected app is unavailable: " + selectedApplicationPackage
+                    + ". Update the App Firewall selection before starting.", missingSelection);
             }
         }
         if (numberOfIncludedApplications == 0) {

@@ -1,5 +1,9 @@
 package com.chads.localvpn.vpn;
 
+import com.chads.localvpn.forward.NetworkFailureReason;
+
+import com.chads.localvpn.data.DnsPayloadDirection;
+import com.chads.localvpn.data.NetworkOutcome;
 import android.net.VpnService;
 import android.os.ParcelFileDescriptor;
 import com.chads.localvpn.data.VpnActivityLog;
@@ -116,11 +120,30 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
         TrafficForwardingPolicy trafficForwardingPolicy = new TrafficForwardingPolicy(
             vpnConfiguration.domainBlockingRulesText, vpnConfiguration.ipAndPortBlockingRulesText, vpnConfiguration.dnsResolverAddress,
-            socketProtection, (eventType, eventDetails) -> {
+            socketProtection, new TrafficForwardingPolicy.NetworkEventListener() {
+                @Override
+                public void recordNetworkEvent(String eventType, String eventDetails) {
 
-                VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, eventType);
+                    VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, eventType, eventDetails);
+                }
 
-                VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, eventType, eventDetails);
+                @Override
+                public void recordNetworkFailureOccurrence(NetworkFailureReason reason) {
+
+                    VpnSessionStatistics.recordNetworkFailure(sessionCancellationToken, reason);
+                }
+
+                @Override
+                public void recordNetworkOutcome(NetworkOutcome outcome) {
+
+                    VpnSessionStatistics.recordNetworkOutcome(sessionCancellationToken, outcome);
+                }
+
+                @Override
+                public void recordDnsPayloadBytes(DnsPayloadDirection direction, int bytes) {
+
+                    VpnSessionStatistics.recordDnsPayloadBytes(sessionCancellationToken, direction, bytes);
+                }
             });
 
         localSocksServer = new LocalSocksServer(socketProtection, trafficForwardingPolicy);
@@ -213,6 +236,9 @@ public final class FullTrafficVpnSession implements ManagedVpnSession {
 
             VpnSessionStatistics.updateTransferredByteTotals(sessionCancellationToken,
                 ownedProxy.forwardedSentByteCount.get(), ownedProxy.forwardedReceivedByteCount.get(), true);
+
+            VpnSessionStatistics.updateFinalDnsPayloadTotals(sessionCancellationToken,
+                ownedProxy.getUpstreamQueryPayloadBytes(), ownedProxy.getUpstreamResponsePayloadBytes());
 
             localSocksServer = null;
         }

@@ -1,8 +1,15 @@
 package com.chads.localvpn.forward;
 
 import java.net.InetAddress;
+import com.chads.localvpn.core.rules.NumericIpAddressParser;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 public final class IpAndPortBlockingRules {
+
+    private static final int MAXIMUM_RULE_TEXT_CHARACTERS = 262144;
+    private static final int MAXIMUM_RULE_ENTRIES = 4096;
+    private final Set<String> canonicalRuleEntries = new LinkedHashSet<>();
 
     private static final String PORT_RULE_PREFIX = "port:";
 
@@ -11,9 +18,19 @@ public final class IpAndPortBlockingRules {
 
     public IpAndPortBlockingRules(String destinationRulesText) {
 
+        if (destinationRulesText == null || destinationRulesText.length() > MAXIMUM_RULE_TEXT_CHARACTERS) {
+            throw new IllegalArgumentException("IP and port rules must fit within 262144 characters");
+        }
+
+        int ruleEntryCount = 0;
+
         for (String destinationRuleEntry : destinationRulesText.split("[\\s,]+")) {
             if (destinationRuleEntry.isEmpty()) {
                 continue;
+            }
+
+            if (++ruleEntryCount > MAXIMUM_RULE_ENTRIES) {
+                throw new IllegalArgumentException("Use at most 4096 IP and port entries");
             }
 
             try {
@@ -29,15 +46,24 @@ public final class IpAndPortBlockingRules {
         return portBlockingRules.isPortNumberBlocked(destinationPort) || ipAddressBlockingRules.isIpAddressBlocked(destinationIpAddress);
     }
 
+    public String getCanonicalRulesText() {
+
+        return String.join("\n", canonicalRuleEntries);
+    }
+
     private void addDestinationBlockingRule(String destinationRuleEntry) throws java.net.UnknownHostException {
 
         if (destinationRuleEntry.startsWith(PORT_RULE_PREFIX)) {
 
-            portBlockingRules.addBlockedPortNumber(destinationRuleEntry.substring(PORT_RULE_PREFIX.length()));
+            String portText = destinationRuleEntry.substring(PORT_RULE_PREFIX.length());
+            portBlockingRules.addBlockedPortNumber(portText);
+            canonicalRuleEntries.add(PORT_RULE_PREFIX + Integer.parseInt(portText));
 
         } else {
 
-            ipAddressBlockingRules.addBlockedIpAddress(destinationRuleEntry);
+            InetAddress address = NumericIpAddressParser.parseNumericIpAddress(destinationRuleEntry);
+            ipAddressBlockingRules.addBlockedIpAddress(address.getHostAddress());
+            canonicalRuleEntries.add(address.getHostAddress());
         }
     }
 }

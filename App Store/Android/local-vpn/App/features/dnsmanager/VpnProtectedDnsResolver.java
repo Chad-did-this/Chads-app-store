@@ -5,6 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import android.net.VpnService;
 import com.chads.localvpn.core.resources.SocketProtection;
 import java.io.IOException;
+import com.chads.localvpn.data.DnsTrafficObserver;
 import java.net.DatagramSocket;
 import java.net.Socket;
 
@@ -14,7 +15,12 @@ public final class VpnProtectedDnsResolver implements AsyncResourceCleanup {
 
     public VpnProtectedDnsResolver(VpnService vpnService, String dnsResolverAddress) throws IOException {
 
-        upstreamDnsTransport = new UpstreamDnsTransport(dnsResolverAddress, createVpnSocketProtection(vpnService));
+        this(vpnService, dnsResolverAddress, new DnsTrafficObserver() {});
+    }
+
+    public VpnProtectedDnsResolver(VpnService vpnService, String dnsResolverAddress, DnsTrafficObserver observer) throws IOException {
+
+        upstreamDnsTransport = new UpstreamDnsTransport(dnsResolverAddress, createVpnSocketProtection(vpnService), observer);
     }
 
     private SocketProtection createVpnSocketProtection(VpnService vpnService) {
@@ -37,6 +43,21 @@ public final class VpnProtectedDnsResolver implements AsyncResourceCleanup {
     public byte[] resolveQueryUsingProtectedDnsTransport(byte[] dnsQueryBytes) throws IOException {
 
         return upstreamDnsTransport.resolveQueryUsingUpstreamDnsServer(dnsQueryBytes);
+    }
+
+    public byte[] resolveQueryUsingProtectedDnsTransport(byte[] dnsQueryBytes, int remainingBudgetMilliseconds) throws IOException {
+
+        return upstreamDnsTransport.resolveQueryUsingUpstreamDnsServer(dnsQueryBytes, remainingBudgetMilliseconds);
+    }
+
+    public long getUpstreamQueryPayloadBytes() {
+
+        return upstreamDnsTransport.getUpstreamQueryPayloadBytes();
+    }
+
+    public long getUpstreamResponsePayloadBytes() {
+
+        return upstreamDnsTransport.getUpstreamResponsePayloadBytes();
     }
 
     @Override

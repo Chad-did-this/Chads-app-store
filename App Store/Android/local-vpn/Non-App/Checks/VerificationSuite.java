@@ -57,6 +57,24 @@ public final class VerificationSuite {
     }
 
     private void regression() {
+        check("DNS cleanup leaves other deadlines responsive", checks.dns.DnsDeadlineCleanupChecks::blockedCleanupCannotDelayOtherDeadlines);
+        check("Separate active limit and mixed shutdown", checks.proxy.ProxyCapacityChecks::activeLimitAndMixedShutdown);
+        check("Strict canonical IP and port rules", checks.policy.CanonicalRuleChecks::numericRulesRejectAmbiguousInput);
+        check("Resolver destination validation", checks.policy.CanonicalRuleChecks::resolverRejectsUnsafeDestinations);
+        check("Validated canonical domain rules", checks.policy.CanonicalRuleChecks::domainRulesValidateAndCanonicalize);
+        check("Exact errors survive sampled broken logs", checks.lifecycle.ExactObservationChecks::sampledLogsNeverSampleStatistics);
+        check("Retired logs and private export", checks.lifecycle.ExactObservationChecks::canceledLogsAndPrivateExport);
+        check("Coherent concurrent statistics", checks.lifecycle.ExactObservationChecks::concurrentSnapshotsRemainCoherent);
+        check("DNS retry byte totals and final isolation", checks.lifecycle.ExactObservationChecks::dnsRetryBytesAndFinalIsolation);
+        check("DNS queue overload and arrival deadline", checks.dns.DnsSchedulingChecks::overloadAndQueueAgeAreBounded);
+        check("Slow DNS leaves ordinary UDP responsive", checks.dns.DnsSchedulingChecks::slowDnsDoesNotBlockOrdinaryUdp);
+        check("DNS legacy size and negative reply", checks.dns.DnsUdpSizeChecks::legacyBudgetAndNegativeReply);
+        check("DNS EDNS and MTU reply budgets", checks.dns.DnsUdpSizeChecks::ednsAndMtuBudgets);
+        check("DNS malformed EDNS rejected", checks.dns.DnsUdpSizeChecks::malformedEdnsRejected);
+        check("Absolute handshake read deadline", checks.proxy.SocketReadDeadlineChecks::trickleCannotExtendHandshakeReads);
+        check("Handshake deadline retires before traffic", checks.proxy.SocketReadDeadlineChecks::completedDeadlineDoesNotLimitActiveTraffic);
+        check("Absolute client DNS frame deadline", checks.proxy.SocketReadDeadlineChecks::trickleCannotExtendDnsFrame);
+        check("Pending logins leave active capacity", checks.proxy.ProxyCapacityChecks::pendingLoginsDoNotUseActiveSlots);
         check("Failed native join retains dependent resources", NativeDependentCleanupChecks::failedJoinRetainsDependentResources);
         check("Late native join releases dependencies once", NativeDependentCleanupChecks::lateJoinReleasesDependentResourcesOnce);
         check("Uncertain native startup retains dependencies", NativeDependentCleanupChecks::uncertainStartupRetainsDependentResources);

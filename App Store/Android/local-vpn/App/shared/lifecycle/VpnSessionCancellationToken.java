@@ -14,7 +14,14 @@ public final class VpnSessionCancellationToken {
         return sessionActive.get();
     }
 
-    public void cancel() {
+    public synchronized void runIfActive(Runnable recordActiveSessionEvent) {
+
+        if (sessionActive.get()) {
+            recordActiveSessionEvent.run();
+        }
+    }
+
+    public synchronized void cancel() {
 
         sessionActive.set(false);
     }

@@ -1,6 +1,7 @@
 package com.chads.localvpn.dns;
 
 import java.io.Closeable;
+import com.chads.localvpn.core.resources.AsyncResourceCleanup;
 import com.chads.localvpn.core.concurrency.NetworkDeadlineScheduler;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
@@ -28,7 +29,11 @@ public final class DnsQueryDeadline implements AutoCloseable {
 
         try {
 
-            queryResources.close();
+            if (queryResources instanceof AsyncResourceCleanup) {
+                ((AsyncResourceCleanup) queryResources).requestResourceCleanup();
+            } else {
+                queryResources.close();
+            }
 
         } catch (IOException retainedForOwnerRetry) {
         }

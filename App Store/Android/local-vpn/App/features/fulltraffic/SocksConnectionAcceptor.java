@@ -44,7 +44,7 @@ final class SocksConnectionAcceptor implements Runnable {
                     continue;
                 }
 
-                submitAdmittedConnectionToWorker(clientSocket);
+                submitAdmittedConnectionToWorker(clientSocket, System.nanoTime());
             } catch (IOException listenerFailure) {
                 if (isProxyRunning.getAsBoolean()) {
                     trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.PROXY_LISTENER_FAILED);
@@ -54,32 +54,39 @@ final class SocksConnectionAcceptor implements Runnable {
         }
     }
 
-    private void submitAdmittedConnectionToWorker(Socket clientSocket) throws IOException {
+    private void submitAdmittedConnectionToWorker(Socket clientSocket, long arrivalNanoseconds) throws IOException {
 
         try {
 
-            clientConnectionWorkers.execute(() -> handleConnectionAndReleaseSlot(clientSocket));
+            clientConnectionWorkers.execute(() -> handleConnectionAndReleaseSlot(clientSocket, arrivalNanoseconds));
 
         } catch (RejectedExecutionException workerRejectedConnection) {
 
+            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.ADMISSION_FULL);
             connectionAdmission.releaseAdmittedClientConnection(clientSocket);
         }
     }
 
-    private void handleConnectionAndReleaseSlot(Socket clientSocket) {
+    private void handleConnectionAndReleaseSlot(Socket clientSocket, long arrivalNanoseconds) {
+
+        boolean handedToActiveWorker = false;
 
         try {
-
-            clientConnectionHandler.handleClientConnection(clientSocket);
-
+            handedToActiveWorker = clientConnectionHandler.handleClientConnection(clientSocket, arrivalNanoseconds);
         } finally {
+            if (!handedToActiveWorker) {
+                releaseClientConnection(clientSocket);
+            }
+        }
+    }
 
-            try {
-                connectionAdmission.releaseAdmittedClientConnection(clientSocket);
-            } catch (IOException incompleteClientRelease) {
-                if (isProxyRunning.getAsBoolean()) {
-                    trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.CONNECTION_IO_FAILED);
-                }
+    private void releaseClientConnection(Socket clientSocket) {
+
+        try {
+            connectionAdmission.releaseAdmittedClientConnection(clientSocket);
+        } catch (IOException incompleteClientRelease) {
+            if (isProxyRunning.getAsBoolean()) {
+                trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.CONNECTION_IO_FAILED);
             }
         }
     }

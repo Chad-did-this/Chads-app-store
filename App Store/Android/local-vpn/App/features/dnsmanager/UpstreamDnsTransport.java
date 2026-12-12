@@ -1,6 +1,8 @@
 package com.chads.localvpn.dns;
 
 import com.chads.localvpn.data.NetworkLimits;
+import com.chads.localvpn.data.DnsTrafficObserver;
+import com.chads.localvpn.data.DnsPayloadDirection;
 import com.chads.localvpn.core.resources.SessionResourceRegistry;
 import com.chads.localvpn.core.resources.SocketProtection;
 import com.chads.localvpn.core.resources.AsyncResourceCleanup;
@@ -14,6 +16,7 @@ import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
 import java.net.Socket;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class UpstreamDnsTransport implements AsyncResourceCleanup {
 
@@ -28,15 +31,29 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
     private final InetSocketAddress upstreamResolverEndpoint;
     private final SocketProtection socketProtection;
     private final int queryTimeoutMilliseconds;
+    private final DnsTrafficObserver trafficObserver;
+    private final AtomicLong upstreamQueryPayloadBytes = new AtomicLong();
+    private final AtomicLong upstreamResponsePayloadBytes = new AtomicLong();
     private final SessionResourceRegistry activeDnsQueryResources = new SessionResourceRegistry();
 
     public UpstreamDnsTransport(String resolverAddress, SocketProtection socketProtection) throws IOException {
 
+        this(resolverAddress, socketProtection, new DnsTrafficObserver() {});
+    }
+
+    public UpstreamDnsTransport(String resolverAddress, SocketProtection socketProtection, DnsTrafficObserver observer) throws IOException {
+
         this(new InetSocketAddress(DnsResolverAddressParser.parseNumericDnsResolverAddress(resolverAddress), DNS_RESOLVER_PORT),
-            socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS);
+            socketProtection, NetworkLimits.DNS_QUERY_TIMEOUT_MS, observer);
     }
 
     public UpstreamDnsTransport(InetSocketAddress upstreamResolverEndpoint, SocketProtection socketProtection, int queryTimeoutMilliseconds) {
+
+        this(upstreamResolverEndpoint, socketProtection, queryTimeoutMilliseconds, new DnsTrafficObserver() {});
+    }
+
+    public UpstreamDnsTransport(InetSocketAddress upstreamResolverEndpoint, SocketProtection socketProtection,
+            int queryTimeoutMilliseconds, DnsTrafficObserver observer) {
 
         if (upstreamResolverEndpoint.isUnresolved() || upstreamResolverEndpoint.getPort() == 0 || queryTimeoutMilliseconds <= 0) {
             throw new IllegalArgumentException("Resolved DNS endpoint and positive deadline required");
@@ -44,16 +61,26 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
         this.upstreamResolverEndpoint = upstreamResolverEndpoint;
         this.socketProtection = socketProtection;
         this.queryTimeoutMilliseconds = queryTimeoutMilliseconds;
+        trafficObserver = observer;
     }
 
     public byte[] resolveQueryUsingUpstreamDnsServer(byte[] dnsQueryBytes) throws IOException {
+
+        return resolveQueryUsingUpstreamDnsServer(dnsQueryBytes, queryTimeoutMilliseconds);
+    }
+
+    public byte[] resolveQueryUsingUpstreamDnsServer(byte[] dnsQueryBytes, int remainingBudgetMilliseconds) throws IOException {
+
+        if (remainingBudgetMilliseconds <= 0) {
+            throw new SocketTimeoutException("DNS arrival deadline expired");
+        }
 
         if (DnsQueryMessage.parseDnsQuery(dnsQueryBytes) == null) {
             throw new IOException("Invalid DNS query");
         }
         try (SessionResourceRegistry.OwnedResourceLease<SessionResourceRegistry> registeredQueryResources =
                  activeDnsQueryResources.acquireOwnedSessionResource(SessionResourceRegistry::new);
-             DnsQueryDeadline queryDeadline = new DnsQueryDeadline(queryTimeoutMilliseconds, registeredQueryResources.getOwnedResource())) {
+             DnsQueryDeadline queryDeadline = new DnsQueryDeadline(Math.min(queryTimeoutMilliseconds, remainingBudgetMilliseconds), registeredQueryResources.getOwnedResource())) {
             if (dnsQueryBytes.length > MAXIMUM_UDP_PAYLOAD_BYTES) {
 
                 return resolveDnsOverTcp(dnsQueryBytes, registeredQueryResources.getOwnedResource(), queryDeadline);
@@ -131,7 +158,7 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
     private byte[] readTcpDnsResponse(Socket resolverSocket, DnsQueryDeadline queryDeadline) throws IOException {
 
         byte[] responseLengthPrefix = readExactNumberOfBytes(
-            resolverSocket, TCP_MESSAGE_LENGTH_PREFIX_BYTES, queryDeadline);
+            resolverSocket, TCP_MESSAGE_LENGTH_PREFIX_BYTES, queryDeadline, false);
 
         int responseLength = DnsQueryMessage.readUnsigned16BitValue(responseLengthPrefix, 0);
 
@@ -139,10 +166,10 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
             throw new IOException("Invalid DNS TCP response size");
         }
 
-        return readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline);
+        return readExactNumberOfBytes(resolverSocket, responseLength, queryDeadline, true);
     }
 
-    private static byte[] readExactNumberOfBytes(Socket resolverSocket, int responseLength, DnsQueryDeadline queryDeadline) throws IOException {
+    private byte[] readExactNumberOfBytes(Socket resolverSocket, int responseLength, DnsQueryDeadline queryDeadline, boolean countPayloadBytes) throws IOException {
 
         byte[] receivedBytes = new byte[responseLength];
         InputStream resolverInputStream = resolverSocket.getInputStream();
@@ -154,6 +181,10 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
                 throw new IOException("DNS TCP response ended early");
             }
             numberOfBytesReceived += numberOfBytesRead;
+
+            if (countPayloadBytes) {
+                recordDnsPayloadBytes(DnsPayloadDirection.UPSTREAM_RESPONSE, numberOfBytesRead);
+            }
         }
         return receivedBytes;
     }
@@ -174,6 +205,7 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
         resolverSocket.setSoTimeout(queryDeadline.getRemainingQueryTimeMilliseconds());
 
         resolverSocket.send(new DatagramPacket(dnsQueryBytes, dnsQueryBytes.length));
+        recordDnsPayloadBytes(DnsPayloadDirection.UPSTREAM_QUERY, dnsQueryBytes.length);
     }
 
     private byte[] receiveUdpDnsResponse(DatagramSocket resolverSocket) throws IOException {
@@ -183,8 +215,33 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
         DatagramPacket responseDatagram = new DatagramPacket(responseBuffer, responseBuffer.length);
 
         resolverSocket.receive(responseDatagram);
+        recordDnsPayloadBytes(DnsPayloadDirection.UPSTREAM_RESPONSE, responseDatagram.getLength());
 
         return Arrays.copyOf(responseBuffer, responseDatagram.getLength());
+    }
+
+    private void recordDnsPayloadBytes(DnsPayloadDirection direction, int bytes) {
+
+        if (direction == DnsPayloadDirection.UPSTREAM_QUERY) {
+            upstreamQueryPayloadBytes.addAndGet(bytes);
+        } else if (direction == DnsPayloadDirection.UPSTREAM_RESPONSE) {
+            upstreamResponsePayloadBytes.addAndGet(bytes);
+        }
+
+        try {
+            trafficObserver.recordDnsPayloadBytes(direction, bytes);
+        } catch (RuntimeException failedStatisticsObserver) {
+        }
+    }
+
+    public long getUpstreamQueryPayloadBytes() {
+
+        return upstreamQueryPayloadBytes.get();
+    }
+
+    public long getUpstreamResponsePayloadBytes() {
+
+        return upstreamResponsePayloadBytes.get();
     }
 
     private boolean isTruncatedDnsResponse(byte[] dnsResponseBytes) {
@@ -201,5 +258,6 @@ public final class UpstreamDnsTransport implements AsyncResourceCleanup {
         resolverOutputStream.write(dnsQueryBytes);
 
         resolverOutputStream.flush();
+        recordDnsPayloadBytes(DnsPayloadDirection.UPSTREAM_QUERY, dnsQueryBytes.length);
     }
 }

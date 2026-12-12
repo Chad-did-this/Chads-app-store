@@ -1,6 +1,8 @@
 package com.chads.localvpn.forward;
 
 import java.util.concurrent.atomic.AtomicLong;
+import com.chads.localvpn.data.NetworkOutcome;
+import com.chads.localvpn.data.DnsPayloadDirection;
 import java.util.concurrent.atomic.AtomicLongArray;
 
 public final class NetworkDiagnostics {
@@ -18,6 +20,12 @@ public final class NetworkDiagnostics {
 
         long failureOccurrenceCount = failureOccurrenceCounts.incrementAndGet(networkFailureReason.ordinal());
 
+        try {
+            networkEventListener.recordNetworkFailureOccurrence(networkFailureReason);
+        } catch (RuntimeException failedCounterCallback) {
+            eventCallbackFailureCount.incrementAndGet();
+        }
+
         if (isPowerOfTwoOccurrence(failureOccurrenceCount)) {
             String logSeverityPrefix = getFailureLogSeverityPrefix(networkFailureReason);
             recordNetworkEvent(logSeverityPrefix + networkFailureReason.name(), "occurrences=" + failureOccurrenceCount);
@@ -29,6 +37,24 @@ public final class NetworkDiagnostics {
         try {
             networkEventListener.recordNetworkEvent(eventType, eventDetails);
         } catch (RuntimeException failedCallback) {
+            eventCallbackFailureCount.incrementAndGet();
+        }
+    }
+
+    public void recordNetworkOutcome(NetworkOutcome outcome) {
+
+        try {
+            networkEventListener.recordNetworkOutcome(outcome);
+        } catch (RuntimeException failedCounterCallback) {
+            eventCallbackFailureCount.incrementAndGet();
+        }
+    }
+
+    public void recordGeneratedDnsReplyBytes(int bytes) {
+
+        try {
+            networkEventListener.recordDnsPayloadBytes(DnsPayloadDirection.LOCAL_REPLY_GENERATED, bytes);
+        } catch (RuntimeException failedCounterCallback) {
             eventCallbackFailureCount.incrementAndGet();
         }
     }

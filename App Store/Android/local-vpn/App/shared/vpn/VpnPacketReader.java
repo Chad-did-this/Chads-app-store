@@ -1,5 +1,7 @@
 package com.chads.localvpn.vpn;
 
+import com.chads.localvpn.forward.NetworkFailureReason;
+import com.chads.localvpn.data.NetworkOutcome;
 import com.chads.localvpn.data.NetworkLimits;
 import com.chads.localvpn.data.VpnActivityLog;
 import com.chads.localvpn.core.concurrency.WorkerShutdownManager;
@@ -75,6 +77,8 @@ public final class VpnPacketReader implements AutoCloseable {
         } catch (IOException | RuntimeException packetReadFailure) {
 
             if (sessionCancellationToken.isActive()) {
+                VpnSessionStatistics.recordNetworkFailure(sessionCancellationToken,
+                    NetworkFailureReason.CONNECTION_IO_FAILED);
                 VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, "ERROR", "VPN interface read failed");
             }
 
@@ -113,7 +117,7 @@ public final class VpnPacketReader implements AutoCloseable {
 
     private void recordDiscardedPacket(VpnSessionCancellationToken sessionCancellationToken) {
 
-        VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, "DROP");
+        VpnSessionStatistics.recordNetworkOutcome(sessionCancellationToken, NetworkOutcome.PACKET_DROPPED);
     }
 
     private void submitDnsPacketForProcessing(VpnSessionCancellationToken sessionCancellationToken,
@@ -122,11 +126,12 @@ public final class VpnPacketReader implements AutoCloseable {
 
         try {
 
-            dnsRequestWorkers.execute(() -> dnsPacketHandler.processIncomingDnsPacket(incomingDnsPacket));
+            long arrivalNanoseconds = System.nanoTime();
+            dnsRequestWorkers.execute(() -> dnsPacketHandler.processIncomingDnsPacket(incomingDnsPacket, arrivalNanoseconds));
 
         } catch (RejectedExecutionException unavailableDnsQueue) {
 
-            VpnSessionStatistics.recordNetworkEventStatistics(sessionCancellationToken, "DNS ERROR");
+            VpnSessionStatistics.recordNetworkOutcome(sessionCancellationToken, NetworkOutcome.DNS_QUERY_FAILED);
 
             VpnActivityLog.recordActivityLogEvent(sessionCancellationToken, "DNS ERROR", "DNS queue unavailable");
         }

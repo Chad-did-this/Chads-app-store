@@ -36,17 +36,26 @@ public final class DnsManagerPage extends FeaturePage {
         String enteredDnsResolverAddress = dnsResolverAddressInput.getText().toString().trim();
 
         if (!isValidDnsResolverAddress(enteredDnsResolverAddress)) {
-            showUserMessage("Enter a valid IPv4 address");
+            showUserMessage("Enter a unicast IPv4 resolver outside Local VPN’s own addresses");
             return;
         }
 
         savedVpnSettings.saveVpnSettings(
             savedVpnSettings.getSavedOperatingMode(),
             savedVpnSettings.getSavedDomainBlockingRules(),
-            enteredDnsResolverAddress,
+            canonicalResolverAddress(enteredDnsResolverAddress),
             savedVpnSettings.getSavedBlockedApplicationPackages());
 
         showSettingsSavedMessage();
+    }
+
+    private String canonicalResolverAddress(String resolverAddress) {
+
+        try {
+            return DnsResolverAddressParser.parseNumericDnsResolverAddress(resolverAddress).getHostAddress();
+        } catch (IOException invalidResolver) {
+            throw new IllegalArgumentException(invalidResolver);
+        }
     }
 
     private boolean isValidDnsResolverAddress(String enteredDnsResolverAddress) {

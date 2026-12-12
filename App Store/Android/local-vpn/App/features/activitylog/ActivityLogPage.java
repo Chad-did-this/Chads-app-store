@@ -29,7 +29,9 @@ public final class ActivityLogPage extends FeaturePage {
 
         addTextLabel("Latest 500 events; RAM only. Logs may reveal browsing destinations. Share only when intended.", BODY_TEXT_SIZE_SP);
 
-        addActionButton("Share activity log", this::shareActivityLog);
+        addActionButton("Share activity log (details hidden)", this::shareActivityLog);
+
+        addActionButton("Share with destination details", () -> shareActivityLogText(VpnActivityLog.getActivityLogText()));
 
         addActionButton("Clear activity", this::clearAndRefreshActivityLog);
 
@@ -40,9 +42,14 @@ public final class ActivityLogPage extends FeaturePage {
 
     private void shareActivityLog() {
 
+        shareActivityLogText(VpnActivityLog.getShareableActivityLogText());
+    }
+
+    private void shareActivityLogText(String logText) {
+
         Intent shareActivityLogIntent = new Intent(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, VpnActivityLog.getActivityLogText());
+            .putExtra(Intent.EXTRA_TEXT, logText);
 
         hostActivity.startActivity(Intent.createChooser(shareActivityLogIntent, "Export activity"));
     }

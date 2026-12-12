@@ -1,5 +1,8 @@
 package com.chads.localvpn.vpn;
 
+import com.chads.localvpn.data.VpnSessionStatistics;
+import com.chads.localvpn.data.DnsTrafficObserver;
+import com.chads.localvpn.data.DnsPayloadDirection;
 import com.chads.localvpn.data.NetworkLimits;
 import android.net.VpnService;
 import android.os.ParcelFileDescriptor;
@@ -90,7 +93,14 @@ public final class PacketVpnSession implements ManagedVpnSession {
 
         if (!isAppFirewallMode) {
 
-            protectedDnsResolver = new VpnProtectedDnsResolver(vpnService, vpnConfiguration.dnsResolverAddress);
+            protectedDnsResolver = new VpnProtectedDnsResolver(vpnService, vpnConfiguration.dnsResolverAddress,
+                new DnsTrafficObserver() {
+                    @Override
+                    public void recordDnsPayloadBytes(DnsPayloadDirection direction, int bytes) {
+
+                        VpnSessionStatistics.recordDnsPayloadBytes(sessionCancellationToken, direction, bytes);
+                    }
+                });
         }
     }
 
@@ -155,13 +165,18 @@ public final class PacketVpnSession implements ManagedVpnSession {
         sessionCancellationToken.cancel();
 
         sessionCleanupResources.close();
+
+        if (protectedDnsResolver != null) {
+            VpnSessionStatistics.updateFinalDnsPayloadTotals(sessionCancellationToken,
+                protectedDnsResolver.getUpstreamQueryPayloadBytes(), protectedDnsResolver.getUpstreamResponsePayloadBytes());
+            protectedDnsResolver = null;
+        }
     }
 
     private void closeProtectedDnsResolver() throws IOException {
 
         if (protectedDnsResolver != null) {
             protectedDnsResolver.close();
-            protectedDnsResolver = null;
         }
     }
 

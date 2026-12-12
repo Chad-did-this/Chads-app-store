@@ -1,5 +1,7 @@
 package com.chads.localvpn.forward;
 
+import com.chads.localvpn.dns.DnsUdpResponseSizer;
+import com.chads.localvpn.data.NetworkLimits;
 import java.io.IOException;
 
 final class UdpDnsReplyHandler {
@@ -10,19 +12,22 @@ final class UdpDnsReplyHandler {
             byte[] dnsQueryBytes, TrafficForwardingPolicy trafficForwardingPolicy,
             UdpReplyWriter replyWriter) throws IOException {
 
-        byte[] dnsResponseBytes;
+        trafficForwardingPolicy.submitDnsQueryWithBlockingRules(dnsQueryBytes, dnsResponseBytes -> {
+            byte[] udpResponse;
 
-        try {
+            try {
+                udpResponse = DnsUdpResponseSizer.limitResponseToClientBudget(
+                    dnsQueryBytes, dnsResponseBytes, NetworkLimits.DNS_UDP_MAXIMUM_REPLY_BYTES);
+            } catch (IOException malformedDnsMessage) {
+                trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_INVALID_FRAME);
+                return;
+            }
 
-            dnsResponseBytes = trafficForwardingPolicy.resolveDnsQueryWithBlockingRules(dnsQueryBytes);
-
-        } catch (IOException invalidQuery) {
-
-            trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_INVALID_FRAME);
-
-            return;
-        }
-
-        replyWriter.sendSocksUdpReply(destinationEndpoint, dnsResponseBytes);
+            try {
+                replyWriter.sendSocksUdpReply(destinationEndpoint, udpResponse);
+            } catch (IOException replyFailure) {
+                trafficForwardingPolicy.recordNetworkFailure(NetworkFailureReason.UDP_SOCKET_FAILED);
+            }
+        });
     }
 }

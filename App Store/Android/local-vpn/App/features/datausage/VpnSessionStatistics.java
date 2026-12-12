@@ -1,16 +1,11 @@
 package com.chads.localvpn.data;
 
+import com.chads.localvpn.forward.NetworkFailureReason;
 import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class VpnSessionStatistics {
-
-    private static final String BLOCKED_EVENT = "BLOCK";
-    private static final String BLOCKED_DNS_EVENT = "DNS BLOCK";
-    private static final String ALLOWED_EVENT = "ALLOW";
-    private static final String ALLOWED_DNS_EVENT = "DNS ALLOW";
-    private static final String DROPPED_PACKET_EVENT = "DROP";
-    private static final String ERROR_EVENT_MARKER = "ERROR";
 
     public static final AtomicLong allowedEventCount = new AtomicLong();
     public static final AtomicLong blockedEventCount = new AtomicLong();
@@ -18,42 +13,121 @@ public final class VpnSessionStatistics {
     public static final AtomicLong droppedPacketCount = new AtomicLong();
     public static volatile long totalForwardedSentBytes;
     public static volatile long totalForwardedReceivedBytes;
+    private static final long[] outcomeCounts = new long[NetworkOutcome.values().length];
+    private static final long[] dnsPayloadBytes = new long[DnsPayloadDirection.values().length];
     private static long currentSessionGenerationId;
 
     private VpnSessionStatistics() {}
 
-    public static synchronized void resetStatisticsForNewSession(VpnSessionCancellationToken sessionCancellationToken) {
+    public static synchronized void resetStatisticsForNewSession(VpnSessionCancellationToken token) {
 
-        currentSessionGenerationId = sessionCancellationToken.sessionGenerationId;
+        currentSessionGenerationId = token.sessionGenerationId;
         allowedEventCount.set(0);
         blockedEventCount.set(0);
         errorEventCount.set(0);
         droppedPacketCount.set(0);
         totalForwardedSentBytes = 0;
         totalForwardedReceivedBytes = 0;
+        Arrays.fill(outcomeCounts, 0);
+        Arrays.fill(dnsPayloadBytes, 0);
     }
 
-    public static synchronized void recordNetworkEventStatistics(VpnSessionCancellationToken sessionCancellationToken, String networkEventType) {
+    public static void recordNetworkOutcome(VpnSessionCancellationToken token, NetworkOutcome outcome) {
 
-        if (!isCurrentSession(sessionCancellationToken) || !sessionCancellationToken.isActive()) {
+        token.runIfActive(() -> {
+            synchronized (VpnSessionStatistics.class) {
+                if (!isCurrentSession(token)) {
+                    return;
+                }
+
+                outcomeCounts[outcome.ordinal()]++;
+
+                switch (outcome) {
+                    case TCP_CONNECTION_ESTABLISHED:
+                    case UDP_DATAGRAM_FORWARDED:
+                    case DNS_QUERY_ALLOWED:
+                        allowedEventCount.incrementAndGet();
+                        break;
+                    case DNS_QUERY_BLOCKED:
+                    case DESTINATION_BLOCKED:
+                        blockedEventCount.incrementAndGet();
+                        break;
+                    case DNS_QUERY_FAILED:
+                        errorEventCount.incrementAndGet();
+                        break;
+                    case PACKET_DROPPED:
+                        droppedPacketCount.incrementAndGet();
+                        break;
+                }
+            }
+        });
+    }
+
+    public static void recordNetworkFailure(VpnSessionCancellationToken token, NetworkFailureReason reason) {
+
+        if (reason == NetworkFailureReason.EXPECTED_EOF) {
             return;
         }
 
-        if (isBlockedTrafficEvent(networkEventType)) {
-            blockedEventCount.incrementAndGet();
-        } else if (isAllowedTrafficEvent(networkEventType)) {
-            allowedEventCount.incrementAndGet();
-        } else if (networkEventType.equals(DROPPED_PACKET_EVENT)) {
-            droppedPacketCount.incrementAndGet();
-        } else if (networkEventType.contains(ERROR_EVENT_MARKER)) {
-            errorEventCount.incrementAndGet();
+        token.runIfActive(() -> {
+            synchronized (VpnSessionStatistics.class) {
+                if (isCurrentSession(token)) {
+                    errorEventCount.incrementAndGet();
+                }
+            }
+        });
+    }
+
+    public static void recordDnsPayloadBytes(VpnSessionCancellationToken token, DnsPayloadDirection direction, int bytes) {
+
+        if (bytes < 0) {
+            throw new IllegalArgumentException("Nonnegative DNS payload count required");
+        }
+
+        token.runIfActive(() -> {
+            synchronized (VpnSessionStatistics.class) {
+                if (isCurrentSession(token)) {
+                    dnsPayloadBytes[direction.ordinal()] += bytes;
+                }
+            }
+        });
+    }
+
+    public static void recordNetworkEventStatistics(VpnSessionCancellationToken token, String eventType) {
+
+        switch (eventType) {
+            case "ALLOW":
+            case "DNS ALLOW":
+                recordNetworkOutcome(token, NetworkOutcome.DNS_QUERY_ALLOWED);
+                break;
+            case "BLOCK":
+            case "DNS BLOCK":
+                recordNetworkOutcome(token, NetworkOutcome.DNS_QUERY_BLOCKED);
+                break;
+            case "DROP":
+                recordNetworkOutcome(token, NetworkOutcome.PACKET_DROPPED);
+                break;
+            default:
+                if (eventType.contains("ERROR")) {
+                    recordNetworkOutcome(token, NetworkOutcome.DNS_QUERY_FAILED);
+                }
         }
     }
 
-    public static synchronized void updateTransferredByteTotals(VpnSessionCancellationToken sessionCancellationToken,
-        long totalSentBytes, long totalReceivedBytes, boolean isFinalByteCountSample) {
+    public static void updateTransferredByteTotals(VpnSessionCancellationToken token,
+            long totalSentBytes, long totalReceivedBytes, boolean isFinalByteCountSample) {
 
-        if (!canRecordByteCountSample(sessionCancellationToken, isFinalByteCountSample)) {
+        if (isFinalByteCountSample) {
+            storeTransferredByteTotals(token, totalSentBytes, totalReceivedBytes);
+        } else {
+            token.runIfActive(() -> storeTransferredByteTotals(token, totalSentBytes, totalReceivedBytes));
+        }
+    }
+
+    private static synchronized void storeTransferredByteTotals(VpnSessionCancellationToken token,
+            long totalSentBytes, long totalReceivedBytes) {
+
+        if (!isCurrentSession(token)) {
             return;
         }
 
@@ -61,25 +135,24 @@ public final class VpnSessionStatistics {
         totalForwardedReceivedBytes = totalReceivedBytes;
     }
 
-    private static boolean canRecordByteCountSample(VpnSessionCancellationToken sessionCancellationToken,
-            boolean isFinalByteCountSample) {
+    public static synchronized void updateFinalDnsPayloadTotals(VpnSessionCancellationToken token,
+            long queryBytes, long responseBytes) {
 
-        return isCurrentSession(sessionCancellationToken)
-            && (isFinalByteCountSample || sessionCancellationToken.isActive());
+        if (isCurrentSession(token)) {
+            dnsPayloadBytes[DnsPayloadDirection.UPSTREAM_QUERY.ordinal()] = queryBytes;
+            dnsPayloadBytes[DnsPayloadDirection.UPSTREAM_RESPONSE.ordinal()] = responseBytes;
+        }
     }
 
-    private static boolean isCurrentSession(VpnSessionCancellationToken sessionCancellationToken) {
+    private static boolean isCurrentSession(VpnSessionCancellationToken token) {
 
-        return currentSessionGenerationId == sessionCancellationToken.sessionGenerationId;
+        return currentSessionGenerationId == token.sessionGenerationId;
     }
 
-    private static boolean isBlockedTrafficEvent(String networkEventType) {
+    public static synchronized VpnStatisticsSnapshot getStatisticsSnapshot() {
 
-        return networkEventType.equals(BLOCKED_EVENT) || networkEventType.equals(BLOCKED_DNS_EVENT);
-    }
-
-    private static boolean isAllowedTrafficEvent(String networkEventType) {
-
-        return networkEventType.equals(ALLOWED_EVENT) || networkEventType.equals(ALLOWED_DNS_EVENT);
+        return new VpnStatisticsSnapshot(currentSessionGenerationId, totalForwardedSentBytes,
+            totalForwardedReceivedBytes, allowedEventCount.get(), blockedEventCount.get(),
+            errorEventCount.get(), droppedPacketCount.get(), outcomeCounts, dnsPayloadBytes);
     }
 }

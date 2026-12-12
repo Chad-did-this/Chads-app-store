@@ -5,47 +5,91 @@ import com.chads.localvpn.core.resources.ResourceReleaseOperation;
 import com.chads.localvpn.data.NetworkLimits;
 import java.io.IOException;
 import java.net.Socket;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Semaphore;
 
 final class SocksConnectionAdmission {
 
-    private final Semaphore availableConnectionSlots;
-    private final Map<Socket, SessionResourceRegistry.OwnedResourceLease<Socket>> admittedClients = new ConcurrentHashMap<>();
+    private static final class AdmittedClient {
+
+        final SessionResourceRegistry.OwnedResourceLease<Socket> socketResource;
+        boolean activeConnection;
+
+        AdmittedClient(SessionResourceRegistry.OwnedResourceLease<Socket> socketResource) {
+
+            this.socketResource = socketResource;
+        }
+    }
+
+    private final int maximumPendingConnections;
+    private final int maximumActiveConnections;
+    private int pendingConnectionCount;
+    private int activeConnectionCount;
+    private final Map<Socket, AdmittedClient> admittedClients = new HashMap<>();
     private final SessionResourceRegistry admittedSocketResources = new SessionResourceRegistry();
 
     SocksConnectionAdmission(int maximumClientConnections) {
 
-        availableConnectionSlots = new Semaphore(maximumClientConnections);
+        this(maximumClientConnections, maximumClientConnections);
     }
 
-    boolean tryAdmitClientConnection(Socket clientSocket) {
+    SocksConnectionAdmission(int maximumPendingConnections, int maximumActiveConnections) {
 
-        if (!admittedSocketResources.isAcceptingResourceAcquisitions() || !availableConnectionSlots.tryAcquire()) {
+        if (maximumPendingConnections <= 0 || maximumActiveConnections <= 0) {
+            throw new IllegalArgumentException("Positive pending and active connection limits required");
+        }
+
+        this.maximumPendingConnections = maximumPendingConnections;
+        this.maximumActiveConnections = maximumActiveConnections;
+    }
+
+    synchronized boolean tryAdmitClientConnection(Socket clientSocket) {
+
+        if (!isClientAdmissionHealthy() || pendingConnectionCount >= maximumPendingConnections
+                || admittedClients.containsKey(clientSocket)) {
             return false;
         }
 
         try {
-            admittedClients.put(clientSocket, admittedSocketResources.registerOwnedSessionResource(clientSocket));
+            admittedClients.put(clientSocket, new AdmittedClient(
+                admittedSocketResources.registerOwnedSessionResource(clientSocket)));
+            pendingConnectionCount++;
             return true;
         } catch (IOException canceledAdmission) {
-            availableConnectionSlots.release();
             return false;
         }
     }
 
+    synchronized boolean tryActivateClientConnection(Socket clientSocket) {
+
+        AdmittedClient admittedClient = admittedClients.get(clientSocket);
+
+        if (!isClientAdmissionHealthy() || admittedClient == null || admittedClient.activeConnection
+                || activeConnectionCount >= maximumActiveConnections) {
+            return false;
+        }
+
+        admittedClient.activeConnection = true;
+        pendingConnectionCount--;
+        activeConnectionCount++;
+        return true;
+    }
+
     void releaseAdmittedClientConnection(Socket clientSocket) throws IOException {
 
-        SessionResourceRegistry.OwnedResourceLease<Socket> clientResource = admittedClients.get(clientSocket);
+        AdmittedClient admittedClient;
 
-        if (clientResource == null) {
+        synchronized (this) {
+            admittedClient = admittedClients.get(clientSocket);
+        }
+
+        if (admittedClient == null) {
             return;
         }
 
-        CompletableFuture<Void> clientRelease = clientResource.requestResourceCleanup()
-            .thenRun(() -> releaseConfirmedClientSlot(clientSocket, clientResource));
+        CompletableFuture<Void> clientRelease = admittedClient.socketResource.requestResourceCleanup()
+            .thenRun(() -> releaseConfirmedClientSlot(clientSocket, admittedClient));
 
         try {
             ResourceReleaseOperation.awaitReleaseCompletion(clientRelease, NetworkLimits.WORKER_STOP_TIMEOUT_MS);
@@ -55,10 +99,16 @@ final class SocksConnectionAdmission {
         }
     }
 
-    private void releaseConfirmedClientSlot(Socket clientSocket, SessionResourceRegistry.OwnedResourceLease<Socket> clientResource) {
+    private synchronized void releaseConfirmedClientSlot(Socket clientSocket, AdmittedClient admittedClient) {
 
-        if (admittedClients.remove(clientSocket, clientResource)) {
-            availableConnectionSlots.release();
+        if (!admittedClients.remove(clientSocket, admittedClient)) {
+            return;
+        }
+
+        if (admittedClient.activeConnection) {
+            activeConnectionCount--;
+        } else {
+            pendingConnectionCount--;
         }
     }
 
@@ -70,8 +120,10 @@ final class SocksConnectionAdmission {
     CompletableFuture<Void> requestAdmittedClientCleanup() {
 
         return admittedSocketResources.requestResourceCleanup().thenRun(() -> {
-            for (Map.Entry<Socket, SessionResourceRegistry.OwnedResourceLease<Socket>> client : admittedClients.entrySet()) {
-                releaseConfirmedClientSlot(client.getKey(), client.getValue());
+            synchronized (this) {
+                admittedClients.clear();
+                pendingConnectionCount = 0;
+                activeConnectionCount = 0;
             }
         });
     }

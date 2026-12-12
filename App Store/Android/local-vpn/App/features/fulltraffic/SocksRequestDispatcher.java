@@ -91,7 +91,8 @@ final class SocksRequestDispatcher {
 
         sendReplyWithoutBoundPort(clientResponseOutput, CONNECTION_SUCCEEDED);
 
-        SocksDnsOverTcpSession.processDnsOverTcpSession(clientRequestInput, clientResponseOutput, trafficForwardingPolicy);
+        SocksDnsOverTcpSession.processDnsOverTcpSession(clientRequestInput, clientResponseOutput,
+            trafficForwardingPolicy, clientSocket, NetworkLimits.DNS_TCP_FRAME_TIMEOUT_MS);
     }
 
     private void forwardOrdinaryTcpConnection(Socket clientSocket,

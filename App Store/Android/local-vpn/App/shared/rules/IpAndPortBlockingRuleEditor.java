@@ -39,9 +39,7 @@ public final class IpAndPortBlockingRuleEditor {
 
         String updatedCombinedBlockingRules = String.join("\n", combinedRules);
 
-        new IpAndPortBlockingRules(updatedCombinedBlockingRules);
-
-        return updatedCombinedBlockingRules;
+        return new IpAndPortBlockingRules(updatedCombinedBlockingRules).getCanonicalRulesText();
     }
 
     private static List<String> preserveRulesOfOtherType(String savedCombinedBlockingRules, boolean isPortRuleEditor) {

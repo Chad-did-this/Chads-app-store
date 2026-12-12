@@ -14,6 +14,9 @@ import java.net.Socket;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class LocalSocksServer implements AutoCloseable {
@@ -40,8 +43,9 @@ public final class LocalSocksServer implements AutoCloseable {
     private final SessionResourceRegistry upstreamSocketRegistry = new SessionResourceRegistry();
     private final SessionResourceRegistry workerResources = new SessionResourceRegistry();
     private final ExecutorService trafficRelayWorkers = Executors.newFixedThreadPool(NetworkLimits.SOCKS_RELAY_WORKERS);
-    private final ExecutorService clientConnectionWorkers = Executors.newFixedThreadPool(NetworkLimits.SOCKS_CONTROL_WORKERS);
-    private final SocksConnectionAdmission connectionAdmission = new SocksConnectionAdmission(NetworkLimits.SOCKS_SESSION_LIMIT);
+    private final ExecutorService clientConnectionWorkers = createConnectionWorkers(NetworkLimits.SOCKS_PENDING_CONNECTION_LIMIT);
+    private final ExecutorService activeConnectionWorkers = createConnectionWorkers(NetworkLimits.SOCKS_SESSION_LIMIT);
+    private final SocksConnectionAdmission connectionAdmission = new SocksConnectionAdmission(NetworkLimits.SOCKS_PENDING_CONNECTION_LIMIT, NetworkLimits.SOCKS_SESSION_LIMIT);
     private Thread connectionAcceptorThread;
     public final AtomicLong forwardedSentByteCount = new AtomicLong();
     public final AtomicLong forwardedReceivedByteCount = new AtomicLong();
@@ -71,7 +75,15 @@ public final class LocalSocksServer implements AutoCloseable {
         workerResources.registerOwnedSessionResource(() ->
             WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(clientConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
         workerResources.registerOwnedSessionResource(() ->
+            WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(activeConnectionWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+        workerResources.registerOwnedSessionResource(() ->
             WorkerShutdownManager.shutdownAndAwaitWorkerExecutorTermination(trafficRelayWorkers, NetworkLimits.WORKER_STOP_TIMEOUT_MS));
+    }
+
+    private static ExecutorService createConnectionWorkers(int maximumWorkers) {
+
+        return new ThreadPoolExecutor(maximumWorkers, maximumWorkers, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(maximumWorkers));
     }
 
     public void startProxy() throws IOException {
@@ -101,7 +113,7 @@ public final class LocalSocksServer implements AutoCloseable {
 
         return new SocksClientHandler(
             new SocksUsernamePasswordAuthenticator(proxyAuthenticationPassword),
-            requestDispatcher, trafficForwardingPolicy, () -> proxyRunning);
+            requestDispatcher, trafficForwardingPolicy, () -> proxyRunning, connectionAdmission, activeConnectionWorkers);
     }
 
     private Thread createConnectionAcceptorThread(SocksClientHandler clientConnectionHandler) {
@@ -136,6 +148,16 @@ public final class LocalSocksServer implements AutoCloseable {
             && !clientConnectionListener.isClosed()
             && connectionAcceptorThread != null
             && connectionAcceptorThread.isAlive();
+    }
+
+    public long getUpstreamQueryPayloadBytes() {
+
+        return trafficForwardingPolicy.getUpstreamQueryPayloadBytes();
+    }
+
+    public long getUpstreamResponsePayloadBytes() {
+
+        return trafficForwardingPolicy.getUpstreamResponsePayloadBytes();
     }
 
     public CompletableFuture<Void> requestProxyConnectionCancellation() {

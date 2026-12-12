@@ -1,51 +1,57 @@
 package com.chads.localvpn.data;
 
 import java.util.ArrayDeque;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 import com.chads.localvpn.vpn.lifecycle.VpnSessionCancellationToken;
 
 public final class VpnActivityLog {
 
     private static final int MAX_LOG_ROWS = 500;
-    private static final ArrayDeque<String> activityLogRows = new ArrayDeque<>();
+    private static final ArrayDeque<ActivityLogEntry> activityLogRows = new ArrayDeque<>();
     private static long activityLogRevision;
     private static long discardedLogEventCount;
 
-    public static void recordActivityLogEvent(VpnSessionCancellationToken sessionCancellationToken, String eventType, String eventDetails) {
+    private VpnActivityLog() {}
 
-        recordActivityLogEvent(eventType, "session=" + sessionCancellationToken.sessionGenerationId + " " + eventDetails);
+    public static void recordActivityLogEvent(VpnSessionCancellationToken token, String eventType, String eventDetails) {
+
+        token.runIfActive(() -> recordEntry(new ActivityLogEntry(eventType, eventDetails, token.sessionGenerationId)));
     }
 
-    public static synchronized void recordActivityLogEvent(String eventType, String eventDetails) {
+    public static void recordActivityLogEvent(String eventType, String eventDetails) {
 
-        removeOldestEventIfLogIsFull();
-
-        activityLogRows.addFirst(formatActivityLogEntry(eventType, eventDetails));
-
-        activityLogRevision++;
+        recordEntry(new ActivityLogEntry(eventType, eventDetails, null));
     }
 
-    private static void removeOldestEventIfLogIsFull() {
+    private static synchronized void recordEntry(ActivityLogEntry entry) {
 
         if (activityLogRows.size() >= MAX_LOG_ROWS) {
-
             activityLogRows.removeLast();
-
             discardedLogEventCount++;
         }
-    }
 
-    private static String formatActivityLogEntry(String eventType, String eventDetails) {
-
-        String eventTimestamp = OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
-
-        return eventTimestamp + " " + eventType + " " + eventDetails;
+        activityLogRows.addFirst(entry);
+        activityLogRevision++;
     }
 
     public static synchronized String getActivityLogText() {
 
-        return "Evicted events: " + discardedLogEventCount + "\n" + String.join("\n", activityLogRows);
+        return formatActivityLogEntries(true);
+    }
+
+    public static synchronized String getShareableActivityLogText() {
+
+        return formatActivityLogEntries(false);
+    }
+
+    private static String formatActivityLogEntries(boolean includeDestinationDetails) {
+
+        StringBuilder logText = new StringBuilder("Evicted events: " + discardedLogEventCount);
+
+        for (ActivityLogEntry entry : activityLogRows) {
+            logText.append('\n').append(entry.formatActivityLogEntry(includeDestinationDetails));
+        }
+
+        return logText.toString();
     }
 
     public static synchronized long getActivityLogRevision() {

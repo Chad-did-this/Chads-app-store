@@ -1,6 +1,7 @@
 package com.chads.localvpn.features.domainblocking;
 
 import android.widget.EditText;
+import com.chads.localvpn.dns.DomainBlockingRules;
 import com.chads.localvpn.shared.pages.FeaturePage;
 import com.chads.localvpn.ui.MainActivity;
 
@@ -48,12 +49,22 @@ public final class DomainBlockingPage extends FeaturePage {
 
     private void saveEnteredDomainBlockingRules(EditText domainBlockingRulesInput) {
 
+        String canonicalDomainRules;
+
+        try {
+            canonicalDomainRules = new DomainBlockingRules(domainBlockingRulesInput.getText().toString()).getCanonicalRulesText();
+        } catch (IllegalArgumentException invalidRule) {
+            showUserMessage(invalidRule.getMessage());
+            return;
+        }
+
         savedVpnSettings.saveVpnSettings(
             savedVpnSettings.getSavedOperatingMode(),
-            domainBlockingRulesInput.getText().toString(),
+            canonicalDomainRules,
             savedVpnSettings.getSavedDnsResolverAddress(),
             savedVpnSettings.getSavedBlockedApplicationPackages());
 
+        domainBlockingRulesInput.setText(canonicalDomainRules);
         showSettingsSavedMessage();
     }
 }
