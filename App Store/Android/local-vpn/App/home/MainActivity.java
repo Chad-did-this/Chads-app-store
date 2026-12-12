@@ -48,6 +48,7 @@ public final class MainActivity extends Activity {
         savedVpnSettings = new SavedVpnSettings(this);
 
         vpnController = new VpnController(this, savedVpnSettings);
+        vpnController.restorePermissionRequestState(savedActivityState);
 
         displayHomePage();
     }
@@ -120,6 +121,14 @@ public final class MainActivity extends Activity {
 
             displayHomePage();
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle activityState) {
+
+        vpnController.savePermissionRequestState(activityState);
+
+        super.onSaveInstanceState(activityState);
     }
 
     @Override
