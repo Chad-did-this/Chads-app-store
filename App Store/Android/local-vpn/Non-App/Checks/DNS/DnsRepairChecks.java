@@ -77,6 +77,76 @@ public final class DnsRepairChecks {
         byte[] nxdomain = response.clone(); nxdomain[3] = (byte) 0x83;
         DnsResponseValidator.validateCompleteResponse(query, nxdomain);
         DnsResponseValidator.validateCompleteResponse(DnsQueryFixture.root(), DnsServerFixture.response(DnsQueryFixture.root()));
+        validateKnownRecordStructures(query);
+        validateOptRecordStructures(query);
+    }
+
+    private static byte[] appendRecord(byte[] message, int sectionCountOffset,
+            boolean rootOwner, int recordType, byte[] data) throws Exception {
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream output = new DataOutputStream(bytes);
+        byte[] headerAndRecords = message.clone();
+        int count = DnsQueryMessage.readUnsigned16BitValue(headerAndRecords, sectionCountOffset);
+        DnsQueryMessage.writeUnsigned16BitValue(headerAndRecords, sectionCountOffset, count + 1);
+        output.write(headerAndRecords);
+
+        if (rootOwner) {
+            output.writeByte(0);
+        } else {
+            output.writeShort(0xc00c);
+        }
+
+        output.writeShort(recordType);
+        output.writeShort(recordType == 41 ? 1232 : 1);
+        output.writeInt(0);
+        output.writeShort(data.length);
+        output.write(data);
+        return bytes.toByteArray();
+    }
+
+    private static void validateKnownRecordStructures(byte[] query) throws Exception {
+
+        byte[] response = DnsServerFixture.response(query);
+        byte[] mx = {0, 10, (byte) 0xc0, 12};
+        byte[] srv = {0, 1, 0, 2, 0, 53, 1, 'a', 0};
+        byte[] soa = new byte[24];
+        soa[0] = (byte) 0xc0; soa[1] = 12;
+        soa[2] = (byte) 0xc0; soa[3] = 12;
+        byte[] txt = {2, 'a', 'b', 0, 1, 'c'};
+
+        DnsResponseValidator.validateCompleteResponse(query, appendRecord(response, 6, false, 15, mx));
+        DnsResponseValidator.validateCompleteResponse(query, appendRecord(response, 6, false, 33, srv));
+        DnsResponseValidator.validateCompleteResponse(query, appendRecord(response, 8, false, 6, soa));
+        DnsResponseValidator.validateCompleteResponse(query, appendRecord(response, 6, false, 16, txt));
+        DnsResponseValidator.validateCompleteResponse(query, appendRecord(response, 6, false, 39, new byte[] {1, 'a', 0}));
+        DnsResponseValidator.validateCompleteResponse(query, appendRecord(response, 6, false, 65280, new byte[] {127}));
+
+        rejects(query, appendRecord(response, 6, false, 15, new byte[] {0, 10}));
+        rejects(query, appendRecord(response, 6, false, 15, Arrays.copyOf(mx, mx.length + 1)));
+        rejects(query, appendRecord(response, 6, false, 33, Arrays.copyOf(srv, srv.length - 1)));
+        rejects(query, appendRecord(response, 8, false, 6, Arrays.copyOf(soa, soa.length - 1)));
+        rejects(query, appendRecord(response, 8, false, 6, Arrays.copyOf(soa, soa.length + 1)));
+        rejects(query, appendRecord(response, 6, false, 16, new byte[] {3, 'a'}));
+        rejects(query, appendRecord(response, 6, false, 16, new byte[0]));
+        rejects(query, appendRecord(response, 6, false, 39, new byte[] {0, 0}));
+    }
+
+    private static void validateOptRecordStructures(byte[] query) throws Exception {
+
+        byte[] response = DnsServerFixture.response(query);
+        byte[] option = {0, 12, 0, 2, 0, 0};
+        byte[] validOpt = appendRecord(response, 10, true, 41, option);
+
+        DnsResponseValidator.validateCompleteResponse(query, validOpt);
+        DnsResponseValidator.validateCompleteResponse(query, appendRecord(response, 10, true, 41, new byte[0]));
+
+        rejects(query, appendRecord(validOpt, 10, true, 41, new byte[0]));
+        rejects(query, appendRecord(response, 6, true, 41, option));
+        rejects(query, appendRecord(response, 8, true, 41, option));
+        rejects(query, appendRecord(response, 10, false, 41, option));
+        rejects(query, appendRecord(response, 10, true, 41, new byte[] {0, 12, 0}));
+        rejects(query, appendRecord(response, 10, true, 41, new byte[] {0, 12, 0, 2, 0}));
     }
 
     private static void rejects(byte[] query, byte[] response) throws Exception {
