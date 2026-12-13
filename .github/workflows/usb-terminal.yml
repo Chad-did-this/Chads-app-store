@@ -50,6 +50,9 @@ jobs:
         run: |
           apkanalyzer manifest print dist/usb-terminal.apk > "$RUNNER_TEMP/usb-terminal-manifest.xml"
           grep -q 'package="com.chad.usbterminal"' "$RUNNER_TEMP/usb-terminal-manifest.xml"
+          test "$(apkanalyzer manifest application-id dist/usb-terminal.apk)" = "com.chad.usbterminal"
+          test "$(apkanalyzer manifest version-code dist/usb-terminal.apk)" = "$GITHUB_RUN_NUMBER"
+          test "$(apkanalyzer manifest version-name dist/usb-terminal.apk)" = "1.0.$GITHUB_RUN_NUMBER"
           (cd dist && sha256sum usb-terminal.apk > usb-terminal.apk.sha256)
       - uses: actions/upload-artifact@v4
         with:
