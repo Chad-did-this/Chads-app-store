@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,17 +33,36 @@ jobs:
           javac -d "$RUNNER_TEMP/usb-check" "$root/Android App/src/main/java/com/chad/usbterminal/terminal/TerminalBuffer.java" "$root/Checks/TerminalBufferCheck.java"
           java -cp "$RUNNER_TEMP/usb-check" TerminalBufferCheck
       - name: Build APK
-        run: gradle -p "App Store/Android/usb-terminal" :app:assembleDebug
+        run: gradle -p "App Store/Android/usb-terminal" :app:assembleRelease
       - name: Check APK permissions
         run: |
-          apk="App Store/Android/usb-terminal/Android App/build/outputs/apk/debug/app-debug.apk"
+          apk="App Store/Android/usb-terminal/Android App/build/outputs/apk/release/app-release-unsigned.apk"
           apkanalyzer manifest permissions "$apk"
           if apkanalyzer manifest permissions "$apk" | grep -q 'android.permission.INTERNET'; then
             echo "Unexpected internet permission"
             exit 1
           fi
+      - name: Sign APK
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/usb-terminal/Android App/build/outputs/apk/release/app-release-unsigned.apk" dist/usb-terminal.apk
+      - name: Verify signed APK
+        run: |
+          apkanalyzer manifest print dist/usb-terminal.apk > "$RUNNER_TEMP/usb-terminal-manifest.xml"
+          grep -q 'package="com.chad.usbterminal"' "$RUNNER_TEMP/usb-terminal-manifest.xml"
+          (cd dist && sha256sum usb-terminal.apk > usb-terminal.apk.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: usb-terminal-debug
-          path: App Store/Android/usb-terminal/Android App/build/outputs/apk/debug/app-debug.apk
+          name: usb-terminal
+          path: dist/usb-terminal.apk
           if-no-files-found: error
+      - name: Publish USB Terminal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="usb-terminal-v1.0.$GITHUB_RUN_NUMBER"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; preserving original."
+          else
+            gh release create "$tag" dist/usb-terminal.apk dist/usb-terminal.apk.sha256 --target "$GITHUB_SHA" --title "USB Terminal 1.0.$GITHUB_RUN_NUMBER" --notes "Offline USB CDC serial terminal."
+          fi

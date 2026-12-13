@@ -168,5 +168,15 @@
     "releasePrefix": "local-vpn-v",
     "asset": "local-vpn.apk",
     "packageId": "com.chads.localvpn"
+  },
+  {
+    "id": "usb-terminal",
+    "platform": "android",
+    "name": "USB Terminal",
+    "description": "Offline USB CDC serial terminal with adjustable baud rates, text input, and local log export. Android 8+.",
+    "category": "Hardware",
+    "releasePrefix": "usb-terminal-v",
+    "asset": "usb-terminal.apk",
+    "packageId": "com.chad.usbterminal"
   }
 ]
