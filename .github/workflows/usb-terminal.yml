@@ -1,0 +1,47 @@
+name: USB Terminal Build
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/usb-terminal/**'
+      - '.github/workflows/usb-terminal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check terminal buffer
+        run: |
+          root="App Store/Android/usb-terminal"
+          mkdir -p "$RUNNER_TEMP/usb-check"
+          javac -d "$RUNNER_TEMP/usb-check" "$root/Android App/src/main/java/com/chad/usbterminal/terminal/TerminalBuffer.java" "$root/Checks/TerminalBufferCheck.java"
+          java -cp "$RUNNER_TEMP/usb-check" TerminalBufferCheck
+      - name: Build APK
+        run: gradle -p "App Store/Android/usb-terminal" :app:assembleDebug
+      - name: Check APK permissions
+        run: |
+          apk="App Store/Android/usb-terminal/Android App/build/outputs/apk/debug/app-debug.apk"
+          apkanalyzer manifest permissions "$apk"
+          if apkanalyzer manifest permissions "$apk" | grep -q 'android.permission.INTERNET'; then
+            echo "Unexpected internet permission"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: usb-terminal-debug
+          path: App Store/Android/usb-terminal/Android App/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
