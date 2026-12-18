@@ -29,11 +29,10 @@ import com.chaddidthis.checkout.storage.SavedBarcode;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.Result;
 import com.google.zxing.common.BitMatrix;
-import com.google.zxing.integration.android.IntentIntegrator;
-import com.google.zxing.integration.android.IntentResult;
 
 public final class MainActivity extends Activity {
     private static final int IMAGE_REQUEST = 1601;
+    private static final int SCAN_REQUEST = 1602;
     private static final int INK = Color.rgb(23, 34, 44);
     private static final int MUTED = Color.rgb(91, 105, 116);
     private static final int GREEN = Color.rgb(23, 113, 78);
@@ -224,11 +223,7 @@ public final class MainActivity extends Activity {
     private void scanCamera() {
         awaitingExternal = true;
         try {
-            new IntentIntegrator(this).setPrompt("Scan your barcode")
-                .setBeepEnabled(false)
-                .setBarcodeImageEnabled(false)
-                .setOrientationLocked(false)
-                .initiateScan();
+            startActivityForResult(new Intent(this, ScanActivity.class), SCAN_REQUEST);
         } catch (RuntimeException exception) {
             awaitingExternal = false;
             toast("Camera scanner could not open.");
@@ -259,10 +254,15 @@ public final class MainActivity extends Activity {
             }
             return;
         }
-        IntentResult scan = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
-        if (scan != null && scan.getContents() != null) {
+        if (requestCode == SCAN_REQUEST && resultCode == RESULT_OK && data != null) {
+            String value = data.getStringExtra(ScanActivity.RESULT_VALUE);
+            String format = data.getStringExtra(ScanActivity.RESULT_FORMAT);
+            if (value == null || format == null) {
+                toast("The scanner did not return a barcode.");
+                return;
+            }
             try {
-                saveScan(scan.getContents(), BarcodeFormat.valueOf(scan.getFormatName()));
+                saveScan(value, BarcodeFormat.valueOf(format));
             } catch (IllegalArgumentException exception) {
                 toast("Unsupported barcode format.");
             }

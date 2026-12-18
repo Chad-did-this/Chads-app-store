@@ -61,6 +61,29 @@ jobs:
         run: |
           test "$(apkanalyzer manifest application-id dist/checkout-barcode.apk)" = "com.chaddidthis.checkout"
           (cd dist && sha256sum checkout-barcode.apk > checkout-barcode.apk.sha256)
+      - name: Enable emulator acceleration
+        if: github.event_name != 'pull_request'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-checkout-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Launch the signed APK and open the camera scanner on Android 16
+        if: github.event_name != 'pull_request'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
+          script: python3 "App Store/Android/checkout-barcode/Checks/scanner_smoke.py" dist/checkout-barcode.apk
+      - name: Upload scanner runtime report
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkout-barcode-runtime-check
+          path: checkout-runtime/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
