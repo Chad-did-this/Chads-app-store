@@ -178,5 +178,15 @@
     "releasePrefix": "usb-terminal-v",
     "asset": "usb-terminal.apk",
     "packageId": "com.chad.usbterminal"
+  },
+  {
+    "id": "checkout-barcode",
+    "platform": "android",
+    "name": "Checkout Barcode",
+    "description": "Scan or import your own static reusable barcode and open directly to it. Bright, scanner-ready display, saved barcode collection and private offline storage.",
+    "category": "Utilities",
+    "releasePrefix": "checkout-barcode-v",
+    "asset": "checkout-barcode.apk",
+    "packageId": "com.chaddidthis.checkout"
   }
 ]

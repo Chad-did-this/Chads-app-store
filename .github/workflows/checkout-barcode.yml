@@ -1,0 +1,80 @@
+name: Checkout Barcode APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/checkout-barcode/**'
+      - '.github/workflows/checkout-barcode.yml'
+      - 'distribution/sign_android_apk.py'
+  pull_request:
+    paths:
+      - 'App Store/Android/checkout-barcode/**'
+      - '.github/workflows/checkout-barcode.yml'
+      - 'distribution/sign_android_apk.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checkout-barcode-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Test static barcodes and build APK
+        run: gradle -p "App Store/Android/checkout-barcode" :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - name: Upload checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkout-barcode-checks
+          path: |
+            App Store/Android/checkout-barcode/app/build/reports/tests/testReleaseUnitTest/
+            App Store/Android/checkout-barcode/app/build/reports/lint-results-release.*
+          if-no-files-found: ignore
+      - name: Sign APK
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/checkout-barcode/app/build/outputs/apk/release/app-release-unsigned.apk" dist/checkout-barcode.apk
+      - name: Validate package and generate checksum
+        if: github.event_name != 'pull_request'
+        run: |
+          test "$(apkanalyzer manifest application-id dist/checkout-barcode.apk)" = "com.chaddidthis.checkout"
+          (cd dist && sha256sum checkout-barcode.apk > checkout-barcode.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: checkout-barcode
+          path: dist/checkout-barcode.apk
+      - name: Publish Checkout Barcode in the store
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="1.0.$GITHUB_RUN_NUMBER"
+          tag="checkout-barcode-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; preserving original."
+          else
+            gh release create "$tag" dist/checkout-barcode.apk dist/checkout-barcode.apk.sha256 --target "$GITHUB_SHA" --title "Checkout Barcode $version" --notes "Save your own static reusable barcode by camera or image. Open directly to the selected self-checkout barcode with a bright, awake display. Private on-device storage."
+          fi
