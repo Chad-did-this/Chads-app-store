@@ -203,7 +203,7 @@
     "id": "mini-keyboard-2",
     "platform": "android",
     "name": "Mini Keyboard 2.0",
-    "description": "Independent Mini Keyboard 2.0 with the original crimson sword artwork and flame animation, instant tap-to-Gboard, drag-to-dismiss, and adjustable appearance. Android 8+.",
+    "description": "Original sword animation, tap-to-Gboard, drag-to-dismiss, adjustable appearance, and experimental Wispr voice control. Android 8+.",
     "category": "Utilities",
     "releasePrefix": "mini-keyboard-2-v",
     "asset": "mini-keyboard-2.apk",

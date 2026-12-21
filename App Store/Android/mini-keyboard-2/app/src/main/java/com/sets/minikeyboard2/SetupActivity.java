@@ -22,6 +22,7 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 public class SetupActivity extends Activity {
 
@@ -39,7 +40,9 @@ public class SetupActivity extends Activity {
 
     private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener =
             (settings, key) -> {
-                if (KeyboardPreferences.ENABLED.equals(key)) {
+                if (KeyboardPreferences.ENABLED.equals(key)
+                        || KeyboardPreferences.WISPR_MODE.equals(key)
+                        || KeyboardPreferences.REFRESH.equals(key)) {
                     refreshStatus();
                 }
             };
@@ -90,6 +93,7 @@ public class SetupActivity extends Activity {
         chooseKeyboard.setOnClickListener(view -> showKeyboardPicker());
         page.addView(chooseKeyboard, new LinearLayout.LayoutParams(-1, -2));
 
+        addWisprSettings(page);
         addSettings(page);
 
         EditText test = new EditText(this);
@@ -163,10 +167,58 @@ public class SetupActivity extends Activity {
         } else if (!preferences.isEnabled()) {
             overlayStatus.setText(R.string.cube_disabled);
             enableCube.setText(R.string.enable_cube);
+        } else if (preferences.isWisprMode()) {
+            overlayStatus.setText(!WisprControlService.isConnected()
+                    ? R.string.wispr_permission_missing
+                    : isMiniKeyboardSelected() ? R.string.wispr_select_gboard : R.string.wispr_ready);
+            enableCube.setText(R.string.disable_cube);
         } else {
             overlayStatus.setText(isMiniKeyboardSelected()
                     ? R.string.cube_active : R.string.cube_ready);
             enableCube.setText(R.string.disable_cube);
+        }
+    }
+
+    private void addWisprSettings(LinearLayout page) {
+        Switch mode = new Switch(this);
+        mode.setText(R.string.wispr_mode);
+        mode.setTextColor(Color.WHITE);
+        mode.setPadding(0, dp(20), 0, dp(12));
+        mode.setChecked(preferences.isWisprMode());
+        mode.setOnCheckedChangeListener((button, checked) -> {
+            preferences.setWisprMode(checked);
+            refreshStatus();
+        });
+        page.addView(mode, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView help = new TextView(this);
+        help.setText(R.string.wispr_mode_help);
+        help.setTextColor(Color.LTGRAY);
+        page.addView(help);
+
+        Button permission = new Button(this);
+        permission.setText(R.string.wispr_enable_control);
+        permission.setOnClickListener(view ->
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        page.addView(permission, new LinearLayout.LayoutParams(-1, -2));
+
+        Button open = new Button(this);
+        open.setText(R.string.wispr_open);
+        open.setOnClickListener(view -> openWispr());
+        page.addView(open, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void openWispr() {
+        Intent launch = getPackageManager().getLaunchIntentForPackage(WisprControlMatcher.PACKAGE);
+        if (launch == null) {
+            Toast.makeText(this, R.string.wispr_missing, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        try {
+            startActivity(launch);
+        } catch (RuntimeException exception) {
+            Toast.makeText(this, R.string.wispr_missing, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -179,7 +231,7 @@ public class SetupActivity extends Activity {
         page.addView(heading);
 
         Switch persistent = new Switch(this);
-        persistent.setText(R.string.stay_floating);
+        persistent.setText(R.string.wispr_stay_floating);
         persistent.setTextColor(Color.WHITE);
         persistent.setChecked(preferences.staysVisible());
         persistent.setPadding(0, dp(12), 0, dp(12));

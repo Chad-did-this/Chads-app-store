@@ -76,7 +76,8 @@ final class CubeOverlay {
         bubble = new CubeView(context);
         bubble.setClipChildren(false);
         bubble.setClipToPadding(false);
-        bubble.setContentDescription(context.getString(R.string.cube_description));
+        bubble.setContentDescription(context.getString(preferences.isWisprMode()
+                ? R.string.wispr_cube_description : R.string.cube_description));
         bubble.setClickable(true);
         bubble.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override

@@ -24,4 +24,19 @@
     <string name="cube_opacity">Opacity</string>
     <string name="opacity_value">Opacity: %1$d%%</string>
     <string name="reset_position">Reset cube position</string>
+    <string name="wispr_mode">Wispr voice control</string>
+    <string name="wispr_mode_help">Use Gboard as your keyboard. The sword stays floating and taps Wispr’s own start or finish control when available. Wispr must be installed and set up separately. This app does not record audio or read dictation.</string>
+    <string name="wispr_service_name">Mini Keyboard 2.0 — Wispr control</string>
+    <string name="wispr_service_description">Keeps your sword floating and, only when you tap it, looks for Wispr Flow’s accessible recording controls. Does not capture audio, track other apps, or save screen text.</string>
+    <string name="wispr_cube_description">Start or finish Wispr dictation. Drag to the X to dismiss.</string>
+    <string name="wispr_enable_control">Enable Wispr control permission</string>
+    <string name="wispr_open">Open Wispr Flow</string>
+    <string name="wispr_missing">Wispr Flow is not installed or cannot be opened.</string>
+    <string name="wispr_permission_missing">Wispr mode selected. Enable Wispr control in Accessibility settings.</string>
+    <string name="wispr_select_gboard">Wispr control enabled. Select Gboard, then open a text field.</string>
+    <string name="wispr_ready">Wispr control enabled. Open a text field with your normal keyboard and Wispr ready.</string>
+    <string name="wispr_control_missing">No accessible Wispr start or finish button found. Open a text field with your normal keyboard and the Wispr bubble visible.</string>
+    <string name="wispr_ambiguous">More than one possible Wispr control found. Nothing was pressed.</string>
+    <string name="wispr_click_failed">Wispr did not accept the control request.</string>
+    <string name="wispr_stay_floating">Stay floating between apps (Gboard mode)</string>
 </resources>

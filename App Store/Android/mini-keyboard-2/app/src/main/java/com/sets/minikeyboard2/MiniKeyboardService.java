@@ -166,7 +166,8 @@ public class MiniKeyboardService extends InputMethodService {
         }
 
         boolean selected = isSelectedKeyboard();
-        boolean shouldShow = CubeVisibility.shouldShow(selected, Settings.canDrawOverlays(this),
+        boolean shouldShow = CubeVisibility.shouldShow(selected && !preferences.isWisprMode(),
+                Settings.canDrawOverlays(this),
                 preferences.isEnabled(), preferences.staysVisible(), inputViewActive);
         boolean displayed = false;
 

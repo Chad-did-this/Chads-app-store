@@ -52,6 +52,24 @@ public final class LogicTests {
         check("revoked overlay permission hides cube", !CubeVisibility.shouldShow(true, false, true, true, true));
         check("dismissed cube remains hidden", !CubeVisibility.shouldShow(true, true, false, true, true));
 
+        check("Wispr package accepted", WisprControlMatcher.isWispr("com.wispr.flowapp"));
+        check("other packages rejected", !WisprControlMatcher.isWispr("com.wispr.flowapp.fake"));
+        check("missing package rejected", !WisprControlMatcher.isWispr(null));
+        check("start recording recognized", WisprControlMatcher.classify("Start recording") == WisprControlMatcher.Control.START);
+        check("tap to dictate recognized", WisprControlMatcher.classify("Tap to dictate") == WisprControlMatcher.Control.START);
+        check("case and spaces normalized", WisprControlMatcher.classify("  START   DICTATION ") == WisprControlMatcher.Control.START);
+        check("done recognized", WisprControlMatcher.classify("Done") == WisprControlMatcher.Control.FINISH);
+        check("finish recording recognized", WisprControlMatcher.classify("Finish recording") == WisprControlMatcher.Control.FINISH);
+        check("cancel rejected", WisprControlMatcher.classify("Cancel") == WisprControlMatcher.Control.NONE);
+        check("permission prompt rejected", WisprControlMatcher.classify("Allow") == WisprControlMatcher.Control.NONE);
+        check("unlabeled bubble rejected", WisprControlMatcher.classify("Flow Bubble") == WisprControlMatcher.Control.NONE);
+        check("loading rejected", WisprControlMatcher.classify("Loading") == WisprControlMatcher.Control.NONE);
+        check("substring not matched", WisprControlMatcher.classify("How to start recording") == WisprControlMatcher.Control.NONE);
+        check("empty label rejected", WisprControlMatcher.classify(null) == WisprControlMatcher.Control.NONE);
+        check("conflicting labels rejected", WisprControlMatcher.identify("Start dictation", "Done") == WisprControlMatcher.Control.NONE);
+        check("accessible description works", WisprControlMatcher.identify("Start dictation", null) == WisprControlMatcher.Control.START);
+        check("button text works", WisprControlMatcher.identify(null, "Done") == WisprControlMatcher.Control.FINISH);
+
         System.out.println("PASSED " + passed + " logic checks");
     }
 

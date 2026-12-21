@@ -40,12 +40,12 @@ jobs:
         with:
           packages: 'platform-tools'
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Test gesture and visibility logic
+      - name: Test gesture, visibility and Wispr control logic
         run: |
           project="App Store/Android/mini-keyboard-2"
           source="$project/app/src/main/java/com/sets/minikeyboard2"
           mkdir -p "$RUNNER_TEMP/mini-keyboard-2-tests"
-          javac -d "$RUNNER_TEMP/mini-keyboard-2-tests" "$source/CubeGesture.java" "$source/CubeVisibility.java" "$project/Checks/LogicTests.java"
+          javac -d "$RUNNER_TEMP/mini-keyboard-2-tests" "$source/CubeGesture.java" "$source/CubeVisibility.java" "$source/WisprControlMatcher.java" "$project/Checks/LogicTests.java"
           java -cp "$RUNNER_TEMP/mini-keyboard-2-tests" com.sets.minikeyboard2.LogicTests
       - name: Lint and build APK
         run: gradle -p "App Store/Android/mini-keyboard-2" :app:lintRelease :app:assembleRelease
@@ -88,5 +88,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; preserving original."
           else
-            gh release create "$tag" dist/mini-keyboard-2.apk dist/mini-keyboard-2.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 2.0 ($version)" --notes "Independent app package. Restored the original crimson sword artwork and flame rendering, immediate tap-to-Gboard, drag-to-dismiss and original settings. The original Mini Keyboard remains unchanged."
+            gh release create "$tag" dist/mini-keyboard-2.apk dist/mini-keyboard-2.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 2.0 ($version)" --notes "Experimental optional Wispr control mode: start or finish dictation through labeled controls exposed by Wispr Flow, with user-enabled accessibility. Actual Wispr controls are not yet device-verified. Original sword animation and Gboard mode retained. Original Mini Keyboard remains unchanged."
           fi

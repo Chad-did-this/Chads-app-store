@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 final class KeyboardPreferences {
 
     static final String ENABLED = "cube_enabled";
+    static final String WISPR_MODE = "wispr_mode";
     static final String PERSISTENT = "stay_visible";
     static final String SIZE = "cube_size";
     static final String OPACITY = "cube_opacity";
@@ -53,6 +54,14 @@ final class KeyboardPreferences {
 
     void setEnabled(boolean enabled) {
         preferences.edit().putBoolean(ENABLED, enabled).apply();
+    }
+
+    boolean isWisprMode() {
+        return preferences.getBoolean(WISPR_MODE, false);
+    }
+
+    void setWisprMode(boolean enabled) {
+        preferences.edit().putBoolean(WISPR_MODE, enabled).apply();
     }
 
     boolean staysVisible() {
