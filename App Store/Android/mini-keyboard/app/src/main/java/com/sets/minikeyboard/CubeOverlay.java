@@ -1,7 +1,5 @@
 package com.sets.minikeyboard;
 
-import android.animation.ObjectAnimator;
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -19,7 +17,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
-import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -36,11 +33,9 @@ final class CubeOverlay {
     private final CubeGesture gesture;
     private final Bitmap artwork;
     private CubeView bubble;
-    private ImageView image;
+    private FlameImageView image;
     private TextView closeTarget;
     private WindowManager.LayoutParams params;
-    private ObjectAnimator floatAnimation;
-    private ObjectAnimator rotateAnimation;
     private boolean windowAdded;
     private boolean pendingClick;
     private boolean closeTargetAdded;
@@ -99,8 +94,7 @@ final class CubeOverlay {
         });
         bubble.setOnClickListener(view -> onTap.run());
 
-        image = new ImageView(context);
-        image.setImageBitmap(artwork);
+        image = new FlameImageView(context, artwork);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
@@ -386,7 +380,8 @@ final class CubeOverlay {
     private WindowManager.LayoutParams overlayParams(int width, int height, boolean nonTouchable) {
         int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
 
         if (nonTouchable) {
             flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -398,49 +393,14 @@ final class CubeOverlay {
     }
 
     private void updateAnimation() {
-        if (image == null) {
-            return;
+        if (image != null) {
+            image.setAnimated(preferences.isAnimated());
         }
-
-        if (!preferences.isAnimated()) {
-            stopAnimation();
-            return;
-        }
-
-        if (floatAnimation != null) {
-            return;
-        }
-
-        floatAnimation = ObjectAnimator.ofFloat(image, View.TRANSLATION_Y, -dp(3), dp(3));
-        floatAnimation.setDuration(1450);
-        floatAnimation.setRepeatMode(ValueAnimator.REVERSE);
-        floatAnimation.setRepeatCount(ValueAnimator.INFINITE);
-        floatAnimation.setInterpolator(new AccelerateDecelerateInterpolator());
-
-        rotateAnimation = ObjectAnimator.ofFloat(image, View.ROTATION, -3f, 3f);
-        rotateAnimation.setDuration(2100);
-        rotateAnimation.setRepeatMode(ValueAnimator.REVERSE);
-        rotateAnimation.setRepeatCount(ValueAnimator.INFINITE);
-        rotateAnimation.setInterpolator(new AccelerateDecelerateInterpolator());
-
-        floatAnimation.start();
-        rotateAnimation.start();
     }
 
     private void stopAnimation() {
-        if (floatAnimation != null) {
-            floatAnimation.cancel();
-            floatAnimation = null;
-        }
-
-        if (rotateAnimation != null) {
-            rotateAnimation.cancel();
-            rotateAnimation = null;
-        }
-
         if (image != null) {
-            image.setTranslationY(0);
-            image.setRotation(0);
+            image.setAnimated(false);
         }
     }
 
