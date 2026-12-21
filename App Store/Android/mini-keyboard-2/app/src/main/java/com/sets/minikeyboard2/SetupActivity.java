@@ -28,6 +28,7 @@ public class SetupActivity extends Activity {
 
     private KeyboardPreferences preferences;
     private TextView overlayStatus;
+    private TextView wisprReport;
     private Button enableCube;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -157,6 +158,11 @@ public class SetupActivity extends Activity {
     }
 
     private void refreshStatus() {
+        if (wisprReport != null) {
+            String report = WisprControlService.lastReport();
+            wisprReport.setText(report == null ? getString(R.string.wispr_no_report) : report);
+        }
+
         if (overlayStatus == null || enableCube == null) {
             return;
         }
@@ -206,6 +212,12 @@ public class SetupActivity extends Activity {
         open.setText(R.string.wispr_open);
         open.setOnClickListener(view -> openWispr());
         page.addView(open, new LinearLayout.LayoutParams(-1, -2));
+
+        wisprReport = new TextView(this);
+        wisprReport.setTextColor(Color.LTGRAY);
+        wisprReport.setTextIsSelectable(true);
+        wisprReport.setPadding(0, dp(12), 0, dp(12));
+        page.addView(wisprReport, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void openWispr() {

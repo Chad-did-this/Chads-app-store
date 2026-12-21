@@ -17,6 +17,7 @@ import android.widget.Toast;
 public final class WisprControlService extends AccessibilityService {
 
     private static boolean connected;
+    private static String lastReport;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private KeyboardPreferences preferences;
     private CubeOverlay overlay;
@@ -54,6 +55,10 @@ public final class WisprControlService extends AccessibilityService {
 
     static boolean isConnected() {
         return connected;
+    }
+
+    static String lastReport() {
+        return lastReport;
     }
 
     @Override
@@ -108,25 +113,40 @@ public final class WisprControlService extends AccessibilityService {
 
         lastPress = now;
 
-        WisprControls.Result result;
+        WisprControls.Report report;
         try {
-            result = WisprControls.press(getWindows());
+            report = WisprControls.press(getWindows());
         } catch (RuntimeException exception) {
-            result = WisprControls.Result.REJECTED;
+            report = new WisprControls.Report();
+            report.result = WisprControls.Result.REJECTED;
         }
 
-        switch (result) {
+        lastReport = report.summary();
+        preferences.requestRefresh();
+
+        int message;
+        switch (report.result) {
             case SENT:
-                return;
+                message = report.sent == WisprControlMatcher.Control.START
+                        ? R.string.wispr_start_sent : R.string.wispr_finish_sent;
+                break;
+            case NO_WINDOW:
+                message = R.string.wispr_window_missing;
+                break;
+            case NO_KEYBOARD:
+                message = R.string.wispr_keyboard_missing;
+                break;
             case AMBIGUOUS:
-                Toast.makeText(this, R.string.wispr_ambiguous, Toast.LENGTH_LONG).show();
-                return;
+                message = R.string.wispr_ambiguous;
+                break;
             case REJECTED:
-                Toast.makeText(this, R.string.wispr_click_failed, Toast.LENGTH_LONG).show();
-                return;
+                message = R.string.wispr_click_failed;
+                break;
             default:
-                Toast.makeText(this, R.string.wispr_control_missing, Toast.LENGTH_LONG).show();
+                message = R.string.wispr_control_missing;
         }
+
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
     @Override

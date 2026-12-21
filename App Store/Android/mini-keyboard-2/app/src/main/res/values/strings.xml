@@ -35,8 +35,13 @@
     <string name="wispr_permission_missing">Wispr mode selected. Enable Wispr control in Accessibility settings.</string>
     <string name="wispr_select_gboard">Wispr control enabled. Select Gboard, then open a text field.</string>
     <string name="wispr_ready">Wispr control enabled. Open a text field with your normal keyboard and Wispr ready.</string>
-    <string name="wispr_control_missing">No accessible Wispr start or finish button found. Open a text field with your normal keyboard and the Wispr bubble visible.</string>
+    <string name="wispr_control_missing">Wispr overlay found, but no accessible start/finish control. See the diagnostic in Mini Keyboard settings.</string>
     <string name="wispr_ambiguous">More than one possible Wispr control found. Nothing was pressed.</string>
     <string name="wispr_click_failed">Wispr did not accept the control request.</string>
     <string name="wispr_stay_floating">Stay floating between apps (Gboard mode)</string>
+    <string name="wispr_no_report">Diagnostic: Tap the sword while Wispr is visible to test its controls.</string>
+    <string name="wispr_window_missing">Android did not expose a Wispr overlay. Open a normal text field with the Wispr bubble visible.</string>
+    <string name="wispr_keyboard_missing">Wispr start control found, but Android reports no visible keyboard. Open a normal text field.</string>
+    <string name="wispr_start_sent">Start request sent to Wispr. Check its recording indicator.</string>
+    <string name="wispr_finish_sent">Finish request sent to Wispr. Check the inserted text.</string>
 </resources>

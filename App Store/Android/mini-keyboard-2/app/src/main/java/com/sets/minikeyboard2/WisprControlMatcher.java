@@ -27,6 +27,13 @@ final class WisprControlMatcher {
             case "start recording":
             case "start listening":
             case "start voice input":
+            case "start dictating":
+            case "start voice typing":
+            case "start voice recording":
+            case "tap to record":
+            case "tap to talk":
+            case "tap to start":
+            case "start flow":
             case "tap to dictate":
             case "tap to start dictation":
             case "tap to start recording":
@@ -41,6 +48,13 @@ final class WisprControlMatcher {
             case "finish recording":
             case "submit dictation":
             case "insert text":
+            case "stop listening":
+            case "stop voice recording":
+            case "done recording":
+            case "finish dictating":
+            case "finish and insert":
+            case "stop and insert":
+            case "stop and insert text":
                 return Control.FINISH;
 
             default:
@@ -48,14 +62,22 @@ final class WisprControlMatcher {
         }
     }
 
-    static Control identify(CharSequence description, CharSequence label) {
-        Control described = classify(description);
-        Control named = classify(label);
+    static Control identify(CharSequence... labels) {
+        Control found = Control.NONE;
 
-        if (described != Control.NONE && named != Control.NONE && described != named) {
-            return Control.NONE;
+        for (CharSequence label : labels) {
+            Control control = classify(label);
+            if (control == Control.NONE) {
+                continue;
+            }
+
+            if (found != Control.NONE && found != control) {
+                return Control.NONE;
+            }
+
+            found = control;
         }
 
-        return described == Control.NONE ? named : described;
+        return found;
     }
 }

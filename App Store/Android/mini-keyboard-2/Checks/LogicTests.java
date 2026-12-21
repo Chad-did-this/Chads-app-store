@@ -70,6 +70,14 @@ public final class LogicTests {
         check("accessible description works", WisprControlMatcher.identify("Start dictation", null) == WisprControlMatcher.Control.START);
         check("button text works", WisprControlMatcher.identify(null, "Done") == WisprControlMatcher.Control.FINISH);
 
+        check("tap to record recognized", WisprControlMatcher.classify("Tap to record") == WisprControlMatcher.Control.START);
+        check("stop and insert recognized", WisprControlMatcher.classify("Stop and insert") == WisprControlMatcher.Control.FINISH);
+        check("click action label recognized", WisprControlMatcher.identify(null, null, "Start recording") == WisprControlMatcher.Control.START);
+        check("conflicting action label rejected", WisprControlMatcher.identify("Done", null, "Start recording") == WisprControlMatcher.Control.NONE);
+        check("three empty labels rejected", WisprControlMatcher.identify(null, null, null) == WisprControlMatcher.Control.NONE);
+        check("generic accessibility label ignored", WisprControlMatcher.classify("Button") == WisprControlMatcher.Control.NONE);
+        check("cancel recording still rejected", WisprControlMatcher.classify("Cancel recording") == WisprControlMatcher.Control.NONE);
+
         System.out.println("PASSED " + passed + " logic checks");
     }
 

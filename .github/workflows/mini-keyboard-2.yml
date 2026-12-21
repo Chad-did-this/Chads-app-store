@@ -88,5 +88,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; preserving original."
           else
-            gh release create "$tag" dist/mini-keyboard-2.apk dist/mini-keyboard-2.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 2.0 ($version)" --notes "Experimental optional Wispr control mode: start or finish dictation through labeled controls exposed by Wispr Flow, with user-enabled accessibility. Actual Wispr controls are not yet device-verified. Original sword animation and Gboard mode retained. Original Mini Keyboard remains unchanged."
+            gh release create "$tag" dist/mini-keyboard-2.apk dist/mini-keyboard-2.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 2.0 ($version)" --notes "Wispr compatibility and diagnostics: recognize exposed nested button labels and click-action descriptions, report missing overlay or controls, and show whether Android accepted the start or finish request. Actual device controls are not yet verified. Original sword animation and Gboard mode retained. Original Mini Keyboard remains unchanged."
           fi
