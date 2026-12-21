@@ -198,5 +198,15 @@
     "releasePrefix": "mini-keyboard-v",
     "asset": "mini-keyboard.apk",
     "packageId": "com.sets.minikeyboard"
+  },
+  {
+    "id": "mini-keyboard-2",
+    "platform": "android",
+    "name": "Mini Keyboard 2.0",
+    "description": "Independent floating crimson sword keyboard with moving sword, animated PixelFX flames, a tap-triggered slash, and the original tap-to-Gboard and drag-to-dismiss controls. Android 8+.",
+    "category": "Utilities",
+    "releasePrefix": "mini-keyboard-2-v",
+    "asset": "mini-keyboard-2.apk",
+    "packageId": "com.sets.minikeyboard2"
   }
 ]

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mini Keyboard 2.0</string>
+    <string name="switch_keyboard">Open Gboard</string>
+    <string name="choose_gboard">Choose Gboard from the keyboard list.</string>
+    <string name="cube_description">Open Gboard. Drag to the X to dismiss.</string>
+    <string name="close_symbol">×</string>
+    <string name="dismiss_cube">Dismiss floating cube</string>
+    <string name="enable_keyboard">Enable Mini Keyboard 2.0</string>
+    <string name="choose_keyboard">Choose keyboard</string>
+    <string name="test_cube">Tap here to test the cube</string>
+    <string name="permission_required">Display over other apps permission is required.</string>
+    <string name="grant_permission">Grant overlay permission</string>
+    <string name="cube_disabled">Floating cube dismissed.</string>
+    <string name="enable_cube">Enable floating cube</string>
+    <string name="disable_cube">Disable floating cube</string>
+    <string name="cube_active">Mini Keyboard 2.0 selected. Floating cube enabled.</string>
+    <string name="cube_ready">Cube enabled. Select Mini Keyboard 2.0 to display it.</string>
+    <string name="cube_settings">Floating cube settings</string>
+    <string name="stay_floating">Stay floating between apps</string>
+    <string name="animate_cube">Animate sword and flames</string>
+    <string name="cube_size">Cube size</string>
+    <string name="size_value">Cube size: %1$d dp</string>
+    <string name="cube_opacity">Opacity</string>
+    <string name="opacity_value">Opacity: %1$d%%</string>
+    <string name="reset_position">Reset cube position</string>
+    <string name="preview_sword">Tap to preview the sword slash</string>
+</resources>
