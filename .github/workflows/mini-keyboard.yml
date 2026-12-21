@@ -67,6 +67,9 @@ jobs:
           test "$(apkanalyzer manifest application-id dist/mini-keyboard.apk)" = "com.sets.minikeyboard"
           version="$(apkanalyzer manifest version-name dist/mini-keyboard.apk)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          code="$(apkanalyzer manifest version-code dist/mini-keyboard.apk)"
+          test "$code" -gt 0
+          test "${version##*.}" = "$code" || { echo "Store requires version suffix to match versionCode"; exit 1; }
           (cd dist && sha256sum mini-keyboard.apk > mini-keyboard.apk.sha256)
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
