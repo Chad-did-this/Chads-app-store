@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.ContentObserver;
 import android.graphics.Color;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -28,7 +27,6 @@ public class SetupActivity extends Activity {
 
     private KeyboardPreferences preferences;
     private TextView overlayStatus;
-    private FlameImageView preview;
     private Button enableCube;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -44,9 +42,6 @@ public class SetupActivity extends Activity {
                 if (KeyboardPreferences.ENABLED.equals(key)) {
                     refreshStatus();
                 }
-                if (KeyboardPreferences.ANIMATED.equals(key) && preview != null) {
-                    preview.setAnimated(preferences.isAnimated());
-                }
             };
 
     @Override
@@ -60,13 +55,11 @@ public class SetupActivity extends Activity {
         page.setPadding(dp(24), dp(36), dp(24), dp(20));
         page.setBackgroundColor(Color.rgb(15, 13, 17));
 
-        preview = new FlameImageView(this,
-                BitmapFactory.decodeResource(getResources(), R.drawable.cube_overlay));
-        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        preview.setAnimated(preferences.isAnimated());
-        preview.setContentDescription(getString(R.string.preview_sword));
-        preview.setOnClickListener(view -> preview.playSlash(() -> {}));
-        page.addView(preview, new LinearLayout.LayoutParams(dp(150), dp(150)));
+        ImageView cube = new ImageView(this);
+        cube.setImageResource(R.drawable.cube_overlay);
+        cube.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        cube.setImportantForAccessibility(ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        page.addView(cube, new LinearLayout.LayoutParams(dp(150), dp(150)));
 
         TextView title = new TextView(this);
         title.setText(R.string.app_name);
@@ -119,7 +112,6 @@ public class SetupActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (preview != null) preview.setAnimated(preferences.isAnimated());
         preferences.addListener(settingsListener);
         getContentResolver().registerContentObserver(
                 Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD),
@@ -135,7 +127,6 @@ public class SetupActivity extends Activity {
 
     @Override
     protected void onStop() {
-        if (preview != null) preview.setAnimated(false);
         preferences.removeListener(settingsListener);
         getContentResolver().unregisterContentObserver(keyboardObserver);
         super.onStop();

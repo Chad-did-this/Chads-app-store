@@ -17,7 +17,6 @@ final class FlameShader {
             uniform float2 textureSize;
             uniform float4 region;
             uniform float seconds;
-            uniform float4 swordPose;
 
             float edgeDistance(float2 p, float2 a, float2 b) {
                 float2 v = b - a;
@@ -55,15 +54,8 @@ final class FlameShader {
                 float rise = sin(p.y*58.0+p.x*12.0+t*3.4);
                 float2 shift = float2(.0105*waves,.0085*rise) * outer * (.28+.86*flameRegion);
 
-                float sword = smoothstep(.30,.37,p.x) * (1.0-smoothstep(.65,.72,p.x))
-                            * smoothstep(.10,.18,p.y) * (1.0-smoothstep(.77,.84,p.y));
-                float2 pivot = float2(.505,.475);
-                float2 q = p - pivot - swordPose.zw;
-                float2 sourceSword = pivot + float2(q.x*swordPose.x+q.y*swordPose.y,
-                                                     -q.x*swordPose.y+q.y*swordPose.x);
-                float2 base = mix(p, sourceSword, sword);
-                float4 fixedColor = artwork.eval(clamp(base,0.0,1.0)*textureSize);
-                float4 movingColor = artwork.eval(clamp(base+shift,0.0,1.0)*textureSize);
+                float4 fixedColor = artwork.eval(clamp(p,0.0,1.0)*textureSize);
+                float4 movingColor = artwork.eval(clamp(p+shift,0.0,1.0)*textureSize);
                 float4 color = mix(fixedColor,movingColor,outer*.98);
 
                 float3 rgb = color.rgb / max(color.a,.001);
@@ -99,11 +91,9 @@ final class FlameShader {
         paint.setShader(shader);
     }
 
-    void draw(Canvas canvas, RectF region, float seconds, SwordMotion.Pose pose) {
+    void draw(Canvas canvas, RectF region, float seconds) {
         shader.setFloatUniform("region", region.left, region.top, region.width(), region.height());
         shader.setFloatUniform("seconds", seconds);
-        shader.setFloatUniform("swordPose", (float) Math.cos(pose.angle),
-                (float) Math.sin(pose.angle), pose.dx, pose.dy);
         canvas.drawRect(region, paint);
     }
 }

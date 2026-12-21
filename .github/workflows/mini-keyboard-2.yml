@@ -45,9 +45,8 @@ jobs:
           project="App Store/Android/mini-keyboard-2"
           source="$project/app/src/main/java/com/sets/minikeyboard2"
           mkdir -p "$RUNNER_TEMP/mini-keyboard-2-tests"
-          javac -d "$RUNNER_TEMP/mini-keyboard-2-tests" "$source/CubeGesture.java" "$source/CubeVisibility.java" "$source/SwordMotion.java" "$project/Checks/LogicTests.java" "$project/Checks/SwordMotionTests.java"
+          javac -d "$RUNNER_TEMP/mini-keyboard-2-tests" "$source/CubeGesture.java" "$source/CubeVisibility.java" "$project/Checks/LogicTests.java"
           java -cp "$RUNNER_TEMP/mini-keyboard-2-tests" com.sets.minikeyboard2.LogicTests
-          java -cp "$RUNNER_TEMP/mini-keyboard-2-tests" com.sets.minikeyboard2.SwordMotionTests
       - name: Lint and build APK
         run: gradle -p "App Store/Android/mini-keyboard-2" :app:lintRelease :app:assembleRelease
       - name: Upload lint report
@@ -89,5 +88,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; preserving original."
           else
-            gh release create "$tag" dist/mini-keyboard-2.apk dist/mini-keyboard-2.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 2.0 ($version)" --notes "Independent app package. Animated sword motion, Crimson PixelFX spirit flames and sword slash, tap-to-Gboard, drag-to-dismiss and original settings."
+            gh release create "$tag" dist/mini-keyboard-2.apk dist/mini-keyboard-2.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 2.0 ($version)" --notes "Independent app package. Restored the original crimson sword artwork and flame rendering, immediate tap-to-Gboard, drag-to-dismiss and original settings. The original Mini Keyboard remains unchanged."
           fi

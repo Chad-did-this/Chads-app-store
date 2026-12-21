@@ -92,13 +92,7 @@ final class CubeOverlay {
                 }
             }
         });
-        bubble.setOnClickListener(view -> {
-            if (image != null) {
-                image.playSlash(onTap);
-            } else {
-                onTap.run();
-            }
-        });
+        bubble.setOnClickListener(view -> onTap.run());
 
         image = new FlameImageView(context, artwork);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
