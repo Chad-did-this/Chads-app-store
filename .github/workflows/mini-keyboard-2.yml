@@ -40,12 +40,12 @@ jobs:
         with:
           packages: 'platform-tools'
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Test gesture, visibility and Wispr control logic
+      - name: Test gesture, visibility and Wispr skin placement
         run: |
           project="App Store/Android/mini-keyboard-2"
           source="$project/app/src/main/java/com/sets/minikeyboard2"
           mkdir -p "$RUNNER_TEMP/mini-keyboard-2-tests"
-          javac -d "$RUNNER_TEMP/mini-keyboard-2-tests" "$source/CubeGesture.java" "$source/CubeVisibility.java" "$source/WisprControlMatcher.java" "$project/Checks/LogicTests.java"
+          javac -d "$RUNNER_TEMP/mini-keyboard-2-tests" "$source/CubeGesture.java" "$source/CubeVisibility.java" "$source/WisprSkinPlacement.java" "$project/Checks/LogicTests.java"
           java -cp "$RUNNER_TEMP/mini-keyboard-2-tests" com.sets.minikeyboard2.LogicTests
       - name: Lint and build APK
         run: gradle -p "App Store/Android/mini-keyboard-2" :app:lintRelease :app:assembleRelease
@@ -88,5 +88,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; preserving original."
           else
-            gh release create "$tag" dist/mini-keyboard-2.apk dist/mini-keyboard-2.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 2.0 ($version)" --notes "Wispr compatibility and diagnostics: recognize exposed nested button labels and click-action descriptions, report missing overlay or controls, and show whether Android accepted the start or finish request. Actual device controls are not yet verified. Original sword animation and Gboard mode retained. Original Mini Keyboard remains unchanged."
+            gh release create "$tag" dist/mini-keyboard-2.apk dist/mini-keyboard-2.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 2.0 ($version)" --notes "New optional Wispr sword skin: visual-only original animated sword beside Wispr’s real bubble. Automatic placement preserves a gap around verified Wispr windows, with optional manual placement. No simulated clicks, microphone access, or changes to the Wispr APK. Actual placement on the phone still needs verification. Original Gboard mode and original Mini Keyboard remain unchanged."
           fi

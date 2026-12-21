@@ -7,6 +7,10 @@ final class KeyboardPreferences {
 
     static final String ENABLED = "cube_enabled";
     static final String WISPR_MODE = "wispr_mode";
+    private static final String SKIN_MANUAL = "wispr_skin_manual";
+    private static final String SKIN_RIGHT = "wispr_skin_right";
+    private static final String SKIN_HEIGHT = "wispr_skin_height";
+    private static final String SKIN_INSET = "wispr_skin_inset";
     static final String PERSISTENT = "stay_visible";
     static final String SIZE = "cube_size";
     static final String OPACITY = "cube_opacity";
@@ -62,6 +66,38 @@ final class KeyboardPreferences {
 
     void setWisprMode(boolean enabled) {
         preferences.edit().putBoolean(WISPR_MODE, enabled).apply();
+    }
+
+    boolean isManualSkin() {
+        return preferences.getBoolean(SKIN_MANUAL, false);
+    }
+
+    void setManualSkin(boolean manual) {
+        preferences.edit().putBoolean(SKIN_MANUAL, manual).apply();
+    }
+
+    boolean isSkinOnRight() {
+        return preferences.getBoolean(SKIN_RIGHT, true);
+    }
+
+    void setSkinOnRight(boolean right) {
+        preferences.edit().putBoolean(SKIN_RIGHT, right).apply();
+    }
+
+    int getSkinHeight() {
+        return clamp(preferences.getInt(SKIN_HEIGHT, 60), 0, 100);
+    }
+
+    void setSkinHeight(int height) {
+        preferences.edit().putInt(SKIN_HEIGHT, clamp(height, 0, 100)).apply();
+    }
+
+    int getSkinInset() {
+        return clamp(preferences.getInt(SKIN_INSET, 86), 60, 180);
+    }
+
+    void setSkinInset(int inset) {
+        preferences.edit().putInt(SKIN_INSET, clamp(inset, 60, 180)).apply();
     }
 
     boolean staysVisible() {

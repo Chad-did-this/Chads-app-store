@@ -9,69 +9,55 @@ import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
-import android.os.SystemClock;
-import android.provider.Settings;
 import android.view.accessibility.AccessibilityEvent;
-import android.widget.Toast;
 
 public final class WisprControlService extends AccessibilityService {
 
     private static boolean connected;
-    private static String lastReport;
+    private static int lastStatus;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private KeyboardPreferences preferences;
-    private CubeOverlay overlay;
-    private long lastPress;
+    private WisprSkinOverlay skin;
 
     private final Runnable visibilityCheck = new Runnable() {
         @Override
         public void run() {
-            if (overlay == null) {
+            if (skin == null) {
                 return;
             }
 
-            syncOverlay();
-            handler.postDelayed(this, 1500);
+            updateSkin();
+            handler.postDelayed(this, canShow() ? 300 : 1500);
         }
     };
 
     private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener =
             (settings, key) -> {
-                if (overlay == null || KeyboardPreferences.X.equals(key)
-                        || KeyboardPreferences.Y.equals(key)) {
+                if (KeyboardPreferences.REFRESH.equals(key)) {
                     return;
                 }
 
-                if (KeyboardPreferences.SIZE.equals(key)
-                        || KeyboardPreferences.OPACITY.equals(key)
-                        || KeyboardPreferences.ANIMATED.equals(key)) {
-                    overlay.updateAppearance();
-                } else if (KeyboardPreferences.POSITION_RESET.equals(key)) {
-                    overlay.resetPosition();
-                }
-
-                syncOverlay();
+                scheduleUpdate();
             };
 
     static boolean isConnected() {
         return connected;
     }
 
-    static String lastReport() {
-        return lastReport;
+    static int lastStatus() {
+        return lastStatus;
     }
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        releaseOverlay();
+        releaseSkin();
         preferences = new KeyboardPreferences(this);
-        overlay = new CubeOverlay(this, preferences, this::pressWispr,
-                () -> preferences.setEnabled(false), this::retryOverlay);
+        skin = new WisprSkinOverlay(this);
         preferences.addListener(settingsListener);
         connected = true;
         preferences.requestRefresh();
-        handler.post(visibilityCheck);
+        scheduleUpdate();
     }
 
     private boolean canShow() {
@@ -79,102 +65,123 @@ public final class WisprControlService extends AccessibilityService {
         KeyguardManager keyguard = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
 
         return connected && preferences != null && preferences.isWisprMode()
-                && preferences.isEnabled() && Settings.canDrawOverlays(this)
-                && power != null && power.isInteractive()
+                && preferences.isEnabled() && power != null && power.isInteractive()
                 && keyguard != null && !keyguard.isKeyguardLocked();
     }
 
-    private void syncOverlay() {
-        if (overlay == null) {
-            return;
-        }
-
-        if (canShow()) {
-            overlay.show();
-        } else {
-            overlay.hide();
-        }
-    }
-
-    private void retryOverlay() {
+    private void scheduleUpdate() {
         handler.removeCallbacks(visibilityCheck);
-        handler.postDelayed(visibilityCheck, 1500);
+        if (skin != null) {
+            handler.post(visibilityCheck);
+        }
     }
 
-    private void pressWispr() {
+    private void updateSkin() {
         if (!canShow()) {
+            skin.hide();
+            setStatus(R.string.wispr_skin_paused);
             return;
         }
 
-        long now = SystemClock.uptimeMillis();
-        if (now - lastPress < 450) {
-            return;
-        }
-
-        lastPress = now;
-
-        WisprControls.Report report;
+        WisprWindowLocator.Result located;
         try {
-            report = WisprControls.press(getWindows());
+            located = WisprWindowLocator.locate(getWindows());
         } catch (RuntimeException exception) {
-            report = new WisprControls.Report();
-            report.result = WisprControls.Result.REJECTED;
+            skin.hide();
+            setStatus(R.string.wispr_window_missing);
+            return;
         }
 
-        lastReport = report.summary();
-        preferences.requestRefresh();
+        WisprSkinPlacement.Box screen;
+        try {
+            screen = skin.availableArea(located.keyboard);
+        } catch (RuntimeException exception) {
+            skin.hide();
+            setStatus(R.string.wispr_skin_error);
+            return;
+        }
+        WisprSkinPlacement.Box anchor = located.wisprBox();
+        int size = skin.dp(preferences.getSize());
+        int minimum = skin.dp(36);
+        int gap = skin.dp(10);
+        WisprSkinPlacement.Box placement;
 
-        int message;
-        switch (report.result) {
-            case SENT:
-                message = report.sent == WisprControlMatcher.Control.START
-                        ? R.string.wispr_start_sent : R.string.wispr_finish_sent;
-                break;
-            case NO_WINDOW:
-                message = R.string.wispr_window_missing;
-                break;
-            case NO_KEYBOARD:
-                message = R.string.wispr_keyboard_missing;
-                break;
-            case AMBIGUOUS:
-                message = R.string.wispr_ambiguous;
-                break;
-            case REJECTED:
-                message = R.string.wispr_click_failed;
-                break;
-            default:
-                message = R.string.wispr_control_missing;
+        if (preferences.isManualSkin()) {
+            if (!located.keyboardVisible && !located.hasBounds()) {
+                skin.hide();
+                setStatus(R.string.wispr_waiting_keyboard);
+                return;
+            }
+
+            placement = WisprSkinPlacement.manual(screen, anchor,
+                    preferences.isSkinOnRight(), preferences.getSkinHeight(),
+                    skin.dp(preferences.getSkinInset()), size, minimum, gap);
+        } else {
+            if (anchor == null) {
+                skin.hide();
+                setStatus(R.string.wispr_window_missing);
+                return;
+            }
+
+            placement = WisprSkinPlacement.automatic(screen, anchor, size, minimum, gap);
         }
 
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        if (placement == null) {
+            skin.hide();
+            setStatus(R.string.wispr_no_space);
+            return;
+        }
+
+        if (skin.show(placement, preferences)) {
+            setStatus(preferences.isManualSkin()
+                    ? R.string.wispr_manual_active : R.string.wispr_skin_active);
+        } else {
+            setStatus(R.string.wispr_skin_error);
+        }
+    }
+
+    private void setStatus(int status) {
+        if (lastStatus != status) {
+            lastStatus = status;
+            if (preferences != null) {
+                preferences.requestRefresh();
+            }
+        }
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (canShow()) {
+            scheduleUpdate();
+        }
     }
 
     @Override
     public void onInterrupt() {
+        if (skin != null) {
+            skin.hide();
+        }
     }
 
     @Override
     public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
-        if (overlay != null) {
-            overlay.onConfigurationChanged();
-            syncOverlay();
+        if (skin != null) {
+            skin.hide();
+            scheduleUpdate();
         }
     }
 
-    private void releaseOverlay() {
+    private void releaseSkin() {
         connected = false;
         handler.removeCallbacksAndMessages(null);
 
-        if (overlay != null) {
-            overlay.hide();
-            overlay = null;
+        if (skin != null) {
+            skin.hide();
+            skin = null;
         }
 
+        lastStatus = 0;
         if (preferences != null) {
             preferences.removeListener(settingsListener);
             preferences.requestRefresh();
@@ -184,13 +191,13 @@ public final class WisprControlService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
-        releaseOverlay();
+        releaseSkin();
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
-        releaseOverlay();
+        releaseSkin();
         super.onDestroy();
     }
 }

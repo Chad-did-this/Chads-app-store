@@ -52,31 +52,66 @@ public final class LogicTests {
         check("revoked overlay permission hides cube", !CubeVisibility.shouldShow(true, false, true, true, true));
         check("dismissed cube remains hidden", !CubeVisibility.shouldShow(true, true, false, true, true));
 
-        check("Wispr package accepted", WisprControlMatcher.isWispr("com.wispr.flowapp"));
-        check("other packages rejected", !WisprControlMatcher.isWispr("com.wispr.flowapp.fake"));
-        check("missing package rejected", !WisprControlMatcher.isWispr(null));
-        check("start recording recognized", WisprControlMatcher.classify("Start recording") == WisprControlMatcher.Control.START);
-        check("tap to dictate recognized", WisprControlMatcher.classify("Tap to dictate") == WisprControlMatcher.Control.START);
-        check("case and spaces normalized", WisprControlMatcher.classify("  START   DICTATION ") == WisprControlMatcher.Control.START);
-        check("done recognized", WisprControlMatcher.classify("Done") == WisprControlMatcher.Control.FINISH);
-        check("finish recording recognized", WisprControlMatcher.classify("Finish recording") == WisprControlMatcher.Control.FINISH);
-        check("cancel rejected", WisprControlMatcher.classify("Cancel") == WisprControlMatcher.Control.NONE);
-        check("permission prompt rejected", WisprControlMatcher.classify("Allow") == WisprControlMatcher.Control.NONE);
-        check("unlabeled bubble rejected", WisprControlMatcher.classify("Flow Bubble") == WisprControlMatcher.Control.NONE);
-        check("loading rejected", WisprControlMatcher.classify("Loading") == WisprControlMatcher.Control.NONE);
-        check("substring not matched", WisprControlMatcher.classify("How to start recording") == WisprControlMatcher.Control.NONE);
-        check("empty label rejected", WisprControlMatcher.classify(null) == WisprControlMatcher.Control.NONE);
-        check("conflicting labels rejected", WisprControlMatcher.identify("Start dictation", "Done") == WisprControlMatcher.Control.NONE);
-        check("accessible description works", WisprControlMatcher.identify("Start dictation", null) == WisprControlMatcher.Control.START);
-        check("button text works", WisprControlMatcher.identify(null, "Done") == WisprControlMatcher.Control.FINISH);
+        check("Wispr package accepted", WisprSkinPlacement.isWispr("com.wispr.flowapp"));
+        check("other packages rejected", !WisprSkinPlacement.isWispr("com.wispr.flowapp.fake"));
+        check("missing package rejected", !WisprSkinPlacement.isWispr(null));
 
-        check("tap to record recognized", WisprControlMatcher.classify("Tap to record") == WisprControlMatcher.Control.START);
-        check("stop and insert recognized", WisprControlMatcher.classify("Stop and insert") == WisprControlMatcher.Control.FINISH);
-        check("click action label recognized", WisprControlMatcher.identify(null, null, "Start recording") == WisprControlMatcher.Control.START);
-        check("conflicting action label rejected", WisprControlMatcher.identify("Done", null, "Start recording") == WisprControlMatcher.Control.NONE);
-        check("three empty labels rejected", WisprControlMatcher.identify(null, null, null) == WisprControlMatcher.Control.NONE);
-        check("generic accessibility label ignored", WisprControlMatcher.classify("Button") == WisprControlMatcher.Control.NONE);
-        check("cancel recording still rejected", WisprControlMatcher.classify("Cancel recording") == WisprControlMatcher.Control.NONE);
+        WisprSkinPlacement.Box screen = new WisprSkinPlacement.Box(0, 24, 400, 600);
+        WisprSkinPlacement.Box right = new WisprSkinPlacement.Box(350, 310, 400, 370);
+        WisprSkinPlacement.Box left = new WisprSkinPlacement.Box(0, 310, 50, 370);
+
+        WisprSkinPlacement.Box box = WisprSkinPlacement.automatic(screen, right, 84, 36, 10);
+        check("right-hand native bubble has decoration to its left", box != null && box.right <= 340);
+        check("automatic placement retains full size when space exists", box.width() == 84);
+        check("automatic placement stays on screen", screen.contains(box));
+        check("automatic placement never covers native hit area", !box.intersects(right.expand(10)));
+
+        box = WisprSkinPlacement.automatic(screen, left, 84, 36, 10);
+        check("left-hand native bubble has decoration to its right", box != null && box.left >= 60);
+        check("left placement preserves touch gap", !box.intersects(left.expand(10)));
+
+        WisprSkinPlacement.Box expanded = new WisprSkinPlacement.Box(0, 330, 400, 400);
+        box = WisprSkinPlacement.automatic(screen, expanded, 84, 36, 10);
+        check("expanded recording bar uses above or below", box != null
+                && (box.bottom <= 320 || box.top >= 410));
+        check("expanded bar is never covered", !box.intersects(expanded.expand(10)));
+
+        check("no verified window means no automatic overlay",
+                WisprSkinPlacement.automatic(screen, null, 84, 36, 10) == null);
+        check("fullscreen Wispr window hides decoration",
+                WisprSkinPlacement.automatic(screen, screen, 84, 36, 10) == null);
+
+        WisprSkinPlacement.Box narrow = new WisprSkinPlacement.Box(0, 0, 100, 100);
+        WisprSkinPlacement.Box wide = new WisprSkinPlacement.Box(60, 0, 100, 100);
+        box = WisprSkinPlacement.automatic(narrow, wide, 84, 36, 10);
+        check("small screen shrinks decoration", box != null && box.width() == 50);
+        check("too little room hides decoration",
+                WisprSkinPlacement.automatic(narrow, wide, 84, 60, 10) == null);
+
+        box = WisprSkinPlacement.manual(screen, null, true, 60, 86, 84, 36, 10);
+        check("manual placement works without a detected window", box != null && box.right == 314);
+        check("manual placement is within available area", screen.contains(box));
+
+        box = WisprSkinPlacement.manual(screen, null, false, 100, 60, 84, 36, 10);
+        check("manual left coordinate obeys inset", box != null && box.left == 60);
+        check("manual vertical position stays inside area", box.bottom == screen.bottom);
+
+        check("manual position refuses overlap with known Wispr native window",
+                WisprSkinPlacement.manual(screen, screen, true, 60, 86, 84, 36, 10) == null);
+        check("manual position refuses unavailable screen space",
+                WisprSkinPlacement.manual(narrow, null, true, 60, 86, 84, 36, 10) == null);
+
+        for (int x = -40; x <= 420; x += 13) {
+            for (int y = 0; y <= 620; y += 17) {
+                WisprSkinPlacement.Box anchor = new WisprSkinPlacement.Box(x, y, x + 60, y + 74);
+                WisprSkinPlacement.Box placed = WisprSkinPlacement.automatic(screen, anchor, 84, 36, 10);
+                if (placed != null && (!screen.contains(placed)
+                        || placed.intersects(anchor.expand(10)))) {
+                    throw new AssertionError("automatic placement crossed protected bounds");
+                }
+            }
+        }
+        check("placement sweep never intersects protected area", true);
 
         System.out.println("PASSED " + passed + " logic checks");
     }

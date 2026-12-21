@@ -29,6 +29,7 @@ public class SetupActivity extends Activity {
     private KeyboardPreferences preferences;
     private TextView overlayStatus;
     private TextView wisprReport;
+    private LinearLayout manualSettings;
     private Button enableCube;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -138,7 +139,7 @@ public class SetupActivity extends Activity {
     }
 
     private void toggleCube() {
-        if (!Settings.canDrawOverlays(this)) {
+        if (!preferences.isWisprMode() && !Settings.canDrawOverlays(this)) {
             preferences.setEnabled(true);
             startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + getPackageName())));
@@ -159,18 +160,17 @@ public class SetupActivity extends Activity {
 
     private void refreshStatus() {
         if (wisprReport != null) {
-            String report = WisprControlService.lastReport();
-            wisprReport.setText(report == null ? getString(R.string.wispr_no_report) : report);
+            int status = WisprControlService.lastStatus();
+            wisprReport.setText(!preferences.isWisprMode() ? R.string.wispr_skin_paused
+                    : !WisprControlService.isConnected() ? R.string.wispr_permission_missing
+                    : status == 0 ? R.string.wispr_no_report : status);
         }
 
         if (overlayStatus == null || enableCube == null) {
             return;
         }
 
-        if (!Settings.canDrawOverlays(this)) {
-            overlayStatus.setText(R.string.permission_required);
-            enableCube.setText(R.string.grant_permission);
-        } else if (!preferences.isEnabled()) {
+        if (!preferences.isEnabled()) {
             overlayStatus.setText(R.string.cube_disabled);
             enableCube.setText(R.string.enable_cube);
         } else if (preferences.isWisprMode()) {
@@ -178,6 +178,9 @@ public class SetupActivity extends Activity {
                     ? R.string.wispr_permission_missing
                     : isMiniKeyboardSelected() ? R.string.wispr_select_gboard : R.string.wispr_ready);
             enableCube.setText(R.string.disable_cube);
+        } else if (!Settings.canDrawOverlays(this)) {
+            overlayStatus.setText(R.string.permission_required);
+            enableCube.setText(R.string.grant_permission);
         } else {
             overlayStatus.setText(isMiniKeyboardSelected()
                     ? R.string.cube_active : R.string.cube_ready);
@@ -218,10 +221,47 @@ public class SetupActivity extends Activity {
         wisprReport.setTextIsSelectable(true);
         wisprReport.setPadding(0, dp(12), 0, dp(12));
         page.addView(wisprReport, new LinearLayout.LayoutParams(-1, -2));
+
+        Switch manual = new Switch(this);
+        manual.setText(R.string.wispr_manual_mode);
+        manual.setTextColor(Color.WHITE);
+        manual.setPadding(0, dp(10), 0, dp(10));
+        manual.setChecked(preferences.isManualSkin());
+        manual.setOnCheckedChangeListener((button, checked) -> {
+            preferences.setManualSkin(checked);
+            if (manualSettings != null) {
+                manualSettings.setVisibility(checked ? android.view.View.VISIBLE : android.view.View.GONE);
+            }
+        });
+        page.addView(manual, new LinearLayout.LayoutParams(-1, -2));
+
+        manualSettings = new LinearLayout(this);
+        manualSettings.setOrientation(LinearLayout.VERTICAL);
+        manualSettings.setVisibility(preferences.isManualSkin()
+                ? android.view.View.VISIBLE : android.view.View.GONE);
+        page.addView(manualSettings, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView manualHelp = new TextView(this);
+        manualHelp.setText(R.string.wispr_manual_help);
+        manualHelp.setTextColor(Color.LTGRAY);
+        manualSettings.addView(manualHelp, new LinearLayout.LayoutParams(-1, -2));
+
+        Switch right = new Switch(this);
+        right.setText(R.string.wispr_manual_right);
+        right.setTextColor(Color.WHITE);
+        right.setPadding(0, dp(8), 0, dp(8));
+        right.setChecked(preferences.isSkinOnRight());
+        right.setOnCheckedChangeListener((button, checked) -> preferences.setSkinOnRight(checked));
+        manualSettings.addView(right, new LinearLayout.LayoutParams(-1, -2));
+
+        addSlider(manualSettings, R.string.wispr_manual_height, R.string.wispr_height_value,
+                0, 100, preferences.getSkinHeight(), preferences::setSkinHeight);
+        addSlider(manualSettings, R.string.wispr_manual_inset, R.string.wispr_inset_value,
+                60, 180, preferences.getSkinInset(), preferences::setSkinInset);
     }
 
     private void openWispr() {
-        Intent launch = getPackageManager().getLaunchIntentForPackage(WisprControlMatcher.PACKAGE);
+        Intent launch = getPackageManager().getLaunchIntentForPackage(WisprSkinPlacement.PACKAGE);
         if (launch == null) {
             Toast.makeText(this, R.string.wispr_missing, Toast.LENGTH_LONG).show();
             return;
