@@ -1,0 +1,89 @@
+name: Mini Keyboard APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/mini-keyboard/**'
+      - '.github/workflows/mini-keyboard.yml'
+      - 'distribution/sign_android_apk.py'
+  pull_request:
+    paths:
+      - 'App Store/Android/mini-keyboard/**'
+      - '.github/workflows/mini-keyboard.yml'
+      - 'distribution/sign_android_apk.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mini-keyboard-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Test gesture and visibility logic
+        run: |
+          project="App Store/Android/mini-keyboard"
+          source="$project/app/src/main/java/com/sets/minikeyboard"
+          mkdir -p "$RUNNER_TEMP/mini-keyboard-tests"
+          javac -d "$RUNNER_TEMP/mini-keyboard-tests" "$source/CubeGesture.java" "$source/CubeVisibility.java" "$project/Checks/LogicTests.java"
+          java -cp "$RUNNER_TEMP/mini-keyboard-tests" com.sets.minikeyboard.LogicTests
+      - name: Lint and build APK
+        run: gradle -p "App Store/Android/mini-keyboard" :app:lintRelease :app:assembleRelease
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-keyboard-checks
+          path: App Store/Android/mini-keyboard/app/build/reports/lint-results-release.*
+          if-no-files-found: ignore
+      - name: Sign APK
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/mini-keyboard/app/build/outputs/apk/release/app-release-unsigned.apk" dist/mini-keyboard.apk
+      - name: Validate APK and generate checksum
+        if: github.event_name != 'pull_request'
+        run: |
+          test "$(apkanalyzer manifest application-id dist/mini-keyboard.apk)" = "com.sets.minikeyboard"
+          version="$(apkanalyzer manifest version-name dist/mini-keyboard.apk)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          (cd dist && sha256sum mini-keyboard.apk > mini-keyboard.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: mini-keyboard
+          path: |
+            dist/mini-keyboard.apk
+            dist/mini-keyboard.apk.sha256
+      - name: Publish Mini Keyboard in the store
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(apkanalyzer manifest version-name dist/mini-keyboard.apk)"
+          tag="mini-keyboard-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; preserving original."
+          else
+            gh release create "$tag" dist/mini-keyboard.apk dist/mini-keyboard.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard $version" --notes "Floating crimson cube with tap-to-Gboard and drag-to-dismiss. Adjustable size, opacity, animation and position. Includes 23 gesture and visibility checks."
+          fi

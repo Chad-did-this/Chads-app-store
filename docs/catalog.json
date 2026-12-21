@@ -188,5 +188,15 @@
     "releasePrefix": "checkout-barcode-v",
     "asset": "checkout-barcode.apk",
     "packageId": "com.chaddidthis.checkout"
+  },
+  {
+    "id": "mini-keyboard",
+    "platform": "android",
+    "name": "Mini Keyboard",
+    "description": "Floating crimson sword cube that replaces the full keyboard until you tap to switch to Gboard. Drag to dismiss; adjustable size, opacity, animation and position. Requires display-over-other-apps permission. Android 8+.",
+    "category": "Utilities",
+    "releasePrefix": "mini-keyboard-v",
+    "asset": "mini-keyboard.apk",
+    "packageId": "com.sets.minikeyboard"
   }
 ]
