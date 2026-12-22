@@ -11,6 +11,7 @@ import android.widget.*;
 import java.util.*;
 import java.util.function.Consumer;
 import com.sets.minikeyboard3.tools.BarcodeView;
+import com.sets.minikeyboard3.art.RiftPanelDrawable;
 
 public final class Panels {
     final Context c;final SharedPreferences prefs;final Consumer<String> open;final Runnable close;
@@ -24,12 +25,16 @@ public final class Panels {
     EditText field(String hint,String value){EditText e=new EditText(c);e.setTextColor(-1);e.setHintTextColor(0xffcfb9dc);e.setHint(hint);e.setText(value);e.setSingleLine();e.setPadding(dp(8),dp(6),dp(8),dp(6));e.setBackground(bg(0xff351c48,0xff8e32c4));return e;}
     void toggle(LinearLayout l,String label,String key,boolean def){Switch s=new Switch(c);s.setText(label);s.setTextColor(-1);s.setChecked(prefs.getBoolean(key,def));s.setOnCheckedChangeListener((b,on)->prefs.edit().putBoolean(key,on).apply());add(l,s);}
     public View make(String name){
-        LinearLayout shell=col();shell.setPadding(dp(10),dp(8),dp(10),dp(10));shell.setBackground(bg(0xf5220c35,0xffb92fff));
+        LinearLayout shell=col();shell.setPadding(dp(19),dp(14),dp(19),dp(17));shell.setBackground(new RiftPanelDrawable(c,prefs.getBoolean("motion",true)));
         LinearLayout title=new LinearLayout(c);title.setGravity(Gravity.CENTER_VERTICAL);title.addView(text(name,21),new LinearLayout.LayoutParams(0,-2,1));title.addView(button("✕",close),new LinearLayout.LayoutParams(dp(46),dp(44)));add(shell,title);
-        ScrollView scroll=new ScrollView(c);scroll.setFillViewport(false);LinearLayout l=col();scroll.addView(l);shell.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(300),Math.max(dp(125),c.getResources().getDisplayMetrics().heightPixels-dp(225)))));
+        ScrollView scroll=new ScrollView(c){
+            @Override protected void onMeasure(int w,int h){int limit=Math.min(dp(265),Math.max(dp(120),c.getResources().getDisplayMetrics().heightPixels-dp(215)));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(limit,View.MeasureSpec.AT_MOST));}
+        };scroll.setFillViewport(false);LinearLayout l=col();scroll.addView(l);shell.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
         switch(name){
             case "Settings":
-                for(String k:new String[]{"Gestures","Appearance","Animations","Floating behavior","Wispr integration"})add(l,button(k,()->open.accept(k)));break;
+                String[] labels={"Gestures","Appearance","Animations","Floating behavior","Wispr integration"};
+                String[] icons={"☝","◉","✦","▱","◈"};
+                for(int i=0;i<labels.length;i++){String k=labels[i];LinearLayout r=new LinearLayout(c);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(10),0,dp(8),0);r.setBackground(bg(0xe8311948,0xff764198));r.addView(text(icons[i],20),new LinearLayout.LayoutParams(dp(39),dp(44)));r.addView(text(k,15),new LinearLayout.LayoutParams(0,dp(44),1));r.addView(text("›",24),new LinearLayout.LayoutParams(dp(30),dp(44)));r.setOnClickListener(v->open.accept(k));add(l,r);}break;
             case "Gestures":add(l,text("Single tap: none\nDouble tap: action bar\nTriple tap: reserved\nHold: Modes\nHold and drag: move",16));break;
             case "Appearance":
                 add(l,text("Sword size (changes after reopening overlay)",16));SeekBar size=new SeekBar(c);size.setMax(40);size.setProgress(prefs.getInt("size",64)-44);size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){prefs.edit().putInt("size",44+s.getProgress()).apply();}public void onProgressChanged(SeekBar s,int p,boolean u){}});add(l,size);break;

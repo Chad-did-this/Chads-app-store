@@ -43,15 +43,19 @@ public class FloatingService extends Service {
     @Override public int onStartCommand(Intent i,int flags,int id){if(i!=null&&"stop".equals(i.getAction())){prefs.edit().putBoolean("running",false).apply();stopSelf();return START_NOT_STICKY;}prefs.edit().putBoolean("running",true).apply();return prefs.getBoolean("stay",true)?START_STICKY:START_NOT_STICKY;}
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private int swordWidth(){return dp(prefs.getInt("size",64));}
-    private int swordHeight(){return dp(prefs.getInt("size",64)*2.18f);}
+    private int swordHeight(){return dp(prefs.getInt("size",64)*1.85f);}
     private void measure(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(m);screenW=m.widthPixels;screenH=m.heightPixels-dp(44);}
+    private int barWidth(){
+        int available=right?swordX+swordWidth():screenW-swordX;
+        return Math.min(Math.min(screenW,dp(430)),Math.max(dp(280),available));
+    }
     private void place(){
         swordX=Math.max(0,Math.min(screenW-swordWidth(),swordX));swordY=Math.max(0,Math.min(screenH-swordHeight(),swordY));
-        right=swordX+swordWidth()/2>screenW/2;int width=opened?Math.min(screenW,dp(430)):swordWidth();
+        right=swordX+swordWidth()/2>screenW/2;int width=opened?barWidth():swordWidth();
         lp.width=width;lp.x=opened?Math.max(0,Math.min(screenW-width,right?swordX+swordWidth()-width:swordX)):swordX;
         lp.y=selected.isEmpty()?swordY:Math.min(swordY,Math.max(0,screenH-swordHeight()-dp(350)));
         lp.flags=WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|(focus?0:WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
-        header.getLayoutParams().height=opened?Math.max(dp(112),swordHeight()):swordHeight();
+        header.getLayoutParams().height=opened?Math.max(dp(128),Math.round(lp.width*290f/712f)):swordHeight();
         if(attached)try{wm.updateViewLayout(root,lp);}catch(RuntimeException ignored){}
         root.requestLayout();art.invalidate();
     }
@@ -75,49 +79,51 @@ public class FloatingService extends Service {
             case MotionEvent.ACTION_CANCEL:taps=0;h.removeCallbacks(resolve);return true;
         }return true;
     }
-    private void toggle(){if(opened)closeAll();else {modeOnly=false;opened=true;animAt=SystemClock.uptimeMillis();buildButtons();place();}}
+    private void toggle(){if(opened)closeAll();else {modeOnly=false;opened=true;animAt=SystemClock.uptimeMillis();place();buildButtons();}}
     private void buildButtons(){
         while(header.getChildCount()>1)header.removeViewAt(1);
         if(!opened||modeOnly)return;
         LinearLayout buttons=new LinearLayout(this);buttons.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,dp(54),Gravity.CENTER);
-        int s=swordWidth(),claw=dp(70);bp.leftMargin=right?claw:s;bp.rightMargin=right?s:claw;
+        int barW=barWidth();bp.leftMargin=Math.round(barW*(right?.36f:.13f));bp.rightMargin=Math.round(barW*(right?.13f:.36f));bp.gravity=Gravity.TOP;bp.topMargin=(int)(Math.max(dp(128),Math.round(barW*290f/712f))*.56f)-dp(27);
         for(String name:new String[]{"Settings","Search","Tools"}){
-            TextView b=new TextView(this);b.setText(name);b.setTextColor(Color.WHITE);b.setTextSize(13);b.setGravity(Gravity.CENTER);b.setBackgroundColor(name.equals(selected)?0x606c1b9c:0x00000000);
+            TextView b=new TextView(this);b.setText(name);b.setTextColor(Color.WHITE);b.setTextSize(barW<dp(320)?10:12);b.setGravity(Gravity.CENTER);b.setTextColor(name.equals(selected)?0xffe8b5ff:Color.WHITE);
+            int icon=name.equals("Settings")?com.sets.minikeyboard3.R.drawable.ic_settings:name.equals("Search")?com.sets.minikeyboard3.R.drawable.ic_search:com.sets.minikeyboard3.R.drawable.ic_tools;
+            android.graphics.drawable.Drawable symbol=getDrawable(icon);symbol.setBounds(0,0,dp(13),dp(13));
+            b.setCompoundDrawables(symbol,null,null,null);b.setCompoundDrawablePadding(dp(2));
             b.setOnClickListener(v->{if(name.equals(selected))closePanel();else showPanel(name);});
             buttons.addView(b,new LinearLayout.LayoutParams(0,-1,1));
         }
         header.addView(buttons,bp);
-        if(prefs.getBoolean("motion",true)&&SystemClock.uptimeMillis()-animAt<520){buttons.setAlpha(0);buttons.animate().alpha(1).setStartDelay(360).setDuration(150).start();}
+        if(prefs.getBoolean("motion",true)&&SystemClock.uptimeMillis()-animAt<520){buttons.setAlpha(0);buttons.animate().alpha(1).setStartDelay(680).setDuration(170).start();}
     }
     public void showPanel(String name){
         selected=name;boolean mode="Modes".equals(name); modeOnly=mode;
         if(!opened&&!mode){opened=true;animAt=SystemClock.uptimeMillis();}
         if(mode&&!opened){opened=true;animAt=SystemClock.uptimeMillis();}
         focus="Search".equals(name)||"Clipboard".equals(name)||"Notes".equals(name)||"Barcode".equals(name)||"Calculator".equals(name)||"Timer".equals(name);
-        panel.removeAllViews();panel.addView(panels.make(name),new LinearLayout.LayoutParams(-1,-2));panel.setVisibility(View.VISIBLE);buildButtons();place();
+        panel.removeAllViews();panel.addView(panels.make(name),new LinearLayout.LayoutParams(-1,-2));panel.setVisibility(View.VISIBLE);place();buildButtons();
         if(prefs.getBoolean("motion",true)){panel.setPivotY(0);panel.setScaleY(.15f);panel.setAlpha(0);panel.animate().scaleY(1).alpha(1).setDuration(200).start();}
     }
-    public void closePanel(){if(modeOnly){closeAll();return;}selected="";focus=false;panel.setVisibility(View.GONE);panel.removeAllViews();buildButtons();place();}
-    private void closeAll(){modeOnly=false;opened=false;selected="";focus=false;panel.setVisibility(View.GONE);panel.removeAllViews();buildButtons();place();}
-    @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);measure();place();}
+    public void closePanel(){if(modeOnly){closeAll();return;}selected="";focus=false;panel.setVisibility(View.GONE);panel.removeAllViews();place();buildButtons();}
+    private void closeAll(){modeOnly=false;opened=false;selected="";focus=false;panel.setVisibility(View.GONE);panel.removeAllViews();place();buildButtons();}
+    @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);measure();place();buildButtons();}
     @Override public void onDestroy(){h.removeCallbacksAndMessages(null);if(attached){try{wm.removeView(root);}catch(RuntimeException ignored){}}super.onDestroy();}
     private class Art extends View {
-        final ShadowArt draw=new ShadowArt();
+        final ShadowArt draw=new ShadowArt(FloatingService.this);
         Art(){super(FloatingService.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);setContentDescription("Floating sword, double tap for action bar, hold for modes");}
         @Override protected void onDraw(Canvas c){
             float t=SystemClock.uptimeMillis()/1000f;boolean motion=prefs.getBoolean("motion",true);
-            float w=getWidth(),height=getHeight(),s=swordWidth(),sw=right?w-s:0;
+            float w=getWidth(),height=getHeight(),s=swordWidth();
             if(opened&&!modeOnly){
-                float f=motion?Math.min(1,(SystemClock.uptimeMillis()-animAt)/520f):1;
-                float travel=Math.min(1,f/.72f), close=Math.max(0,(f-.72f)/.28f);
-                float end=right?dp(3):w-dp(83);
-                float origin=right?w-s:0, hx=origin+(end-origin)*travel;
-                float start=right?hx+dp(40):s*.65f, stop=right?w-s*.65f:hx+dp(40);
-                if(stop-start>dp(2))draw.rift(c,new RectF(start,height/2-dp(27),stop,height/2+dp(27)),motion?t:0);
-                draw.hand(c,hx,height/2-dp(46),dp(83),dp(92),close,right,motion?t:0);
-            }else if(!opened) sw=0;
-            draw.sword(c,sw,0,s,height,t,motion);
+                float f=motion?Math.min(1,(SystemClock.uptimeMillis()-animAt)/850f):1;
+                draw.toolbar(c,w,height,f,right,t,motion);
+            }else {
+                c.save();
+                if(opened&&right)c.translate(w-s,0);
+                draw.sword(c,s,height,t,motion);
+                c.restore();
+            }
             if(motion)postInvalidateDelayed(33);
         }
     }

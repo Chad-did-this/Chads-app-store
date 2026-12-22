@@ -88,5 +88,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; preserving original."
           else
-            gh release create "$tag" dist/mini-keyboard-3.apk dist/mini-keyboard-3.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 3.0 ($version)" --notes "Separate Mini Keyboard 3.0: native animated floating sword, mirrored one-hand Demonic Rift action bar, app-only Search, separate Tools and Settings panels. No changes to 2.0. Initial device-test build; Wispr automatic alignment and screenshot capture are not enabled."
+            gh release create "$tag" dist/mini-keyboard-3.apk dist/mini-keyboard-3.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 3.0 ($version)" --notes "Mini Keyboard 3.0.2 replaces the simplified redraw with transparent sprites cropped from the approved Demonic Rift storyboard: textured sword, open reaching hand, closed grip and rift borders. Search remains apps-only. Device visual verification is pending; 2.0 remains unchanged."
           fi
