@@ -18,3 +18,6 @@ The artwork comes directly from the approved six-panel Demonic Rift grip storybo
 
 ## 3.0.3 flame motion
 Preserves the approved 3.0.2 grip, blade, reach and action-bar sprites. Two tapered shadow-fire textures extracted from those assets are animated independently as moving wisps over the palm, around the hand, along the blade and down the rift fringes. Panels use a continuous rounded path with a deformed glowing filament and orbiting translucent wisps, not four stretched texture strips. Animation is disabled by the existing motion preference. The artwork remains intact.
+
+## 3.0.4 sword restoration
+Restores the original 3.0.2 sword sprite rendering and subtle smoke mesh parameters. Removes the extra sword flame passes in both idle and open states. Bar wisps are clipped before the sword. Hand and panel flame motion from 3.0.3 remains intact.

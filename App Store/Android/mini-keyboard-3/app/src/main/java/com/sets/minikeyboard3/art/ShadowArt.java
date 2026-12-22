@@ -24,9 +24,7 @@ public final class ShadowArt {
     }
     public void sword(Canvas c,float width,float height,float time,boolean motion){
         // Preserve the blade and hilt. Warp only the smoke on its outer edges.
-        if(motion)flames.sword(c,width,height,time);
         raster(c,sword,width,height,time,motion,255,false,1);
-        if(motion)flames.sword(c,width,height,time+.27f);
     }
     public void toolbar(Canvas c,float width,float height,float progress,boolean right,float time,boolean motion){
         c.save();
@@ -73,7 +71,7 @@ public final class ShadowArt {
                     float smoke=bar?(x>.49f&&x<.86f?(float)Math.pow(Math.abs(y-.56f)*2,2):0):Math.min(1,Math.abs(x-.72f)*5);
                     if(!bar) smoke *= Math.min(1, Math.max(0,(y-.28f)*5));
                     dx=(float)Math.sin(time*4.2+y*16+x*10)*smoke*width*(bar?.008f:.035f);
-                    dy=(float)Math.sin(time*3.7+x*25+y*10)*smoke*height*(bar?.028f:.018f);
+                    dy=(float)Math.sin(time*3.7+x*25+y*10)*smoke*height*(bar?.028f:.012f);
                 }
                 mesh[k++]=mapped*width+dx;mesh[k++]=y*height+dy;
             }

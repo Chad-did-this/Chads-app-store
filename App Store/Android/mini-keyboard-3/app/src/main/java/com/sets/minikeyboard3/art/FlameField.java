@@ -29,16 +29,6 @@ final class FlameField {
         c.restore();
     }
 
-    // The hilt and blade remain fixed while individual flame tongues travel upward.
-    void sword(Canvas c,float w,float h,float t){
-        for(int i=0;i<9;i++){
-            float q=fract(t*(.43f+(i%3)*.08f)+i*.137f),fade=life(q);
-            float y=h*(.88f-q*.54f),x=w*(.66f-.22f*q+.11f*wave(q*7+i*2));
-            float angle=-100+38*wave(q*6+i);
-            sprite(c,i%2==0,x,y,w*(.62f+.35f*q),h*(.13f+.09f*q),angle,(int)(205*fade));
-        }
-    }
-
     // Exterior wisps extend out around the approved claw, without moving its outline.
     void handHalo(Canvas c,float w,float h,float t,float opacity){
         for(int i=0;i<13;i++){
@@ -64,6 +54,7 @@ final class FlameField {
 
     // Two independent streams rise and drift along the existing rift fringes.
     void bar(Canvas c,float w,float h,float t,float opacity){
+        c.save();c.clipRect(w*.33f,0,w*.86f,h);
         for(int edge=0;edge<2;edge++){
             float side=edge==0?-1:1;
             for(int i=0;i<10;i++){
@@ -73,6 +64,6 @@ final class FlameField {
                 sprite(c,i%3==0,x,y,w*(.12f+.06f*q),h*(.16f+.08f*q),side*12+10*wave(i+q*9),(int)(opacity*210*life(q)));
             }
         }
-        c.save();c.translate(w*.88f,0);sword(c,w*.12f,h,t);c.restore();
+        c.restore();
     }
 }
