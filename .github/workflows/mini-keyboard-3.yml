@@ -40,12 +40,12 @@ jobs:
         with:
           packages: 'platform-tools'
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Test gesture behavior
+      - name: Test gesture and app search behavior
         run: |
           project="App Store/Android/mini-keyboard-3"
           source="$project/app/src/main/java/com/sets/minikeyboard3"
           mkdir -p "$RUNNER_TEMP/mini-keyboard-3-tests"
-          javac -d "$RUNNER_TEMP/mini-keyboard-3-tests" "$source/gesture/Gestures.java" "$project/Checks/GestureChecks.java"
+          javac -d "$RUNNER_TEMP/mini-keyboard-3-tests" "$source/gesture/Gestures.java" "$source/panels/AppSearch.java" "$project/Checks/GestureChecks.java"
           java -cp "$RUNNER_TEMP/mini-keyboard-3-tests" GestureChecks
       - name: Lint and build APK
         run: gradle -p "App Store/Android/mini-keyboard-3" :app:lintRelease :app:assembleRelease
@@ -88,5 +88,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; preserving original."
           else
-            gh release create "$tag" dist/mini-keyboard-3.apk dist/mini-keyboard-3.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 3.0 ($version)" --notes "Restores opaque white-violet blade highlights from approved original artwork; retains the same sword shape, claw, rift and animations."
+            gh release create "$tag" dist/mini-keyboard-3.apk dist/mini-keyboard-3.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 3.0 ($version)" --notes "$(git log -1 --format=%s)"
           fi
