@@ -88,5 +88,5 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; preserving original."
           else
-            gh release create "$tag" dist/mini-keyboard-3.apk dist/mini-keyboard-3.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 3.0 ($version)" --notes "Mini Keyboard 3.0.4 restores the 3.0.2 sword appearance and animation, retaining 3.0.3 hand flames and continuous panel borders. No change to Mini Keyboard 2.0."
+            gh release create "$tag" dist/mini-keyboard-3.apk dist/mini-keyboard-3.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 3.0 ($version)" --notes "Restores opaque white-violet blade highlights from approved original artwork; retains the same sword shape, claw, rift and animations."
           fi
