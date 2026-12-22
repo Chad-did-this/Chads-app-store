@@ -33,3 +33,6 @@ Search accepts every nonblank partial app-name query. Results match anywhere in 
 
 ## 3.0.9 search result limit
 The search shows at most the first four ranked installed app matches in one row. Typing more characters narrows the results; clearing the field still hides all results. No other features or artwork changed.
+
+## 3.0.10 approved obsidian frame (A)
+The approved Option A concept provides the actual corner and rail texture, extracted as a transparent WebP frame and drawn with fixed-proportion corners and scalable rails. All lower panels have a dark opaque inset; the search field and close button have a clean rounded purple outline with no flame or smoke. Existing panel dimensions, hand, sword, toolbar, search ranking and four-result limit, drag behavior, and approved tools remain unchanged. The old search flame drawable is removed. Device appearance still needs verification.
