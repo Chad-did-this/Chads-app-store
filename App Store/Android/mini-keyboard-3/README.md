@@ -5,13 +5,13 @@ A separate native Android app and minimal input method, package com.sets.minikey
 Grant display-over-apps permission, start the floating sword, and optionally enable/select the Mini Keyboard 3.0 input method. An ongoing notification can stop the overlay. Android's keyboard picker switches keyboards; the sword's single tap does nothing.
 
 ## Gestures
-Double tap opens/closes the action bar. Single and triple tap are reserved/no action. Hold and release opens Modes; hold and drag moves the sword. The side determines the orientation of the hand, which travels from the sword to the opposite edge and closes. The original hand is mirrored without rotating during its reach. Flames are animated native paths, not a ring or HTML.
+Double tap opens/closes the action bar. Single and triple tap are reserved/no action. Hold and release opens Modes; moving beyond touch slop drags the sword immediately. The side determines the orientation of the hand, which travels from the sword to the opposite edge and closes. The original hand is mirrored without rotating during its reach. Flames are animated native paths, not a ring or HTML.
 
 ## Panels
-Settings, Search (installed launcher apps ONLY), Tools (clipboard, barcode, notes, calculator, timer and screenshot). Barcode opens the existing Checkout Barcode app if installed or supports locally stored Code 39. Clipboard uses explicit system paste/copy (no background collection). Screenshot is a system shortcut explanation, not a capture implementation. Modes has no approved custom modes yet; Android keyboard picker is available. Wispr automatic alignment and direct automation are not implemented. Device/OEM overlay retention is not guaranteed. Animation is a native procedural approximation of the approved concept; visual/device testing is still needed.
+Settings, Search (installed launcher apps ONLY), Tools (clipboard and barcode only). Barcode opens the existing Checkout Barcode app if installed or supports locally stored Code 39. Clipboard uses explicit system paste/copy (no background collection). Modes has no approved custom modes yet; Android keyboard picker is available. Wispr automatic alignment and direct automation are not implemented. Device/OEM overlay retention is not guaranteed. Animation is a native procedural approximation of the approved concept; visual/device testing is still needed.
 
 ## Build
-JDK 17, Gradle 8.9, Android SDK 35. Run `gradle :app:assembleRelease`. The App Store workflow signs using the existing store signer and publishes the APK and checksum as mini-keyboard-3-v3.0.2.
+JDK 17, Gradle 8.9, Android SDK 35. Run `gradle :app:assembleRelease`. The App Store workflow signs using the existing store signer and publishes the APK and checksum using the versioned mini-keyboard-3-v3.0.x release tag.
 
 ## 3.0.2 artwork
 The artwork comes directly from the approved six-panel Demonic Rift grip storyboard. The first four unlabelled parts are cropped and converted to alpha-matted WebP: idle, summon, open reach, closed grip. The idle blade and flame are also extracted separately. Two rift segments from the approved grip supply the panel edges. Native text and buttons sit above the art so text remains readable and never mirrors. The mesh interpolates the reach length, and the closed hand is the approved original rather than an approximation. Background art was removed to preserve transparency. Device verification remains necessary.
@@ -27,3 +27,6 @@ The panels use a native faceted amethyst frame with corner stones, decorative si
 
 ## 3.0.7 search behavior
 Opening Search displays only the search field, without loading or showing installed applications. A nonblank query looks up launchable installed apps and shows only case-insensitive name matches. Clearing the query hides the results again; a nonempty query with no matches displays a no-results message. Tapping a match launches the app. No artwork, gestures, or animations were changed.
+
+## 3.0.8 feature fixes
+Search accepts every nonblank partial app-name query. Results match anywhere in the name (case-insensitive), sorted by the first match position and then alphabetically for ties. Only Clipboard and Barcode are listed in Tools; unapproved tool implementations were removed. A movement beyond the drag threshold now starts dragging without waiting for the long press. Window-position updates are coalesced to display frames and the current sword image stays still while actively dragging; the idle animation resumes on release. Holding motionless still opens Modes. No art assets changed. Physical-device performance still needs verification.
