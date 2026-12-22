@@ -30,3 +30,6 @@ Opening Search displays only the search field, without loading or showing instal
 
 ## 3.0.8 feature fixes
 Search accepts every nonblank partial app-name query. Results match anywhere in the name (case-insensitive), sorted by the first match position and then alphabetically for ties. Only Clipboard and Barcode are listed in Tools; unapproved tool implementations were removed. A movement beyond the drag threshold now starts dragging without waiting for the long press. Window-position updates are coalesced to display frames and the current sword image stays still while actively dragging; the idle animation resumes on release. Holding motionless still opens Modes. No art assets changed. Physical-device performance still needs verification.
+
+## 3.0.9 search result limit
+The search shows at most the first four ranked installed app matches in one row. Typing more characters narrows the results; clearing the field still hides all results. No other features or artwork changed.
