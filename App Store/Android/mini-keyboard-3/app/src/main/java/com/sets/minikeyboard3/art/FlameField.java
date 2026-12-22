@@ -52,16 +52,17 @@ final class FlameField {
         c.restore();
     }
 
-    // Two independent streams rise and drift along the existing rift fringes.
+    // Keep the original hand and blade in place. Flames detach from the
+    // bar at fixed horizontal origins, curl upward and fade as they rise.
     void bar(Canvas c,float w,float h,float t,float opacity){
-        c.save();c.clipRect(w*.33f,0,w*.86f,h);
+        c.save();c.clipRect(w*.35f,0,w*.86f,h);
         for(int edge=0;edge<2;edge++){
-            float side=edge==0?-1:1;
-            for(int i=0;i<10;i++){
-                float q=fract(t*(.38f+(i%3)*.07f)+i*.109f+edge*.17f);
-                float x=w*(.90f-q*.55f);
-                float y=h*(.55f+side*(.18f+.12f*life(q))+.035f*wave(q*12+i));
-                sprite(c,i%3==0,x,y,w*(.12f+.06f*q),h*(.16f+.08f*q),side*12+10*wave(i+q*9),(int)(opacity*210*life(q)));
+            for(int i=0;i<13;i++){
+                float q=fract(t*(.30f+(i%4)*.045f)+i*.173f+edge*.21f);
+                float x=w*(.36f+.48f*(i+.5f)/13+.013f*wave(i*2+q*7));
+                float y=h*((edge==0?.36f:.71f)-q*(edge==0?.24f:.17f));
+                float angle=(i%3==0?180:0)+13*wave(i+q*6);
+                sprite(c,i%3==0,x,y,w*(.10f+.07f*q),h*(.12f+.16f*q),angle,(int)(opacity*200*life(q)));
             }
         }
         c.restore();

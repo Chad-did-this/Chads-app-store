@@ -53,9 +53,10 @@ public class FloatingService extends Service {
         swordX=Math.max(0,Math.min(screenW-swordWidth(),swordX));swordY=Math.max(0,Math.min(screenH-swordHeight(),swordY));
         right=swordX+swordWidth()/2>screenW/2;int width=opened?barWidth():swordWidth();
         lp.width=width;lp.x=opened?Math.max(0,Math.min(screenW-width,right?swordX+swordWidth()-width:swordX)):swordX;
-        lp.y=selected.isEmpty()?swordY:Math.min(swordY,Math.max(0,screenH-swordHeight()-dp(350)));
+        int headerHeight=opened?Math.max(dp(128),Math.round(lp.width*290f/712f)):swordHeight();
+        lp.y=selected.isEmpty()?swordY:Math.min(swordY,Math.max(0,screenH-headerHeight-dp(405)));
         lp.flags=WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|(focus?0:WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
-        header.getLayoutParams().height=opened?Math.max(dp(128),Math.round(lp.width*290f/712f)):swordHeight();
+        header.getLayoutParams().height=headerHeight;
         if(attached)try{wm.updateViewLayout(root,lp);}catch(RuntimeException ignored){}
         root.requestLayout();art.invalidate();
     }

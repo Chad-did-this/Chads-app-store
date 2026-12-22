@@ -21,3 +21,6 @@ Preserves the approved 3.0.2 grip, blade, reach and action-bar sprites. Two tape
 
 ## 3.0.4 sword restoration
 Restores the original 3.0.2 sword sprite rendering and subtle smoke mesh parameters. Removes the extra sword flame passes in both idle and open states. Bar wisps are clipped before the sword. Hand and panel flame motion from 3.0.3 remains intact.
+
+## 3.0.6 crystal frame and search
+The panels use a native faceted amethyst frame with corner stones, decorative side crystals and top/bottom crests. The installed-app search field has a flame-shaped background and ascending, fading smoke wisps. Toolbar wisps now rise from fixed origins instead of streaming sideways. All existing hand, sword and reach artwork, gestures and search logic remain unchanged. The motion preference disables animated wisps. Device visual testing is still required.
