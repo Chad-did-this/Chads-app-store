@@ -17,10 +17,11 @@ public class FloatingService extends Service {
     private LinearLayout root; private FrameLayout header; private LinearLayout panel;
     private Art art; private Panels panels; private SharedPreferences prefs;
     private Handler h=new Handler(Looper.getMainLooper());
-    private boolean opened,right,dragging,moved,held,focus,attached,modeOnly;
-    private int swordX,swordY, startX,startY, taps, screenW,screenH;
-    private float downX,downY; private long downAt, animAt;
+    private boolean opened,right,dragging,moved,focus,attached,modeOnly,dragFrameQueued;
+    private int swordX,swordY, startX,startY, taps, screenW,screenH,pendingDragX,pendingDragY;
+    private float downX,downY; private long downAt, animAt,dragStartedAt;
     private String selected="";
+    private final Runnable dragFrame=()->{dragFrameQueued=false;if(dragging)applyDragPosition();};
     private Runnable resolve=()->{int n=taps;taps=0;if(Gestures.taps(n)==Gestures.Action.BAR)toggle();};
     @Override public IBinder onBind(Intent i){return null;}
     @Override public void onCreate(){
@@ -60,24 +61,50 @@ public class FloatingService extends Service {
         if(attached)try{wm.updateViewLayout(root,lp);}catch(RuntimeException ignored){}
         root.requestLayout();art.invalidate();
     }
+    // Moving the collapsed overlay only requires new window coordinates.
+    // Coalesce raw touch events to one position update per display frame.
+    private void queueDragPosition(float x,float y){
+        pendingDragX=startX+Math.round(x-downX);pendingDragY=startY+Math.round(y-downY);
+        if(!dragFrameQueued){
+            dragFrameQueued=true;root.postOnAnimation(dragFrame);
+        }
+    }
+    private void applyDragPosition(){
+        swordX=Math.max(0,Math.min(screenW-swordWidth(),pendingDragX));
+        swordY=Math.max(0,Math.min(screenH-swordHeight(),pendingDragY));
+        right=swordX+swordWidth()/2>screenW/2;
+        if(lp.x==swordX&&lp.y==swordY)return;
+        lp.x=swordX;lp.y=swordY;
+        if(attached)try{wm.updateViewLayout(root,lp);}catch(RuntimeException ignored){}
+    }
+    private void finishDrag(){
+        root.removeCallbacks(dragFrame);dragFrameQueued=false;
+        applyDragPosition();dragging=false;
+        prefs.edit().putInt("x",swordX).putInt("y",swordY).apply();
+        art.invalidate();
+    }
     private boolean touch(View v,MotionEvent e){
         float x=e.getRawX(),y=e.getRawY(); float d;
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
-                downX=x;downY=y;startX=swordX;startY=swordY;downAt=SystemClock.uptimeMillis();dragging=false;moved=false;held=false;h.removeCallbacks(resolve);return true;
+                downX=x;downY=y;startX=swordX;startY=swordY;downAt=SystemClock.uptimeMillis();dragging=false;moved=false;h.removeCallbacks(resolve);return true;
             case MotionEvent.ACTION_MOVE:
                 d=(float)Math.hypot(x-downX,y-downY);moved|=d>dp(8);
-                if(Gestures.canDrag(SystemClock.uptimeMillis()-downAt,d,dp(8))){
-                    if(!dragging){dragging=true;taps=0;closeAll();}
-                    swordX=startX+Math.round(x-downX);swordY=startY+Math.round(y-downY);place();
+                if(dragging||Gestures.canDrag(SystemClock.uptimeMillis()-downAt,d,dp(8))){
+                    if(!dragging){
+                        dragging=true;taps=0;dragStartedAt=SystemClock.uptimeMillis();
+                        if(opened||!selected.isEmpty())closeAll();
+                        else art.invalidate();
+                    }
+                    queueDragPosition(x,y);
                 }return true;
             case MotionEvent.ACTION_UP:
-                d=(float)Math.hypot(x-downX,y-downY);
-                if(dragging){prefs.edit().putInt("x",swordX).putInt("y",swordY).apply();}
+                d=(float)Math.hypot(x-downX,y-downY);moved|=d>dp(8);
+                if(dragging){queueDragPosition(x,y);finishDrag();}
                 else if(!moved&&Gestures.release(SystemClock.uptimeMillis()-downAt,d,dp(8))==Gestures.Action.MODES){taps=0;showPanel("Modes");}
                 else if(!moved){taps++;h.postDelayed(resolve,Gestures.MULTI);}
                 else taps=0;return true;
-            case MotionEvent.ACTION_CANCEL:taps=0;h.removeCallbacks(resolve);return true;
+            case MotionEvent.ACTION_CANCEL:if(dragging)finishDrag();taps=0;h.removeCallbacks(resolve);return true;
         }return true;
     }
     private void toggle(){if(opened)closeAll();else {modeOnly=false;opened=true;animAt=SystemClock.uptimeMillis();place();buildButtons();}}
@@ -102,19 +129,19 @@ public class FloatingService extends Service {
         selected=name;boolean mode="Modes".equals(name); modeOnly=mode;
         if(!opened&&!mode){opened=true;animAt=SystemClock.uptimeMillis();}
         if(mode&&!opened){opened=true;animAt=SystemClock.uptimeMillis();}
-        focus="Search".equals(name)||"Clipboard".equals(name)||"Notes".equals(name)||"Barcode".equals(name)||"Calculator".equals(name)||"Timer".equals(name);
+        focus="Search".equals(name)||"Clipboard".equals(name)||"Barcode".equals(name);
         panel.removeAllViews();panel.addView(panels.make(name),new LinearLayout.LayoutParams(-1,-2));panel.setVisibility(View.VISIBLE);place();buildButtons();
         if(prefs.getBoolean("motion",true)){panel.setPivotY(0);panel.setScaleY(.15f);panel.setAlpha(0);panel.animate().scaleY(1).alpha(1).setDuration(200).start();}
     }
     public void closePanel(){if(modeOnly){closeAll();return;}selected="";focus=false;panel.setVisibility(View.GONE);panel.removeAllViews();place();buildButtons();}
     private void closeAll(){modeOnly=false;opened=false;selected="";focus=false;panel.setVisibility(View.GONE);panel.removeAllViews();place();buildButtons();}
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);measure();place();buildButtons();}
-    @Override public void onDestroy(){h.removeCallbacksAndMessages(null);if(attached){try{wm.removeView(root);}catch(RuntimeException ignored){}}super.onDestroy();}
+    @Override public void onDestroy(){h.removeCallbacksAndMessages(null);if(root!=null)root.removeCallbacks(dragFrame);if(attached){try{wm.removeView(root);}catch(RuntimeException ignored){}}super.onDestroy();}
     private class Art extends View {
         final ShadowArt draw=new ShadowArt(FloatingService.this);
         Art(){super(FloatingService.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);setContentDescription("Floating sword, double tap for action bar, hold for modes");}
         @Override protected void onDraw(Canvas c){
-            float t=(SystemClock.uptimeMillis()%300000L)/1000f;boolean motion=prefs.getBoolean("motion",true);
+            float t=((dragging?dragStartedAt:SystemClock.uptimeMillis())%300000L)/1000f;boolean motion=prefs.getBoolean("motion",true);
             float w=getWidth(),height=getHeight(),s=swordWidth();
             if(opened&&!modeOnly){
                 float f=motion?Math.min(1,(SystemClock.uptimeMillis()-animAt)/850f):1;
@@ -125,7 +152,7 @@ public class FloatingService extends Service {
                 draw.sword(c,s,height,t,motion);
                 c.restore();
             }
-            if(motion)postInvalidateDelayed(33);
+            if(motion&&!dragging)postInvalidateDelayed(33);
         }
     }
 }
