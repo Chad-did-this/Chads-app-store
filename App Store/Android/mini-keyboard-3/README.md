@@ -24,3 +24,6 @@ Restores the original 3.0.2 sword sprite rendering and subtle smoke mesh paramet
 
 ## 3.0.6 crystal frame and search
 The panels use a native faceted amethyst frame with corner stones, decorative side crystals and top/bottom crests. The installed-app search field has a flame-shaped background and ascending, fading smoke wisps. Toolbar wisps now rise from fixed origins instead of streaming sideways. All existing hand, sword and reach artwork, gestures and search logic remain unchanged. The motion preference disables animated wisps. Device visual testing is still required.
+
+## 3.0.7 search behavior
+Opening Search displays only the search field, without loading or showing installed applications. A nonblank query looks up launchable installed apps and shows only case-insensitive name matches. Clearing the query hides the results again; a nonempty query with no matches displays a no-results message. Tapping a match launches the app. No artwork, gestures, or animations were changed.
