@@ -56,17 +56,27 @@ public final class Panels {
     }
     void search(LinearLayout l){
         EditText query=field("Search applications","");query.setBackground(new SearchFlameDrawable(c,prefs.getBoolean("motion",true)));query.setPadding(dp(22),dp(12),dp(22),dp(6));query.setMinHeight(dp(68));query.setTextSize(16);android.graphics.drawable.Drawable searchIcon=c.getDrawable(com.sets.minikeyboard3.R.drawable.ic_search);if(searchIcon!=null){searchIcon=searchIcon.mutate();searchIcon.setTint(Color.WHITE);searchIcon.setBounds(0,0,dp(20),dp(20));query.setCompoundDrawables(searchIcon,null,null,null);query.setCompoundDrawablePadding(dp(8));}add(l,query);LinearLayout apps=col();add(l,apps);
-        Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> list=c.getPackageManager().queryIntentActivities(launcher,0);
-        list.sort(Comparator.comparing(a->a.loadLabel(c.getPackageManager()).toString().toLowerCase(Locale.ROOT)));
-        Runnable render=()->{apps.removeAllViews();String q=query.getText().toString().toLowerCase(Locale.ROOT);LinearLayout row=null;int n=0;
-            for(ResolveInfo info:list){String label=info.loadLabel(c.getPackageManager()).toString();if(!label.toLowerCase(Locale.ROOT).contains(q))continue;
-                if(n%4==0){row=new LinearLayout(c);add(apps,row);}n++;
-                LinearLayout tile=col();tile.setGravity(Gravity.CENTER);ImageView icon=new ImageView(c);icon.setImageDrawable(info.loadIcon(c.getPackageManager()));tile.addView(icon,new LinearLayout.LayoutParams(dp(38),dp(38)));
-                TextView title=text(label,11);title.setGravity(Gravity.CENTER);title.setMaxLines(2);tile.addView(title,new LinearLayout.LayoutParams(-1,dp(38)));
-                tile.setOnClickListener(v->{try{c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(info.activityInfo.packageName,info.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));close.run();}catch(RuntimeException ex){Toast.makeText(c,"Unable to launch app",Toast.LENGTH_SHORT).show();}});
-                row.addView(tile,new LinearLayout.LayoutParams(0,dp(80),1));
-            }if(n==0)add(apps,text("No matching installed apps",14));};
+        Runnable render=new Runnable(){
+            List<ResolveInfo> list;
+            @Override public void run(){
+                apps.removeAllViews();
+                String q=query.getText().toString().trim().toLowerCase(Locale.ROOT);
+                if(q.isEmpty()){apps.setVisibility(View.GONE);return;}
+                apps.setVisibility(View.VISIBLE);
+                if(list==null){
+                    Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                    list=new ArrayList<>(c.getPackageManager().queryIntentActivities(launcher,0));
+                    list.sort(Comparator.comparing(a->a.loadLabel(c.getPackageManager()).toString().toLowerCase(Locale.ROOT)));
+                }
+                LinearLayout row=null;int n=0;
+                for(ResolveInfo info:list){String label=info.loadLabel(c.getPackageManager()).toString();if(!label.toLowerCase(Locale.ROOT).contains(q))continue;
+                    if(n%4==0){row=new LinearLayout(c);add(apps,row);}n++;
+                    LinearLayout tile=col();tile.setGravity(Gravity.CENTER);ImageView icon=new ImageView(c);icon.setImageDrawable(info.loadIcon(c.getPackageManager()));tile.addView(icon,new LinearLayout.LayoutParams(dp(38),dp(38)));
+                    TextView title=text(label,11);title.setGravity(Gravity.CENTER);title.setMaxLines(2);tile.addView(title,new LinearLayout.LayoutParams(-1,dp(38)));
+                    tile.setOnClickListener(v->{try{c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(info.activityInfo.packageName,info.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));close.run();}catch(RuntimeException ex){Toast.makeText(c,"Unable to launch app",Toast.LENGTH_SHORT).show();}});
+                    row.addView(tile,new LinearLayout.LayoutParams(0,dp(80),1));
+                }if(n==0)add(apps,text("No matching installed apps",14));}
+        };
         render.run();query.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int co,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(Editable e){}});
     }
 }
