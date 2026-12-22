@@ -1,0 +1,92 @@
+name: Mini Keyboard 3.0 APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/mini-keyboard-3/**'
+      - '.github/workflows/mini-keyboard-3.yml'
+      - 'distribution/sign_android_apk.py'
+  pull_request:
+    paths:
+      - 'App Store/Android/mini-keyboard-3/**'
+      - '.github/workflows/mini-keyboard-3.yml'
+      - 'distribution/sign_android_apk.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mini-keyboard-3-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Test gesture behavior
+        run: |
+          project="App Store/Android/mini-keyboard-3"
+          source="$project/app/src/main/java/com/sets/minikeyboard3"
+          mkdir -p "$RUNNER_TEMP/mini-keyboard-3-tests"
+          javac -d "$RUNNER_TEMP/mini-keyboard-3-tests" "$source/gesture/Gestures.java" "$project/Checks/GestureChecks.java"
+          java -cp "$RUNNER_TEMP/mini-keyboard-3-tests" GestureChecks
+      - name: Lint and build APK
+        run: gradle -p "App Store/Android/mini-keyboard-3" :app:lintRelease :app:assembleRelease
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-keyboard-3-checks
+          path: App Store/Android/mini-keyboard-3/app/build/reports/lint-results-release.*
+          if-no-files-found: ignore
+      - name: Sign APK
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/mini-keyboard-3/app/build/outputs/apk/release/app-release-unsigned.apk" dist/mini-keyboard-3.apk
+      - name: Validate APK and generate checksum
+        if: github.event_name != 'pull_request'
+        run: |
+          test "$(apkanalyzer manifest application-id dist/mini-keyboard-3.apk)" = "com.sets.minikeyboard3"
+          version="$(apkanalyzer manifest version-name dist/mini-keyboard-3.apk)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          code="$(apkanalyzer manifest version-code dist/mini-keyboard-3.apk)"
+          test "$code" -gt 0
+          test "${version##*.}" = "$code" || { echo "Store requires version suffix to match versionCode"; exit 1; }
+          (cd dist && sha256sum mini-keyboard-3.apk > mini-keyboard-3.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: mini-keyboard-3
+          path: |
+            dist/mini-keyboard-3.apk
+            dist/mini-keyboard-3.apk.sha256
+      - name: Publish Mini Keyboard 3.0 in the store
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(apkanalyzer manifest version-name dist/mini-keyboard-3.apk)"
+          tag="mini-keyboard-3-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; preserving original."
+          else
+            gh release create "$tag" dist/mini-keyboard-3.apk dist/mini-keyboard-3.apk.sha256 --target "$GITHUB_SHA" --title "Mini Keyboard 3.0 ($version)" --notes "Separate Mini Keyboard 3.0: native animated floating sword, mirrored one-hand Demonic Rift action bar, app-only Search, separate Tools and Settings panels. No changes to 2.0. Initial device-test build; Wispr automatic alignment and screenshot capture are not enabled."
+          fi

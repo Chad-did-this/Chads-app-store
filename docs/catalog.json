@@ -208,5 +208,15 @@
     "releasePrefix": "mini-keyboard-2-v",
     "asset": "mini-keyboard-2.apk",
     "packageId": "com.sets.minikeyboard2"
+  },
+  {
+    "id": "mini-keyboard-3",
+    "platform": "android",
+    "name": "Mini Keyboard 3.0",
+    "description": "Separate purple floating sword overlay with animated one-handed Demonic Rift action bar, Settings, app-only Search, Tools, and hold-to-open Modes. Initial native device-test build. Android 8+.",
+    "category": "Utilities",
+    "releasePrefix": "mini-keyboard-3-v",
+    "asset": "mini-keyboard-3.apk",
+    "packageId": "com.sets.minikeyboard3"
   }
 ]

@@ -1,0 +1,14 @@
+# Mini Keyboard 3.0
+A separate native Android app and minimal input method, package com.sets.minikeyboard3. Mini Keyboard 2.0 is unchanged.
+
+## Setup
+Grant display-over-apps permission, start the floating sword, and optionally enable/select the Mini Keyboard 3.0 input method. An ongoing notification can stop the overlay. Android's keyboard picker switches keyboards; the sword's single tap does nothing.
+
+## Gestures
+Double tap opens/closes the action bar. Single and triple tap are reserved/no action. Hold and release opens Modes; hold and drag moves the sword. The side determines the orientation of the hand, which travels from the sword to the opposite edge and closes. The original hand is mirrored without rotating during its reach. Flames are animated native paths, not a ring or HTML.
+
+## Panels
+Settings, Search (installed launcher apps ONLY), Tools (clipboard, barcode, notes, calculator, timer and screenshot). Barcode opens the existing Checkout Barcode app if installed or supports locally stored Code 39. Clipboard uses explicit system paste/copy (no background collection). Screenshot is a system shortcut explanation, not a capture implementation. Modes has no approved custom modes yet; Android keyboard picker is available. Wispr automatic alignment and direct automation are not implemented. Device/OEM overlay retention is not guaranteed. Animation is a native procedural approximation of the approved concept; visual/device testing is still needed.
+
+## Build
+JDK 17, Gradle 8.9, Android SDK 35. Run `gradle :app:assembleRelease`. The App Store workflow signs using the existing store signer and publishes the APK and checksum as mini-keyboard-3-v3.0.1.
