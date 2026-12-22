@@ -113,7 +113,7 @@ public class FloatingService extends Service {
         final ShadowArt draw=new ShadowArt(FloatingService.this);
         Art(){super(FloatingService.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);setContentDescription("Floating sword, double tap for action bar, hold for modes");}
         @Override protected void onDraw(Canvas c){
-            float t=SystemClock.uptimeMillis()/1000f;boolean motion=prefs.getBoolean("motion",true);
+            float t=(SystemClock.uptimeMillis()%300000L)/1000f;boolean motion=prefs.getBoolean("motion",true);
             float w=getWidth(),height=getHeight(),s=swordWidth();
             if(opened&&!modeOnly){
                 float f=motion?Math.min(1,(SystemClock.uptimeMillis()-animAt)/850f):1;

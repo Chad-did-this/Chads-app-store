@@ -15,3 +15,6 @@ JDK 17, Gradle 8.9, Android SDK 35. Run `gradle :app:assembleRelease`. The App S
 
 ## 3.0.2 artwork
 The artwork comes directly from the approved six-panel Demonic Rift grip storyboard. The first four unlabelled parts are cropped and converted to alpha-matted WebP: idle, summon, open reach, closed grip. The idle blade and flame are also extracted separately. Two rift segments from the approved grip supply the panel edges. Native text and buttons sit above the art so text remains readable and never mirrors. The mesh interpolates the reach length, and the closed hand is the approved original rather than an approximation. Background art was removed to preserve transparency. Device verification remains necessary.
+
+## 3.0.3 flame motion
+Preserves the approved 3.0.2 grip, blade, reach and action-bar sprites. Two tapered shadow-fire textures extracted from those assets are animated independently as moving wisps over the palm, around the hand, along the blade and down the rift fringes. Panels use a continuous rounded path with a deformed glowing filament and orbiting translucent wisps, not four stretched texture strips. Animation is disabled by the existing motion preference. The artwork remains intact.

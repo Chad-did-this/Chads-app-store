@@ -9,10 +9,11 @@ import java.io.IOException;
  * never the actual UI labels. Mesh motion leaves the blade and grip intact. */
 public final class ShadowArt {
     private final Bitmap sword, summon, reach, grip, idle;
+    private final FlameField flames;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final float[] mesh=new float[(25+1)*(16+1)*2];
     public ShadowArt(Context c) {
-        sword=load(c,"sword"); summon=load(c,"summon"); reach=load(c,"reach"); grip=load(c,"grip"); idle=load(c,"idle");
+        flames=new FlameField(c); sword=load(c,"sword"); summon=load(c,"summon"); reach=load(c,"reach"); grip=load(c,"grip"); idle=load(c,"idle");
     }
     public static Bitmap load(Context c,String name){
         try(java.io.InputStream in=c.getAssets().open("art/"+name+".webp")){
@@ -23,11 +24,15 @@ public final class ShadowArt {
     }
     public void sword(Canvas c,float width,float height,float time,boolean motion){
         // Preserve the blade and hilt. Warp only the smoke on its outer edges.
+        if(motion)flames.sword(c,width,height,time);
         raster(c,sword,width,height,time,motion,255,false,1);
+        if(motion)flames.sword(c,width,height,time+.27f);
     }
     public void toolbar(Canvas c,float width,float height,float progress,boolean right,float time,boolean motion){
         c.save();
         if(!right){c.translate(width,0);c.scale(-1,1);}
+        float energy=Math.max(0,Math.min(1,(progress-.4f)/.43f));
+        if(motion&&progress>.4f){flames.handHalo(c,width,height,time,energy);flames.bar(c,width,height,time,energy);}
         if(progress<.20f){
             float v=progress/.20f;
             raster(c,idle,width,height,time,motion,255,true,1);
@@ -44,6 +49,7 @@ public final class ShadowArt {
         }else {
             raster(c,grip,width,height,time,motion,255,true,1);
         }
+        if(motion&&progress>.4f){flames.handSurface(c,width,height,time,energy);flames.bar(c,width,height,time+.23f,energy*.6f);}
         c.restore();
     }
     static float ease(float t){return t*t*(3-2*t);}
@@ -66,8 +72,8 @@ public final class ShadowArt {
                     // The solid blade stays stationary; animate only the outer smoke and rift fringes.
                     float smoke=bar?(x>.49f&&x<.86f?(float)Math.pow(Math.abs(y-.56f)*2,2):0):Math.min(1,Math.abs(x-.72f)*5);
                     if(!bar) smoke *= Math.min(1, Math.max(0,(y-.28f)*5));
-                    dx=(float)Math.sin(time*4.2+y*16+x*10)*smoke*width*(bar?.004f:.035f);
-                    dy=(float)Math.sin(time*3.7+x*25+y*10)*smoke*height*.012f;
+                    dx=(float)Math.sin(time*4.2+y*16+x*10)*smoke*width*(bar?.008f:.035f);
+                    dy=(float)Math.sin(time*3.7+x*25+y*10)*smoke*height*(bar?.028f:.018f);
                 }
                 mesh[k++]=mapped*width+dx;mesh[k++]=y*height+dy;
             }
