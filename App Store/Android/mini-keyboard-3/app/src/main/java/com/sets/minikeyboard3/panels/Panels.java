@@ -12,7 +12,6 @@ import java.util.*;
 import java.util.function.Consumer;
 import com.sets.minikeyboard3.tools.BarcodeView;
 import com.sets.minikeyboard3.art.RiftPanelDrawable;
-import com.sets.minikeyboard3.art.SearchFlameDrawable;
 
 public final class Panels {
     final Context c;final SharedPreferences prefs;final Consumer<String> open;final Runnable close;
@@ -26,8 +25,8 @@ public final class Panels {
     EditText field(String hint,String value){EditText e=new EditText(c);e.setTextColor(-1);e.setHintTextColor(0xffcfb9dc);e.setHint(hint);e.setText(value);e.setSingleLine();e.setPadding(dp(8),dp(6),dp(8),dp(6));e.setBackground(bg(0xff351c48,0xff8e32c4));return e;}
     void toggle(LinearLayout l,String label,String key,boolean def){Switch s=new Switch(c);s.setText(label);s.setTextColor(-1);s.setChecked(prefs.getBoolean(key,def));s.setOnCheckedChangeListener((b,on)->prefs.edit().putBoolean(key,on).apply());add(l,s);}
     public View make(String name){
-        LinearLayout shell=col();shell.setPadding(dp(22),dp(42),dp(22),dp(42));shell.setBackground(new RiftPanelDrawable(c,prefs.getBoolean("motion",true)));
-        LinearLayout title=new LinearLayout(c);title.setGravity(Gravity.CENTER_VERTICAL);title.addView(text(name,21),new LinearLayout.LayoutParams(0,-2,1));title.addView(button("✕",close),new LinearLayout.LayoutParams(dp(46),dp(44)));add(shell,title);
+        LinearLayout shell=col();shell.setPadding(dp(22),dp(42),dp(22),dp(42));shell.setBackground(new RiftPanelDrawable(c));
+        LinearLayout title=new LinearLayout(c);title.setGravity(Gravity.CENTER_VERTICAL);title.addView(text(name,21),new LinearLayout.LayoutParams(0,-2,1));Button closeButton=button("✕",close);closeButton.setBackground(bg(0xff1a0e23,0xff75468f));title.addView(closeButton,new LinearLayout.LayoutParams(dp(46),dp(44)));add(shell,title);
         ScrollView scroll=new ScrollView(c){
             @Override protected void onMeasure(int w,int h){int limit=Math.min(dp(265),Math.max(dp(76),c.getResources().getDisplayMetrics().heightPixels-dp(320)));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(limit,View.MeasureSpec.AT_MOST));}
         };scroll.setFillViewport(false);LinearLayout l=col();scroll.addView(l);shell.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
@@ -56,7 +55,7 @@ public final class Panels {
         AppEntry(ResolveInfo info,String label){this.info=info;this.label=label;}
     }
     void search(LinearLayout l){
-        EditText query=field("Search applications","");query.setBackground(new SearchFlameDrawable(c,prefs.getBoolean("motion",true)));query.setPadding(dp(22),dp(12),dp(22),dp(6));query.setMinHeight(dp(68));query.setTextSize(16);android.graphics.drawable.Drawable searchIcon=c.getDrawable(com.sets.minikeyboard3.R.drawable.ic_search);if(searchIcon!=null){searchIcon=searchIcon.mutate();searchIcon.setTint(Color.WHITE);searchIcon.setBounds(0,0,dp(20),dp(20));query.setCompoundDrawables(searchIcon,null,null,null);query.setCompoundDrawablePadding(dp(8));}add(l,query);LinearLayout apps=col();add(l,apps);
+        EditText query=field("Search applications","");query.setBackground(bg(0xff1a0e23,0xff75468f));query.setPadding(dp(18),dp(10),dp(18),dp(10));query.setGravity(Gravity.CENTER_VERTICAL);query.setMinHeight(dp(68));query.setTextSize(16);android.graphics.drawable.Drawable searchIcon=c.getDrawable(com.sets.minikeyboard3.R.drawable.ic_search);if(searchIcon!=null){searchIcon=searchIcon.mutate();searchIcon.setTint(Color.WHITE);searchIcon.setBounds(0,0,dp(20),dp(20));query.setCompoundDrawables(searchIcon,null,null,null);query.setCompoundDrawablePadding(dp(8));}add(l,query);LinearLayout apps=col();add(l,apps);
         Runnable render=new Runnable(){
             List<AppEntry> list;
             @Override public void run(){
