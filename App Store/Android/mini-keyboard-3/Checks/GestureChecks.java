@@ -17,10 +17,12 @@ public class GestureChecks {
         check(Gestures.canDrag(480,20,8));
         check(Gestures.release(480,20,8)==Gestures.Action.DRAG);
         List<String> apps=Arrays.asList("Play Store","My Files","YouTube","PayPal","Chrome","Yandex");
-        List<String> expected=Arrays.asList("Yandex","YouTube","My Files","PayPal","Play Store");
+        List<String> expected=Arrays.asList("Yandex","YouTube","My Files","PayPal");
         check(AppSearch.matches(apps,"Y",s->s).equals(expected));
         check(AppSearch.matches(apps," y ",s->s).equals(expected));
         check(AppSearch.matches(apps,"yoU",s->s).equals(Arrays.asList("YouTube")));
+        check(AppSearch.matches(apps,"ay",s->s).equals(Arrays.asList("PayPal","Play Store")));
+        check(AppSearch.matches(apps,"Y",s->s).size()==4);
         check(AppSearch.matches(apps,"",s->s).isEmpty());
         check(AppSearch.matches(apps,"   ",s->s).isEmpty());
         check(AppSearch.matches(apps,"zzz",s->s).isEmpty());
