@@ -33,6 +33,10 @@ final class RequestLog {
     synchronized void allClosed() { activeSockets = 0; }
 
     synchronized void record(String method, String path, int status, boolean fromTunnel, boolean healthCheck) {
+        record(method, path, status, fromTunnel, healthCheck, false);
+    }
+
+    synchronized void record(String method, String path, int status, boolean fromTunnel, boolean healthCheck, boolean direct) {
         if (healthCheck) { checks++; return; }
         requests++;
         if (status == 200) allowed++;
@@ -45,7 +49,7 @@ final class RequestLog {
             else if ("/download".equals(path)) operation = "Download file";
         } else operation = "Unsupported method";
         events.addFirst(new Event(System.currentTimeMillis(), operation,
-                fromTunnel ? "Tunnel" : "Local / unknown", status));
+                direct ? "Direct" : fromTunnel ? "Tunnel" : "Local / unknown", status));
         while (events.size() > MAX_EVENTS) events.removeLast();
         revision++;
     }

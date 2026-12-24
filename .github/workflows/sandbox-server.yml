@@ -69,4 +69,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="sandbox-server-v1.0.$GITHUB_RUN_NUMBER"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/sandbox-server.apk dist/sandbox-server.apk.sha256 --target "$GITHUB_SHA" --title "Sandbox Server 1.0.$GITHUB_RUN_NUMBER" --notes "ARM64 Android app with private files, read-only public command policy, and bundled Cloudflare Quick Tunnel. First device-test release; public HTTPS is verified on device after starting. No hotspot configuration changes."
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/sandbox-server.apk dist/sandbox-server.apk.sha256 --target "$GITHUB_SHA" --title "Sandbox Server 1.0.$GITHUB_RUN_NUMBER" --notes "ARM64 Android app with direct IP hosting, optional Cloudflare tunnel, private files, and read-only public command policy. Direct reachability requires provider inbound access and external testing. No hotspot configuration changes."

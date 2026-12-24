@@ -11,11 +11,20 @@ public final class ServerService extends Service {
     private static final String CHANNEL = "sandbox_server";
     private static final int NOTICE_ID = 8787;
     static final String START_PUBLIC = "com.sett.sandboxserver.START_PUBLIC";
+    static final String START_DIRECT = "com.sett.sandboxserver.START_DIRECT";
     private static final String STOP = "com.sett.sandboxserver.STOP_LOCAL";
     static volatile LocalHttpServer server;
     static final TunnelManager tunnel = new TunnelManager();
     static volatile RequestLog activity = new RequestLog();
     static volatile String state = "Offline";
+    static volatile String directHost = "";
+
+    static String directUrl() {
+        return directHost.isEmpty() || server == null ? "" : DirectAddress.url(directHost, LocalHttpServer.PORT);
+    }
+    static String publicStatus() {
+        return directUrl().isEmpty() ? tunnel.status() : "Direct HTTP · external access unverified";
+    }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastNoticeRevision = -1;
@@ -23,8 +32,14 @@ public final class ServerService extends Service {
     private final Runnable refreshNotice = new Runnable() {
         @Override public void run() {
             if (server == null) return;
+            if (!directHost.isEmpty() && !DirectNetwork.candidates(ServerService.this).contains(directHost)) {
+                shutdown();
+                state = "Direct address changed — restart server";
+                stopSelf();
+                return;
+            }
             RequestLog.Snapshot snapshot = activity.snapshot();
-            String publicState = tunnel.status();
+            String publicState = publicStatus();
             if (snapshot.revision() != lastNoticeRevision || !publicState.equals(lastPublicStatus)) {
                 lastNoticeRevision = snapshot.revision();
                 lastPublicStatus = publicState;
@@ -48,7 +63,7 @@ public final class ServerService extends Service {
                 .setSmallIcon(android.R.drawable.ic_menu_upload)
                 .setContentTitle("Sandbox Server · " + summary)
                 .setContentText(detail)
-                .setStyle(new Notification.BigTextStyle().bigText(detail + "\n" + tunnel.status()))
+                .setStyle(new Notification.BigTextStyle().bigText(detail + "\n" + publicStatus()))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(openApp)
@@ -66,21 +81,41 @@ public final class ServerService extends Service {
         startForeground(NOTICE_ID, notification(activity.snapshot()));
 
         if (server == null) {
+            boolean direct = intent != null && START_DIRECT.equals(intent.getAction());
             LocalHttpServer candidate = null;
             try {
                 RequestLog newSession = new RequestLog();
-                candidate = new LocalHttpServer(new Store(getFilesDir().toPath()), newSession);
+                String host = "127.0.0.1";
+                if (direct) {
+                    java.util.List<String> available = DirectNetwork.candidates(this);
+                    if (available.isEmpty()) {
+                        state = "No public IP on active network";
+                        stopForeground(STOP_FOREGROUND_REMOVE);
+                        stopSelf();
+                        return START_NOT_STICKY;
+                    }
+                    String requested = intent.getStringExtra("directHost");
+                    if (requested != null && !requested.isEmpty() && !available.contains(requested)) {
+                        state = "Direct address changed — restart server";
+                        stopForeground(STOP_FOREGROUND_REMOVE);
+                        stopSelf();
+                        return START_NOT_STICKY;
+                    }
+                    host = requested == null || requested.isEmpty() ? available.get(0) : requested;
+                }
+                candidate = new LocalHttpServer(new Store(getFilesDir().toPath()), newSession, host, direct);
                 candidate.start(3000, true);
                 activity = newSession;
                 server = candidate;
-                state = "Local server running";
+                directHost = direct ? host : "";
+                state = direct ? "Direct HTTP listening" : "Local server running";
             } catch (IOException | RuntimeException e) {
                 if (candidate != null) candidate.stop();
-                state = "Failed to start — port or storage error";
+                state = direct ? "Direct start failed — address or port unavailable" : "Failed to start — port or storage error";
                 stopSelf();
             }
         }
-        if (server != null && intent != null && START_PUBLIC.equals(intent.getAction()))
+        if (server != null && directHost.isEmpty() && intent != null && START_PUBLIC.equals(intent.getAction()))
             tunnel.start(this, server.probeToken);
         handler.removeCallbacks(refreshNotice);
         lastNoticeRevision = -1;
@@ -93,6 +128,7 @@ public final class ServerService extends Service {
         tunnel.stop();
         LocalHttpServer previous = server;
         server = null;
+        directHost = "";
         if (previous != null) {
             previous.stop();
             state = "Offline";

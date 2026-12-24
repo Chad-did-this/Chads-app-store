@@ -1,13 +1,15 @@
 # Sandbox Server
 
-A separate, read-only Android server with private app-owned files and bundled Cloudflare Quick Tunnel.
+A separate, read-only Android server with private app-owned files, direct IP hosting, and optional bundled Cloudflare Quick Tunnel.
 No Termux, Linux distribution, root, shared-storage permission, hotspot changes, or public terminal.
 
 ## Run
 
 Install the signed ARM64 Android APK from Chad's App Store. Open Sandbox Server.
 Create a file in the **Files** tab. It is private until you choose **Make public**.
-Tap **Start public server** in the **Server** tab to start the loopback HTTP listener and the bundled Cloudflare client.
+Tap **Start direct hosting** to bind the server to one eligible address on Android's active upstream network. Choose IPv4 or IPv6 when both are available. No tunnel is started. If no eligible address is available, the app reports that and does not open a listener. A directly assigned global address is not proof that the carrier/router permits incoming connections; test the displayed HTTP URL from an independent internet connection. IPv6 requires a visitor with IPv6. Direct HTTP is plaintext, and direct addresses may change. The app stops direct hosting if its selected address disappears from the active network.
+
+Tap **Start Cloudflare tunnel (optional)** in the **Server** tab to start the loopback HTTP listener and the bundled Cloudflare client.
 The app marks the HTTPS link online only after a successful HTTPS status check. A provisioned link can be copied while explicitly marked pending. The Cloudflare client selects an available transport automatically; connection stages and actionable errors are shown in Server. Startup stops after two minutes without a successful verification, while the local server stays active. Tap **Stop public**
 to end the tunnel while retaining the local server, or **Stop all** to terminate both.
 
@@ -49,7 +51,7 @@ Requests rejected upstream or before parsing may not appear as individual events
 1 MiB per file; 50 files per folder; 60 total requests/minute; 10 concurrent connections;
 aggregate response payload pacing targets 1 Mbps, excluding HTTP/TLS/tunnel overhead.
 Any public visitor could exhaust the shared quota. Cloudflare uses the existing internet connection and
-does not expose inbound hotspot ports. The origin binds to 127.0.0.1 only. Android can stop the app even
+does not expose inbound hotspot ports. In tunnel and local modes the origin binds to 127.0.0.1 only. In direct mode the listener binds to a specific eligible upstream address, not all interfaces or the hotspot's private client network. Direct mode intentionally exposes the same limited read-only HTTP surface to inbound traffic if the network permits it. Android can stop the app even
 with a foreground service. No software can guarantee freedom from vulnerabilities or denial of service.
 Update the underlying components and test the real APK and tunnel before depending on them.
 

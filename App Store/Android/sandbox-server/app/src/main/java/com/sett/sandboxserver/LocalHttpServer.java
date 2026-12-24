@@ -9,14 +9,21 @@ final class LocalHttpServer extends NanoHTTPD {
     static final int PORT = 8787;
     final PublicApi api;
     final RequestLog activity;
+    final boolean direct;
     final String probeToken = UUID.randomUUID().toString();
     private final PayloadLimiter limiter = new PayloadLimiter();
 
     LocalHttpServer(Store store) { this(store, new RequestLog()); }
 
     LocalHttpServer(Store store, RequestLog activity) {
-        // Never listen on the hotspot, LAN, or cellular interface.
-        super("127.0.0.1", PORT);
+        this(store, activity, "127.0.0.1", false);
+    }
+
+    LocalHttpServer(Store store, RequestLog activity, String host, boolean direct) {
+        super(host, PORT);
+        if (host == null || host.trim().isEmpty() || "0.0.0.0".equals(host) || "::".equals(host))
+            throw new IllegalArgumentException("A specific host is required");
+        this.direct = direct;
         api = new PublicApi(store);
         this.activity = activity;
         setAsyncRunner(new LimitedRunner(activity));
@@ -35,8 +42,8 @@ final class LocalHttpServer extends NanoHTTPD {
         boolean healthCheck = !body && "GET".equals(session.getMethod().name())
                 && "/status".equals(session.getUri()) && reply.code() == 200
                 && probeToken.equals(headers.get("x-sandbox-health"));
-        boolean fromTunnel = headers.containsKey("cf-connecting-ip") && headers.containsKey("cf-ray");
-        activity.record(session.getMethod().name(), session.getUri(), reply.code(), fromTunnel, healthCheck);
+        boolean fromTunnel = !direct && headers.containsKey("cf-connecting-ip") && headers.containsKey("cf-ray");
+        activity.record(session.getMethod().name(), session.getUri(), reply.code(), fromTunnel, healthCheck, direct);
         Response.IStatus status = new Response.IStatus() {
             public int getRequestStatus() { return reply.code(); }
             public String getDescription() {

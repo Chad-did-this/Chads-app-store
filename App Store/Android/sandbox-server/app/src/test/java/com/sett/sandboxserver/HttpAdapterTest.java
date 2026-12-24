@@ -60,6 +60,20 @@ public class HttpAdapterTest {
         assertEquals(403, code("GET", "/read?name=welcome.txt&cmd=shutdown"));
     }
 
+    @Test public void directModeUsesSameAllowlistAndIgnoresTunnelHeaders() throws Exception {
+        server.stop();
+        server = new LocalHttpServer(new Store(root), new RequestLog(), "127.0.0.1", true);
+        server.start(3000, true);
+        assertEquals(403, code("GET", "/shutdown"));
+        assertEquals(404, code("GET", "/read?name=private.txt"));
+        HttpURLConnection c = request("GET", "/status");
+        c.setRequestProperty("CF-Connecting-IP", "192.0.2.10");
+        c.setRequestProperty("CF-Ray", "spoof");
+        try (InputStream input = c.getInputStream()) { while (input.read()!=-1) {} }
+        finally { c.disconnect(); }
+        assertEquals("Direct", server.activity.snapshot().latest().source());
+    }
+
     @Test public void responseHeaders() throws Exception {
         HttpURLConnection c = request("GET", "/download?name=welcome.txt");
         try {

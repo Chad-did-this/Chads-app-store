@@ -23,7 +23,7 @@ public final class MainActivity extends Activity {
     private final Button[] navigation = new Button[TABS.length];
     private int tab;
     private TextView serverStatus, tunnelStatus, publicAddress, activityCounts, connectionCounts;
-    private Button copyLink, stopAll, stopPublic, startPublic, startLocal;
+    private Button copyLink, stopAll, stopPublic, startPublic, startLocal, startDirect;
     private LinearLayout eventList;
     private long eventRevision = -1;
     private RequestLog renderedLog;
@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
     private void renderTab() {
         body.removeAllViews();
         serverStatus=tunnelStatus=publicAddress=activityCounts=connectionCounts=null;
-        copyLink=stopAll=stopPublic=startPublic=startLocal=null; eventList=null; filenameInput=contentInput=null;
+        copyLink=stopAll=stopPublic=startPublic=startLocal=startDirect=null; eventList=null; filenameInput=contentInput=null;
         renderedLog=null; eventRevision=-1;
         for(int i=0;i<navigation.length;i++) {
             navigation[i].setBackground(rounded(i==tab?TEAL:PANEL,10));
@@ -142,7 +142,9 @@ public final class MainActivity extends Activity {
         LinearLayout card=card(p);
         textInto(card,"Server status",14,MUTED,true);
         serverStatus=text("Offline",26,TEXT,true); card.addView(serverStatus,full(-2)); space(card,12);
-        startPublic=addButton(card,"Start public server",true,v->startServer(true));
+        startDirect=addButton(card,"Start direct hosting",true,v->startDirectServer());
+        textInto(card,"No tunnel. Requires a public IP and inbound access from your internet provider.",12,MUTED,false);
+        startPublic=addButton(card,"Start Cloudflare tunnel (optional)",false,v->startServer(true));
         LinearLayout localActions=horizontal();
         startLocal=button("Start local",false,v->startServer(false));
         stopAll=button("Stop all",false,v->stopEverything());
@@ -156,19 +158,25 @@ public final class MainActivity extends Activity {
         publicAddress.setTextIsSelectable(true); linkCard.addView(publicAddress,full(-2)); space(linkCard,10);
         LinearLayout controls=horizontal();
         copyLink=button("Copy link",true,v->{
+            String direct=ServerService.directUrl();
+            if(!direct.isEmpty()) {
+                ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("Direct server address",direct)); toast("Direct address copied");
+                return;
+            }
             String verified=ServerService.tunnel.verifiedUrl();
             String url=verified.isEmpty()?ServerService.tunnel.assignedUrl():verified;
             if(url.isEmpty()) { toast("Cloudflare has not assigned a public address yet."); return; }
             ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
             clipboard.setPrimaryClip(ClipData.newPlainText("Public server link",url)); toast(verified.isEmpty()?"Pending link copied (not verified)":"Public link copied");
         });
-        stopPublic=button("Stop public",false,v->{ServerService.tunnel.stop();refreshLive();});
+        stopPublic=button("Stop tunnel",false,v->{ServerService.tunnel.stop();refreshLive();});
         controls.addView(copyLink,weighted()); controls.addView(stopPublic,weighted());
         linkCard.addView(controls,full(-2));
         LinearLayout info=card(p);
         textInto(info,"Local address",13,MUTED,true);
-        textInto(info,"127.0.0.1:8787",18,TEXT,true);
-        textInto(info,"Only published files can be accessed. Your existing internet connection carries the traffic.",13,MUTED,false);
+        textInto(info,"HTTP port 8787",18,TEXT,true);
+        textInto(info,"Test the direct link from a different internet connection. If no public IP is available or the link cannot be reached, your internet provider may block inbound access. Direct traffic is unencrypted HTTP.",13,MUTED,false);
     }
 
     private void renderFiles() {
@@ -322,20 +330,41 @@ public final class MainActivity extends Activity {
     private void renderDetails() {
         LinearLayout p=page();
         textInto(p,"Server details",22,TEXT,true);
-        LinearLayout network=card(p); textInto(network,"HTTP · Local origin",16,TEXT,true);
-        textInto(network,"127.0.0.1",18,TEAL,true); textInto(network,"Port 8787",16,TEXT,false);
-        textInto(network,"Accessible from the internet only while the public HTTPS tunnel is running.",13,MUTED,false);
+        LinearLayout network=card(p); textInto(network,"HTTP · Port 8787",16,TEXT,true);
+        textInto(network,"Direct mode binds to an eligible upstream IP. Local and tunnel modes bind to 127.0.0.1.",13,MUTED,false);
+        textInto(network,"Direct hosting requires inbound access from the internet provider. IPv6 addresses require IPv6 on the visitor's connection. Direct HTTP is not encrypted; addresses may change.",13,MUTED,false);
         LinearLayout commands=card(p); textInto(commands,"Allowed public operations",17,TEXT,true);
         textInto(commands,"Check status   GET /status\nList files   GET /files\nRead file   GET /read?name=FILE\nDownload file   GET /download?name=FILE",14,TEXT,false);
         textInto(commands,"All other commands are rejected. No public upload, editing, deletion or server control.",13,MUTED,false);
         LinearLayout limits=card(p); textInto(limits,"Limits",17,TEXT,true);
         textInto(limits,"60 requests/minute · 10 client connections\n1 MB/file · 50 private and 50 published files\nAbout 1 Mbps maximum response payload",14,TEXT,false);
-        textInto(limits,"Traffic uses your internet data. A free public address changes when the tunnel restarts.",13,MUTED,false);
+        textInto(limits,"Traffic uses your internet data. Direct IPs may change when your connection changes; a tunnel URL can change when the tunnel restarts.",13,MUTED,false);
         LinearLayout privacy=card(p); textInto(privacy,"Storage and privacy",17,TEXT,true);
         textInto(privacy,"Files are stored inside this app. No shared phone storage, hotspot controls or public shell. Visitor IPs and filenames are not stored in the activity log.",13,MUTED,false);
         textInto(privacy,"Activity is session history, not a count of unique people. Tunnel labels use forwarded request headers.",12,MUTED,false);
     }
 
+    private void startDirectServer() {
+        if (ServerService.server != null) { toast("Stop the current server first."); return; }
+        List<String> addresses=DirectNetwork.candidates(this);
+        String ipv4="",ipv6="";
+        for(String address:addresses) {
+            if(address.contains(":")) { if(ipv6.isEmpty()) ipv6=address; }
+            else if(ipv4.isEmpty()) ipv4=address;
+        }
+        if(!ipv4.isEmpty()&&!ipv6.isEmpty()) {
+            final String[] choices={ipv4,ipv6};
+            new AlertDialog.Builder(this).setTitle("Direct address")
+                    .setItems(new String[]{"IPv4 · "+ipv4,"IPv6 · "+ipv6},(d,i)->launchDirect(choices[i])).show();
+        } else launchDirect(addresses.isEmpty()?"":addresses.get(0));
+    }
+    private void launchDirect(String host) {
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1);
+        try { startForegroundService(new Intent(this,ServerService.class).setAction(ServerService.START_DIRECT).putExtra("directHost",host)); }
+        catch(RuntimeException e) { toast("Android refused to start direct hosting."); }
+        refreshLive();
+    }
     private void startServer(boolean publicAccess) {
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},1);
@@ -351,8 +380,9 @@ public final class MainActivity extends Activity {
         RequestLog.Snapshot s=log.snapshot();
         boolean running=ServerService.server!=null;
         String url=ServerService.tunnel.verifiedUrl();
-        String publicState=ServerService.tunnel.status();
-        headerState.setText(!url.isEmpty()?"Public online":running?"Local online":"Offline");
+        String direct=ServerService.directUrl();
+        String publicState=ServerService.publicStatus();
+        headerState.setText(!direct.isEmpty()?"Direct listening":!url.isEmpty()?"Public online":running?"Local online":"Offline");
         headerState.setTextColor(running?TEAL:MUTED);
         RequestLog.Event latest=s.latest();
         long age=latest==null?Long.MAX_VALUE:Math.max(0,System.currentTimeMillis()-latest.atMillis());
@@ -365,14 +395,16 @@ public final class MainActivity extends Activity {
             serverStatus.setTextColor(running?TEAL:TEXT);
             tunnelStatus.setText(publicState);
             String pending=ServerService.tunnel.assignedUrl();
-            publicAddress.setText(!url.isEmpty()?url:pending.isEmpty()?"No public address yet":"Pending verification:\n"+pending);
-            copyLink.setText(url.isEmpty()&&!pending.isEmpty()?"Copy pending link":"Copy link");
+            publicAddress.setText(!direct.isEmpty()?direct:!url.isEmpty()?url:pending.isEmpty()?"No public address yet":"Pending verification:\n"+pending);
+            copyLink.setText(direct.isEmpty()&&url.isEmpty()&&!pending.isEmpty()?"Copy pending link":"Copy link");
             boolean tunnelRunning=ServerService.tunnel.isRunning();
-            startPublic.setText(!url.isEmpty()?"Public server running":tunnelRunning?"Connecting…":"Start public server");
-            available(startPublic,!tunnelRunning);
+            startDirect.setText(direct.isEmpty()?"Start direct hosting":"Direct hosting running");
+            startPublic.setText(!url.isEmpty()?"Tunnel running":tunnelRunning?"Connecting…":"Start Cloudflare tunnel (optional)");
+            available(startDirect,!running);
+            available(startPublic,direct.isEmpty()&&!tunnelRunning);
             available(startLocal,!running);
-            available(copyLink,!url.isEmpty()||!pending.isEmpty()); available(stopAll,running);
-            available(stopPublic,running&&!publicState.equals("Public access off"));
+            available(copyLink,!direct.isEmpty()||!url.isEmpty()||!pending.isEmpty()); available(stopAll,running);
+            available(stopPublic,direct.isEmpty()&&running&&!publicState.equals("Public access off"));
         }
         if(activityCounts!=null) {
             activityCounts.setText(s.requests()+" requests  ·  "+s.allowed()+" allowed  ·  "+s.rejected()+" rejected");
