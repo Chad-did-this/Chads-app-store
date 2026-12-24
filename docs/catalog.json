@@ -218,5 +218,15 @@
     "releasePrefix": "mini-keyboard-3-v",
     "asset": "mini-keyboard-3.apk",
     "packageId": "com.sets.minikeyboard3"
+  },
+  {
+    "id": "sandbox-server",
+    "platform": "android",
+    "name": "Sandbox Server",
+    "description": "Private app-owned files with a read-only public HTTPS tunnel. Four allowed HTTP operations, default-deny command policy, owner-only publishing, and local stop controls. ARM64 Android 8+. Temporary public addresses use your internet data.",
+    "category": "Networking",
+    "releasePrefix": "sandbox-server-v",
+    "asset": "sandbox-server.apk",
+    "packageId": "com.sett.sandboxserver"
   }
 ]

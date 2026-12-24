@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.sett.sandboxserver'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.sett.sandboxserver'
+        minSdk 26
+        ndk { abiFilters 'arm64-v8a' }
+        targetSdk 35
+        versionCode project.hasProperty('storeVersionCode') ? project.property('storeVersionCode').toInteger() : 1
+        versionName project.hasProperty('storeVersionName') ? project.property('storeVersionName') : '1.0.0'
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/libcloudflared.so']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+    testImplementation 'junit:junit:4.13.2'
+}

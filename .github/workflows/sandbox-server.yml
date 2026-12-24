@@ -1,0 +1,72 @@
+name: Sandbox Server APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/sandbox-server/**'
+      - '.github/workflows/sandbox-server.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sandbox-server
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+      - name: Install SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+      - name: Run command and HTTP policy tests
+        run: |
+          bash "App Store/Android/sandbox-server/tests/run.sh"
+          gradle -p "App Store/Android/sandbox-server" --no-daemon :app:testReleaseUnitTest
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Build pinned Cloudflare client for Android ARM64
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          bash "App Store/Android/sandbox-server/scripts/build-cloudflared.sh"
+      - name: Build APK
+        run: |
+          gradle -p "App Store/Android/sandbox-server" --no-daemon :app:assembleRelease -PstoreVersionCode="$GITHUB_RUN_NUMBER" -PstoreVersionName="1.0.$GITHUB_RUN_NUMBER"
+      - name: Sign with store developer key
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/sandbox-server/app/build/outputs/apk/release/app-release-unsigned.apk" dist/sandbox-server.apk
+      - name: Verify APK and checksum
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/sandbox-server.apk
+          test "$(apkanalyzer manifest application-id dist/sandbox-server.apk)" = "com.sett.sandboxserver"
+          test "$(apkanalyzer manifest version-code dist/sandbox-server.apk)" = "$GITHUB_RUN_NUMBER"
+          unzip -l dist/sandbox-server.apk | grep -F 'lib/arm64-v8a/libcloudflared.so'
+          (cd dist && sha256sum sandbox-server.apk > sandbox-server.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-server-apk
+          path: |
+            dist/sandbox-server.apk
+            dist/sandbox-server.apk.sha256
+          if-no-files-found: error
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="sandbox-server-v1.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/sandbox-server.apk dist/sandbox-server.apk.sha256 --target "$GITHUB_SHA" --title "Sandbox Server 1.0.$GITHUB_RUN_NUMBER" --notes "ARM64 Android app with private files, read-only public command policy, and bundled Cloudflare Quick Tunnel. First device-test release; public HTTPS is verified on device after starting. No hotspot configuration changes."

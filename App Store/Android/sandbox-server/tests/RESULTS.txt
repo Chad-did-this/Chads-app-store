@@ -1,0 +1,54 @@
+PASS GET_STATUS accepted
+PASS LIST_PUBLIC_FILES excludes drafts
+PASS root browser listing accepted
+PASS READ_PUBLIC_FILE accepted
+PASS DOWNLOAD_PUBLIC_FILE accepted
+PASS HTML file served as inert text
+PASS private draft inaccessible
+PASS method POST denied
+PASS method PUT denied
+PASS method PATCH denied
+PASS method DELETE denied
+PASS method CONNECT denied
+PASS method TRACE denied
+PASS method OPTIONS denied
+PASS method HEAD denied
+PASS unlisted route /shutdown denied
+PASS unlisted route /kill denied
+PASS unlisted route /execute denied
+PASS unlisted route /shell denied
+PASS unlisted route /hotspot denied
+PASS unlisted route /upload denied
+PASS unlisted route /delete denied
+PASS unlisted route /settings denied
+PASS unlisted route /admin denied
+PASS unlisted route /Status denied
+PASS unlisted route /files/ denied
+PASS unlisted route /unknown denied
+PASS malformed filename/query denied: name=../secret.txt
+PASS malformed filename/query denied: name=../../etc/passwd
+PASS malformed filename/query denied: name=%2e%2e%2fsecret.txt
+PASS malformed filename/query denied: name=/etc/passwd
+PASS malformed filename/query denied: name=..\secret.txt
+PASS malformed filename/query denied: name=welcome.txt&name=secret.txt
+PASS malformed filename/query denied: name=welcome.txt&cmd=shutdown
+PASS malformed filename/query denied: name=welcome.txt%00
+PASS malformed filename/query denied: name=welcome.txt%0d%0a
+PASS malformed filename/query denied: name=welcome.txt;shutdown
+PASS malformed filename/query denied: name=welcome.txt&
+PASS malformed filename/query denied: name=.hidden
+PASS malformed filename/query denied: name=welcome..txt
+PASS malformed filename/query denied: name=
+PASS malformed filename/query denied: foo=welcome.txt
+PASS extra command parameter denied
+PASS GET containing body/upgrade denied
+PASS symlink cannot expose outside file
+PASS symlink omitted from listing
+PASS unpublished copy inaccessible
+PASS unpublish preserves private draft
+PASS storage rejects oversized file
+PASS global 60-request quota enforced
+PASS quota resets after one minute
+PASS request counters accurate
+
+52 checks passed.

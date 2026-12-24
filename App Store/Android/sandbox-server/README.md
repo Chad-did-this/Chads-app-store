@@ -1,0 +1,58 @@
+# Sandbox Server
+
+A separate, read-only Android server with private app-owned files and bundled Cloudflare Quick Tunnel.
+No Termux, Linux distribution, root, shared-storage permission, hotspot changes, or public terminal.
+
+## Run
+
+Install the signed ARM64 Android APK from Chad's App Store. Open Sandbox Server.
+Create a private draft, save it, and choose Publish to expose only a separate public copy.
+Tap **Start public** to start the loopback HTTP listener and the bundled Cloudflare client.
+The app displays/copies the HTTPS link only after a successful HTTPS status check. Tap **Stop public**
+to end the tunnel while retaining the local server, or **Stop all** to terminate both.
+
+A temporary Quick Tunnel URL can change each time you start it and is intended for testing, not guaranteed
+24/7 production. The phone must have internet access. Public traffic uses its bandwidth but does not
+require visitors to connect to the hotspot or give them the hotspot password.
+
+## Public allowlist
+
+| Operation | URL |
+|---|---|
+| GET_STATUS | GET /status |
+| LIST_PUBLIC_FILES | GET /files (or /) |
+| READ_PUBLIC_FILE | GET /read?name=welcome.txt |
+| DOWNLOAD_PUBLIC_FILE | GET /download?name=welcome.txt |
+
+Unknown paths, unsafe names, extra query parameters, other methods, and request bodies are denied.
+Malformed requests can also be rejected by the HTTP parser before the application receives them.
+There is no remote administration, public upload, shell, shutdown, or arbitrary code execution handler.
+All file content is served only as plaintext or attachment.
+
+The owner file manager writes to the app's internal storage; published files are separate from private
+drafts. Unpublishing stops future downloads but cannot recall a previously saved copy. Uninstalling may
+delete all app data. Local apps may reach loopback but receive the same public read-only interface.
+
+## Limits and security
+
+1 MiB per file; 50 files per folder; 60 total requests/minute; 10 concurrent connections;
+aggregate response payload pacing targets 1 Mbps, excluding HTTP/TLS/tunnel overhead.
+Any public visitor could exhaust the shared quota. Cloudflare uses the existing internet connection and
+does not expose inbound hotspot ports. The origin binds to 127.0.0.1 only. Android can stop the app even
+with a foreground service. No software can guarantee freedom from vulnerabilities or denial of service.
+Update the underlying components and test the real APK and tunnel before depending on them.
+
+## Build
+
+The release workflow builds the app with JDK 17, Gradle 8.9, Android SDK 35, and a pinned Cloudflare
+cloudflared 2026.12.2 source archive verified by SHA-256. It cross-compiles cloudflared using the Android
+NDK and Go, then embeds the ARM64 executable in the APK as an extracted native library. The app starts
+it using fixed arguments and never passes a remote-supplied command to a shell.
+The APK is signed with the existing permanent developer key in Chad's App Store.
+
+Run `bash tests/run.sh` for the core allowlist and store checks. The Gradle unit test task also
+tests the HTTP adapter on loopback. The APK and live tunnel must additionally be checked on a physical
+ARM64 device to confirm Android runtime and network compatibility.
+
+Official source: https://github.com/cloudflare/cloudflared/tree/2026.12.2 (Apache-2.0, see bundled notices)
+Quick Tunnel documentation: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/
