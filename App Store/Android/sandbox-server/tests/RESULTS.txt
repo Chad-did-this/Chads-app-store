@@ -61,3 +61,16 @@ PASS connection counts tracked
 PASS history bounded without losing totals
 PASS stopping clears active connections
 8 activity checks passed.
+PASS DNS provisioning failure understood
+PASS Cloudflare rate limit understood
+PASS edge DNS failure understood
+PASS transport failure understood
+PASS TLS error understood
+PASS invalid client flags diagnosed
+PASS raw secrets never become status labels
+PASS matching status is ready
+PASS wrong response rejected
+PASS unreachable origin reported
+PASS public DNS failure reported
+PASS public HTTPS timeout reported
+12 tunnel diagnosis checks passed.

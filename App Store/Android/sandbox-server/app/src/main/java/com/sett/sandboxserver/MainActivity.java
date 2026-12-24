@@ -156,10 +156,11 @@ public final class MainActivity extends Activity {
         publicAddress.setTextIsSelectable(true); linkCard.addView(publicAddress,full(-2)); space(linkCard,10);
         LinearLayout controls=horizontal();
         copyLink=button("Copy link",true,v->{
-            String url=ServerService.tunnel.verifiedUrl();
-            if(url.isEmpty()) { toast("There is no verified public link yet."); return; }
+            String verified=ServerService.tunnel.verifiedUrl();
+            String url=verified.isEmpty()?ServerService.tunnel.assignedUrl():verified;
+            if(url.isEmpty()) { toast("Cloudflare has not assigned a public address yet."); return; }
             ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-            clipboard.setPrimaryClip(ClipData.newPlainText("Public server link",url)); toast("Public link copied");
+            clipboard.setPrimaryClip(ClipData.newPlainText("Public server link",url)); toast(verified.isEmpty()?"Pending link copied (not verified)":"Public link copied");
         });
         stopPublic=button("Stop public",false,v->{ServerService.tunnel.stop();refreshLive();});
         controls.addView(copyLink,weighted()); controls.addView(stopPublic,weighted());
@@ -362,12 +363,15 @@ public final class MainActivity extends Activity {
         if(serverStatus!=null) {
             serverStatus.setText(!url.isEmpty()?"Public online":ServerService.state);
             serverStatus.setTextColor(running?TEAL:TEXT);
-            tunnelStatus.setText(publicState); publicAddress.setText(url.isEmpty()?"No verified public link yet":url);
+            tunnelStatus.setText(publicState);
+            String pending=ServerService.tunnel.assignedUrl();
+            publicAddress.setText(!url.isEmpty()?url:pending.isEmpty()?"No public address yet":"Pending verification:\n"+pending);
+            copyLink.setText(url.isEmpty()&&!pending.isEmpty()?"Copy pending link":"Copy link");
             boolean tunnelRunning=ServerService.tunnel.isRunning();
             startPublic.setText(!url.isEmpty()?"Public server running":tunnelRunning?"Connecting…":"Start public server");
             available(startPublic,!tunnelRunning);
             available(startLocal,!running);
-            available(copyLink,!url.isEmpty()); available(stopAll,running);
+            available(copyLink,!url.isEmpty()||!pending.isEmpty()); available(stopAll,running);
             available(stopPublic,running&&!publicState.equals("Public access off"));
         }
         if(activityCounts!=null) {

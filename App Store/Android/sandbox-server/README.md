@@ -8,7 +8,7 @@ No Termux, Linux distribution, root, shared-storage permission, hotspot changes,
 Install the signed ARM64 Android APK from Chad's App Store. Open Sandbox Server.
 Create a file in the **Files** tab. It is private until you choose **Make public**.
 Tap **Start public server** in the **Server** tab to start the loopback HTTP listener and the bundled Cloudflare client.
-The app displays/copies the HTTPS link only after a successful HTTPS status check. Tap **Stop public**
+The app marks the HTTPS link online only after a successful HTTPS status check. A provisioned link can be copied while explicitly marked pending. The Cloudflare client selects an available transport automatically; connection stages and actionable errors are shown in Server. Startup stops after two minutes without a successful verification, while the local server stays active. Tap **Stop public**
 to end the tunnel while retaining the local server, or **Stop all** to terminate both.
 
 A temporary Quick Tunnel URL can change each time you start it and is intended for testing, not guaranteed
