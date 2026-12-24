@@ -223,7 +223,7 @@
     "id": "sandbox-server",
     "platform": "android",
     "name": "Sandbox Server",
-    "description": "Private app-owned files with a read-only public HTTPS tunnel. Four allowed HTTP operations, default-deny command policy, owner-only publishing, and local stop controls. ARM64 Android 8+. Temporary public addresses use your internet data.",
+    "description": "Private app-owned files with one-tap public HTTPS access. Separate Server, Files, Activity and Details tabs; always-visible request activity and a read-only public command policy. ARM64 Android 8+.",
     "category": "Networking",
     "releasePrefix": "sandbox-server-v",
     "asset": "sandbox-server.apk",

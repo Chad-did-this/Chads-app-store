@@ -21,8 +21,9 @@ final class TunnelManager {
 
     String status() { return status; }
     String verifiedUrl() { return verifiedUrl; }
+    synchronized boolean isRunning() { return process != null && process.isAlive(); }
 
-    synchronized void start(Context context) {
+    synchronized void start(Context context, String probeToken) {
         if (process != null && process.isAlive()) return;
         final long ticket = ++generation;
         verifiedUrl = "";
@@ -51,7 +52,7 @@ final class TunnelManager {
             env.put("SSL_CERT_DIR", "/system/etc/security/cacerts");
             process = builder.start();
             final Process launched = process;
-            Thread reader = new Thread(() -> drain(launched, ticket), "tunnel-output");
+            Thread reader = new Thread(() -> drain(launched, ticket, probeToken), "tunnel-output");
             reader.setDaemon(true);
             reader.start();
         } catch (Exception ex) {
@@ -60,7 +61,7 @@ final class TunnelManager {
         }
     }
 
-    private void drain(Process launched, long ticket) {
+    private void drain(Process launched, long ticket, String probeToken) {
         boolean startedProbe = false;
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(
                 launched.getInputStream(), StandardCharsets.UTF_8))) {
@@ -72,7 +73,7 @@ final class TunnelManager {
                         startedProbe = true;
                         final String assigned = match.group();
                         update(ticket, "URL assigned; checking public reachability…", "");
-                        Thread probe = new Thread(() -> verify(assigned, ticket), "tunnel-verify");
+                        Thread probe = new Thread(() -> verify(assigned, ticket, probeToken), "tunnel-verify");
                         probe.setDaemon(true);
                         probe.start();
                     }
@@ -93,7 +94,7 @@ final class TunnelManager {
         }
     }
 
-    private void verify(String assigned, long ticket) {
+    private void verify(String assigned, long ticket, String probeToken) {
         // HTTPS verification is deliberately restricted to the generated Quick Tunnel host.
         // No redirects, no untrusted shell arguments and no request to arbitrary origin.
         boolean wasOnline = false;
@@ -103,6 +104,7 @@ final class TunnelManager {
             try {
                 connection = (HttpsURLConnection) new URL(assigned + "/status").openConnection();
                 connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("X-Sandbox-Health", probeToken);
                 connection.setConnectTimeout(7000);
                 connection.setReadTimeout(7000);
                 if (connection.getResponseCode() == 200) {

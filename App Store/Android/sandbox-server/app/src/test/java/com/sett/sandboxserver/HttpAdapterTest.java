@@ -69,4 +69,33 @@ public class HttpAdapterTest {
             assertTrue(c.getHeaderField("Cache-Control").contains("no-store"));
         } finally { c.disconnect(); }
     }
+    @Test public void activityTracksRequestsAndExcludesAuthenticatedProbe() throws Exception {
+        HttpURLConnection c = request("GET", "/status");
+        c.setRequestProperty("X-Sandbox-Health", server.probeToken);
+        try (InputStream input = c.getInputStream()) { while(input.read()!=-1) {} }
+        finally { c.disconnect(); }
+        assertEquals(1L, server.activity.snapshot().checks());
+        assertEquals(0L, server.activity.snapshot().requests());
+
+        c = request("GET","/download?name=welcome.txt");
+        c.setRequestProperty("CF-Connecting-IP","192.0.2.10");
+        c.setRequestProperty("CF-Ray","test");
+        try (InputStream input=c.getInputStream()) { while(input.read()!=-1) {} }
+        finally { c.disconnect(); }
+        assertEquals(1L,server.activity.snapshot().allowed());
+        assertEquals("Download file",server.activity.snapshot().latest().operation());
+        assertEquals("Tunnel",server.activity.snapshot().latest().source());
+
+        assertEquals(403,code("GET","/shutdown"));
+        assertEquals(1L,server.activity.snapshot().rejected());
+        assertEquals("Blocked",server.activity.snapshot().latest().outcome());
+        assertEquals("Unlisted request",server.activity.snapshot().latest().operation());
+
+        c = request("GET","/status");
+        c.setRequestProperty("X-Sandbox-Health","not-the-token");
+        try (InputStream input=c.getInputStream()) { while(input.read()!=-1) {} }
+        finally { c.disconnect(); }
+        assertEquals(3L,server.activity.snapshot().requests());
+        assertEquals(1L,server.activity.snapshot().checks());
+    }
 }

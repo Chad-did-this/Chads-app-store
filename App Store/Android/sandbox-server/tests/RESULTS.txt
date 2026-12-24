@@ -52,3 +52,12 @@ PASS quota resets after one minute
 PASS request counters accurate
 
 52 checks passed.
+PASS internal health check separated from visitors
+PASS allowed and rejected count accurately
+PASS newest event first
+PASS untrusted request text not stored
+PASS tunnel source label recorded
+PASS connection counts tracked
+PASS history bounded without losing totals
+PASS stopping clears active connections
+8 activity checks passed.

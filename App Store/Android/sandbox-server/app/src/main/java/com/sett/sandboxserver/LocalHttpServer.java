@@ -8,13 +8,18 @@ import fi.iki.elonen.NanoHTTPD;
 final class LocalHttpServer extends NanoHTTPD {
     static final int PORT = 8787;
     final PublicApi api;
+    final RequestLog activity;
+    final String probeToken = UUID.randomUUID().toString();
     private final PayloadLimiter limiter = new PayloadLimiter();
 
-    LocalHttpServer(Store store) {
+    LocalHttpServer(Store store) { this(store, new RequestLog()); }
+
+    LocalHttpServer(Store store, RequestLog activity) {
         // Never listen on the hotspot, LAN, or cellular interface.
         super("127.0.0.1", PORT);
         api = new PublicApi(store);
-        setAsyncRunner(new LimitedRunner());
+        this.activity = activity;
+        setAsyncRunner(new LimitedRunner(activity));
     }
 
     @Override public Response serve(IHTTPSession session) {
@@ -26,6 +31,12 @@ final class LocalHttpServer extends NanoHTTPD {
         body |= headers.containsKey("upgrade") || headers.containsKey("expect");
         PublicApi.Reply reply = api.handle(session.getMethod().name(), session.getUri(),
                 session.getQueryParameterString(), body);
+        // Internal reachability probes count separately, never bypass the command filter.
+        boolean healthCheck = !body && "GET".equals(session.getMethod().name())
+                && "/status".equals(session.getUri()) && reply.code() == 200
+                && probeToken.equals(headers.get("x-sandbox-health"));
+        boolean fromTunnel = headers.containsKey("cf-connecting-ip") && headers.containsKey("cf-ray");
+        activity.record(session.getMethod().name(), session.getUri(), reply.code(), fromTunnel, healthCheck);
         Response.IStatus status = new Response.IStatus() {
             public int getRequestStatus() { return reply.code(); }
             public String getDescription() {
@@ -56,16 +67,19 @@ final class LocalHttpServer extends NanoHTTPD {
     static final class LimitedRunner implements AsyncRunner {
         private final Set<ClientHandler> clients = new HashSet<>();
         private final ExecutorService workers = Executors.newFixedThreadPool(10);
+        private final RequestLog activity;
         private boolean stopped;
+        LimitedRunner(RequestLog activity) { this.activity = activity; }
 
         public synchronized void exec(ClientHandler client) {
-            if (stopped || clients.size() >= 10) { client.close(); return; }
+            if (stopped || clients.size() >= 10) { activity.refused(); client.close(); return; }
             clients.add(client);
+            activity.connected();
             try { workers.execute(client); }
-            catch (RejectedExecutionException e) { clients.remove(client); client.close(); }
+            catch (RejectedExecutionException e) { if (clients.remove(client)) activity.disconnected(); activity.refused(); client.close(); }
         }
 
-        public synchronized void closed(ClientHandler client) { clients.remove(client); }
+        public synchronized void closed(ClientHandler client) { if (clients.remove(client)) activity.disconnected(); }
 
         public void closeAll() {
             List<ClientHandler> snapshot;
@@ -73,6 +87,7 @@ final class LocalHttpServer extends NanoHTTPD {
                 stopped = true;
                 snapshot = new ArrayList<>(clients);
                 clients.clear();
+                activity.allClosed();
             }
             for (ClientHandler client : snapshot) client.close();
             workers.shutdownNow();

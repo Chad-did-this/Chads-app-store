@@ -6,8 +6,8 @@ No Termux, Linux distribution, root, shared-storage permission, hotspot changes,
 ## Run
 
 Install the signed ARM64 Android APK from Chad's App Store. Open Sandbox Server.
-Create a private draft, save it, and choose Publish to expose only a separate public copy.
-Tap **Start public** to start the loopback HTTP listener and the bundled Cloudflare client.
+Create a file in the **Files** tab. It is private until you choose **Make public**.
+Tap **Start public server** in the **Server** tab to start the loopback HTTP listener and the bundled Cloudflare client.
 The app displays/copies the HTTPS link only after a successful HTTPS status check. Tap **Stop public**
 to end the tunnel while retaining the local server, or **Stop all** to terminate both.
 
@@ -29,9 +29,20 @@ Malformed requests can also be rejected by the HTTP parser before the applicatio
 There is no remote administration, public upload, shell, shutdown, or arbitrary code execution handler.
 All file content is served only as plaintext or attachment.
 
-The owner file manager writes to the app's internal storage; published files are separate from private
-drafts. Unpublishing stops future downloads but cannot recall a previously saved copy. Uninstalling may
+The owner file manager writes to the app's internal storage; published copies are separate from private
+files. Making a file private stops future downloads but cannot recall a previously saved copy. Uninstalling may
 delete all app data. Local apps may reach loopback but receive the same public read-only interface.
+
+## Activity and navigation
+
+Four tabs: Server, Files, Activity, Details. An always-visible activity ribbon shows cumulative
+requests, rejected requests, and the most recent action. The ongoing Android foreground notification
+updates when requests arrive. Activity history retains the latest 100 parsed HTTP requests for the
+current server session in memory; it contains no raw filenames, visitor IPs, query parameters or
+file contents. Automatic HTTPS checks use a random per-session marker and are counted separately.
+The total is requests, not unique visitors. Source labels are based on forwarded request headers,
+which are not identity authentication. Socket counts include background checks and local traffic.
+Requests rejected upstream or before parsing may not appear as individual events.
 
 ## Limits and security
 
