@@ -66,7 +66,14 @@ class LayoutPlanTest {
  check(unchanged!=null&&Arrays.equals(LayoutPlan.cachedMove(lone,2,unchanged).grid,lone));
  Map<Integer,Integer> folderMap=LayoutPlan.remapUnchangedFolders(new String[]{"A",null,"Folder: Google",null},new String[]{"Folder: Google",null},2);
  check(folderMap!=null&&folderMap.get(2)==0);
- check(LayoutPlan.remapUnchangedFolders(new String[]{"Folder: Google",null},new String[]{null,"Folder: Google"},2)==null);
+ check(LayoutPlan.remapUnchangedFolders(new String[]{"Folder: Google",null},new String[]{null,"Folder: Google"},2).get(0)==1);
+ // One unread/new folder must not invalidate the other cached folder identities.
+ Map<Integer,Integer> partial=LayoutPlan.remapKnownFolders(new String[]{"Folder: Google",null,"Folder: Unnamed folder",null},new String[]{null,"Folder: Google","Folder: New",null},2);
+ check(partial.size()==1&&partial.get(0)==1);
+ check(LayoutPlan.folderIdentity(new String[]{"Folder: Unnamed folder",null},0,Collections.emptyList()).equals(LayoutPlan.folderIdentity(new String[]{"Folder: Unnamed folder",null},0,Arrays.asList("Docs"))));
+ check(LayoutPlan.onStagingPage(new String[]{"A",null,"Drive",null},2,"Drive",Collections.emptyList()));
+ check(LayoutPlan.onStagingPage(new String[]{"Unrelated",null,"Drive","Chrome"},2,"Chrome",Arrays.asList("Drive")));
+ check(!LayoutPlan.onStagingPage(new String[]{"Unrelated","Drive","Chrome",null},2,"Drive",Arrays.asList("Chrome")));
  System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
