@@ -10,7 +10,7 @@ final class RebuildPlan {
     final Map<String,String> labels;
     final Set<String> inventory;
     final List<String> anchors=new ArrayList<>();
-    int group=0,plannedMoves;
+    int group,plannedMoves;boolean directPlacement;
     RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols){this(ids,names,cells,limit,commands,cols,Collections.emptyMap());}
     RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols,Map<Integer,? extends Collection<String>> stagedGroups){
         this.cells=cells;this.limit=limit;labels=new HashMap<>();
@@ -18,9 +18,9 @@ final class RebuildPlan {
             if(LayoutPlan.blocked(ids[i])){lastWidget=i/cells;}
             else if(ids[i]!=null&&labels.put(ids[i],names[i])!=null)throw new IllegalArgumentException("Identical shortcuts cannot be distinguished: "+names[i]);
         }
-        retainedPrefix=lastWidget+1;inventory=new HashSet<>(labels.keySet());
-        // The explicit plan defines the front pages. Unassigned workspace items
-        // keep their original row/column and relative page grouping in trailing pages.
+        retainedPrefix=lastWidget+1;group=retainedPrefix;inventory=new HashSet<>(labels.keySet());
+        // Requested pages are reserved for instructed shortcuts. Unassigned objects
+        // are kept intact and packed in original order into the remaining pages.
         Map<LayoutPlan.Command,String> requests=new LinkedHashMap<>();
         Set<String> instructed=new HashSet<>();
         int requestedPages=0;
@@ -46,14 +46,20 @@ final class RebuildPlan {
             if(pos<0||pos>=cells||a[pos]!=null)throw new IllegalArgumentException("No available target for "+c.name);
             a[pos]=e.getValue();
         }
-        // Never silently fill a requested-page gap with unrelated icons. Pixel
-        // cannot maintain an empty page ahead of a later page.
-        for(int pg=0;pg<frontPages;pg++)if(empty(desired.get(pg)))throw new IllegalArgumentException("Page "+(pg+1)+" has no requested shortcuts or protected widget. Pixel Launcher cannot keep it empty before later pages.");
-        for(int pg=0;pg<ids.length/cells;pg++){
-            String[] overflow=new String[cells];
-            for(int j=0;j<cells;j++){String id=ids[pg*cells+j];if(movable(id)&&!instructed.contains(id))overflow[j]=id;}
-            if(!empty(overflow))desired.add(overflow);
+        // Pack the remaining items, preserving their relative scan order and
+        // whole folders, but not the empty cells from each original page.
+        int tailPage=requestedPages,tailSlot=0;
+        for(String id:ids)if(movable(id)&&!instructed.contains(id)){
+            while(true){
+                if(tailPage>=desired.size())desired.add(new String[cells]);
+                String[] tail=desired.get(tailPage);
+                while(tailSlot<cells&&tail[tailSlot]!=null)tailSlot++;
+                if(tailSlot<cells){tail[tailSlot++]=id;break;}
+                tailPage++;tailSlot=0;
+            }
         }
+        // Pixel cannot retain an empty page before a later protected/requested page.
+        for(int pg=0;pg<desired.size();pg++)if(empty(desired.get(pg)))throw new IllegalArgumentException("Page "+(pg+1)+" would be empty before a later page. Pixel Launcher cannot retain it.");
         if(desired.size()>limit)throw new IllegalArgumentException("Not enough page capacity.");
         // Widget pages cannot disappear. Keep an unchanged shortcut on any intervening
         // unprotected page so its page number cannot collapse before a widget page.
@@ -69,11 +75,19 @@ final class RebuildPlan {
         // Simulate the real page collapse/order before starting a destructive move.
         // Worst-case old-pages + replacement-pages overstates required capacity.
         boolean seeded=seedStagingPages(ids,frontPages,stagedGroups);
-        try{plannedMoves=preflight(ids);}catch(IllegalStateException mismatch){if(!seeded)throw mismatch;Collections.fill(anchors,null);plannedMoves=preflight(ids);}
+        try{plannedMoves=preflight(ids);}catch(IllegalStateException mismatch){
+            Collections.fill(anchors,null);
+            try{if(!seeded)throw mismatch;plannedMoves=preflight(ids);}
+            catch(IllegalStateException noStagingRoom){
+                // When existing pages already provide enough capacity, use direct
+                // corrections instead of allocating more temporary replacement pages.
+                directPlacement=true;group=desired.size();plannedMoves=preflight(ids);
+            }
+        }
     }
     boolean seedStagingPages(String[] ids,int frontPages,Map<Integer,? extends Collection<String>> groups){
-        boolean seeded=false;int last=-1;
-        for(int pg=0;pg<frontPages;pg++){
+        boolean seeded=false;int last=retainedPrefix-1;
+        for(int pg=retainedPrefix;pg<frontPages;pg++){
             Collection<String> names=groups.get(pg);if(names==null||names.isEmpty())break;
             int candidate=-1;String anchor=null;boolean valid=true;
             for(String n:names){int pos=-1;for(int i=0;i<ids.length;i++)if(movable(ids[i])&&LayoutPlan.eq(labels.get(ids[i]),n)){pos=i;break;}
@@ -99,13 +113,14 @@ final class RebuildPlan {
                 current=compact.toArray(new String[0]);
             }
             throw new IllegalStateException("Replacement layout did not converge in preflight.");
-        }finally{group=0;for(int i=0;i<anchors.size();i++)anchors.set(i,initialAnchors.get(i));}
+        }finally{group=directPlacement?desired.size():retainedPrefix;for(int i=0;i<anchors.size();i++)anchors.set(i,initialAnchors.get(i));}
     }
     static boolean empty(String[] a){for(String s:a)if(s!=null)return false;return true;}
     int find(String[] a,String id){for(int i=0;i<a.length;i++)if(Objects.equals(a[i],id))return i;return -1;}
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
     boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
     int count(){return plannedMoves;}
+    String targetSummary(){StringBuilder s=new StringBuilder("Final pages="+desired.size()+"; protected prefix="+retainedPrefix+"; direct="+directPlacement);for(int pg=0;pg<desired.size();pg++){int icons=0,widgets=0;for(String id:desired.get(pg))if(LayoutPlan.blocked(id))widgets++;else if(id!=null)icons++;s.append("; P").append(pg+1).append("=").append(icons).append(" icons + ").append(widgets).append(" widget cells");}return s.toString();}
     // Replacement pages are temporary: stage group membership first, exact cells later.
     // An anchor follows the real shortcut through native page collapse.
     boolean grouping(){return group<desired.size();}
