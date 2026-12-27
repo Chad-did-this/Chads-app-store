@@ -80,7 +80,7 @@ final class RebuildPlan {
                 if(pos<0||candidate>=0&&pos/cells!=candidate){valid=false;break;}
                 candidate=pos/cells;anchor=ids[pos];}
             if(!valid||candidate<retainedPrefix||candidate<=last||anchor==null)break;
-            for(int j=0;j<cells;j++){String id=ids[candidate*cells+j];if(id!=null&&(!stageable(id)||!Objects.equals(id,desired.get(pg)[j]))){valid=false;break;}}
+            for(int j=0;j<cells;j++){String id=ids[candidate*cells+j];if(id!=null&&(!stageable(id)||!Arrays.asList(desired.get(pg)).contains(id))){valid=false;break;}}
             if(!valid)break;anchors.set(pg,anchor);last=candidate;seeded=true;
         }
         return seeded;
@@ -106,8 +106,29 @@ final class RebuildPlan {
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
     boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
     int count(){return plannedMoves;}
-    void reconcileWrongPage(LayoutPlan.Move intended,LayoutPlan.Move actual){if(intended.to/cells==actual.to/cells||group>=anchors.size())return;String anchor=anchors.get(group);if(anchor!=null&&LayoutPlan.eq(labels.get(anchor),intended.name))anchors.set(group,null);}
-    void reconcileAfterPageMap(LayoutPlan.Move intended,String[] actual){if(intended==null||group>=anchors.size())return;String anchor=anchors.get(group);if(anchor!=null&&LayoutPlan.eq(labels.get(anchor),intended.name)&&find(actual,anchor)/cells!=intended.to/cells)anchors.set(group,null);}
+    // Replacement pages are temporary: stage group membership first, exact cells later.
+    // An anchor follows the real shortcut through native page collapse.
+    boolean grouping(){return group<desired.size();}
+    boolean pureGroup(String[] actual,int pg){
+        if(!grouping()||pg<0||pg>=actual.length/cells)return false;
+        List<String> wanted=Arrays.asList(desired.get(group));
+        for(int j=0;j<cells;j++){String id=actual[pg*cells+j];if(id!=null&&(!stageable(id)||!wanted.contains(id)))return false;}
+        return true;
+    }
+    boolean groupedDrop(String[] actual,LayoutPlan.Move intended){
+        if(!grouping())return false;
+        String anchor=anchors.get(group);if(anchor==null)return false;
+        int anchorAt=find(actual,anchor),movedAt=-1;
+        for(int i=0;i<actual.length;i++)if(movable(actual[i])&&LayoutPlan.eq(labels.get(actual[i]),intended.name)){movedAt=i;break;}
+        if(anchorAt<0||movedAt<0||anchorAt/cells!=movedAt/cells||!pureGroup(actual,anchorAt/cells))return false;
+        // A newly allocated anchor belongs at the tail; never adopt an old unrelated page.
+        return !LayoutPlan.eq(labels.get(anchor),intended.name)||anchorAt/cells==actual.length/cells-1;
+    }
+    void reconcileAfterPageMap(LayoutPlan.Move intended,String[] actual){
+        if(intended==null||!grouping())return;
+        String anchor=anchors.get(group);
+        if(anchor!=null&&LayoutPlan.eq(labels.get(anchor),intended.name)&&!groupedDrop(actual,intended))anchors.set(group,null);
+    }
     LayoutPlan.Move next(String[] actual){
         Set<String> now=new HashSet<>();for(String id:actual)if(movable(id)&&!now.add(id))throw new IllegalStateException("Duplicate identity during rebuild.");
         if(!inventory.equals(now))throw new IllegalStateException("Workspace inventory changed; stopped to protect shortcuts.");
@@ -115,14 +136,22 @@ final class RebuildPlan {
             String[] a=desired.get(group);String anchor=anchors.get(group);
             int dest=anchor==null?actual.length/cells:find(actual,anchor)/cells;
             if(anchor==null){for(int j=0;j<cells;j++)if(stageable(a[j])){
+                int from=find(actual,a[j]);
+                // The current last page already belongs to this group if it is pure.
+                if(from/cells==dest-1&&pureGroup(actual,dest-1)){
+                    anchors.set(group,a[j]);break;
+                }
                 if(dest>=limit)throw new IllegalStateException("No room for another temporary page.");
-                anchors.set(group,a[j]);return new LayoutPlan.Move(find(actual,a[j]),dest*cells+j,labels.get(a[j]),true);
-            }group++;continue;}
+                anchors.set(group,a[j]);return new LayoutPlan.Move(from,dest*cells,labels.get(a[j]),true);
+            }
+            if(anchors.get(group)==null){group++;continue;}
+            dest=find(actual,anchors.get(group))/cells;
+            }
             for(int j=0;j<cells;j++)if(stageable(a[j])){
-                int from=find(actual,a[j]),to=dest*cells+j;
-                if(from==to)continue;
-                if(actual[to]!=null)throw new IllegalStateException("Replacement cell unexpectedly occupied.");
-                return new LayoutPlan.Move(from,to,labels.get(a[j]),true);
+                int from=find(actual,a[j]);if(from/cells==dest)continue;
+                int free=-1;for(int k=0;k<cells;k++)if(actual[dest*cells+k]==null){free=dest*cells+k;break;}
+                if(free<0)throw new IllegalStateException("Replacement page unexpectedly full.");
+                return new LayoutPlan.Move(from,free,labels.get(a[j]),true);
             }
             group++;
         }
