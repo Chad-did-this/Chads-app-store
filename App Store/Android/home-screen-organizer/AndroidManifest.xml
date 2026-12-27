@@ -1,8 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.sett.homeorganizer" android:versionCode="19" android:versionName="3.0.19">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.sett.homeorganizer" android:versionCode="20" android:versionName="3.0.20">
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
  <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
  <application android:label="Home Screen Organizer" android:icon="@drawable/ic_organizer" android:theme="@style/AppTheme" android:allowBackup="false">
  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+ <receiver android:name=".StopOperationReceiver" android:exported="false"/>
  <service android:name=".OrganizerService" android:label="Home Screen Organizer" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
  <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
  <meta-data android:name="android.accessibilityservice" android:resource="@xml/organizer_service"/>
