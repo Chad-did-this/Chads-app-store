@@ -61,9 +61,8 @@ final class LayoutPlan {
     }
     // Only use a newly created page belonging to this logical requested group.
     // Existing home-screen pages are never borrowed as extraction scratch space.
-    static int stagingExtractionSlot(String[] grid,int cols,int rows,Collection<String> staged,int preferred,int limit){
-        int cells=cols*rows,pages=grid.length/cells,center=rows/2;
-        int minRow=Math.max(1,rows/3),maxRow=Math.min(rows-1,rows*2/3);
+    static int stagingExtractionSlot(String[] grid,int cols,int rows,Collection<String> staged,int limit){
+        int cells=cols*rows,pages=grid.length/cells;
         Set<String> allowed=new HashSet<>();for(String n:staged)allowed.add(key(n));
         List<String> newest=new ArrayList<>(staged);Collections.reverse(newest);
         Set<Integer> checked=new HashSet<>();
@@ -71,17 +70,9 @@ final class LayoutPlan {
             int pos=find(grid,anchor);if(pos<0)continue;int pg=pos/cells;if(!checked.add(pg))continue;
             boolean onlyGroup=true;for(int j=0;j<cells;j++){String n=grid[pg*cells+j];if(n!=null&&!allowed.contains(key(n))){onlyGroup=false;break;}}
             if(!onlyGroup)continue;
-            if(preferred>=cols&&preferred<cells&&grid[pg*cells+preferred]==null)return pg*cells+preferred;
-            for(int delta=0;delta<rows;delta++){
-                int[] candidateRows=delta==0?new int[]{center}:new int[]{center+delta,center-delta};
-                for(int rr:candidateRows)if(rr>=minRow&&rr<=maxRow)for(int col=0;col<cols;col++){
-                    int i=pg*cells+rr*cols+col;if(grid[i]==null)return i;
-                }
-            }
+            for(int j=0;j<cells;j++)if(grid[pg*cells+j]==null)return pg*cells+j;
         }
-        if(pages>=limit)return -1;
-        // Avoid the top-row Remove target while pulling an external item.
-        return grid.length+(preferred>=cols&&preferred<cells?preferred:center*cols);
+        return pages>=limit?-1:grid.length;
     }
     // Only standalone workspace duplicates with one resolvable installed app label
     // are eligible. Folder and dock membership is deliberately not modified.
@@ -145,6 +136,7 @@ final class LayoutPlan {
     static CachedMove cachedMove(String[] original,int cells,Move m){
         if(m.from<0||m.from>=original.length||m.to<0||m.to/cells>original.length/cells||!eq(original[m.from],m.name))throw new IllegalArgumentException("Invalid cached source");
         String[] updated=Arrays.copyOf(original,Math.max(original.length,(m.to/cells+1)*cells));
+        if(m.from==m.to)return new CachedMove(updated,-1,m.from/cells,Arrays.copyOfRange(updated,(m.from/cells)*cells,(m.from/cells+1)*cells));
         if(updated[m.to]!=null)throw new IllegalArgumentException("Destination was not empty");
         updated[m.from]=null;updated[m.to]=m.name;
         int src=m.from/cells,dest=m.to/cells;
@@ -169,12 +161,17 @@ final class LayoutPlan {
         int slot=-1;for(int i=0;i<cells;i++)if(eq(observed[i],requested.name)){if(slot>=0)return null;slot=i;}
         if(slot<0)return null;Move match=null;
         for(int pg=0;pg<=original.length/cells;pg++){
-            int to=pg*cells+slot;if(to==requested.from)continue;
-            if(to<original.length&&original[to]!=null)continue;
+            int to=pg*cells+slot;
+            if(to!=requested.from&&to<original.length&&original[to]!=null)continue;
             Move possible=new Move(requested.from,to,requested.name,requested.staging);
             try{CachedMove expected=cachedMove(original,cells,possible);
                 if(countApps(expected.destination)==countApps(observed)&&samePage(expected.destination,observed)){
-                    if(match!=null)return null;match=possible;
+                    if(match!=null){
+                        // Different pre-drop page numbers may describe the exact same
+                        // resulting map after the sole shortcut's old page disappears.
+                        if(!samePage(cachedMove(original,cells,match).grid,expected.grid))return null;
+                        if(to==requested.to)match=possible;
+                    }else match=possible;
                 }
             }catch(IllegalArgumentException ignored){}
         }return match;
