@@ -141,12 +141,12 @@ public class OrganizerService extends AccessibilityService {
  if(existing>1)throw new IllegalArgumentException("Ambiguous shortcut: "+c.name);
  if(existing==0){List<Source> sources=external.getOrDefault(LayoutPlan.key(c.name),Collections.emptyList());
  if(sources.size()>1||sources.isEmpty()&&(!installed.contains(LayoutPlan.key(c.name))||duplicateInstalled.contains(LayoutPlan.key(c.name))))throw new IllegalArgumentException("Cannot uniquely identify "+c.name);
- int spot=-1;for(int i=0;i<grid.length;i++)if(grid[i]==null){spot=i;break;}
- if(spot<0){if(scanned.size()>=limit)throw new IllegalArgumentException("No space to extract "+c.name);spot=grid.length;}
+ int spot=grid.length; // Extract to a new trailing staging page, never an occupied home cell.
+ if(scanned.size()>=limit)throw new IllegalArgumentException("No temporary page capacity for "+c.name);
  if(extract==null)extract=new LayoutPlan.Move(-1,spot,c.name,true);
  }}
  // Check all present identities and protected page limitations before any extraction.
- Set<String> unique=new HashSet<>();for(int i=0;i<ids.length;i++)if(LayoutPlan.blocked(ids[i])){if(i>=cells||!ids[i].equals("[protected widget]"))throw new IllegalStateException("Protected or unrecognized object prevents complete rebuild.");}else if(ids[i]!=null&&!unique.add(ids[i]))throw new IllegalStateException("Identical shortcuts cannot be distinguished: "+grid[i]);
+ Set<String> unique=new HashSet<>();for(int i=0;i<ids.length;i++)if(LayoutPlan.blocked(ids[i])){if(!ids[i].equals("[protected widget]"))throw new IllegalStateException("Protected or unrecognized object prevents complete rebuild.");}else if(ids[i]!=null&&!unique.add(ids[i]))throw new IllegalStateException("Identical shortcuts cannot be distinguished: "+grid[i]);
  if(scanned.size()>=limit)throw new IllegalArgumentException("Raise page limit to allow temporary pages.");
  final LayoutPlan.Move first=extract;
  if(first==null)rebuild=new RebuildPlan(ids,grid,cells,limit,commands,cols);

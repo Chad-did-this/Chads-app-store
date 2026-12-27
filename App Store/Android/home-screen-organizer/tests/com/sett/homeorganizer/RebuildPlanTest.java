@@ -23,6 +23,10 @@ public class RebuildPlanTest {
   test(new String[]{"A","B","C","D","Chrome","E",null,null},"Chrome, page 1",1,6);
   test(new String[]{"[protected widget]","A",null,null,"Chrome","B",null,null},"Chrome, page 2",2,3);
   test(new String[]{"A","B",null,null,"Chrome","C",null,null},"Chrome, page 3",3,4);
+  // Real Pixel shape: four widget-bearing pages, one ordinary page, then extracted Chrome.
+  test(new String[]{"[protected widget]","A","B",null,"C","[protected widget]","D",null,"[protected widget]","[protected widget]","E","F","G",null,"[protected widget]",null,"Social",null,null,null,"Chrome",null,null,null},"Chrome, page 1",1,16);
+  // An ordinary intervening page is anchored by an unchanged shortcut.
+  test(new String[]{"[protected widget]","A","B",null,"C","D",null,null,"[protected widget]","E","F",null,"Chrome",null,null,null},"Chrome, page 1",1,10);
   System.out.println("Rebuild simulations passed.");
  }
 }

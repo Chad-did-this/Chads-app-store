@@ -6,10 +6,10 @@ Native Pixel Launcher is retained. Enable the organizer accessibility service, e
     YouTube, page 2
     Maps, page 3, row 2, column 1
 
-Every command rebuilds the whole movable workspace onto replacement pages, tracking each shortcut and whole folder through automatic page-index changes. Page one is reused if it contains the protected At a Glance widget. The launcher itself removes empty pages. A full destination moves an unrelated icon into other free capacity rather than deleting it. A requested app in a folder/dock/drawer is extracted before rebuilding.
+Every command rebuilds the whole movable workspace onto replacement pages, tracking each shortcut and whole folder through automatic page-index changes. Every original widget page remains in place; pages preceding the last widget page keep their index. Non-widget pages in that prefix retain one unchanged shortcut as an anchor. The launcher itself removes empty pages. A full destination moves an unrelated icon into other free capacity rather than deleting it. A requested app in a folder/dock/drawer is extracted before rebuilding.
 
 Enter `get_layout` or tap Scan only to obtain the phone's actual inventory without moving anything. A fresh JSON inventory is saved to the app-specific external files directory as `layout.json`; it includes page/row/column positions, folder contents, dock entries, installed app labels and scan status. No server or AI API is used.
 
-The organizer stops if it cannot reliably identify a shortcut, scan all folders, verify a move, or preserve protected objects. Android does not expose Pixel Launcher's private layout database to this app. The implementation uses accessibility and verified gestures; custom widgets on other pages and identical shortcuts may require manual preparation. Back up your layout separately; an interrupted rebuild can leave a partially reorganized workspace.
+The organizer stops if it cannot reliably identify a shortcut, scan all folders, verify a move, or preserve protected objects. Android does not expose Pixel Launcher's private layout database to this app. The implementation uses accessibility and verified gestures; identical shortcuts or a page before a widget page whose every shortcut changes position may require manual preparation. Back up your layout separately; an interrupted rebuild can leave a partially reorganized workspace.
 
 Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitHub Actions release uses the existing signing key.

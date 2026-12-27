@@ -4,7 +4,8 @@ import java.util.*;
 /** Full-workspace migration, recalculate locations after each verified drag and page collapse. */
 final class RebuildPlan {
     final int cells, limit;
-    final boolean fixedFirst;
+    final int retainedPrefix;
+    final Set<String> keepers=new HashSet<>();
     final List<String[]> desired=new ArrayList<>();
     final Map<String,String> labels;
     final Set<String> inventory;
@@ -13,11 +14,11 @@ final class RebuildPlan {
     boolean restoring=false;
     RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols){
         this.cells=cells;this.limit=limit;labels=new HashMap<>();
-        boolean fixed=false;for(int i=0;i<ids.length;i++){
-            if(LayoutPlan.blocked(ids[i])){if(i>=cells)throw new IllegalArgumentException("A widget on page "+(i/cells+1)+" prevents safe page replacement.");fixed=true;}
+        int lastWidget=-1;for(int i=0;i<ids.length;i++){
+            if(LayoutPlan.blocked(ids[i])){lastWidget=i/cells;}
             else if(ids[i]!=null&&labels.put(ids[i],names[i])!=null)throw new IllegalArgumentException("Identical shortcuts cannot be distinguished: "+names[i]);
         }
-        fixedFirst=fixed;inventory=new HashSet<>(labels.keySet());
+        retainedPrefix=lastWidget+1;inventory=new HashSet<>(labels.keySet());
         for(int i=0;i<ids.length;i+=cells)desired.add(Arrays.copyOfRange(ids,i,i+cells));
         // Clear all requested sources before fitting them, so cyclic changes need no extra space.
         Map<LayoutPlan.Command,String> requests=new LinkedHashMap<>();
@@ -50,23 +51,36 @@ final class RebuildPlan {
             if(!filled)throw new IllegalArgumentException("Pixel Launcher cannot retain an empty intermediate page "+(i+1));
         }
         if(desired.size()>limit)throw new IllegalArgumentException("Not enough page capacity.");
+        // Widget pages cannot disappear. Keep an unchanged shortcut on any intervening
+        // unprotected page so its page number cannot collapse before a widget page.
+        for(int pg=0;pg<retainedPrefix;pg++){
+            boolean widget=false;for(int j=0;j<cells;j++)if(LayoutPlan.blocked(ids[pg*cells+j]))widget=true;
+            if(widget)continue;
+            String keeper=null;
+            for(int j=0;j<cells;j++)if(movable(ids[pg*cells+j])&&Objects.equals(ids[pg*cells+j],desired.get(pg)[j])){keeper=ids[pg*cells+j];break;}
+            if(keeper==null)throw new IllegalArgumentException("Cannot keep the position of page "+(pg+1)+" before a widget page: every existing shortcut is changing position.");
+            keepers.add(keeper);
+        }
         for(int i=0;i<desired.size();i++)anchors.add(null);
+        int stagedGroups=0;for(String[] a:desired){for(String id:a)if(stageable(id)){stagedGroups++;break;}}
+        if(ids.length/cells+stagedGroups>limit)throw new IllegalArgumentException("Page limit is too low for the replacement workspace; increase it in settings.");
     }
     static boolean empty(String[] a){for(String s:a)if(s!=null)return false;return true;}
     int find(String[] a,String id){for(int i=0;i<a.length;i++)if(Objects.equals(a[i],id))return i;return -1;}
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
-    int count(){int n=inventory.size();if(fixedFirst)for(String id:desired.get(0))if(movable(id))n++;return n;}
+    boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
+    int count(){int n=inventory.size()-keepers.size();for(int pg=0;pg<retainedPrefix;pg++)for(String id:desired.get(pg))if(stageable(id))n++;return n;}
     LayoutPlan.Move next(String[] actual){
         Set<String> now=new HashSet<>();for(String id:actual)if(movable(id)&&!now.add(id))throw new IllegalStateException("Duplicate identity during rebuild.");
         if(!inventory.equals(now))throw new IllegalStateException("Workspace inventory changed; stopped to protect shortcuts.");
         while(group<desired.size()){
             String[] a=desired.get(group);String anchor=anchors.get(group);
             int dest=anchor==null?actual.length/cells:find(actual,anchor)/cells;
-            if(anchor==null){for(int j=0;j<cells;j++)if(movable(a[j])){
+            if(anchor==null){for(int j=0;j<cells;j++)if(stageable(a[j])){
                 if(dest>=limit)throw new IllegalStateException("No room for another temporary page.");
                 anchors.set(group,a[j]);return new LayoutPlan.Move(find(actual,a[j]),dest*cells+j,labels.get(a[j]),true);
             }group++;continue;}
-            for(int j=0;j<cells;j++)if(movable(a[j])){
+            for(int j=0;j<cells;j++)if(stageable(a[j])){
                 int from=find(actual,a[j]),to=dest*cells+j;
                 if(from==to)continue;
                 if(actual[to]!=null)throw new IllegalStateException("Replacement cell unexpectedly occupied.");
@@ -74,11 +88,14 @@ final class RebuildPlan {
             }
             group++;
         }
-        if(fixedFirst){String[] a=desired.get(0);for(int j=0;j<cells;j++)if(movable(a[j])){
-            int from=find(actual,a[j]);if(from==j)continue;
-            if(actual[j]!=null)throw new IllegalStateException("Original protected page did not empty.");
-            return new LayoutPlan.Move(from,j,labels.get(a[j]),true);
-        }}
+        for(int pg=0;pg<retainedPrefix;pg++){
+            String[] a=desired.get(pg);
+            for(int j=0;j<cells;j++)if(stageable(a[j])){
+                int from=find(actual,a[j]),to=pg*cells+j;if(from==to)continue;
+                if(actual[to]!=null)throw new IllegalStateException("Reserved original page did not empty.");
+                return new LayoutPlan.Move(from,to,labels.get(a[j]),true);
+            }
+        }
         if(actual.length!=desired.size()*cells)throw new IllegalStateException("Launcher retained an unexpected page; inspect before cleanup.");
         for(int i=0;i<actual.length;i++)if(!Objects.equals(actual[i],desired.get(i/cells)[i%cells]))throw new IllegalStateException("Final workspace differs from requested rebuild.");
         return null;
