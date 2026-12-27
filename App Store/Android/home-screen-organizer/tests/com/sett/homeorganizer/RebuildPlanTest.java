@@ -43,6 +43,10 @@ public class RebuildPlanTest {
     List<String> compact=new ArrayList<>();for(int i=0;i<current.length;i+=4){String[] p=Arrays.copyOfRange(current,i,i+4);if(!RebuildPlan.empty(p))Collections.addAll(compact,p);}current=compact.toArray(new String[0]);
   }
   check(Arrays.equals(current,new String[]{null,"Chrome",null,null,null,null,null,"Drive","A",null,"B",null,"C",null,"D",null}));
+  String[] previouslyStaged={"A",null,"B",null,null,"Chrome",null,null};
+  Map<Integer,List<String>> staging=new HashMap<>();staging.put(0,Arrays.asList("Chrome"));
+  RebuildPlan reused=new RebuildPlan(previouslyStaged,previouslyStaged,4,16,LayoutPlan.parseCommands("Chrome, page 1, row 1, column 2",2,2,16),2,staging);
+  check("Chrome".equals(reused.anchors.get(0)));check(reused.count()==2);check(!reused.next(previouslyStaged).name.equals("Chrome"));
   LayoutPlan.CachedMove c=LayoutPlan.cachedMove(new String[]{"A",null,"B",null},2,new LayoutPlan.Move(0,4,"A",true));
   check(c.removedPage==0&&c.destinationPage==1&&Arrays.equals(c.grid,new String[]{"B",null,"A",null}));
   LayoutPlan.CachedMove folder=LayoutPlan.cachedMove(new String[]{"Folder: Tools","A",null,null},2,new LayoutPlan.Move(0,3,"Folder: Tools",true));
