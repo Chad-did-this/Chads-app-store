@@ -49,4 +49,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="home-screen-organizer-v2.0.$GITHUB_RUN_NUMBER"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-screen-organizer.apk dist/home-screen-organizer.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer 3.0.4 (build $GITHUB_RUN_NUMBER)" --notes "Full workspace rebuild, simple app/page commands, local layout inventory and cleanup verification."
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-screen-organizer.apk dist/home-screen-organizer.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer 3.0.5 (build $GITHUB_RUN_NUMBER)" --notes "Full workspace rebuild, simple app/page commands, local layout inventory and cleanup verification."

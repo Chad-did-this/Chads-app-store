@@ -19,3 +19,5 @@ After the initial inventory, verified workspace moves update cached page, slot a
 Individual folder members are first extracted to a nearby empty workspace slot, and only then moved as normal workspace shortcuts. The drag waits for the folder to close before crossing pages and logs pickup, edge travel, and release.
 
 Cancelled gestures retain the existing plan and retry the same source and destination up to three times after confirming the source is still available. The app uses the device long-press setting rather than a fixed 850 ms hold.
+
+A continuous non-zero pickup path holds within touch slop, lifts, and settles without a zero-length initial stroke. A notification shade interruption is detected and dismissed before retrying a saved move; the retry button persists when the overlay is recreated.
