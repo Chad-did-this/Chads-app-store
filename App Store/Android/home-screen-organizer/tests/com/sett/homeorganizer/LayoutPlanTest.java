@@ -74,6 +74,16 @@ class LayoutPlanTest {
  check(LayoutPlan.onStagingPage(new String[]{"A",null,"Drive",null},2,"Drive",Collections.emptyList()));
  check(LayoutPlan.onStagingPage(new String[]{"Unrelated",null,"Drive","Chrome"},2,"Chrome",Arrays.asList("Drive")));
  check(!LayoutPlan.onStagingPage(new String[]{"Unrelated","Drive","Chrome",null},2,"Drive",Arrays.asList("Chrome")));
+ // Adding a second YT Music shortcut must not be mistaken for the
+ // already-present copy; the complete observed cell delta identifies it.
+ String[] twoSource={"YT Music",null,"Other",null};
+ LayoutPlan.Move addCopy=new LayoutPlan.Move(-1,1,"YT Music",true);
+ check(LayoutPlan.locateExternalDrop(twoSource,2,addCopy,new String[]{"YT Music","YT Music"})==1);
+ check(Arrays.equals(LayoutPlan.cachedExternalMove(twoSource,2,addCopy,1,new String[]{"YT Music","YT Music"}),new String[]{"YT Music","YT Music","Other",null}));
+ String[] twoWorkspace={"YT Music",null,"YT Music","Other"};
+ LayoutPlan.Move moveCopy=new LayoutPlan.Move(2,1,"YT Music",true);
+ LayoutPlan.Move observedCopy=LayoutPlan.locateWorkspaceDrop(twoWorkspace,2,moveCopy,new String[]{"YT Music","YT Music"});
+ check(observedCopy!=null&&observedCopy.to==1);
  System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
