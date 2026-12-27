@@ -29,7 +29,10 @@ final class RebuildPlan {
         }
         List<String> displaced=new ArrayList<>();
         Set<Integer> reserved=new HashSet<>();
-        for(Map.Entry<LayoutPlan.Command,String> e:requests.entrySet()){
+        // Reserve exact positions before flexible page-only commands, regardless of input order.
+        List<Map.Entry<LayoutPlan.Command,String>> ordered=new ArrayList<>(requests.entrySet());
+        ordered.sort(Comparator.comparingInt(e->e.getKey().row>0?0:1));
+        for(Map.Entry<LayoutPlan.Command,String> e:ordered){
             LayoutPlan.Command c=e.getKey();String[] a=desired.get(c.page);int pos=-1;
             if(c.row>0)pos=(c.row-1)*cols+c.col-1;
             else for(int j=0;j<cells;j++)if(a[j]==null&&!reserved.contains(c.page*cells+j)){pos=j;break;}
@@ -69,9 +72,6 @@ final class RebuildPlan {
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
     boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
     int count(){int n=inventory.size()-keepers.size();for(int pg=0;pg<retainedPrefix;pg++)for(String id:desired.get(pg))if(stageable(id))n++;return n;}
-    void cancelUnstarted(LayoutPlan.Move m,int pageCount){
-        if(group<anchors.size()&&m.to/cells==pageCount&&anchors.get(group)!=null&&LayoutPlan.eq(labels.get(anchors.get(group)),m.name))anchors.set(group,null);
-    }
     LayoutPlan.Move next(String[] actual){
         Set<String> now=new HashSet<>();for(String id:actual)if(movable(id)&&!now.add(id))throw new IllegalStateException("Duplicate identity during rebuild.");
         if(!inventory.equals(now))throw new IllegalStateException("Workspace inventory changed; stopped to protect shortcuts.");
