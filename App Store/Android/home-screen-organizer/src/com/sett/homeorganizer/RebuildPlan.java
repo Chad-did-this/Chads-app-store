@@ -10,7 +10,7 @@ final class RebuildPlan {
     final Map<String,String> labels;
     final Set<String> inventory;
     final Map<String,List<String>> copies=new LinkedHashMap<>();
-    int extraCopiesBehind;
+    int extraCopiesBehind;boolean frontPacking;int frontPageCount;int[] quota;String[] protectedLayout;final Set<String> frontIds=new HashSet<>();final Set<String> frontLabels=new HashSet<>();
     final List<String> anchors=new ArrayList<>();
     int group,plannedMoves;boolean directPlacement;
     RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols){this(ids,names,cells,limit,commands,cols,Collections.emptyMap());}
@@ -22,6 +22,12 @@ final class RebuildPlan {
         }
         retainedPrefix=lastWidget+1;group=retainedPrefix;inventory=new HashSet<>(labels.keySet());
         for(String id:ids)if(movable(id))copies.computeIfAbsent(LayoutPlan.key(labels.get(id)),k->new ArrayList<>()).add(id);
+        if(LayoutPlan.frontGroup(commands)){
+            frontPacking=true;directPlacement=true;
+            for(LayoutPlan.Command c:commands){String key=LayoutPlan.key(c.name);List<String> matching=copies.get(key);if(matching==null||matching.isEmpty())throw new IllegalArgumentException("Shortcut not on workspace yet: "+c.name);frontLabels.add(key);frontIds.addAll(matching);}
+            initializeFront(ids);
+            group=desired.size();plannedMoves=preflight(ids);buildFlexibleTarget(ids);return;
+        }
         // Requested pages are reserved for instructed shortcuts. Unassigned objects
         // are kept intact and packed in original order into the remaining pages.
         Map<LayoutPlan.Command,String> requests=new LinkedHashMap<>();
@@ -101,6 +107,58 @@ final class RebuildPlan {
             }
         }
     }
+    // Group mode fixes only page quotas and widget positions. It does not
+    // require a name, order, row, or column for any individual app.
+    void initializeFront(String[] ids){
+        protectedLayout=new String[retainedPrefix*cells];
+        for(int i=0;i<protectedLayout.length;i++)if(LayoutPlan.blocked(ids[i]))protectedLayout[i]=ids[i];
+        frontPageCount=LayoutPlan.frontPages(ids,cells,frontIds.size(),limit);
+        int pages=Math.max(frontPageCount,retainedPrefix),other=inventory.size()-frontIds.size(),remaining=frontIds.size();
+        List<Integer> counts=new ArrayList<>();
+        for(int pg=0;pg<pages||other>0;pg++){
+            if(pg>=limit)throw new IllegalArgumentException("Not enough capacity to retain all shortcuts.");
+            int free=cells;for(int j=0;j<cells;j++){int i=pg*cells+j;if(i<protectedLayout.length&&protectedLayout[i]!=null)free--;}
+            int n=pg<frontPageCount?Math.min(free,remaining):Math.min(free,other);
+            if(pg<frontPageCount)remaining-=n;else other-=n;
+            if(n==0&&free==cells)throw new IllegalArgumentException("Cannot retain an empty page before a widget page.");
+            counts.add(n);
+        }
+        quota=counts.stream().mapToInt(Integer::intValue).toArray();
+        for(int i=0;i<quota.length;i++)anchors.add(null);
+        buildFlexibleTarget(ids);
+    }
+    boolean isCorrectCategory(String id,int pg){return movable(id)&&((pg<frontPageCount)==frontIds.contains(id));}
+    void buildFlexibleTarget(String[] actual){
+        desired.clear();Set<String> used=new HashSet<>();int[] kept=new int[quota.length];
+        for(int pg=0;pg<quota.length;pg++){
+            String[] target=new String[cells];
+            for(int j=0;j<cells;j++){
+                int i=pg*cells+j;if(i<protectedLayout.length&&protectedLayout[i]!=null){target[j]=protectedLayout[i];continue;}
+                if(i<actual.length&&kept[pg]<quota[pg]&&isCorrectCategory(actual[i],pg)){
+                    target[j]=actual[i];used.add(actual[i]);kept[pg]++;
+                }
+            }
+            desired.add(target);
+        }
+        // Retain the good shortcuts first; only the deficits need a move.
+        for(String id:actual)if(movable(id)&&!used.contains(id)){
+            for(int pg=0;pg<quota.length;pg++)if(kept[pg]<quota[pg]&&isCorrectCategory(id,pg)){
+                int slot=firstFree(desired.get(pg));if(slot<0)throw new IllegalStateException("Front-group capacity changed.");
+                desired.get(pg)[slot]=id;kept[pg]++;break;
+            }
+        }
+        for(int pg=0;pg<quota.length;pg++)if(kept[pg]!=quota[pg])throw new IllegalStateException("Front-group shortcut counts changed.");
+    }
+    int categoryScore(String[] names){
+        if(!frontPacking)return 0;int score=0;
+        for(int pg=0;pg<quota.length;pg++){
+            int count=0;for(int j=0;j<cells;j++){int i=pg*cells+j;if(i>=names.length)break;String n=names[i];
+                if(movable(n)&&((pg<frontPageCount)==frontLabels.contains(LayoutPlan.key(n))))count++;
+            }score+=Math.min(count,quota[pg]);
+        }
+        return score;
+    }
+    boolean flexibleProgress(String[] before,String[] after){return frontPacking&&categoryScore(after)>categoryScore(before);}
     boolean seedStagingPages(String[] ids,int frontPages,Map<Integer,? extends Collection<String>> groups){
         boolean seeded=false;int last=retainedPrefix-1;
         for(int pg=retainedPrefix;pg<frontPages;pg++){
@@ -137,7 +195,7 @@ final class RebuildPlan {
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
     boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
     int count(){return plannedMoves;}
-    String targetSummary(){StringBuilder s=new StringBuilder("Final pages="+desired.size()+"; protected prefix="+retainedPrefix+"; direct="+directPlacement+"; extra copies behind requested pages="+extraCopiesBehind);for(int pg=0;pg<desired.size();pg++){int icons=0,widgets=0;for(String id:desired.get(pg))if(LayoutPlan.blocked(id))widgets++;else if(id!=null)icons++;s.append("; P").append(pg+1).append("=").append(icons).append(" icons + ").append(widgets).append(" widget cells");}return s.toString();}
+    String targetSummary(){StringBuilder s=new StringBuilder("Final pages="+desired.size()+"; protected prefix="+retainedPrefix+"; direct="+directPlacement+(frontPacking?"; flexible front pages="+frontPageCount:"; extra copies behind requested pages="+extraCopiesBehind));for(int pg=0;pg<desired.size();pg++){int icons=0,widgets=0;for(String id:desired.get(pg))if(LayoutPlan.blocked(id))widgets++;else if(id!=null)icons++;s.append("; P").append(pg+1).append("=").append(icons).append(" icons + ").append(widgets).append(" widget cells");}return s.toString();}
     // Replacement pages are temporary: stage group membership first, exact cells later.
     // An anchor follows the real shortcut through native page collapse.
     boolean grouping(){return group<desired.size();}
@@ -180,7 +238,7 @@ final class RebuildPlan {
     LayoutPlan.Move next(String[] actual){
         Set<String> now=new HashSet<>();for(String id:actual)if(movable(id)&&!now.add(id))throw new IllegalStateException("Duplicate identity during rebuild.");
         if(!inventory.equals(now))throw new IllegalStateException("Workspace inventory changed; stopped to protect shortcuts.");
-        actual=canonicalCopies(actual);
+        if(frontPacking)buildFlexibleTarget(actual);else actual=canonicalCopies(actual);
         while(group<desired.size()){
             String[] a=desired.get(group);String anchor=anchors.get(group);
             int dest=anchor==null?actual.length/cells:find(actual,anchor)/cells;
@@ -208,7 +266,7 @@ final class RebuildPlan {
             String[] a=desired.get(pg);
             for(int j=0;j<cells;j++)if(stageable(a[j])){
                 int from=find(actual,a[j]),to=pg*cells+j;if(from==to)continue;
-                if(actual[to]!=null)return correctionMove(actual);
+                if(actual[to]!=null||!safeSource(actual,from,to))return correctionMove(actual);
                 return new LayoutPlan.Move(from,to,labels.get(a[j]),true);
             }
         }
@@ -216,6 +274,11 @@ final class RebuildPlan {
     }
     // The final map can detect a slipped gesture after replacement staging.
     // Correct the specific remaining mismatch without rebuilding every page.
+    boolean safeSource(String[] actual,int from,int to){
+        int pg=from/cells;if(!frontPacking||pg==to/cells||pg>=retainedPrefix)return true;
+        for(int j=0;j<cells;j++)if(pg*cells+j!=from&&actual[pg*cells+j]!=null)return true;
+        return false;
+    }
     LayoutPlan.Move correctionMove(String[] actual){
         int total=desired.size()*cells;
         for(int i=0;i<Math.max(total,actual.length);i++){
@@ -231,13 +294,13 @@ final class RebuildPlan {
             int from=find(actual,wanted);if(from<0)throw new IllegalStateException("Missing shortcut for final correction.");
             if(from==to)continue;
             if(to/cells>actual.length/cells)continue;
-            if(to>=actual.length||actual[to]==null)return new LayoutPlan.Move(from,to,labels.get(wanted),true);
+            if(to>=actual.length||actual[to]==null){if(safeSource(actual,from,to))return new LayoutPlan.Move(from,to,labels.get(wanted),true);continue;}
             if(occupied<0)occupied=to;
         }
         if(occupied>=0){
-            for(int i=0;i<actual.length;i++)if(actual[i]==null&&(i>=total||desired.get(i/cells)[i%cells]==null))
+            for(int i=0;i<actual.length;i++)if(actual[i]==null&&(i>=total||desired.get(i/cells)[i%cells]==null)&&safeSource(actual,occupied,i))
                 return new LayoutPlan.Move(occupied,i,labels.get(actual[occupied]),true);
-            if(actual.length/cells<limit)return new LayoutPlan.Move(occupied,actual.length,labels.get(actual[occupied]),true);
+            if(actual.length/cells<limit&&safeSource(actual,occupied,actual.length))return new LayoutPlan.Move(occupied,actual.length,labels.get(actual[occupied]),true);
             throw new IllegalStateException("No safe space for final correction.");
         }
         if(actual.length!=total)throw new IllegalStateException("Launcher retained an unexpected empty page.");
