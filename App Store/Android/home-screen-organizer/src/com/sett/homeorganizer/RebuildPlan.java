@@ -106,6 +106,8 @@ final class RebuildPlan {
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
     boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
     int count(){return plannedMoves;}
+    void reconcileWrongPage(LayoutPlan.Move intended,LayoutPlan.Move actual){if(intended.to/cells==actual.to/cells||group>=anchors.size())return;String anchor=anchors.get(group);if(anchor!=null&&LayoutPlan.eq(labels.get(anchor),intended.name))anchors.set(group,null);}
+    void reconcileAfterPageMap(LayoutPlan.Move intended,String[] actual){if(intended==null||group>=anchors.size())return;String anchor=anchors.get(group);if(anchor!=null&&LayoutPlan.eq(labels.get(anchor),intended.name)&&find(actual,anchor)/cells!=intended.to/cells)anchors.set(group,null);}
     LayoutPlan.Move next(String[] actual){
         Set<String> now=new HashSet<>();for(String id:actual)if(movable(id)&&!now.add(id))throw new IllegalStateException("Duplicate identity during rebuild.");
         if(!inventory.equals(now))throw new IllegalStateException("Workspace inventory changed; stopped to protect shortcuts.");
