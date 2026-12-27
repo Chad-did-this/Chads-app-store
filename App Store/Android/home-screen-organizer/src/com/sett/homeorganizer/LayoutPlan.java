@@ -59,6 +59,25 @@ final class LayoutPlan {
         }
         return out;
     }
+    // Temporary extraction uses a central workspace row, away from the top remove target.
+    static int extractionSlot(String[] grid,int cols,int rows,int sourcePage,int limit){
+        int cells=cols*rows,pages=grid.length/cells,center=rows/2;
+        int minRow=Math.max(1,rows/3),maxRow=Math.min(rows-1,rows*2/3);
+        for(int distance=0;distance<pages;distance++){
+            int[] candidates=distance==0?new int[]{sourcePage}:new int[]{sourcePage+distance,sourcePage-distance};
+            for(int pg:candidates){
+                if(pg<0||pg>=pages)continue;
+                for(int delta=0;delta<rows;delta++){
+                    int[] candidateRows=delta==0?new int[]{center}:new int[]{center+delta,center-delta};
+                    for(int rr:candidateRows)if(rr>=minRow&&rr<=maxRow)for(int col=0;col<cols;col++){
+                        int i=pg*cells+rr*cols+col;
+                        if(grid[i]==null)return i;
+                    }
+                }
+            }
+        }
+        return pages<limit?grid.length+center*cols:-1;
+    }
     static final class Move{
         final int from,to;final String name;final boolean staging;
         Move(int from,int to,String name,boolean staging){this.from=from;this.to=to;this.name=name;this.staging=staging;}
