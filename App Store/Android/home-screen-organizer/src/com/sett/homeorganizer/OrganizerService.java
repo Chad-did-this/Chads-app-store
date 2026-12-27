@@ -149,13 +149,9 @@ public class OrganizerService extends AccessibilityService {
  if(sources.size()>1||sources.isEmpty()&&(!installed.contains(LayoutPlan.key(c.name))||duplicateInstalled.contains(LayoutPlan.key(c.name))))throw new IllegalArgumentException("Cannot uniquely identify "+c.name);
  // Folder extraction is its own verified operation. Prefer a free slot on
  // that same page; once released, the normal workspace rebuild can stage it far away.
- int spot=-1;
  int sourcePage=sources.isEmpty()?scanned.size()-1:sources.get(0).page;
- for(int distance=0;distance<scanned.size()&&spot<0;distance++){
-  int[] candidates={sourcePage+distance,sourcePage-distance};
-  for(int pg:candidates){if(pg<0||pg>=scanned.size())continue;for(int j=0;j<cells;j++)if(grid[pg*cells+j]==null){spot=pg*cells+j;break;}if(spot>=0)break;}
- }
- if(spot<0){if(scanned.size()>=limit)throw new IllegalArgumentException("No temporary page capacity for "+c.name);spot=grid.length;}
+ int spot=LayoutPlan.extractionSlot(grid,cols,rows,sourcePage,limit);
+ if(spot<0)throw new IllegalArgumentException("No safe temporary workspace cell for "+c.name);
  if(extract==null)extract=new LayoutPlan.Move(-1,spot,c.name,true);
  }}
  // Check all present identities and protected page limitations before any extraction.
@@ -265,18 +261,19 @@ public class OrganizerService extends AccessibilityService {
  }
  void nav(int dest,Runnable done){if(page==dest){if(!same(names(readPage()),scanned.get(page))){navigationMismatch();return;}done.run();return;}int dir=dest>page?1:-1;swipe(dir,()->later(420,()->{int next=page+dir;if(next<0||next>=scanned.size()||!same(names(readPage()),scanned.get(next))){navigationMismatch();return;}page=next;nav(dest,done);}));}
  void execute(LayoutPlan.Move m){if(activeMove!=m)gestureRetries=0;activeMove=m;if(m.to/cells>scanned.size()){fail("Cannot skip empty pages.");return;}message.setText("Moving "+m.name+" → P"+(m.to/cells+1)+" • "+moved+" done");log("In progress: "+m.name+" → P"+(m.to/cells+1)+" slot "+(m.to%cells+1)+"; "+moved+" verified moves.");
- if(m.from>=0){nav(m.from/cells,()->{Icon src=readPage()[m.from%cells];if(src==null||src.block||!LayoutPlan.eq(src.name,m.name)){fail("Source icon changed.");return;}beginDrag(src,page,m);});return;}
+ if(m.from>=0){nav(m.from/cells,()->{Icon src=readPage()[m.from%cells];if(src==null||src.block||!LayoutPlan.eq(src.name,m.name)){fail("Source icon changed.");return;}beginDrag(src,page,m,false);});return;}
  List<Source> srcs=external.getOrDefault(LayoutPlan.key(m.name),Collections.emptyList());
- if(srcs.size()==1){Source src=srcs.get(0);nav(src.page,()->{if(src.parent==null){AccessibilityNodeInfo rt=root(),dock=id(rt,"hotseat");List<Icon> icons=listIcons(dock,false);if(dock!=null)dock.recycle();if(rt!=null)rt.recycle();Icon match=unique(icons,m.name);if(match==null){fail("Dock shortcut changed.");return;}beginDrag(match,page,m);}else openFolder(src.parent,0,()->findExternal("folder_content",m,page,0,new HashSet<>()),()->fail("Source folder did not open: "+src.parent.name));});return;}
+ if(srcs.size()==1){Source src=srcs.get(0);nav(src.page,()->{if(src.parent==null){AccessibilityNodeInfo rt=root(),dock=id(rt,"hotseat");List<Icon> icons=listIcons(dock,false);if(dock!=null)dock.recycle();if(rt!=null)rt.recycle();Icon match=unique(icons,m.name);if(match==null){fail("Dock shortcut changed.");return;}beginDrag(match,page,m,false);}else openFolder(src.parent,0,()->findExternal("folder_content",m,page,0,new HashSet<>()),()->fail("Source folder did not open: "+src.parent.name));});return;}
  if(srcs.size()>1){fail("Ambiguous source.");return;}
  nav(Math.min(m.to/cells,scanned.size()-1),()->gesture(w*.5f,hh*.73f,w*.5f,hh*.22f,360,()->later(450,()->findExternal("apps_list_view",m,page,0,new HashSet<>()))));
  }
  Icon unique(List<Icon> icons,String name){Icon hit=null;for(Icon i:icons)if(LayoutPlan.eq(i.name,name)){if(hit!=null)throw new IllegalArgumentException("Ambiguous visible label "+name);hit=i;}return hit;}
- void findExternal(String container,LayoutPlan.Move m,int pg,int tries,Set<String> seen){AccessibilityNodeInfo rt=root(),list=id(rt,container);if(rt!=null)rt.recycle();if(list==null)throw new IllegalStateException("Source list not available.");List<Icon> icons=listIcons(list,false);Icon icon=unique(icons,m.name);if(icon!=null){list.recycle();beginDrag(icon,pg,m);return;}StringBuilder key=new StringBuilder();for(Icon i:icons)key.append(i.name).append('|');boolean more=seen.add(key.toString())&&tries<80&&list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);list.recycle();if(!more){fail("Cannot find "+m.name+" in "+container+". No new shortcut created.");return;}later(350,()->findExternal(container,m,pg,tries+1,seen));}
+ void findExternal(String container,LayoutPlan.Move m,int pg,int tries,Set<String> seen){AccessibilityNodeInfo rt=root(),list=id(rt,container);if(rt!=null)rt.recycle();if(list==null)throw new IllegalStateException("Source list not available.");List<Icon> icons=listIcons(list,false);Icon icon=unique(icons,m.name);if(icon!=null){list.recycle();beginDrag(icon,pg,m,"apps_list_view".equals(container));return;}StringBuilder key=new StringBuilder();for(Icon i:icons)key.append(i.name).append('|');boolean more=seen.add(key.toString())&&tries<80&&list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);list.recycle();if(!more){fail("Cannot find "+m.name+" in "+container+". No new shortcut created.");return;}later(350,()->findExternal(container,m,pg,tries+1,seen));}
  GestureDescription.StrokeDescription seg(GestureDescription.StrokeDescription prev,float ax,float ay,float bx,float by,long ms,boolean keep){Path p=new Path();p.moveTo(ax,ay);if(ax!=bx||ay!=by)p.lineTo(bx,by);else{p.lineTo(ax+1,ay);p.lineTo(ax,ay);}return prev==null?new GestureDescription.StrokeDescription(p,0,ms,keep):prev.continueStroke(p,0,ms,keep);}
- void beginDrag(Icon src,int pg,LayoutPlan.Move m){
+ void beginDrag(Icon src,int pg,LayoutPlan.Move m,boolean fromDrawer){
  if(!launcherActive()){fail("Launcher not active before pickup.");return;}
  final boolean fromFolder=folderOpen();
+ final float liftX=fromDrawer?w*.5f:src.x;
  float liftY=Math.max(hh*.19f,src.y-dp(75));
  if(fromFolder){
  AccessibilityNodeInfo rt=root(),content=id(rt,"folder_content"),title=id(rt,"folder_name");
@@ -284,25 +281,26 @@ public class OrganizerService extends AccessibilityService {
  if(title!=null){area.union(bounds(title));title.recycle();}if(content!=null)content.recycle();if(rt!=null)rt.recycle();
  float down=area.bottom+dp(65),up=area.top-dp(65);
  liftY=down<hh*.75f?down:Math.max(hh*.13f,up);
- }else if(m.from<0)liftY=hh*.15f;
- if(Math.abs(liftY-src.y)<dp(30))liftY=Math.min(hh*.7f,src.y+dp(95));
+ }else if(m.from<0)liftY=hh*.49f;
+ if(Math.hypot(liftX-src.x,liftY-src.y)<dp(30))liftY=Math.min(hh*.7f,src.y+dp(95));
  final float yy=liftY;
  dragging=true;dragGrid=null;overlayTouch(false);
- log("Pickup "+m.name+" at "+Math.round(src.x)+","+Math.round(src.y)+"; folder="+fromFolder+"; exitY="+Math.round(yy));
- long holdMs=Math.max(ViewConfiguration.getLongPressTimeout()+100,gestureRetries==0?710:gestureRetries==1?650:850);
- long liftMs=Math.max(250,Math.min(650,Math.round(Math.abs(yy-src.y)/1.5f))),waitMs=fromFolder?650:150;float speed=Math.max(.5f,Math.abs(yy-src.y)/liftMs);
+ log("Pickup "+m.name+" at "+Math.round(src.x)+","+Math.round(src.y)+"; source="+(fromDrawer?"drawer":fromFolder?"folder":"workspace/dock")+"; exit="+Math.round(liftX)+","+Math.round(yy));
+ long holdMs=Math.max(ViewConfiguration.getLongPressTimeout()+100,gestureRetries==0?(fromDrawer?680:710):gestureRetries==1?650:850);
+ float travel=(float)Math.hypot(liftX-src.x,yy-src.y);
+ long liftMs=Math.max(250,Math.min(650,Math.round(travel/1.5f))),waitMs=fromFolder?650:fromDrawer?250:150;float speed=Math.max(.5f,travel/liftMs);
  Path pickup=new Path();pickup.moveTo(src.x,src.y);
  dwellPath(pickup,src.x,src.y,speed*holdMs);
- pickup.lineTo(src.x,yy);
- dwellPath(pickup,src.x,yy,speed*waitMs);
+ pickup.lineTo(liftX,yy);
+ dwellPath(pickup,liftX,yy,speed*waitMs);
  log("Continuous pickup path: "+holdMs+"ms hold, "+liftMs+"ms lift, "+waitMs+"ms settle; retry "+gestureRetries);
  GestureDescription.StrokeDescription move=new GestureDescription.StrokeDescription(pickup,0,holdMs+liftMs+waitMs,true);
  dispatch(move,()->{
- if(fromFolder&&folderOpen()){
- log("Folder still open; waiting for exit before staging "+m.name);
- awaitFolderExit(move,src,yy,pg,m,0);return;
+ if((fromFolder||fromDrawer)&&sourcePanelOpen(fromDrawer)){
+ log("Source panel still open; waiting for exit before staging "+m.name);
+ awaitSourceExit(move,src,liftX,yy,pg,m,fromDrawer,0);return;
  }
- log("Picked up "+m.name+"; route to P"+(m.to/cells+1));drag(move,src.x,yy,pg,m);
+ log("Picked up "+m.name+"; route to P"+(m.to/cells+1));drag(move,liftX,yy,pg,m);
  });
  }
  // Keep contact inside touch slop while providing a nonzero trajectory.
@@ -310,14 +308,19 @@ public class OrganizerService extends AccessibilityService {
  while(distance>=4f){p.lineTo(x+2f,y);p.lineTo(x,y);distance-=4f;}
  if(distance>.01f){p.lineTo(x+distance/2f,y);p.lineTo(x,y);}
  }
- void awaitFolderExit(GestureDescription.StrokeDescription prev,Icon src,float yy,int pg,LayoutPlan.Move m,int attempt){
- if(!folderOpen()){log("Confirmed folder closed");drag(prev,src.x,yy,pg,m);return;}
- if(attempt>=2){
- GestureDescription.StrokeDescription cancel=seg(prev,src.x,yy,src.x,src.y,450,false);
- dispatch(cancel,()->{dragging=false;overlayTouch(true);retryGesture("Folder did not release "+m.name);});return;
+ boolean sourcePanelOpen(boolean drawer){
+ if(!drawer)return folderOpen();
+ AccessibilityNodeInfo rt=root(),panel=id(rt,"apps_list_view");
+ boolean open=panel!=null;if(panel!=null)panel.recycle();if(rt!=null)rt.recycle();return open;
  }
- GestureDescription.StrokeDescription wait=seg(prev,src.x,yy,src.x,yy,750,true);
- dispatch(wait,()->awaitFolderExit(wait,src,yy,pg,m,attempt+1));
+ void awaitSourceExit(GestureDescription.StrokeDescription prev,Icon src,float ax,float ay,int pg,LayoutPlan.Move m,boolean drawer,int attempt){
+ if(!sourcePanelOpen(drawer)){log("Confirmed source panel closed");drag(prev,ax,ay,pg,m);return;}
+ if(attempt>=2){
+ GestureDescription.StrokeDescription cancel=seg(prev,ax,ay,src.x,src.y,450,false);
+ dispatch(cancel,()->{dragging=false;overlayTouch(true);retryGesture("Source panel did not release "+m.name);});return;
+ }
+ GestureDescription.StrokeDescription wait=seg(prev,ax,ay,ax,ay,drawer?350:750,true);
+ dispatch(wait,()->awaitSourceExit(wait,src,ax,ay,pg,m,drawer,attempt+1));
  }
  // In spring-loaded drag mode the launcher can scale and shift the workspace.
  // Derive its live grid from existing, uniquely named shortcut bounds, not the normal-mode coordinates.
