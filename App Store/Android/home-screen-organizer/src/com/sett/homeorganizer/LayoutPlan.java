@@ -110,6 +110,12 @@ final class LayoutPlan {
         if(from<0||from>=original.length||original[from]==null||blocked(original[from])||original[from].startsWith("Folder: "))throw new IllegalArgumentException("Invalid shortcut removal.");
         String[] expected=original.clone();expected[from]=null;return expected;
     }
+    // Installed in the drawer is not the same as an observed workspace shortcut.
+    static String unavailableReason(String name,String[] grid,int externalCount){
+        for(String n:grid)if(eq(n,name))return null;
+        if(externalCount==1)return null;
+        return externalCount>1?"multiple scanned sources; not uniquely identifiable":"not found in scanned home-screen pages, folders or dock; drawer ignored";
+    }
     static final class Move{
         final int from,to;final String name;final boolean staging;
         Move(int from,int to,String name,boolean staging){this.from=from;this.to=to;this.name=name;this.staging=staging;}
