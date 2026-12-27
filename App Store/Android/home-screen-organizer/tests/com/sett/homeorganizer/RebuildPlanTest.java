@@ -105,6 +105,28 @@ public class RebuildPlanTest {
   }
   check(Arrays.equals(multiple.canonicalCopies(copyMap),multiple.desired.stream().flatMap(Arrays::stream).toArray(String[]::new)));
   check(copyMap.length==8);
+  // Front mode accepts every already-correct app regardless of its order.
+  String[] correctGroup={"B","A",null,null,"C","X",null,null};
+  RebuildPlan unordered=new RebuildPlan(correctGroup,correctGroup,4,16,LayoutPlan.parseCommands("A, front\nB, front",2,2,16),2);
+  check(unordered.frontPacking&&unordered.frontPageCount==1&&unordered.next(correctGroup)==null);
+  String[] alternate={"A",null,"B",null,null,"X",null,"C"};
+  check(unordered.next(alternate)==null);
+  // Group expands across enough pages including widgets and every copy.
+  String[] mixed={"[protected widget]","B","X","A","C","D","E",null};
+  RebuildPlan front=new RebuildPlan(mixed,mixed,4,16,LayoutPlan.parseCommands("A, front\nB, front\nC, front\nD, front",2,2,16),2);
+  check(front.frontPageCount==2&&front.desired.size()==3);
+  String[] groupMap=mixed;count=0;
+  for(LayoutPlan.Move m;(m=front.next(groupMap))!=null;){check(++count<40);groupMap=LayoutPlan.cachedMove(groupMap,4,m).grid;}
+  check(front.categoryScore(groupMap)==6);
+  check(groupMap[0].equals("[protected widget]"));
+  check(front.next(groupMap)==null);
+  // Realistic 12-page Pixel with no app-specific positions.
+  StringBuilder unorderedPlan=new StringBuilder();for(int i=0;i<49;i++)unorderedPlan.append("G").append(i).append(", front\n");
+  RebuildPlan flexibleLarge=new RebuildPlan(pixel,pixel,24,16,LayoutPlan.parseCommands(unorderedPlan.toString(),4,6,16),4);
+  check(flexibleLarge.frontPageCount==3&&flexibleLarge.desired.size()==6);
+  String[] flexibleMap=pixel;count=0;
+  for(LayoutPlan.Move m;(m=flexibleLarge.next(flexibleMap))!=null;){check(++count<1000);flexibleMap=LayoutPlan.cachedMove(flexibleMap,24,m).grid;}
+  check(flexibleMap.length==6*24&&flexibleLarge.categoryScore(flexibleMap)==110);
   System.out.println("Rebuild and cached movement simulations passed.");
  }
 }
