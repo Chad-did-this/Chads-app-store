@@ -11,3 +11,5 @@ Scan-only mode reads the workspace and folders without entering or saving a plan
 
 ## Commands
 Type `scan`, `put Chrome on page 1`, or `move Chrome to page 2 row 3 column 1` in the app, then Run command / preview layout. The app automatically scans on-device, selects an empty slot (or safely plans overflow), and previews actions. Tap Apply to authorize actual movement. ADB can load the command without performing gestures: `adb shell am start -n com.sett.homeorganizer/.MainActivity --es command '"put Chrome on page 1"'`. Confirm Run and Apply in the app to prevent another app silently rearranging your launcher.
+
+2.1.1 uses native Accessibility CLICK for folder opening and waits for the exact folder title/content before inspection. It polls through launcher animations, retries once, reports unreadable folders (never silently assumes a drawer-only app), and makes the floating controls non-intercepting during injected gestures. Starts scans from the launcher Home action rather than asking users to find page one manually.
