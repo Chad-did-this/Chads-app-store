@@ -23,3 +23,5 @@ Cancelled gestures retain the existing plan and retry the same source and destin
 A continuous non-zero pickup path holds within touch slop, lifts, and settles without a zero-length initial stroke. A notification shade interruption is detected and dismissed before retrying a saved move; the retry button persists when the overlay is recreated.
 
 During drag mode the service fits a live workspace grid from visible shortcut bounds and hovers over the target before release. A rejected drop retries against the saved plan if the source is unchanged.
+
+Pixel Launcher suppresses shortcut accessibility nodes in drag mode on the tested Pixel 8. The fallback grid now uses the measured 85% spring-loaded workspace scale instead of the normal grid.

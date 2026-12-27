@@ -351,7 +351,13 @@ public class OrganizerService extends AccessibilityService {
  }
  float[] fx=axisFit(pairs,0,2,(r-l)/(cols-1)),fy=axisFit(pairs,1,3,(b-t)/(rows-1));
  if(fx!=null&&fy!=null){dragGrid=new float[]{fx[0],fx[1],fy[0],fy[1]};log("Live drag grid P"+(pg+1)+" from "+pairs.size()+" shortcut anchors: "+Arrays.toString(dragGrid));}
- else log("Live drag grid unavailable on P"+(pg+1)+" ("+pairs.size()+" anchors); using last known grid.");
+ else {
+ // Pixel Launcher hides accessibility children during spring-loaded drag mode.
+ // Observed on Pixel 8: from normal x=158/413/668/922 to x=215/431/648/865,
+ // and from y=546/813 to y≈640/867. The measured scale is 0.85.
+ if(dragGrid==null){float scale=.85f,pivotX=w*.5f,pivotY=hh*.49f;dragGrid=new float[]{pivotX+(l-pivotX)*scale,(r-l)*scale/(cols-1),pivotY+(t-pivotY)*scale,(b-t)*scale/(rows-1)};}
+ log("Live drag anchors unavailable on P"+(pg+1)+"; using measured Pixel spring-loaded grid "+Arrays.toString(dragGrid));
+ }
  }
  void drag(GestureDescription.StrokeDescription prev,float ax,float ay,int pg,LayoutPlan.Move m){int dest=m.to/cells;calibrateDragGrid(pg,m.name);int slot=m.to%cells;
  final float tx=dragGrid==null?x(slot):dragGrid[0]+dragGrid[1]*(slot%cols),ty=dragGrid==null?y(slot):dragGrid[2]+dragGrid[3]*(slot/cols);
