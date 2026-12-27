@@ -126,13 +126,21 @@ final class LayoutPlan {
     // differs from the saved destination by exactly one newly created shortcut.
     static String[] cachedExternalMove(String[] original,int cells,Move m,int actualSlot,String[] observed){
         if(m.from>=0||m.to<0||actualSlot<0||actualSlot>=cells||observed.length!=cells||m.to/cells>original.length/cells)return null;
-        for(String s:original)if(eq(s,m.name))return null;
         int dest=m.to/cells,at=dest*cells+actualSlot;
         String[] updated=Arrays.copyOf(original,Math.max(original.length,(dest+1)*cells));
         if(updated[at]!=null)return null;
         updated[at]=m.name;
         for(int i=0;i<cells;i++)if(!eq(updated[dest*cells+i],observed[i]))return null;
         return updated;
+    }
+    // Determine which new cell was added, even if several identical labels
+    // were already on the destination page.
+    static int locateExternalDrop(String[] original,int cells,Move m,String[] observed){
+        int found=-1;
+        for(int j=0;j<observed.length;j++)if(eq(observed[j],m.name)&&cachedExternalMove(original,cells,m,j,observed)!=null){
+            if(found>=0)return -1;found=j;
+        }
+        return found;
     }
     static final class Move{
         final int from,to;final String name;final boolean staging;
@@ -168,23 +176,23 @@ final class LayoutPlan {
     // the intended index. A unique signature identifies the actual drop.
     static Move locateWorkspaceDrop(String[] original,int cells,Move requested,String[] observed){
         if(requested.from<0||observed.length!=cells)return null;
-        int slot=-1;for(int i=0;i<cells;i++)if(eq(observed[i],requested.name)){if(slot>=0)return null;slot=i;}
-        if(slot<0)return null;Move match=null;
-        for(int pg=0;pg<=original.length/cells;pg++){
-            int to=pg*cells+slot;
-            if(to!=requested.from&&to<original.length&&original[to]!=null)continue;
-            Move possible=new Move(requested.from,to,requested.name,requested.staging);
-            try{CachedMove expected=cachedMove(original,cells,possible);
-                if(countApps(expected.destination)==countApps(observed)&&samePage(expected.destination,observed)){
-                    if(match!=null){
-                        // Different pre-drop page numbers may describe the exact same
-                        // resulting map after the sole shortcut's old page disappears.
-                        if(!samePage(cachedMove(original,cells,match).grid,expected.grid))return null;
-                        if(to==requested.to)match=possible;
-                    }else match=possible;
-                }
-            }catch(IllegalArgumentException ignored){}
-        }return match;
+        Move match=null;
+        for(int slot=0;slot<cells;slot++)if(eq(observed[slot],requested.name)){
+            for(int pg=0;pg<=original.length/cells;pg++){
+                int to=pg*cells+slot;
+                if(to!=requested.from&&to<original.length&&original[to]!=null)continue;
+                Move possible=new Move(requested.from,to,requested.name,requested.staging);
+                try{CachedMove expected=cachedMove(original,cells,possible);
+                    if(countApps(expected.destination)==countApps(observed)&&samePage(expected.destination,observed)){
+                        if(match!=null){
+                            if(!samePage(cachedMove(original,cells,match).grid,expected.grid))return null;
+                            if(to==requested.to)match=possible;
+                        }else match=possible;
+                    }
+                }catch(IllegalArgumentException ignored){}
+            }
+        }
+        return match;
     }
     // Unique folder labels identify a folder even when page collapse or a drag
     // changes its slot. For duplicate labels, reuse only an unchanged exact cell.
