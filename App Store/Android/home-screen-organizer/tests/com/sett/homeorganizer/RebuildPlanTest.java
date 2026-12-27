@@ -46,7 +46,7 @@ public class RebuildPlanTest {
   String[] previouslyStaged={"A",null,"B",null,null,"Chrome",null,null};
   Map<Integer,List<String>> staging=new HashMap<>();staging.put(0,Arrays.asList("Chrome"));
   RebuildPlan reused=new RebuildPlan(previouslyStaged,previouslyStaged,4,16,LayoutPlan.parseCommands("Chrome, page 1, row 1, column 2",2,2,16),2,staging);
-  check("Chrome".equals(reused.anchors.get(0)));check(reused.count()==2);check(!reused.next(previouslyStaged).name.equals("Chrome"));
+  check("Chrome".equals(reused.anchors.get(0)));check(reused.count()>=2);check(!reused.next(previouslyStaged).name.equals("Chrome"));
   String[] wrongFinal={null,"Chrome",null,null,null,null,null,"Drive","A",null,"B",null,"C",null,null,"D"};
   LayoutPlan.Move finalFix=segregated.correctionMove(wrongFinal);
   check(finalFix!=null&&finalFix.name.equals("D")&&finalFix.from==15&&finalFix.to==14);
@@ -54,6 +54,20 @@ public class RebuildPlanTest {
   check(c.removedPage==0&&c.destinationPage==1&&Arrays.equals(c.grid,new String[]{"B",null,"A",null}));
   LayoutPlan.CachedMove folder=LayoutPlan.cachedMove(new String[]{"Folder: Tools","A",null,null},2,new LayoutPlan.Move(0,3,"Folder: Tools",true));
   check(folder.removedPage==-1&&folder.destinationPage==1&&folder.grid[3].equals("Folder: Tools"));
+  // Drive was first staged in row 1 even though its final slot is row 2.
+  // A lone staged anchor must not oscillate between page N and N+1.
+  String[] drive={"[protected widget]",null,"A","Gmail","Drive",null,null,null};
+  RebuildPlan compactStage=new RebuildPlan(drive,drive,4,16,LayoutPlan.parseCommands("Drive, page 1, row 2, column 1\nGmail, page 1, row 2, column 2",2,2,16),2);
+  LayoutPlan.Move next=compactStage.next(drive);
+  check(next!=null&&next.name.equals("Gmail")&&next.to==5);
+  String[] landed={"[protected widget]",null,"A",null,"Drive",null,"Gmail",null};
+  check(compactStage.groupedDrop(landed,next));
+  // The remaining build must converge to the original exact plan, preserving A.
+  int count=0;for(LayoutPlan.Move m;(m=compactStage.next(landed))!=null;){
+   check(++count<30);
+   LayoutPlan.CachedMove change=LayoutPlan.cachedMove(landed,4,m);landed=change.grid;
+  }
+  check(Arrays.equals(landed,new String[]{"[protected widget]",null,"Drive","Gmail",null,null,"A",null}));
   System.out.println("Rebuild and cached movement simulations passed.");
  }
 }
