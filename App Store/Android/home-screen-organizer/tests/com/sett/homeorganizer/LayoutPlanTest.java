@@ -22,14 +22,12 @@ class LayoutPlanTest {
  Map<Integer,String> cmd=LayoutPlan.commandTargets(LayoutPlan.parseCommands("put Chrome on page 1\nmove GitHub to page 2 row 2 column 1",2,2,16),new String[]{"[widget]","A",null,"B"},2,2);check(cmd.get(2).equals("Chrome")&&cmd.get(6).equals("GitHub"));
  // Stage on a truly new page; never fill an existing unrelated page.
  String[] stage=new String[48];Arrays.fill(stage,"occupied");stage[24+3*4+2]=null;
- check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),-1,16)==48+3*4);
- check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),5,16)==53);
- check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),0,16)==48+3*4);
+ check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),16)==48);
  String[] staged=Arrays.copyOf(stage,72);staged[48+5]="Google";
- check(LayoutPlan.stagingExtractionSlot(staged,4,6,Arrays.asList("Google"),6,16)==54);
+ check(LayoutPlan.stagingExtractionSlot(staged,4,6,Arrays.asList("Google"),16)==48);
  staged[48+6]="Unrelated";
- check(LayoutPlan.stagingExtractionSlot(staged,4,6,Arrays.asList("Google"),7,16)==79);
- check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),-1,2)==-1);
+ check(LayoutPlan.stagingExtractionSlot(staged,4,6,Arrays.asList("Google"),16)==72);
+ check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),2)==-1);
  // Preserve the requested Docs location, deduplicate standalone apps only.
  String[] duplicates={"Docs","Other","Docs","Folder: Docs",null,"Other",null,null};
  Set<String> known=new HashSet<>(Arrays.asList("docs","other"));
@@ -57,6 +55,15 @@ class LayoutPlanTest {
  check(actualWrongPage!=null&&actualWrongPage.to==5);
  check(LayoutPlan.locateWorkspaceDrop(cached,2,intended,new String[]{"A","Drive"}).to==3);
  check(LayoutPlan.locateWorkspaceDrop(cached,2,intended,new String[]{"Unknown","Drive"})==null);
+ // A lone icon may land on the new page as its old page collapses. Both
+ // pre-drop indices represent the same real resulting layout.
+ String[] lone={"A",null,"Drive",null};
+ LayoutPlan.Move within=new LayoutPlan.Move(2,3,"Drive",true);
+ LayoutPlan.Move equivalent=LayoutPlan.locateWorkspaceDrop(lone,2,within,new String[]{null,"Drive"});
+ check(equivalent!=null&&equivalent.to==3);
+ check(Arrays.equals(LayoutPlan.cachedMove(lone,2,equivalent).grid,new String[]{"A",null,null,"Drive"}));
+ LayoutPlan.Move unchanged=LayoutPlan.locateWorkspaceDrop(lone,2,within,new String[]{"Drive",null});
+ check(unchanged!=null&&Arrays.equals(LayoutPlan.cachedMove(lone,2,unchanged).grid,lone));
  Map<Integer,Integer> folderMap=LayoutPlan.remapUnchangedFolders(new String[]{"A",null,"Folder: Google",null},new String[]{"Folder: Google",null},2);
  check(folderMap!=null&&folderMap.get(2)==0);
  check(LayoutPlan.remapUnchangedFolders(new String[]{"Folder: Google",null},new String[]{null,"Folder: Google"},2)==null);
