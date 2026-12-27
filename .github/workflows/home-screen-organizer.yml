@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'App Store/Android/home-screen-organizer/**'
+      - 'App Store/Android/home-organizer-status/**'
       - '.github/workflows/home-screen-organizer.yml'
   workflow_dispatch:
 permissions:
@@ -31,19 +32,25 @@ jobs:
         run: |
           cd "App Store/Android/home-screen-organizer"
           mkdir -p build/test
-          javac -d build/test $(find src \( -name 'LayoutPlan.java' -o -name 'RebuildPlan.java' \)) $(find tests -name '*Test.java')
+          javac -d build/test $(find src \( -name 'LayoutPlan.java' -o -name 'RebuildPlan.java' -o -name 'StatusWire.java' \)) $(find tests -name '*Test.java')
           java -cp build/test com.sett.homeorganizer.LayoutPlanTest
           java -cp build/test com.sett.homeorganizer.RebuildPlanTest
+          java -cp build/test com.sett.homeorganizer.StatusWireTest
       - name: Build
-        run: bash "App Store/Android/home-screen-organizer/build.sh" --unsigned
+        run: |
+          bash "App Store/Android/home-screen-organizer/build.sh" --unsigned
+          bash "App Store/Android/home-organizer-status/build.sh" --unsigned
       - name: Sign
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
-        run: python3 distribution/sign_android_apk.py "App Store/Android/home-screen-organizer/build/aligned.apk" dist/home-screen-organizer.apk
+        run: |
+          python3 distribution/sign_android_apk.py "App Store/Android/home-screen-organizer/build/aligned.apk" dist/home-screen-organizer.apk
+          python3 distribution/sign_android_apk.py "App Store/Android/home-organizer-status/build/aligned.apk" dist/home-organizer-status.apk
       - name: Verify
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/home-screen-organizer.apk
-          (cd dist && sha256sum home-screen-organizer.apk > home-screen-organizer.apk.sha256)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/home-organizer-status.apk
+          (cd dist && sha256sum home-screen-organizer.apk > home-screen-organizer.apk.sha256 && sha256sum home-organizer-status.apk > home-organizer-status.apk.sha256)
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,3 +59,5 @@ jobs:
           test -n "$version_code"
           tag="home-screen-organizer-v3.0.$version_code"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-screen-organizer.apk dist/home-screen-organizer.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer 3.0.$version_code" --notes "Full workspace rebuild, simple app/page commands, local layout inventory and cleanup verification."
+          viewer_tag="home-organizer-status-v1.0.0"
+          gh release view "$viewer_tag" >/dev/null 2>&1 || gh release create "$viewer_tag" dist/home-organizer-status.apk dist/home-organizer-status.apk.sha256 --target "$GITHUB_SHA" --title "Home Organizer Status Viewer 1.0.0" --notes "Read-only encrypted status from the organizer on your local Wi-Fi."
