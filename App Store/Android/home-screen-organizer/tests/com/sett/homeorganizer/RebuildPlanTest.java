@@ -90,6 +90,21 @@ public class RebuildPlanTest {
   String[] live=pixel;count=0;String fixedTarget=large.targetSummary();
   for(LayoutPlan.Move m;(m=large.next(live))!=null;){check(++count<1000);live=LayoutPlan.cachedMove(live,24,m).grid;check(live.length<=16*24);check(fixedTarget.equals(large.targetSummary()));}
   check(live.length==6*24&&Arrays.equals(live,large.desired.stream().flatMap(Arrays::stream).toArray(String[]::new)));
+  // Two visible shortcuts for the exact same installed app are
+  // interchangeable. Keep both and target both on the requested page.
+  String[] copyIds={"A","music#1",null,null,"music#2","B",null,null};
+  String[] copyNames={"A","YT Music",null,null,"YT Music","B",null,null};
+  RebuildPlan multiple=new RebuildPlan(copyIds,copyNames,4,16,LayoutPlan.parseCommands("YT Music, page 1",2,2,16),2);
+  check(multiple.directPlacement&&multiple.desired.get(0)[0].equals("music#1")&&multiple.desired.get(0)[1].equals("music#2"));
+  String[] copyMap=copyIds;count=0;
+  for(LayoutPlan.Move m;(m=multiple.next(copyMap))!=null;){
+   check(++count<40);String[] mapped=multiple.canonicalCopies(copyMap);
+   if(m.to>=mapped.length)mapped=Arrays.copyOf(mapped,mapped.length+4);
+   check(mapped[m.to]==null);mapped[m.to]=mapped[m.from];mapped[m.from]=null;
+   List<String> compacted=new ArrayList<>();for(int i=0;i<mapped.length;i+=4){String[] pg=Arrays.copyOfRange(mapped,i,i+4);if(!RebuildPlan.empty(pg))Collections.addAll(compacted,pg);}copyMap=compacted.toArray(new String[0]);
+  }
+  check(Arrays.equals(multiple.canonicalCopies(copyMap),multiple.desired.stream().flatMap(Arrays::stream).toArray(String[]::new)));
+  check(copyMap.length==8);
   System.out.println("Rebuild and cached movement simulations passed.");
  }
 }
