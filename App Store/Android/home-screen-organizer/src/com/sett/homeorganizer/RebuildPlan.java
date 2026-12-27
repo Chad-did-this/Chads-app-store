@@ -130,12 +130,40 @@ final class RebuildPlan {
             String[] a=desired.get(pg);
             for(int j=0;j<cells;j++)if(stageable(a[j])){
                 int from=find(actual,a[j]),to=pg*cells+j;if(from==to)continue;
-                if(actual[to]!=null)throw new IllegalStateException("Reserved original page did not empty.");
+                if(actual[to]!=null)return correctionMove(actual);
                 return new LayoutPlan.Move(from,to,labels.get(a[j]),true);
             }
         }
-        if(actual.length!=desired.size()*cells)throw new IllegalStateException("Launcher retained an unexpected page; inspect before cleanup.");
-        for(int i=0;i<actual.length;i++)if(!Objects.equals(actual[i],desired.get(i/cells)[i%cells]))throw new IllegalStateException("Final workspace differs from requested rebuild.");
+        return correctionMove(actual);
+    }
+    // The final map can detect a slipped gesture after replacement staging.
+    // Correct the specific remaining mismatch without rebuilding every page.
+    LayoutPlan.Move correctionMove(String[] actual){
+        int total=desired.size()*cells;
+        for(int i=0;i<Math.max(total,actual.length);i++){
+            String wanted=i<total?desired.get(i/cells)[i%cells]:null;
+            String present=i<actual.length?actual[i]:null;
+            if(LayoutPlan.blocked(wanted)||LayoutPlan.blocked(present)){
+                if(!Objects.equals(wanted,present))throw new IllegalStateException("Protected widget layout changed.");
+            }
+        }
+        int occupied=-1;
+        for(int to=0;to<total;to++){
+            String wanted=desired.get(to/cells)[to%cells];if(!movable(wanted))continue;
+            int from=find(actual,wanted);if(from<0)throw new IllegalStateException("Missing shortcut for final correction.");
+            if(from==to)continue;
+            if(to/cells>actual.length/cells)continue;
+            if(to>=actual.length||actual[to]==null)return new LayoutPlan.Move(from,to,labels.get(wanted),true);
+            if(occupied<0)occupied=to;
+        }
+        if(occupied>=0){
+            for(int i=0;i<actual.length;i++)if(actual[i]==null&&(i>=total||desired.get(i/cells)[i%cells]==null))
+                return new LayoutPlan.Move(occupied,i,labels.get(actual[occupied]),true);
+            if(actual.length/cells<limit)return new LayoutPlan.Move(occupied,actual.length,labels.get(actual[occupied]),true);
+            throw new IllegalStateException("No safe space for final correction.");
+        }
+        if(actual.length!=total)throw new IllegalStateException("Launcher retained an unexpected empty page.");
+        for(int i=0;i<total;i++)if(!Objects.equals(actual[i],desired.get(i/cells)[i%cells]))throw new IllegalStateException("Final workspace has an unresolved position.");
         return null;
     }
 }
