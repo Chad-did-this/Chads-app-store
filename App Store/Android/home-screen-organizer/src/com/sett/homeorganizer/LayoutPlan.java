@@ -59,24 +59,29 @@ final class LayoutPlan {
         }
         return out;
     }
-    // Temporary extraction uses a central workspace row, away from the top remove target.
-    static int extractionSlot(String[] grid,int cols,int rows,int sourcePage,int limit){
+    // Only use a newly created page belonging to this logical requested group.
+    // Existing home-screen pages are never borrowed as extraction scratch space.
+    static int stagingExtractionSlot(String[] grid,int cols,int rows,Collection<String> staged,int preferred,int limit){
         int cells=cols*rows,pages=grid.length/cells,center=rows/2;
         int minRow=Math.max(1,rows/3),maxRow=Math.min(rows-1,rows*2/3);
-        for(int distance=0;distance<pages;distance++){
-            int[] candidates=distance==0?new int[]{sourcePage}:new int[]{sourcePage+distance,sourcePage-distance};
-            for(int pg:candidates){
-                if(pg<0||pg>=pages)continue;
-                for(int delta=0;delta<rows;delta++){
-                    int[] candidateRows=delta==0?new int[]{center}:new int[]{center+delta,center-delta};
-                    for(int rr:candidateRows)if(rr>=minRow&&rr<=maxRow)for(int col=0;col<cols;col++){
-                        int i=pg*cells+rr*cols+col;
-                        if(grid[i]==null)return i;
-                    }
+        Set<String> allowed=new HashSet<>();for(String n:staged)allowed.add(key(n));
+        List<String> newest=new ArrayList<>(staged);Collections.reverse(newest);
+        Set<Integer> checked=new HashSet<>();
+        for(String anchor:newest){
+            int pos=find(grid,anchor);if(pos<0)continue;int pg=pos/cells;if(!checked.add(pg))continue;
+            boolean onlyGroup=true;for(int j=0;j<cells;j++){String n=grid[pg*cells+j];if(n!=null&&!allowed.contains(key(n))){onlyGroup=false;break;}}
+            if(!onlyGroup)continue;
+            if(preferred>=cols&&preferred<cells&&grid[pg*cells+preferred]==null)return pg*cells+preferred;
+            for(int delta=0;delta<rows;delta++){
+                int[] candidateRows=delta==0?new int[]{center}:new int[]{center+delta,center-delta};
+                for(int rr:candidateRows)if(rr>=minRow&&rr<=maxRow)for(int col=0;col<cols;col++){
+                    int i=pg*cells+rr*cols+col;if(grid[i]==null)return i;
                 }
             }
         }
-        return pages<limit?grid.length+center*cols:-1;
+        if(pages>=limit)return -1;
+        // Avoid the top-row Remove target while pulling an external item.
+        return grid.length+(preferred>=cols&&preferred<cells?preferred:center*cols);
     }
     // Only standalone workspace duplicates with one resolvable installed app label
     // are eligible. Folder and dock membership is deliberately not modified.
