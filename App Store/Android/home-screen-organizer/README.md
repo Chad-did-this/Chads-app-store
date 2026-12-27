@@ -6,7 +6,7 @@ Native Pixel Launcher is retained. Enable the organizer accessibility service, e
     YouTube, page 2
     Maps, page 3, row 2, column 1
 
-Every command rebuilds the whole movable workspace onto replacement pages, tracking each shortcut and whole folder through automatic page-index changes. Every original widget page remains in place; pages preceding the last widget page keep their index. Non-widget pages in that prefix retain one unchanged shortcut as an anchor. The launcher itself removes empty pages. A full destination moves an unrelated icon into other free capacity rather than deleting it. A requested app found in a scanned folder/dock may be extracted before rebuilding; drawer-only apps are skipped.
+Every command rebuilds the whole movable workspace onto replacement pages, tracking each shortcut and whole folder through automatic page-index changes. Every original widget page remains in place; pages preceding the last widget page keep their index. Non-widget pages in that prefix retain one unchanged shortcut as an anchor. The launcher itself removes empty pages. A full destination moves an unrelated icon into other free capacity rather than deleting it. A requested app in a folder/dock/drawer may be extracted before rebuilding. Failed individual pickups can be deferred.
 
 Enter `get_layout` or tap Scan only to obtain the phone's actual inventory without moving anything. A fresh JSON inventory is saved to the app-specific external files directory as `layout.json`; it includes page/row/column positions, folder contents, dock entries, installed app labels and scan status. No server or AI API is used.
 
@@ -16,7 +16,7 @@ Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitH
 
 After the initial inventory, verified workspace moves update cached page, slot and folder-member locations without rescanning every folder. Extracting an individual member changes its source folder, so the app refreshes inventory after that operation. A final scan verifies the complete result.
 
-Folder and dock shortcuts are first extracted to an empty central workspace cell, away from the top remove target, then moved as ordinary workspace shortcuts. The drag waits for the source panel to close before crossing pages. The organizer never searches the app drawer for missing shortcuts.
+Folder and dock shortcuts are first extracted to an empty central workspace cell, away from the top remove target, then moved as ordinary workspace shortcuts. The drag waits for the source panel to close before crossing pages. Drawer pickups use an alternative initial lift after failure.
 
 Cancelled gestures retain the existing plan and automatically retry the same source and destination with capped backoff after confirming the source is still available. The app uses the device long-press setting rather than a fixed 850 ms hold.
 
@@ -36,4 +36,6 @@ Version 3.0.21 automatically writes a new timestamped TXT run history into publi
 
 Version 3.0.22 starts immediately after the requested scan; no Rebuild all / Retry move second button. Transient workspace reads wait and retry the exact read, and cancelled gestures retry indefinitely with capped backoff. If actual pages changed, the app refreshes inventory and replans rather than using stale coordinates. A repeated page must be observed after three separate swipes before treating it as the end. Invalid or unsafe commands and logging failures still stop rather than guessing. The user can stop from the main app or optional Stop notification.
 
-Version 3.0.23 never searches the app drawer during a build. Requested apps absent from the scanned workspace, folders or dock are skipped, with reasons recorded in the public TXT and completion status. If a scanned external shortcut fails three times it is deferred for the rest of that run; other reachable commands continue. The saved command text is unchanged, and workspace-gesture retries still continue automatically until Stop or a safety blocker.
+Version 3.0.23 introduced per-command defer and skipped reporting. If an external shortcut fails three times it is deferred for the rest of that run; other reachable commands continue. The saved command text is unchanged, and workspace-gesture retries still continue automatically until Stop or a safety blocker.
+
+Version 3.0.24 restores drawer extraction for unique installed apps and retries with an alternate lift before skipping only the failing shortcut. A successful drawer extraction updates the cached destination immediately; a dock/folder extraction rereads only its changed source. A full scan is required only if the observed destination differs unexpectedly, a small folder may collapse, or the source verification fails. The final verification still checks the full layout. Existing workspace moves retain cached page/folder identities.
