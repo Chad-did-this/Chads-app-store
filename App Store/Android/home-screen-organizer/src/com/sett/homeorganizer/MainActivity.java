@@ -29,16 +29,17 @@ public class MainActivity extends Activity {
  LinearLayout a=row();columns=num(a,"Columns","cols",4);rows=num(a,"Rows","rows",5);pages=num(a,"Page limit","pages",16);
  LinearLayout c=row();left=num(c,"Left %","left",13);right=num(c,"Right %","right",87);
  LinearLayout d=row();top=num(d,"Top %","top",20);bottom=num(d,"Bottom %","bottom",75);
- gap(12);action("Save & scan home screen",blue,bg,v->startScan());
+ gap(12);action("Save & scan home screen",blue,bg,v->startScan(false));
+ action("Scan only (no changes)",panel,ink,v->startScan(true));
  action("Stop active operation",panel,ink,v->{if(OrganizerService.instance!=null)OrganizerService.instance.stop("Stopped by you.");});
  if(!p.getString("journal","").isEmpty()){root.addView(text("Last operation: "+p.getString("journal",""),13,muted));gap(8);}root.addView(text("Before scanning, unlock your launcher layout if needed. Go to the first home page. The app scans existing pages, folders and dock, then previews an on-device plan. It preserves unrelated shortcuts and can expand onto new pages. If a drag fails verification it stops rather than blindly trying again.",13,muted));
  }
  int val(EditText e){return Integer.parseInt(e.getText().toString());}
- void startScan(){try{int x=val(columns),y=val(rows),n=val(pages),l=val(left),r=val(right),t=val(top),b=val(bottom);if(x<2||x>8||y<2||y>10||n<1||n>16||l<3||r>97||t<5||b>92||l>=r||t>=b)throw new IllegalArgumentException("Check grid and percentage values.");LayoutPlan.parse(plan.getText().toString(),x,y,n);p.edit().putString("plan",plan.getText().toString()).putInt("cols",x).putInt("rows",y).putInt("pages",n).putInt("left",l).putInt("right",r).putInt("top",t).putInt("bottom",b).apply();
+ void startScan(boolean scanOnly){try{int x=val(columns),y=val(rows),n=val(pages),l=val(left),r=val(right),t=val(top),b=val(bottom);if(x<2||x>8||y<2||y>10||n<1||n>16||l<3||r>97||t<5||b>92||l>=r||t>=b)throw new IllegalArgumentException("Check grid and percentage values.");if(!scanOnly)LayoutPlan.parse(plan.getText().toString(),x,y,n);SharedPreferences.Editor editor=p.edit().putBoolean("scanOnly",scanOnly);if(!scanOnly)editor.putString("plan",plan.getText().toString());editor.putInt("cols",x).putInt("rows",y).putInt("pages",n).putInt("left",l).putInt("right",r).putInt("top",t).putInt("bottom",b).apply();
  if(OrganizerService.instance==null){Toast.makeText(this,"Enable the accessibility service first.",Toast.LENGTH_LONG).show();return;}
  Intent home=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
  ResolveInfo ri=getPackageManager().resolveActivity(home,PackageManager.MATCH_DEFAULT_ONLY);if(ri==null||ri.activityInfo==null||ri.activityInfo.name.contains("ResolverActivity"))throw new IllegalArgumentException("Select your default launcher first.");
  OrganizerService.instance.arm(ri.activityInfo.packageName);startActivity(home);
  }catch(Exception e){new AlertDialog.Builder(this).setTitle("Check layout").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}}
- public void onResume(){super.onResume();service.setText(OrganizerService.instance==null?"Accessibility: off":"Accessibility: enabled");}
+ final Handler statusHandler=new Handler(Looper.getMainLooper());final Runnable statusCheck=new Runnable(){public void run(){if(service!=null)service.setText(OrganizerService.instance==null?"Accessibility: off":"Accessibility: enabled");statusHandler.postDelayed(this,800);}};public void onResume(){super.onResume();statusHandler.post(statusCheck);}public void onPause(){statusHandler.removeCallbacks(statusCheck);super.onPause();}
 }
