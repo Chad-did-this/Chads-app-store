@@ -18,7 +18,7 @@ public class OrganizerService extends AccessibilityService {
  Handler h=new Handler(Looper.getMainLooper());String home;boolean armed,busy,applying,autoScan;int token,moved;
  WindowManager wm;LinearLayout overlay;TextView message;Button go,stopButton;SharedPreferences p;
  int cols,rows,limit,cells,w,hh,page;float l,r,t,b;
- String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands; RebuildPlan rebuild; boolean rebuilding,finalVerification,dragging; int fullScans,quickScans,cachedUpdates,gestureRetries; boolean workspaceQuick,quickStartup,quickDockChanged;String[] quickBefore;LayoutPlan.Move quickPending; boolean autoRun; int recoveryAttempts; LayoutPlan.Move activeMove; final Map<String,String> skippedCommands=new LinkedHashMap<>(); final Map<String,Integer> externalFailures=new HashMap<>();final Map<Integer,LinkedHashSet<String>> stagedGroups=new LinkedHashMap<>(); float[] dragGrid; int removedCopies; String[] pendingRemovalGrid; int pendingRemovalPage=-1;
+ String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands; RebuildPlan rebuild; boolean rebuilding,finalVerification,dragging; int fullScans,quickScans,cachedUpdates,gestureRetries; boolean workspaceQuick,quickStartup,quickDockChanged;String[] quickBefore;LayoutPlan.Move quickPending; boolean autoRun; int recoveryAttempts; LayoutPlan.Move activeMove; final Map<String,String> skippedCommands=new LinkedHashMap<>(); final Map<String,Integer> externalFailures=new HashMap<>();final Map<Integer,LinkedHashSet<String>> stagedGroups=new LinkedHashMap<>(); float[] dragGrid; final Map<String,float[]> dropAdjustments=new HashMap<>(); final Map<String,Integer> dropFailures=new HashMap<>(); int removedCopies; String[] pendingRemovalGrid; int pendingRemovalPage=-1;
  final List<String[]> scanned=new ArrayList<>();final Map<String,List<Source>> external=new HashMap<>();final Set<String> installed=new HashSet<>(),duplicateInstalled=new HashSet<>();final Set<String> states=new HashSet<>();final List<String> unreadFolders=new ArrayList<>();
  static final class Icon {String name;float x,y;boolean block,folder;Icon(String n,float x,float y,boolean block,boolean folder){name=n;this.x=x;this.y=y;this.block=block;this.folder=folder;}}
  static final class Source {int page;Icon parent,icon;Source(int p,Icon parent,Icon icon){page=p;this.parent=parent;this.icon=icon;}}
@@ -51,8 +51,8 @@ public class OrganizerService extends AccessibilityService {
  float x(int cell){return l+(r-l)*(cell%cols)/(cols-1);}
  float y(int cell){return t+(b-t)*(cell/cols)/(rows-1);}
  int cellAt(float cx,float cy){float dx=(r-l)/(cols-1),dy=(b-t)/(rows-1);int c=Math.round((cx-l)/dx),rr=Math.round((cy-t)/dy);if(c<0||c>=cols||rr<0||rr>=rows||Math.abs(cx-x(rr*cols+c))>dx*.49f||Math.abs(cy-y(rr*cols+c))>dy*.49f)return -1;return rr*cols+c;}
- void scan(){if(!armed||busy)return;if(history==null){fail("Run history unavailable");return;}busy=true;go.setEnabled(false);publishStatus("Creating public run log…");final int run=++historySession;history.begin("Home Screen Organizer 3.0.27; device="+Build.MODEL,new RunHistory.Listener(){public void ready(String path){if(armed&&historySession==run){trace("CONFIG","Public log: "+path);scanNow();}}public void failed(String error){if(armed&&historySession==run){fail("Cannot save public run log: "+error);}}});}
- void scanNow(){try{if(!armed)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;trace("CONFIG","Grid "+cols+" x "+rows+"; max pages="+limit+"; scanOnly="+p.getBoolean("scanOnly",false)+"; commandMode="+p.getBoolean("commandMode",false));trace("PLAN",p.getBoolean("scanOnly",false)?"Scan only":p.getString("plan",""));commands=null;targets=null;rebuild=null;rebuilding=false;finalVerification=false;fullScans=0;quickScans=0;workspaceQuick=false;quickBefore=null;quickPending=null;cachedUpdates=0;autoRun=!p.getBoolean("scanOnly",false);skippedCommands.clear();externalFailures.clear();stagedGroups.clear();recoveryAttempts=0;activeMove=null;gestureRetries=0;removedCopies=0;pendingRemovalGrid=null;pendingRemovalPage=-1;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
+ void scan(){if(!armed||busy)return;if(history==null){fail("Run history unavailable");return;}busy=true;go.setEnabled(false);publishStatus("Creating public run log…");final int run=++historySession;history.begin("Home Screen Organizer 3.0.28; device="+Build.MODEL,new RunHistory.Listener(){public void ready(String path){if(armed&&historySession==run){trace("CONFIG","Public log: "+path);scanNow();}}public void failed(String error){if(armed&&historySession==run){fail("Cannot save public run log: "+error);}}});}
+ void scanNow(){try{if(!armed)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;trace("CONFIG","Grid "+cols+" x "+rows+"; max pages="+limit+"; scanOnly="+p.getBoolean("scanOnly",false)+"; commandMode="+p.getBoolean("commandMode",false));trace("PLAN",p.getBoolean("scanOnly",false)?"Scan only":p.getString("plan",""));commands=null;targets=null;rebuild=null;rebuilding=false;finalVerification=false;fullScans=0;quickScans=0;workspaceQuick=false;quickBefore=null;quickPending=null;cachedUpdates=0;autoRun=!p.getBoolean("scanOnly",false);skippedCommands.clear();externalFailures.clear();stagedGroups.clear();dropAdjustments.clear();dropFailures.clear();recoveryAttempts=0;activeMove=null;gestureRetries=0;removedCopies=0;pendingRemovalGrid=null;pendingRemovalPage=-1;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
  Intent intent=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);for(ResolveInfo ri:getPackageManager().queryIntentActivities(intent,0)){String k=LayoutPlan.key(str(ri.loadLabel(getPackageManager())));if(!installed.add(k))duplicateInstalled.add(k);}
  busy=true;applying=false;moved=0;states.clear();go.setEnabled(false);publishStatus("Starting layout scan");if(autoRun&&loadSavedInventory()){quickBefore=grid.clone();quickPending=null;workspaceQuick=true;quickStartup=true;quickDockChanged=false;quickScans++;trace("QUICK MAP","Loaded previous layout; validate visible pages and dock without reopening folders.");beginQuickMap();}else resetScan(true);
  }catch(Exception e){fail(e.getMessage());}}
@@ -209,10 +209,9 @@ public class OrganizerService extends AccessibilityService {
  if(existing>1)throw new IllegalStateException("Duplicate cleanup did not converge for "+c.name);
  if(existing==0){List<Source> sources=external.getOrDefault(LayoutPlan.key(c.name),Collections.emptyList());
  if(sources.size()>1||sources.isEmpty()&&(!installed.contains(LayoutPlan.key(c.name))||duplicateInstalled.contains(LayoutPlan.key(c.name)))){skipCommand(c.name,"not uniquely identifiable");scheduleRescan("Skipped unlocated "+c.name);return;}
- // Folder extraction is its own verified operation. Prefer a free slot on
- // that same page; once released, the normal workspace rebuild can stage it far away.
- int preferred=c.row>0?(c.row-1)*cols+c.col-1:-1;
- int spot=LayoutPlan.stagingExtractionSlot(grid,cols,rows,stagedGroups.getOrDefault(c.page,new LinkedHashSet<>()),preferred,limit);trace("STAGING","Logical page "+(c.page+1)+" → replacement P"+(spot<0?"unavailable":String.valueOf(spot/cells+1))+"; slot "+(spot<0?"none":String.valueOf(spot%cells+1)));
+ // Fill the temporary group from its first available slot. Exact positions
+ // belong to the final layout, not the empty replacement page.
+ int spot=LayoutPlan.stagingExtractionSlot(grid,cols,rows,stagedGroups.getOrDefault(c.page,new LinkedHashSet<>()),limit);trace("STAGING","Logical page "+(c.page+1)+" → replacement P"+(spot<0?"unavailable":String.valueOf(spot/cells+1))+"; slot "+(spot<0?"none":String.valueOf(spot%cells+1)));
  if(spot<0)throw new IllegalArgumentException("No space for a new replacement page for "+c.name+". Increase the page limit.");
  if(extract==null)extract=new LayoutPlan.Move(-1,spot,c.name,true);
  }}
@@ -328,20 +327,37 @@ public class OrganizerService extends AccessibilityService {
  page=change.destinationPage;return true;
  }
  // Retain the exact move, cached layout and folder membership after an OS-cancelled gesture.
+ String dropKey(LayoutPlan.Move m){return LayoutPlan.key(m.name)+":"+m.to%cells;}
+ boolean recordDropMismatch(LayoutPlan.Move planned,LayoutPlan.Move located){
+  String key=dropKey(planned);int failures=dropFailures.getOrDefault(key,0)+1;dropFailures.put(key,failures);
+  if(located!=null){
+   int wanted=planned.to%cells,actual=located.to%cells;
+   float[] adjustment=dropAdjustments.computeIfAbsent(key,k->new float[2]);
+   adjustment[0]=Math.max(-1.5f,Math.min(1.5f,adjustment[0]+(wanted%cols-actual%cols)*.80f));
+   adjustment[1]=Math.max(-1.5f,Math.min(1.5f,adjustment[1]+(wanted/cols-actual/cols)*.80f));
+   trace("DROP ADJUST","Retry "+failures+" for "+planned.name+"; column/row offset="+Arrays.toString(adjustment));
+  }
+  if(failures>=5){fail("Cannot safely place "+planned.name+" after five placement attempts. Verified layout saved; no further repetitive moves.");return false;}
+  return true;
+ }
  void verifyWorkspaceDrop(LayoutPlan.Move planned,String[] actual){
- LayoutPlan.Move located=LayoutPlan.locateWorkspaceDrop(grid,cells,planned,actual);
- if(located==null){trace("DROP MISMATCH","Cannot uniquely identify actual destination by app count and positions.");schedulePageMapRecovery("Dropped page does not match cached map");return;}
- LayoutPlan.CachedMove prediction=LayoutPlan.cachedMove(grid,cells,located);
- final boolean correct=located.to==planned.to;
- trace("PAGE VERIFY","Cached total pages="+grid.length/cells+"; observed P"+(located.to/cells+1)+" with "+LayoutPlan.countApps(actual)+" apps/folders; intended "+cellDescription(planned.to)+"; actual "+cellDescription(located.to));
- if(!cacheDrop(located,actual)){schedulePageMapRecovery("Observed drop did not match predicted page");return;}
- if(!correct&&rebuild!=null)rebuild.reconcileWrongPage(planned,located);
- Runnable confirmed=()->{cachedUpdates++;if(correct){moved++;recoveryAttempts=0;log("Verified move and source page: "+planned.name+"; "+moved+" moves.");}else{trace("SELF CORRECT","Misplaced "+planned.name+" from intended "+cellDescription(planned.to)+" to "+cellDescription(located.to)+". Plan retains the actual corrected source.");}exportLayout();
- if(rebuild!=null)advanceRebuild();else if(commands!=null)fullRebuild();else finishScan();};
- // Only read the affected source page (or its neighbor if it collapsed), not folders.
- int originalSource=located.from/cells,destination=prediction.destinationPage;
- int check=prediction.removedPage<0?originalSource:(destination>0?destination-1:destination+1);
- if(check>=0&&check<scanned.size()&&check!=destination){nav(check,confirmed);}else confirmed.run();
+  LayoutPlan.Move located=LayoutPlan.locateWorkspaceDrop(grid,cells,planned,actual);
+  if(located==null){trace("DROP MISMATCH","Cannot uniquely identify actual destination by app count and positions.");if(recordDropMismatch(planned,null))schedulePageMapRecovery("Dropped page does not match cached map");return;}
+  LayoutPlan.CachedMove prediction=LayoutPlan.cachedMove(grid,cells,located);
+  LayoutPlan.CachedMove intended=LayoutPlan.cachedMove(grid,cells,planned);
+  final boolean exact=LayoutPlan.samePage(prediction.grid,intended.grid);
+  trace("PAGE VERIFY","Cached total pages="+grid.length/cells+"; observed resulting P"+(prediction.destinationPage+1)+" with "+LayoutPlan.countApps(actual)+" apps/folders; intended "+cellDescription(planned.to)+"; actual "+cellDescription(prediction.destinationPage*cells+located.to%cells));
+  if(!cacheDrop(located,actual)){if(recordDropMismatch(planned,located))schedulePageMapRecovery("Observed drop did not match predicted page");return;}
+  final boolean grouped=rebuild!=null&&rebuild.groupedDrop(stableIds(),planned);
+  final boolean correct=exact||grouped;
+  if(!correct&&rebuild!=null)rebuild.reconcileAfterPageMap(planned,stableIds());
+  Runnable confirmed=()->{cachedUpdates++;exportLayout();
+   if(correct){moved++;recoveryAttempts=0;dropFailures.remove(dropKey(planned));dropAdjustments.remove(dropKey(planned));log(grouped&&!exact?"Verified "+planned.name+" on its temporary group page; exact cell deferred.":"Verified move and source page: "+planned.name+"; "+moved+" moves.");}
+   else{trace("SELF CORRECT","Misplaced "+planned.name+"; using actual collapsed page and slot rather than repeating the same target coordinates.");if(!recordDropMismatch(planned,located))return;}
+   if(rebuild!=null)advanceRebuild();else if(commands!=null)fullRebuild();else finishScan();};
+  int originalSource=located.from/cells,destination=prediction.destinationPage;
+  int check=prediction.removedPage<0?originalSource:(destination>0?destination-1:destination+1);
+  if(check>=0&&check<scanned.size()&&check!=destination){nav(check,confirmed);}else confirmed.run();
  }
  void retryGesture(String reason){
  dragging=false;overlayTouch(true);token++;
@@ -594,7 +610,11 @@ public class OrganizerService extends AccessibilityService {
  }
  }
  void drag(GestureDescription.StrokeDescription prev,float ax,float ay,int pg,LayoutPlan.Move m){int dest=m.to/cells;calibrateDragGrid(pg,m.name);int slot=m.to%cells;
- final float tx=dragGrid==null?x(slot):dragGrid[0]+dragGrid[1]*(slot%cols),ty=dragGrid==null?y(slot):dragGrid[2]+dragGrid[3]*(slot/cols);
+ float[] adjust=dropAdjustments.getOrDefault(dropKey(m),new float[2]);
+ float dx=dragGrid==null?(r-l)/(cols-1):dragGrid[1],dy=dragGrid==null?(b-t)/(rows-1):dragGrid[3];
+ float baseX=dragGrid==null?x(slot):dragGrid[0]+dx*(slot%cols),baseY=dragGrid==null?y(slot):dragGrid[2]+dy*(slot/cols);
+ // Never release an ordinary shortcut in the top Remove/Uninstall strip.
+ final float tx=Math.max(w*.12f,Math.min(w*.88f,baseX+dx*adjust[0])),ty=Math.max(hh*.25f,Math.min(hh*.81f,baseY+dy*adjust[1]));
  if(pg==dest){log("Hover drop slot "+slot+" at "+Math.round(tx)+","+Math.round(ty));
  GestureDescription.StrokeDescription hover=seg(prev,ax,ay,tx,ty,380,true);dispatch(hover,()->{
  GestureDescription.StrokeDescription settle=seg(hover,tx,ty,tx,ty,250,true);dispatch(settle,()->{
@@ -605,5 +625,5 @@ public class OrganizerService extends AccessibilityService {
  moved++;externalFailures.remove(LayoutPlan.key(m.name));recoveryAttempts=0;
  if(cacheExternalDrop(m,actual,slot)){return;}
  log("Verified "+moved+" moves. Cache mismatch or changed source needs refresh.");resetScan(true);}));});});});return;}
- int dir=dest>pg?1:-1;float edge=dir>0?w*.90f:w*.10f,cy=hh*.36f;log("Holding "+m.name+" at page edge P"+(pg+1)+" → P"+(pg+dir+1));GestureDescription.StrokeDescription slide=seg(prev,ax,ay,edge,cy,420,true);dispatch(slide,()->{GestureDescription.StrokeDescription pause=seg(slide,edge,cy,edge,cy,1250,true);dispatch(pause,()->{float mid=w*.5f;GestureDescription.StrokeDescription enter=seg(pause,edge,cy,mid,cy,300,true);dispatch(enter,()->drag(enter,mid,cy,pg+dir,m));});});}
+ int dir=dest>pg?1:-1;float edge=dir>0?w*.90f:w*.10f,cy=hh*.36f;log("Holding "+m.name+" at page edge P"+(pg+1)+" → P"+(pg+dir+1));GestureDescription.StrokeDescription slide=seg(prev,ax,ay,edge,cy,420,true);dispatch(slide,()->{int misses=dropFailures.getOrDefault(dropKey(m),0);long edgeHold=misses==0?1250:misses%2==1?850:1050;GestureDescription.StrokeDescription pause=seg(slide,edge,cy,edge,cy,edgeHold,true);dispatch(pause,()->{float mid=w*.5f;GestureDescription.StrokeDescription enter=seg(pause,edge,cy,mid,cy,300,true);dispatch(enter,()->drag(enter,mid,cy,pg+dir,m));});});}
 }
