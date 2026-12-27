@@ -20,14 +20,16 @@ class LayoutPlanTest {
  try{LayoutPlan.plan(add,full,4,Collections.emptySet());throw new AssertionError();}catch(IllegalArgumentException expected){}
  try{LayoutPlan.parse("Page 1: A,A",2,2,16);throw new AssertionError();}catch(IllegalArgumentException expected){}
  Map<Integer,String> cmd=LayoutPlan.commandTargets(LayoutPlan.parseCommands("put Chrome on page 1\nmove GitHub to page 2 row 2 column 1",2,2,16),new String[]{"[widget]","A",null,"B"},2,2);check(cmd.get(2).equals("Chrome")&&cmd.get(6).equals("GitHub"));
- // Extraction uses a central row, never a top/remove slot.
- String[] stage=new String[48];Arrays.fill(stage,"occupied");
- stage[0]=null;stage[24+3*4+2]=null;
- check(LayoutPlan.extractionSlot(stage,4,6,0,16)==24+3*4+2);
- stage[24+3*4+2]="[protected widget]";
- check(LayoutPlan.extractionSlot(stage,4,6,0,16)==48+3*4);
- check(LayoutPlan.extractionSlot(stage,4,6,0,2)==-1);
- stage[4*4]=null;check(LayoutPlan.extractionSlot(stage,4,6,0,16)==4*4);
+ // Stage on a truly new page; never fill an existing unrelated page.
+ String[] stage=new String[48];Arrays.fill(stage,"occupied");stage[24+3*4+2]=null;
+ check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),-1,16)==48+3*4);
+ check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),5,16)==53);
+ check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),0,16)==48+3*4);
+ String[] staged=Arrays.copyOf(stage,72);staged[48+5]="Google";
+ check(LayoutPlan.stagingExtractionSlot(staged,4,6,Arrays.asList("Google"),6,16)==54);
+ staged[48+6]="Unrelated";
+ check(LayoutPlan.stagingExtractionSlot(staged,4,6,Arrays.asList("Google"),7,16)==79);
+ check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),-1,2)==-1);
  // Preserve the requested Docs location, deduplicate standalone apps only.
  String[] duplicates={"Docs","Other","Docs","Folder: Docs",null,"Other",null,null};
  Set<String> known=new HashSet<>(Arrays.asList("docs","other"));
