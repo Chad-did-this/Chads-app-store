@@ -22,21 +22,32 @@ final class LayoutPlan {
         if(targets.isEmpty())throw new IllegalArgumentException("Add at least one app.");
         return targets;
     }
-    static boolean commands(String text){String a=text.trim().toLowerCase(Locale.ROOT);return a.startsWith("move ")||a.startsWith("put ")||a.equals("scan")||a.matches("(?s).*,\\s*page\\s+\\d+.*");}
+    static boolean commands(String text){String a=text.trim().toLowerCase(Locale.ROOT);return a.startsWith("move ")||a.startsWith("put ")||a.equals("scan")||a.matches("(?s).*,\\s*page\\s+\\d+.*")||a.matches("(?s).*,\\s*front(?:\\s|$).*");}
     static final class Command{
         final String name;final int page,row,col;
         Command(String n,int p,int r,int c){name=n;page=p;row=r;col=c;}
     }
+    static boolean frontGroup(List<Command> commands){return commands!=null&&!commands.isEmpty()&&commands.get(0).page<0;}
+    static int frontPages(String[] grid,int cells,int requested,int limit){
+        int remaining=requested;
+        for(int pg=0;pg<limit;pg++){for(int j=0;j<cells;j++){int i=pg*cells+j;if(i>=grid.length||!blocked(grid[i]))remaining--;}if(remaining<=0)return pg+1;}
+        throw new IllegalArgumentException("Not enough available cells for the front group.");
+    }
     static List<Command> parseCommands(String text,int cols,int rows,int max){
         List<Command> out=new ArrayList<>();Set<String> seen=new HashSet<>();
         java.util.regex.Pattern regex=java.util.regex.Pattern.compile("(?i)^(?:move|put)\\s+(.+?)\\s+(?:to|on)\\s+page\\s+(\\d+)(?:\\s+row\\s+(\\d+)\\s+col(?:umn)?\\s+(\\d+))?$");
-        for(String line:text.split("\\r?\\n")){if(line.trim().isEmpty())continue;String simple=line.trim().replaceFirst("(?i)^(.+?),\\s*page\\s+(\\d+)(?:,\\s*row\\s+(\\d+),\\s*col(?:umn)?\\s+(\\d+))?$","put $1 on page $2"); if(line.trim().matches("(?i).*,\\s*row\\s+.*"))simple=line.trim().replaceFirst("(?i)^(.+?),\\s*page\\s+(\\d+),\\s*row\\s+(\\d+),\\s*col(?:umn)?\\s+(\\d+)$","put $1 on page $2 row $3 column $4"); java.util.regex.Matcher m=regex.matcher(simple);if(!m.matches())throw new IllegalArgumentException("Use: Chrome, page 1");
+        for(String line:text.split("\\r?\\n")){if(line.trim().isEmpty())continue;
+            java.util.regex.Matcher front=java.util.regex.Pattern.compile("(?i)^(.+?),\\s*front$").matcher(line.trim());
+            if(front.matches()){String name=front.group(1).trim();if(!seen.add(key(name))||(!out.isEmpty()&&!frontGroup(out)))throw new IllegalArgumentException("Do not mix front-group and page-specific commands.");out.add(new Command(name,-1,0,0));continue;}
+            if(frontGroup(out))throw new IllegalArgumentException("Do not mix front-group and page-specific commands.");
+            String simple=line.trim().replaceFirst("(?i)^(.+?),\\s*page\\s+(\\d+)(?:,\\s*row\\s+(\\d+),\\s*col(?:umn)?\\s+(\\d+))?$","put $1 on page $2"); if(line.trim().matches("(?i).*,\\s*row\\s+.*"))simple=line.trim().replaceFirst("(?i)^(.+?),\\s*page\\s+(\\d+),\\s*row\\s+(\\d+),\\s*col(?:umn)?\\s+(\\d+)$","put $1 on page $2 row $3 column $4"); java.util.regex.Matcher m=regex.matcher(simple);if(!m.matches())throw new IllegalArgumentException("Use: Chrome, page 1");
             String name=m.group(1).trim();int page=Integer.parseInt(m.group(2)),r=m.group(3)==null?0:Integer.parseInt(m.group(3)),c=m.group(4)==null?0:Integer.parseInt(m.group(4));
             if(page<1||page>max||r<0||r>rows||c<0||c>cols||(m.group(3)!=null&&(r==0||c==0))||!seen.add(key(name)))throw new IllegalArgumentException("Invalid or duplicate command for "+name);
             out.add(new Command(name,page-1,r,c));
         }if(out.isEmpty())throw new IllegalArgumentException("Add a move command.");return out;
     }
     static Map<Integer,String> commandTargets(List<Command> commands,String[] grid,int cols,int rows){
+        if(frontGroup(commands))throw new IllegalArgumentException("Front group is resolved from actual available cells.");
         int cells=cols*rows;Map<Integer,String> result=new TreeMap<>();
         for(Command c:commands)if(c.row>0){int at=c.page*cells+(c.row-1)*cols+c.col-1;if(at<grid.length&&blocked(grid[at]))throw new IllegalArgumentException("Target is a protected widget: "+c.name);if(result.put(at,c.name)!=null)throw new IllegalArgumentException("Two apps target the same cell.");}
         for(Command c:commands)if(c.row==0){
