@@ -1,6 +1,6 @@
 # Home Screen Organizer 3.0
 
-Native Pixel Launcher is retained. Enable the organizer accessibility service, enter one command per line, run, then select **Rebuild all** after the scan.
+Native Pixel Launcher is retained. Enable the organizer accessibility service, enter one command per line, and select **Build this layout**. It scans and begins automatically without another confirmation.
 
     Chrome, page 1
     YouTube, page 2
@@ -18,9 +18,9 @@ After the initial inventory, verified workspace moves update cached page, slot a
 
 Folder, dock and drawer shortcuts are first extracted to an empty central workspace cell, away from the top remove target, then moved as ordinary workspace shortcuts. The drag waits for the source panel to close before crossing pages. Drawer pickups use the recorded 680 ms dwell and a continuous move toward the middle of the screen.
 
-Cancelled gestures retain the existing plan and retry the same source and destination up to three times after confirming the source is still available. The app uses the device long-press setting rather than a fixed 850 ms hold.
+Cancelled gestures retain the existing plan and automatically retry the same source and destination with capped backoff after confirming the source is still available. The app uses the device long-press setting rather than a fixed 850 ms hold.
 
-A continuous non-zero pickup path holds within touch slop, lifts, and settles without a zero-length initial stroke. A notification shade interruption is detected and dismissed before retrying a saved move; the retry button persists when the overlay is recreated.
+A continuous non-zero pickup path holds within touch slop, lifts, and settles without a zero-length initial stroke. A notification shade interruption is detected and dismissed before retrying a saved move; automatic recovery persists when the overlay is recreated.
 
 During drag mode the service fits a live workspace grid from visible shortcut bounds and hovers over the target before release. A rejected drop retries against the saved plan if the source is unchanged.
 
@@ -28,8 +28,10 @@ Pixel Launcher suppresses shortcut accessibility nodes in drag mode on the teste
 
 Measured from nine successful manual gestures on the owner’s Pixel: use a roughly 710 ms pickup dwell, a 90%-width workspace edge, shorter lift and drop pauses. Generated build directories are cleared before compilation to avoid stale classes.
 
-Version 3.0.19 previews extra standalone workspace copies before a rebuild, keeps one (prefer its commanded cell or page), and removes only the surplus. Labels shared by distinct installed apps are not automatically deleted. Folder/dock contents remain untouched. The removal gesture uses the demonstrated ~880 ms hold, lift away from the source, and the left **Remove** target only if the launcher exposes its exact label and bounds, including a check before release. The app never selects Uninstall. It verifies the source slot is empty and other cells unchanged; if a page collapses, it validates the resulting full scan before continuing. Physical removal still needs a Pixel test.
+Version 3.0.19 identifies extra standalone workspace copies before a rebuild, keeps one (prefer its commanded cell or page), and removes only the surplus. Labels shared by distinct installed apps are not automatically deleted. Folder/dock contents remain untouched. The removal gesture uses the demonstrated ~880 ms hold, lift away from the source, and the left **Remove** target only if the launcher exposes its exact label and bounds, including a check before release. The app never selects Uninstall. It verifies the source slot is empty and other cells unchanged; if a page collapses, it validates the resulting full scan before continuing. Physical removal still needs a Pixel test.
 
-Version 3.0.20 hides the accessibility overlay while actively scanning or moving by default. Preview, pause/retry and completion controls remain available; an optional Stop notification is available with Android notification permission. The organizer publishes read-only progress on local Wi-Fi at port 42178, advertised through Android DNS-SD. The separate Home Organizer Status Viewer discovers it and uses the organizer's 12-character pairing code, challenge authentication and AES-GCM encrypted status. The status contains only operation messages and counters, not screenshots or the inventory. No external server or remote controls are used. Wi-Fi status can be disabled in the organizer.
+Version 3.0.20 hides the accessibility overlay while actively scanning or moving by default. Completion and Stop controls remain available; an optional Stop notification is available with Android notification permission. The organizer publishes read-only progress on local Wi-Fi at port 42178, advertised through Android DNS-SD. The separate Home Organizer Status Viewer discovers it and uses the organizer's 12-character pairing code, challenge authentication and AES-GCM encrypted status. The status contains only operation messages and counters, not screenshots or the inventory. No external server or remote controls are used. Wi-Fi status can be disabled in the organizer.
 
 Version 3.0.21 automatically writes a new timestamped TXT run history into public Downloads/Home Screen Organizer Logs before it scans or moves anything. Every represented decision, page/folder observation, command, planned movement, gesture dispatch and Android result, drop verification, duplicate removal, layout snapshot, retry and stop is recorded. Each event is flushed to the file. Android 10+ uses MediaStore Downloads (no broad storage access); older versions require storage permission. It stops safely if it cannot open or write the log. It does not record user touches or capture the screen.
+
+Version 3.0.22 starts immediately after the requested scan; no Rebuild all / Retry move second button. Transient workspace reads wait and retry the exact read, and cancelled gestures retry indefinitely with capped backoff. If actual pages changed, the app refreshes inventory and replans rather than using stale coordinates. A repeated page must be observed after three separate swipes before treating it as the end. Invalid or unsafe commands and logging failures still stop rather than guessing. The user can stop from the main app or optional Stop notification.
