@@ -20,6 +20,14 @@ class LayoutPlanTest {
  try{LayoutPlan.plan(add,full,4,Collections.emptySet());throw new AssertionError();}catch(IllegalArgumentException expected){}
  try{LayoutPlan.parse("Page 1: A,A",2,2,16);throw new AssertionError();}catch(IllegalArgumentException expected){}
  Map<Integer,String> cmd=LayoutPlan.commandTargets(LayoutPlan.parseCommands("put Chrome on page 1\nmove GitHub to page 2 row 2 column 1",2,2,16),new String[]{"[widget]","A",null,"B"},2,2);check(cmd.get(2).equals("Chrome")&&cmd.get(6).equals("GitHub"));
- System.out.println("Passed: cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
+ // Extraction uses a central row, never a top/remove slot.
+ String[] stage=new String[48];Arrays.fill(stage,"occupied");
+ stage[0]=null;stage[24+3*4+2]=null;
+ check(LayoutPlan.extractionSlot(stage,4,6,0,16)==24+3*4+2);
+ stage[24+3*4+2]="[protected widget]";
+ check(LayoutPlan.extractionSlot(stage,4,6,0,16)==48+3*4);
+ check(LayoutPlan.extractionSlot(stage,4,6,0,2)==-1);
+ stage[4*4]=null;check(LayoutPlan.extractionSlot(stage,4,6,0,16)==4*4);
+ System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
