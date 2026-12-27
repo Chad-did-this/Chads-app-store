@@ -10,8 +10,9 @@ final class RebuildPlan {
     final Map<String,String> labels;
     final Set<String> inventory;
     final List<String> anchors=new ArrayList<>();
-    int group=0;
-    RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols){
+    int group=0,plannedMoves;
+    RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols){this(ids,names,cells,limit,commands,cols,Collections.emptyMap());}
+    RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols,Map<Integer,? extends Collection<String>> stagedGroups){
         this.cells=cells;this.limit=limit;labels=new HashMap<>();
         int lastWidget=-1;for(int i=0;i<ids.length;i++){
             if(LayoutPlan.blocked(ids[i])){lastWidget=i/cells;}
@@ -67,13 +68,28 @@ final class RebuildPlan {
         for(int i=0;i<desired.size();i++)anchors.add(null);
         // Simulate the real page collapse/order before starting a destructive move.
         // Worst-case old-pages + replacement-pages overstates required capacity.
-        preflight(ids);
+        boolean seeded=seedStagingPages(ids,frontPages,stagedGroups);
+        try{plannedMoves=preflight(ids);}catch(IllegalStateException mismatch){if(!seeded)throw mismatch;Collections.fill(anchors,null);plannedMoves=preflight(ids);}
     }
-    void preflight(String[] initial){
-        String[] current=initial.clone();
+    boolean seedStagingPages(String[] ids,int frontPages,Map<Integer,? extends Collection<String>> groups){
+        boolean seeded=false;int last=-1;
+        for(int pg=0;pg<frontPages;pg++){
+            Collection<String> names=groups.get(pg);if(names==null||names.isEmpty())break;
+            int candidate=-1;String anchor=null;boolean valid=true;
+            for(String n:names){int pos=-1;for(int i=0;i<ids.length;i++)if(movable(ids[i])&&LayoutPlan.eq(labels.get(ids[i]),n)){pos=i;break;}
+                if(pos<0||candidate>=0&&pos/cells!=candidate){valid=false;break;}
+                candidate=pos/cells;anchor=ids[pos];}
+            if(!valid||candidate<retainedPrefix||candidate<=last||anchor==null)break;
+            for(int j=0;j<cells;j++){String id=ids[candidate*cells+j];if(id!=null&&(!stageable(id)||!Objects.equals(id,desired.get(pg)[j]))){valid=false;break;}}
+            if(!valid)break;anchors.set(pg,anchor);last=candidate;seeded=true;
+        }
+        return seeded;
+    }
+    int preflight(String[] initial){
+        String[] current=initial.clone();List<String> initialAnchors=new ArrayList<>(anchors);
         try{
             for(int n=0;n<=inventory.size()*3+limit*cells;n++){
-                LayoutPlan.Move m=next(current);if(m==null)return;
+                LayoutPlan.Move m=next(current);if(m==null)return n;
                 if(m.from<0||m.from>=current.length||m.to<0)throw new IllegalStateException("Invalid simulated move");
                 if(m.to>=current.length)current=Arrays.copyOf(current,current.length+cells);
                 if(current[m.to]!=null)throw new IllegalStateException("Occupied simulated destination");
@@ -83,13 +99,13 @@ final class RebuildPlan {
                 current=compact.toArray(new String[0]);
             }
             throw new IllegalStateException("Replacement layout did not converge in preflight.");
-        }finally{group=0;Collections.fill(anchors,null);}
+        }finally{group=0;for(int i=0;i<anchors.size();i++)anchors.set(i,initialAnchors.get(i));}
     }
     static boolean empty(String[] a){for(String s:a)if(s!=null)return false;return true;}
     int find(String[] a,String id){for(int i=0;i<a.length;i++)if(Objects.equals(a[i],id))return i;return -1;}
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
     boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
-    int count(){int n=inventory.size()-keepers.size();for(int pg=0;pg<retainedPrefix;pg++)for(String id:desired.get(pg))if(stageable(id))n++;return n;}
+    int count(){return plannedMoves;}
     LayoutPlan.Move next(String[] actual){
         Set<String> now=new HashSet<>();for(String id:actual)if(movable(id)&&!now.add(id))throw new IllegalStateException("Duplicate identity during rebuild.");
         if(!inventory.equals(now))throw new IllegalStateException("Workspace inventory changed; stopped to protect shortcuts.");
