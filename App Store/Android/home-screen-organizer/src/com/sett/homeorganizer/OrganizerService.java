@@ -15,7 +15,7 @@ public class OrganizerService extends AccessibilityService {
  Handler h=new Handler(Looper.getMainLooper());String home;boolean armed,busy,applying,autoScan;int token,moved;
  WindowManager wm;LinearLayout overlay;TextView message;Button go,stopButton;SharedPreferences p;
  int cols,rows,limit,cells,w,hh,page;float l,r,t,b;
- String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands; RebuildPlan rebuild; boolean rebuilding,finalVerification,dragging; int fullScans,cachedUpdates,gestureRetries; boolean recoveryUsed; LayoutPlan.Move activeMove; String retryMessage="";
+ String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands; RebuildPlan rebuild; boolean rebuilding,finalVerification,dragging; int fullScans,cachedUpdates,gestureRetries; boolean recoveryUsed; LayoutPlan.Move activeMove; String retryMessage=""; float[] dragGrid;
  final List<String[]> scanned=new ArrayList<>();final Map<String,List<Source>> external=new HashMap<>();final Set<String> installed=new HashSet<>(),duplicateInstalled=new HashSet<>();final Set<String> states=new HashSet<>();final List<String> unreadFolders=new ArrayList<>();
  static final class Icon {String name;float x,y;boolean block,folder;Icon(String n,float x,float y,boolean block,boolean folder){name=n;this.x=x;this.y=y;this.block=block;this.folder=folder;}}
  static final class Source {int page;Icon parent,icon;Source(int p,Icon parent,Icon icon){page=p;this.parent=parent;this.icon=icon;}}
@@ -287,7 +287,7 @@ public class OrganizerService extends AccessibilityService {
  }else if(m.from<0)liftY=hh*.15f;
  if(Math.abs(liftY-src.y)<dp(30))liftY=Math.min(hh*.7f,src.y+dp(95));
  final float yy=liftY;
- dragging=true;overlayTouch(false);
+ dragging=true;dragGrid=null;overlayTouch(false);
  log("Pickup "+m.name+" at "+Math.round(src.x)+","+Math.round(src.y)+"; folder="+fromFolder+"; exitY="+Math.round(yy));
  long holdMs=ViewConfiguration.getLongPressTimeout()+(gestureRetries==0?100:gestureRetries==1?45:170);
  long liftMs=500,waitMs=fromFolder?1300:350;float speed=Math.max(.5f,Math.abs(yy-src.y)/liftMs);
@@ -319,7 +319,50 @@ public class OrganizerService extends AccessibilityService {
  GestureDescription.StrokeDescription wait=seg(prev,src.x,yy,src.x,yy,750,true);
  dispatch(wait,()->awaitFolderExit(wait,src,yy,pg,m,attempt+1));
  }
- void drag(GestureDescription.StrokeDescription prev,float ax,float ay,int pg,LayoutPlan.Move m){int dest=m.to/cells;float tx=x(m.to%cells),ty=y(m.to%cells);
- if(pg==dest){GestureDescription.StrokeDescription drop=seg(prev,ax,ay,tx,ty,480,false);dispatch(drop,()->{dragging=false;overlayTouch(true);log("Released "+m.name+" at target; verifying");later(1000,()->{String[] actual=names(readPage());if(!LayoutPlan.eq(actual[m.to%cells],m.name)){fail("Drop not verified. Inspect current home screen; no further gestures.");return;}moved++;recoveryUsed=false;if(rebuilding&&m.from>=0&&cacheDrop(m,actual)){log("Verified "+moved+" moves. Updating cached inventory.");advanceRebuild();return;}log("Verified "+moved+" moves. Refreshing changed inventory.");resetScan(true);});});return;}
+ // In spring-loaded drag mode the launcher can scale and shift the workspace.
+ // Derive its live grid from existing, uniquely named shortcut bounds, not the normal-mode coordinates.
+ void dragAnchors(AccessibilityNodeInfo a,List<Icon> out,int depth){
+ if(a==null||depth>12||!a.isVisibleToUser())return;
+ Rect r=bounds(a);if(r.right<=0||r.left>=w)return;
+ String d=str(a.getContentDescription()),n=str(a.getText()),cls=str(a.getClassName()),rid=str(a.getViewIdResourceName());
+ if(d.startsWith("Folder: ")){out.add(new Icon(d.substring(0).replaceFirst(", \\d+ (or more )?items?$",""),r.exactCenterX(),r.exactCenterY(),false,true));return;}
+ if(rid.contains("widget")||rid.contains("smartspace")||rid.endsWith("/search_container_workspace")||cls.contains("AppWidgetHostView"))return;
+ if(!n.isEmpty()&&a.isClickable()&&a.isLongClickable()&&cls.contains("TextView")){out.add(new Icon(n,r.exactCenterX(),r.exactCenterY(),false,false));return;}
+ for(int j=0;j<a.getChildCount();j++){AccessibilityNodeInfo c=a.getChild(j);if(c!=null){dragAnchors(c,out,depth+1);c.recycle();}}
+ }
+ float[] axisFit(List<float[]> pairs,int nominalAxis,int observedAxis,float normalStep){
+ double sx=0,sy=0,sxx=0,sxy=0;
+ for(float[] p:pairs){double x=p[nominalAxis],y=p[observedAxis];sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;}
+ int n=pairs.size();double den=n*sxx-sx*sx;if(n<3||den<1)return null;
+ float step=(float)((n*sxy-sx*sy)/den),start=(float)((sy-step*sx)/n);
+ if(step<normalStep*.5f||step>normalStep*1.25f)return null;
+ float error=0;for(float[] p:pairs)error+=Math.abs(p[observedAxis]-start-step*p[nominalAxis]);
+ if(error/n>step*.20f)return null;
+ return new float[]{start,step};
+ }
+ void calibrateDragGrid(int pg,String movedName){
+ if(pg>=scanned.size())return;
+ AccessibilityNodeInfo rt=root(),ws=id(rt,"workspace");
+ List<Icon> live=new ArrayList<>();if(ws!=null){dragAnchors(ws,live,0);ws.recycle();}if(rt!=null)rt.recycle();
+ List<float[]> pairs=new ArrayList<>();String[] expected=scanned.get(pg);
+ for(int j=0;j<cells;j++){String name=expected[j];if(name==null||LayoutPlan.blocked(name)||LayoutPlan.eq(name,movedName))continue;int expectedCount=0;for(String v:expected)if(LayoutPlan.eq(v,name))expectedCount++;if(expectedCount!=1)continue;
+ Icon found=null;int count=0;for(Icon ic:live)if(LayoutPlan.eq(ic.name,name)){found=ic;count++;}
+ if(count==1)pairs.add(new float[]{j%cols,j/cols,found.x,found.y});
+ }
+ float[] fx=axisFit(pairs,0,2,(r-l)/(cols-1)),fy=axisFit(pairs,1,3,(b-t)/(rows-1));
+ if(fx!=null&&fy!=null){dragGrid=new float[]{fx[0],fx[1],fy[0],fy[1]};log("Live drag grid P"+(pg+1)+" from "+pairs.size()+" shortcut anchors: "+Arrays.toString(dragGrid));}
+ else log("Live drag grid unavailable on P"+(pg+1)+" ("+pairs.size()+" anchors); using last known grid.");
+ }
+ void drag(GestureDescription.StrokeDescription prev,float ax,float ay,int pg,LayoutPlan.Move m){int dest=m.to/cells;calibrateDragGrid(pg,m.name);int slot=m.to%cells;
+ final float tx=dragGrid==null?x(slot):dragGrid[0]+dragGrid[1]*(slot%cols),ty=dragGrid==null?y(slot):dragGrid[2]+dragGrid[3]*(slot/cols);
+ if(pg==dest){log("Hover drop slot "+slot+" at "+Math.round(tx)+","+Math.round(ty));
+ GestureDescription.StrokeDescription hover=seg(prev,ax,ay,tx,ty,650,true);dispatch(hover,()->{
+ GestureDescription.StrokeDescription settle=seg(hover,tx,ty,tx,ty,800,true);dispatch(settle,()->{
+ GestureDescription.StrokeDescription drop=seg(settle,tx,ty,tx,ty,120,false);dispatch(drop,()->{dragging=false;overlayTouch(true);log("Released "+m.name+" at target; verifying");later(1000,()->{
+ String[] actual=names(readPage());if(!LayoutPlan.eq(actual[slot],m.name)){
+ if(m.from<0){int actualSlot=-1;for(int j=0;j<actual.length;j++)if(LayoutPlan.eq(actual[j],m.name))actualSlot=j;if(actualSlot>=0){moved++;log("Extracted "+m.name+" at nearby slot "+actualSlot+"; refreshing changed folder inventory.");resetScan(true);return;}}
+ retryGesture("Drop not verified; slot "+slot+" contains "+actual[slot]);return;}
+ moved++;recoveryUsed=false;if(rebuilding&&m.from>=0&&cacheDrop(m,actual)){log("Verified "+moved+" moves. Updating cached inventory.");advanceRebuild();return;}
+ log("Verified "+moved+" moves. Refreshing changed inventory.");resetScan(true);});});});});return;}
  int dir=dest>pg?1:-1;float edge=dir>0?w*.985f:w*.015f,cy=hh*.48f;log("Holding "+m.name+" at page edge P"+(pg+1)+" → P"+(pg+dir+1));GestureDescription.StrokeDescription slide=seg(prev,ax,ay,edge,cy,420,true);dispatch(slide,()->{GestureDescription.StrokeDescription pause=seg(slide,edge,cy,edge,cy,1500,true);dispatch(pause,()->{float mid=w*.5f;GestureDescription.StrokeDescription enter=seg(pause,edge,cy,mid,cy,300,true);dispatch(enter,()->drag(enter,mid,cy,pg+dir,m));});});}
 }
