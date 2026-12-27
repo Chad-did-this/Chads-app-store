@@ -51,6 +51,15 @@ class LayoutPlanTest {
  check(LayoutPlan.cachedExternalMove(workspace,2,externalMove,0,new String[]{"Docs",null})==null);
  LayoutPlan.Move newPageMove=new LayoutPlan.Move(-1,5,"Drive",true);
  check(Arrays.equals(LayoutPlan.cachedExternalMove(workspace,2,newPageMove,1,new String[]{null,"Drive"}),new String[]{"A",null,"B",null,null,"Drive"}));
+ String[] cached={"Drive",null,"A",null,"B",null};
+ LayoutPlan.Move intended=new LayoutPlan.Move(0,3,"Drive",true);
+ LayoutPlan.Move actualWrongPage=LayoutPlan.locateWorkspaceDrop(cached,2,intended,new String[]{"B","Drive"});
+ check(actualWrongPage!=null&&actualWrongPage.to==5);
+ check(LayoutPlan.locateWorkspaceDrop(cached,2,intended,new String[]{"A","Drive"}).to==3);
+ check(LayoutPlan.locateWorkspaceDrop(cached,2,intended,new String[]{"Unknown","Drive"})==null);
+ Map<Integer,Integer> folderMap=LayoutPlan.remapUnchangedFolders(new String[]{"A",null,"Folder: Google",null},new String[]{"Folder: Google",null},2);
+ check(folderMap!=null&&folderMap.get(2)==0);
+ check(LayoutPlan.remapUnchangedFolders(new String[]{"Folder: Google",null},new String[]{null,"Folder: Google"},2)==null);
  System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
