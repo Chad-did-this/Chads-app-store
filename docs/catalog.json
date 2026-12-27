@@ -243,10 +243,20 @@
     "id": "home-screen-organizer",
     "platform": "android",
     "name": "Home Screen Organizer",
-    "description": "Pixel Launcher organizer 3.0. Scans apps, folders, widgets and dock; rebuilds the native workspace, preserves widgets, caches verified moves, and retries gestures. Local Accessibility automation; no AI credits.",
+    "description": "Pixel Launcher organizer. Scans apps, folders and widgets; rebuilds the native workspace, removes duplicate shortcuts, hides active controls, and reports encrypted local Wi-Fi status. Local Accessibility automation; no AI credits.",
     "category": "App Management",
     "releasePrefix": "home-screen-organizer-v",
     "asset": "home-screen-organizer.apk",
     "packageId": "com.sett.homeorganizer"
+  },
+  {
+    "id": "home-organizer-status",
+    "platform": "android",
+    "name": "Home Organizer Status Viewer",
+    "description": "Read-only live progress from Home Screen Organizer over the same Wi-Fi. Automatic discovery, pairing code and encrypted updates. No remote control or cloud server.",
+    "category": "App Management",
+    "releasePrefix": "home-organizer-status-v",
+    "asset": "home-organizer-status.apk",
+    "packageId": "com.sett.hso.viewer"
   }
 ]
