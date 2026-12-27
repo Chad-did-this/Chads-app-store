@@ -31,8 +31,9 @@ jobs:
         run: |
           cd "App Store/Android/home-screen-organizer"
           mkdir -p build/test
-          javac -d build/test $(find src -name 'LayoutPlan.java') $(find tests -name '*Test.java')
+          javac -d build/test $(find src \( -name 'LayoutPlan.java' -o -name 'RebuildPlan.java' \)) $(find tests -name '*Test.java')
           java -cp build/test com.sett.homeorganizer.LayoutPlanTest
+          java -cp build/test com.sett.homeorganizer.RebuildPlanTest
       - name: Build
         run: bash "App Store/Android/home-screen-organizer/build.sh" --unsigned
       - name: Sign
@@ -48,4 +49,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="home-screen-organizer-v2.0.$GITHUB_RUN_NUMBER"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-screen-organizer.apk dist/home-screen-organizer.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer 2.0.$GITHUB_RUN_NUMBER" --notes "Pixel Launcher scan, safe placement planning, overflow and cleanup verification."
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-screen-organizer.apk dist/home-screen-organizer.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer 3.0.0 (build $GITHUB_RUN_NUMBER)" --notes "Full workspace rebuild, simple app/page commands, local layout inventory and cleanup verification."
