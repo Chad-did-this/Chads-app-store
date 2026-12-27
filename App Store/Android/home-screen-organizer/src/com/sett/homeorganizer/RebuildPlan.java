@@ -70,6 +70,9 @@ final class RebuildPlan {
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
     boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
     int count(){int n=inventory.size()-keepers.size();for(int pg=0;pg<retainedPrefix;pg++)for(String id:desired.get(pg))if(stageable(id))n++;return n;}
+    void cancelUnstarted(LayoutPlan.Move m,int pageCount){
+        if(group<anchors.size()&&m.to/cells==pageCount&&anchors.get(group)!=null&&LayoutPlan.eq(labels.get(anchors.get(group)),m.name))anchors.set(group,null);
+    }
     LayoutPlan.Move next(String[] actual){
         Set<String> now=new HashSet<>();for(String id:actual)if(movable(id)&&!now.add(id))throw new IllegalStateException("Duplicate identity during rebuild.");
         if(!inventory.equals(now))throw new IllegalStateException("Workspace inventory changed; stopped to protect shortcuts.");

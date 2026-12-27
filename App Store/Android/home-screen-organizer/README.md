@@ -13,3 +13,5 @@ Enter `get_layout` or tap Scan only to obtain the phone's actual inventory witho
 The organizer stops if it cannot reliably identify a shortcut, scan all folders, verify a move, or preserve protected objects. Android does not expose Pixel Launcher's private layout database to this app. The implementation uses accessibility and verified gestures; identical shortcuts or a page before a widget page whose every shortcut changes position may require manual preparation. Back up your layout separately; an interrupted rebuild can leave a partially reorganized workspace.
 
 Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitHub Actions release uses the existing signing key.
+
+After the initial inventory, verified workspace moves update cached page, slot and folder-member locations without rescanning every folder. Extracting an individual member changes its source folder, so the app refreshes inventory after that operation. A final scan verifies the complete result.

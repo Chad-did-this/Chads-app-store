@@ -15,7 +15,7 @@ public class OrganizerService extends AccessibilityService {
  Handler h=new Handler(Looper.getMainLooper());String home;boolean armed,busy,applying,autoScan;int token,moved;
  WindowManager wm;LinearLayout overlay;TextView message;Button go,stopButton;SharedPreferences p;
  int cols,rows,limit,cells,w,hh,page;float l,r,t,b;
- String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands; RebuildPlan rebuild; boolean rebuilding;
+ String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands; RebuildPlan rebuild; boolean rebuilding,finalVerification; int fullScans,cachedUpdates; boolean recoveryUsed; LayoutPlan.Move activeMove;
  final List<String[]> scanned=new ArrayList<>();final Map<String,List<Source>> external=new HashMap<>();final Set<String> installed=new HashSet<>(),duplicateInstalled=new HashSet<>();final Set<String> states=new HashSet<>();final List<String> unreadFolders=new ArrayList<>();
  static final class Icon {String name;float x,y;boolean block,folder;Icon(String n,float x,float y,boolean block,boolean folder){name=n;this.x=x;this.y=y;this.block=block;this.folder=folder;}}
  static final class Source {int page;Icon parent,icon;Source(int p,Icon parent,Icon icon){page=p;this.parent=parent;this.icon=icon;}}
@@ -43,11 +43,11 @@ public class OrganizerService extends AccessibilityService {
  float x(int cell){return l+(r-l)*(cell%cols)/(cols-1);}
  float y(int cell){return t+(b-t)*(cell/cols)/(rows-1);}
  int cellAt(float cx,float cy){float dx=(r-l)/(cols-1),dy=(b-t)/(rows-1);int c=Math.round((cx-l)/dx),rr=Math.round((cy-t)/dy);if(c<0||c>=cols||rr<0||rr>=rows||Math.abs(cx-x(rr*cols+c))>dx*.49f||Math.abs(cy-y(rr*cols+c))>dy*.49f)return -1;return rr*cols+c;}
- void scan(){try{if(!armed||busy)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;commands=null;targets=null;rebuild=null;rebuilding=false;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
+ void scan(){try{if(!armed||busy)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;commands=null;targets=null;rebuild=null;rebuilding=false;finalVerification=false;fullScans=0;cachedUpdates=0;recoveryUsed=false;activeMove=null;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
  Intent intent=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);for(ResolveInfo ri:getPackageManager().queryIntentActivities(intent,0)){String k=LayoutPlan.key(str(ri.loadLabel(getPackageManager())));if(!installed.add(k))duplicateInstalled.add(k);}
  busy=true;applying=false;moved=0;states.clear();go.setEnabled(false);resetScan(true);
  }catch(Exception e){fail(e.getMessage());}}
- void resetScan(boolean returnHome){scanned.clear();external.clear();unreadFolders.clear();page=0;if(returnHome){performGlobalAction(GLOBAL_ACTION_HOME);later(800,()->{performGlobalAction(GLOBAL_ACTION_HOME);later(600,()->scanPage(0,null));});}else scanPage(0,null);}
+ void resetScan(boolean returnHome){fullScans++;scanned.clear();external.clear();unreadFolders.clear();page=0;if(returnHome){performGlobalAction(GLOBAL_ACTION_HOME);later(800,()->{performGlobalAction(GLOBAL_ACTION_HOME);later(600,()->scanPage(0,null));});}else scanPage(0,null);}
  // Direct Pixel workspace children only. Never mistake a folder label, dock, notification badge, or widget text for an app.
  Icon[] readPage(){AccessibilityNodeInfo rt=root();if(rt==null)throw new IllegalStateException("Cannot read Pixel Launcher.");AccessibilityNodeInfo workspace=id(rt,"workspace"),folder=id(rt,"folder_content"),drawer=id(rt,"apps_list_view");
  try{if(workspace==null||folder!=null||drawer!=null)throw new IllegalStateException("Home workspace is not visible.");Icon[] icons=new Icon[cells];collectWorkspace(workspace,icons,0);return icons;}finally{if(workspace!=null)workspace.recycle();if(folder!=null)folder.recycle();if(drawer!=null)drawer.recycle();rt.recycle();}}
@@ -74,10 +74,10 @@ public class OrganizerService extends AccessibilityService {
  void later(long ms,Runnable task){int old=token;h.postDelayed(()->{if(armed&&old==token){try{task.run();}catch(Exception e){fail(e.getMessage()==null?"Automation interrupted.":e.getMessage());}}},ms);}
  void scanPage(int index,String prior){later(450,()->{Icon[] icons=readPage();String[] here=names(icons);String signature=sig(here);if(prior!=null&&signature.equals(prior)){page=index-1;finishScan();return;}
  if(index>=limit){fail("Page scan exceeded configured limit.");return;}
- scanned.add(here);page=index;message.setText((applying?"Verifying move "+moved:"Scanning page "+(index+1))+" • reading folders");
+ scanned.add(here);page=index;int singles=0,folderCount=0,protectedCount=0;for(Icon ic:icons)if(ic!=null){if(ic.block)protectedCount++;else if(ic.folder)folderCount++;else singles++;}message.setText("Page "+(index+1)+": "+singles+" regular apps, "+folderCount+" folders, "+protectedCount+" reserved cells. "+(folderCount>0?"Reading folder contents.":"Regular apps saved."));
  List<Icon> folders=new ArrayList<>();for(Icon ic:icons)if(ic!=null&&ic.folder)folders.add(ic);
  if(index==0){AccessibilityNodeInfo rt=root(),dock=id(rt,"hotseat");if(dock!=null){for(Icon ic:listIcons(dock,true)){if(ic.folder)folders.add(ic);else addSource(ic,null,index);}dock.recycle();}if(rt!=null)rt.recycle();}
- scanFolders(folders,0,index,()->swipe(1,()->scanPage(index+1,signature)));
+ scanFolders(folders,0,index,()->later(250,()->swipe(1,()->scanPage(index+1,signature))));
  });}
  // Confirm the actual folder window before reading or moving anything. Accessibility click avoids the overlay intercepting a coordinate tap.
  AccessibilityNodeInfo folderNode(AccessibilityNodeInfo a,Icon wanted,int depth){if(a==null||depth>18||!a.isVisibleToUser())return null;
@@ -100,7 +100,7 @@ public class OrganizerService extends AccessibilityService {
  void closeFolder(int tick,Runnable done){if(tick==0&&folderOpen())performGlobalAction(GLOBAL_ACTION_BACK);
  later(250,()->{if(!folderOpen()){done.run();return;}if(tick<10)closeFolder(tick+1,done);else fail("Folder did not close. No further gestures.");});}
  void scanFolders(List<Icon> folders,int i,int pg,Runnable done){if(i==folders.size()){done.run();return;}Icon folder=folders.get(i);
- message.setText("Scanning P"+(pg+1)+" • "+folder.name);
+ int regular=0;for(String n:scanned.get(pg))if(n!=null&&!LayoutPlan.blocked(n)&&!n.startsWith("Folder: "))regular++;message.setText("Page "+(pg+1)+": "+regular+" regular apps saved • folder "+(i+1)+"/"+folders.size()+" • "+folder.name);
  Runnable next=()->closeFolder(0,()->{if(!same(names(readPage()),scanned.get(pg))){fail("Workspace changed while reading a folder.");return;}scanFolders(folders,i+1,pg,done);});
  Runnable skipped=()->{unreadFolders.add("P"+(pg+1)+" "+folder.name);android.util.Log.w("HomeOrganizer","Unreadable folder: "+folder.name);next.run();};
  openFolder(folder,0,()->scanFolderPages(folder,pg,new HashSet<>(),new HashSet<>(),0,0,next,skipped),skipped);}
@@ -122,13 +122,19 @@ public class OrganizerService extends AccessibilityService {
  ids[at]="folder:"+LayoutPlan.key(n)+":"+members.toString();
  }return ids;}
  void exportLayout(){
- try{org.json.JSONObject data=new org.json.JSONObject();data.put("pageCount",scanned.size());data.put("currentPage",page+1);data.put("columns",cols);data.put("rows",rows);data.put("complete",unreadFolders.isEmpty());data.put("unreadFolders",new org.json.JSONArray(unreadFolders));data.put("timestamp",System.currentTimeMillis());data.put("verifiedMoves",moved);
+ try{org.json.JSONObject data=new org.json.JSONObject();data.put("pageCount",scanned.size());data.put("currentPage",page+1);data.put("columns",cols);data.put("rows",rows);data.put("complete",unreadFolders.isEmpty());data.put("unreadFolders",new org.json.JSONArray(unreadFolders));data.put("timestamp",System.currentTimeMillis());data.put("verifiedMoves",moved);data.put("fullScans",fullScans);data.put("cachedMoves",cachedUpdates);
  org.json.JSONArray pages=new org.json.JSONArray(),dock=new org.json.JSONArray();
  for(int pg=0;pg<scanned.size();pg++){org.json.JSONArray slots=new org.json.JSONArray();for(int j=0;j<cells;j++){String n=scanned.get(pg)[j];if(n==null)continue;org.json.JSONObject obj=new org.json.JSONObject();obj.put("name",n);obj.put("row",j/cols+1);obj.put("column",j%cols+1);if(n.startsWith("Folder: ")){org.json.JSONArray items=new org.json.JSONArray();for(List<Source> values:external.values())for(Source src:values)if(src.page==pg&&src.parent!=null&&cellAt(src.parent.x,src.parent.y)==j&&LayoutPlan.eq(src.parent.name,n))items.put(src.icon.name);obj.put("contents",items);}slots.put(obj);}pages.put(new org.json.JSONObject().put("page",pg+1).put("slots",slots));}
  for(List<Source> values:external.values())for(Source src:values)if(src.parent==null||cellAt(src.parent.x,src.parent.y)<0)dock.put(new org.json.JSONObject().put("name",src.icon.name).put("folder",src.parent==null?org.json.JSONObject.NULL:src.parent.name));
  data.put("pages",pages);data.put("dock",dock);data.put("installedApps",new org.json.JSONArray(new TreeSet<>(installed)));
  java.io.File dir=getExternalFilesDir(null);if(dir!=null){java.io.File tmp=new java.io.File(dir,"layout.tmp");try(java.io.FileOutputStream out=new java.io.FileOutputStream(tmp)){out.write(data.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));}if(!tmp.renameTo(new java.io.File(dir,"layout.json")))throw new java.io.IOException("Could not replace layout export");}
  }catch(Exception e){android.util.Log.e("HomeOrganizer","Layout export failed",e);}
+ }
+ String scanSummary(){
+ StringBuilder out=new StringBuilder();
+ for(int pg=0;pg<scanned.size();pg++){int singles=0,folders=0;for(String name:scanned.get(pg))if(name!=null&&!LayoutPlan.blocked(name)){if(name.startsWith("Folder: "))folders++;else singles++;}
+ if(pg>0)out.append(" | ");out.append("P").append(pg+1).append(": ").append(singles).append(" apps / ").append(folders).append(" folders");}
+ return out.toString();
  }
  void fullRebuild(){
  if(!unreadFolders.isEmpty())throw new IllegalStateException("Cannot verify all folders: "+unreadFolders);
@@ -150,16 +156,16 @@ public class OrganizerService extends AccessibilityService {
  if(scanned.size()>=limit)throw new IllegalArgumentException("Raise page limit to allow temporary pages.");
  final LayoutPlan.Move first=extract;
  if(first==null)rebuild=new RebuildPlan(ids,grid,cells,limit,commands,cols);
- if(!applying){busy=false;message.setText("Full rebuild • "+scanned.size()+" existing pages • "+(rebuild==null?"extract requested shortcut, then replace all pages":rebuild.count()+" icon moves")+"\nWidgets and unrelated dock items stay. Old empty pages collapse.");go.setText("Rebuild all");go.setEnabled(true);go.setOnClickListener(v->{busy=true;applying=true;rebuilding=true;go.setEnabled(false);if(first!=null)execute(first);else advanceRebuild();});return;}
+ if(!applying){busy=false;message.setText("Full rebuild • "+scanned.size()+" existing pages • "+(rebuild==null?"extract requested shortcut, then replace all pages":rebuild.count()+" icon moves")+"\n"+scanSummary()+"\nWidgets stay. Empty pages collapse.");go.setText("Rebuild all");go.setEnabled(true);go.setOnClickListener(v->{busy=true;applying=true;rebuilding=true;go.setEnabled(false);if(first!=null)execute(first);else advanceRebuild();});return;}
  if(first!=null){if(moved>commands.size())throw new IllegalStateException("Requested shortcut extraction did not converge.");execute(first);return;}
  }
  advanceRebuild();
  }
- void advanceRebuild(){LayoutPlan.Move m=rebuild.next(stableIds());if(m==null){finish();return;}if(moved>limit*cells*3)throw new IllegalStateException("Rebuild exceeded verified move limit.");execute(m);}
+ void advanceRebuild(){LayoutPlan.Move m=rebuild.next(stableIds());if(m==null){if(!finalVerification){finalVerification=true;message.setText("Final verification of complete layout…");resetScan(true);return;}finish();return;}if(moved>limit*cells*3)throw new IllegalStateException("Rebuild exceeded verified move limit.");execute(m);}
  void finishScan(){if(scanned.isEmpty()){fail("No home pages found.");return;}grid=new String[scanned.size()*cells];for(int i=0;i<scanned.size();i++)System.arraycopy(scanned.get(i),0,grid,i*cells,cells);
  exportLayout();
  if(commands!=null){fullRebuild();return;}
- if(raw.isEmpty()&&commands==null){int icons=0,folders=0;StringBuilder inventory=new StringBuilder();for(int pg=0;pg<scanned.size();pg++){inventory.append("Page ").append(pg+1).append(": ");for(String name:scanned.get(pg))if(name!=null&&!LayoutPlan.blocked(name)){icons++;if(name.startsWith("Folder: "))folders++;inventory.append(name).append(", ");}inventory.append("\n");}if(!unreadFolders.isEmpty())inventory.append("Unreadable: ").append(unreadFolders);busy=false;message.setText("Scan complete: "+scanned.size()+" pages, "+icons+" workspace icons, "+folders+" folders. "+(unreadFolders.isEmpty()?"":"Unreadable: "+unreadFolders.size()+". ")+"No changes.");go.setText("Copy inventory");go.setEnabled(true);go.setOnClickListener(v->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Home screen inventory",inventory.toString()));stop("Inventory copied. No icons moved.");});return;}
+ if(raw.isEmpty()&&commands==null){int icons=0,folders=0;StringBuilder inventory=new StringBuilder();for(int pg=0;pg<scanned.size();pg++){inventory.append("Page ").append(pg+1).append(": ");for(String name:scanned.get(pg))if(name!=null&&!LayoutPlan.blocked(name)){icons++;if(name.startsWith("Folder: "))folders++;inventory.append(name);if(name.startsWith("Folder: ")){int slot=-1;for(int j=0;j<cells;j++)if(scanned.get(pg)[j]==name){slot=j;break;}List<String> members=new ArrayList<>();for(List<Source> values:external.values())for(Source src:values)if(src.page==pg&&src.parent!=null&&cellAt(src.parent.x,src.parent.y)==slot&&LayoutPlan.eq(src.parent.name,name))members.add(src.icon.name);inventory.append(" [").append(String.join(", ",members)).append("]");}inventory.append(", ");}inventory.append("\n");}if(!unreadFolders.isEmpty())inventory.append("Unreadable: ").append(unreadFolders);busy=false;message.setText("Scan complete: "+scanned.size()+" pages, "+icons+" workspace icons, "+folders+" folders. "+(unreadFolders.isEmpty()?"":"Unreadable: "+unreadFolders.size()+". ")+"No changes.");go.setText("Copy inventory");go.setEnabled(true);go.setOnClickListener(v->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Home screen inventory",inventory.toString()));stop("Inventory copied. No icons moved.");});return;}
  if(commands!=null){if(!applying||targets==null)targets=LayoutPlan.commandTargets(commands,grid,cols,rows);}else targets=LayoutPlan.fit(raw,grid,cells);Set<String> available=new HashSet<>();
  for(String n:targets.values()){String k=LayoutPlan.key(n);int count=0;for(String v:grid)if(LayoutPlan.eq(v,n))count++;List<Source> ext=external.getOrDefault(k,Collections.emptyList());count+=ext.size();if(count>1)throw new IllegalArgumentException("Multiple existing shortcuts for "+n+". Resolve the duplicate first.");if(count==0&&!unreadFolders.isEmpty())throw new IllegalArgumentException("Cannot safely add "+n+": unreadable folders "+unreadFolders+". This avoids duplicate shortcuts.");if(count==0&&duplicateInstalled.contains(k))throw new IllegalArgumentException("Several installed apps are called "+n+".");if(ext.size()==1||installed.contains(k))available.add(k);}
  result=LayoutPlan.plan(targets,grid,cells,available);
@@ -173,8 +179,37 @@ public class OrganizerService extends AccessibilityService {
  void gesture(float x,float y,float xx,float yy,long dur,Runnable done){Path p=new Path();p.moveTo(x,y);if(x!=xx||y!=yy)p.lineTo(xx,yy);dispatch(new GestureDescription.StrokeDescription(p,0,dur),done);}
  void overlayTouch(boolean enabled){if(overlay==null)return;try{WindowManager.LayoutParams lp=(WindowManager.LayoutParams)overlay.getLayoutParams();if(enabled)lp.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;else lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;wm.updateViewLayout(overlay,lp);}catch(Exception ignored){}}
  void dispatch(GestureDescription.StrokeDescription s,Runnable done){if(!launcherActive()){fail("Launcher not active.");return;}int old=token;overlayTouch(false);boolean sent=dispatchGesture(new GestureDescription.Builder().addStroke(s).build(),new GestureResultCallback(){public void onCompleted(GestureDescription g){overlayTouch(true);if(old==token&&armed)later(16,done);}public void onCancelled(GestureDescription g){overlayTouch(true);if(old==token&&armed)fail("Gesture cancelled.");}},h);if(!sent){overlayTouch(true);fail("Android rejected gesture.");}}
- void nav(int dest,Runnable done){if(page==dest){done.run();return;}int dir=dest>page?1:-1;swipe(dir,()->later(420,()->{int next=page+dir;if(next<0||next>=scanned.size()||!same(names(readPage()),scanned.get(next))){fail("Page no longer matches scan.");return;}page=next;nav(dest,done);}));}
- void execute(LayoutPlan.Move m){if(m.to/cells>scanned.size()){fail("Cannot skip empty pages.");return;}message.setText("Moving "+m.name+" → P"+(m.to/cells+1)+" • "+moved+" done");log("In progress: "+m.name+" → P"+(m.to/cells+1)+" slot "+(m.to%cells+1)+"; "+moved+" verified moves.");
+ // Update cached membership and positions without opening every folder again.
+ boolean cacheDrop(LayoutPlan.Move m,String[] observed){
+ if(m.from<0)return false;
+ LayoutPlan.CachedMove change=LayoutPlan.cachedMove(grid,cells,m);
+ if(!same(change.destination,observed))return false;
+ int fromPage=m.from/cells,fromSlot=m.from%cells,toPage=m.to/cells,toSlot=m.to%cells;
+ for(Map.Entry<String,List<Source>> entry:external.entrySet()){
+ List<Source> next=new ArrayList<>();
+ for(Source src:entry.getValue()){
+ int pg=src.page;Icon parent=src.parent;
+ int slot=parent==null?-1:cellAt(parent.x,parent.y);
+ if(slot<0){next.add(new Source(0,parent,src.icon));continue;} // Dock is independent of workspace pages.
+ if(pg==fromPage&&slot==fromSlot&&LayoutPlan.eq(parent.name,m.name)){pg=toPage;parent=new Icon(parent.name,x(toSlot),y(toSlot),false,true);}
+ if(change.removedPage>=0&&pg>change.removedPage)pg--;
+ next.add(new Source(pg,parent,src.icon));
+ }
+ entry.setValue(next);
+ }
+ grid=change.grid;scanned.clear();for(int j=0;j<grid.length;j+=cells)scanned.add(Arrays.copyOfRange(grid,j,j+cells));
+ page=change.destinationPage;cachedUpdates++;exportLayout();return true;
+ }
+ void navigationMismatch(){
+ if(applying&&rebuilding&&!recoveryUsed&&activeMove!=null){
+ recoveryUsed=true;
+ if(rebuild!=null)rebuild.cancelUnstarted(activeMove,scanned.size());
+ message.setText("Unexpected page change. Refreshing inventory once.");resetScan(true);return;
+ }
+ fail("Page no longer matches scan.");
+ }
+ void nav(int dest,Runnable done){if(page==dest){if(!same(names(readPage()),scanned.get(page))){navigationMismatch();return;}done.run();return;}int dir=dest>page?1:-1;swipe(dir,()->later(420,()->{int next=page+dir;if(next<0||next>=scanned.size()||!same(names(readPage()),scanned.get(next))){navigationMismatch();return;}page=next;nav(dest,done);}));}
+ void execute(LayoutPlan.Move m){activeMove=m;if(m.to/cells>scanned.size()){fail("Cannot skip empty pages.");return;}message.setText("Moving "+m.name+" → P"+(m.to/cells+1)+" • "+moved+" done");log("In progress: "+m.name+" → P"+(m.to/cells+1)+" slot "+(m.to%cells+1)+"; "+moved+" verified moves.");
  if(m.from>=0){nav(m.from/cells,()->{Icon src=readPage()[m.from%cells];if(src==null||src.block||!LayoutPlan.eq(src.name,m.name)){fail("Source icon changed.");return;}beginDrag(src,page,m);});return;}
  List<Source> srcs=external.getOrDefault(LayoutPlan.key(m.name),Collections.emptyList());
  if(srcs.size()==1){Source src=srcs.get(0);nav(src.page,()->{if(src.parent==null){AccessibilityNodeInfo rt=root(),dock=id(rt,"hotseat");List<Icon> icons=listIcons(dock,false);if(dock!=null)dock.recycle();if(rt!=null)rt.recycle();Icon match=unique(icons,m.name);if(match==null){fail("Dock shortcut changed.");return;}beginDrag(match,page,m);}else openFolder(src.parent,0,()->findExternal("folder_content",m,page,0,new HashSet<>()),()->fail("Source folder did not open: "+src.parent.name));});return;}
@@ -186,6 +221,6 @@ public class OrganizerService extends AccessibilityService {
  GestureDescription.StrokeDescription seg(GestureDescription.StrokeDescription prev,float ax,float ay,float bx,float by,long ms,boolean keep){Path p=new Path();p.moveTo(ax,ay);if(ax!=bx||ay!=by)p.lineTo(bx,by);return prev==null?new GestureDescription.StrokeDescription(p,0,ms,keep):prev.continueStroke(p,0,ms,keep);}
  void beginDrag(Icon src,int pg,LayoutPlan.Move m){GestureDescription.StrokeDescription hold=seg(null,src.x,src.y,src.x,src.y,700,true);dispatch(hold,()->{float xx=src.x,yy=m.from<0?hh*.13f:Math.max(hh*.22f,src.y-dp(45));if(Math.abs(yy-src.y)<dp(20))yy=src.y+dp(50);final float y2=yy;GestureDescription.StrokeDescription lift=seg(hold,src.x,src.y,xx,y2,250,true);dispatch(lift,()->drag(lift,xx,y2,pg,m));});}
  void drag(GestureDescription.StrokeDescription prev,float ax,float ay,int pg,LayoutPlan.Move m){int dest=m.to/cells;float tx=x(m.to%cells),ty=y(m.to%cells);
- if(pg==dest){GestureDescription.StrokeDescription drop=seg(prev,ax,ay,tx,ty,480,false);dispatch(drop,()->later(900,()->{Icon actual=readPage()[m.to%cells];if(actual==null||!LayoutPlan.eq(actual.name,m.name)){fail("Drop not verified. Inspect current home screen; no further gestures.");return;}moved++;log("Verified "+moved+" moves. Rescanning for cleanup.");resetScan(true);}));return;}
+ if(pg==dest){GestureDescription.StrokeDescription drop=seg(prev,ax,ay,tx,ty,480,false);dispatch(drop,()->later(900,()->{String[] actual=names(readPage());if(!LayoutPlan.eq(actual[m.to%cells],m.name)){fail("Drop not verified. Inspect current home screen; no further gestures.");return;}moved++;recoveryUsed=false;if(rebuilding&&m.from>=0&&cacheDrop(m,actual)){log("Verified "+moved+" moves. Updating cached inventory.");advanceRebuild();return;}log("Verified "+moved+" moves. Refreshing changed inventory.");resetScan(true);}));return;}
  int dir=dest>pg?1:-1;float edge=dir>0?w*.98f:w*.02f,cy=hh*.48f;GestureDescription.StrokeDescription slide=seg(prev,ax,ay,edge,cy,420,true);dispatch(slide,()->{GestureDescription.StrokeDescription pause=seg(slide,edge,cy,edge,cy,1100,true);dispatch(pause,()->{float mid=w*.5f;GestureDescription.StrokeDescription enter=seg(pause,edge,cy,mid,cy,300,true);dispatch(enter,()->drag(enter,mid,cy,pg+dir,m));});});}
 }

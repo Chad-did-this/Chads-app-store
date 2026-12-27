@@ -63,6 +63,27 @@ final class LayoutPlan {
         final int from,to;final String name;final boolean staging;
         Move(int from,int to,String name,boolean staging){this.from=from;this.to=to;this.name=name;this.staging=staging;}
     }
+    // Model the expected launcher state after an observed workspace drop.
+    static final class CachedMove {
+        final String[] grid; final int removedPage,destinationPage; final String[] destination;
+        CachedMove(String[] g,int removed,int dest,String[] d){grid=g;removedPage=removed;destinationPage=dest;destination=d;}
+    }
+    static CachedMove cachedMove(String[] original,int cells,Move m){
+        if(m.from<0||m.from>=original.length||m.to<0||m.to/cells>original.length/cells||!eq(original[m.from],m.name))throw new IllegalArgumentException("Invalid cached source");
+        String[] updated=Arrays.copyOf(original,Math.max(original.length,(m.to/cells+1)*cells));
+        if(updated[m.to]!=null)throw new IllegalArgumentException("Destination was not empty");
+        updated[m.from]=null;updated[m.to]=m.name;
+        int src=m.from/cells,dest=m.to/cells;
+        String[] destination=Arrays.copyOfRange(updated,dest*cells,(dest+1)*cells);
+        int removed=-1;
+        if(src!=dest&&emptyPage(updated,src*cells,(src+1)*cells)){
+            removed=src;String[] compact=new String[updated.length-cells];
+            System.arraycopy(updated,0,compact,0,src*cells);
+            System.arraycopy(updated,(src+1)*cells,compact,src*cells,updated.length-(src+1)*cells);
+            updated=compact;if(src<dest)dest--;
+        }
+        return new CachedMove(updated,removed,dest,destination);
+    }
     static final class Result{
         final List<Move> moves;final String[] finalGrid;final int overflow;
         Result(List<Move> m,String[] g,int o){moves=m;finalGrid=g;overflow=o;}

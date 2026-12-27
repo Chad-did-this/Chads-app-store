@@ -27,6 +27,10 @@ public class RebuildPlanTest {
   test(new String[]{"[protected widget]","A","B",null,"C","[protected widget]","D",null,"[protected widget]","[protected widget]","E","F","G",null,"[protected widget]",null,"Social",null,null,null,"Chrome",null,null,null},"Chrome, page 1",1,16);
   // An ordinary intervening page is anchored by an unchanged shortcut.
   test(new String[]{"[protected widget]","A","B",null,"C","D",null,null,"[protected widget]","E","F",null,"Chrome",null,null,null},"Chrome, page 1",1,10);
-  System.out.println("Rebuild simulations passed.");
+  LayoutPlan.CachedMove c=LayoutPlan.cachedMove(new String[]{"A",null,"B",null},2,new LayoutPlan.Move(0,4,"A",true));
+  check(c.removedPage==0&&c.destinationPage==1&&Arrays.equals(c.grid,new String[]{"B",null,"A",null}));
+  LayoutPlan.CachedMove folder=LayoutPlan.cachedMove(new String[]{"Folder: Tools","A",null,null},2,new LayoutPlan.Move(0,3,"Folder: Tools",true));
+  check(folder.removedPage==-1&&folder.destinationPage==1&&folder.grid[3].equals("Folder: Tools"));
+  System.out.println("Rebuild and cached movement simulations passed.");
  }
 }
