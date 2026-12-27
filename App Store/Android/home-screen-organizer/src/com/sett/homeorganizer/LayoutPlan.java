@@ -107,7 +107,8 @@ final class LayoutPlan {
         for(Map.Entry<String,List<Integer>> e:groups.entrySet()){
             List<Integer> slots=e.getValue();if(slots.size()<2)continue;
             String name=grid[slots.get(0)];
-            if(!installed.contains(e.getKey())||ambiguous.contains(e.getKey()))throw new IllegalArgumentException("Same name may be different apps: "+name+". No shortcuts removed.");
+            // An uncertain label must not block cleanup of other verified copies.
+            if(!installed.contains(e.getKey())||ambiguous.contains(e.getKey()))continue;
             int keep=slots.get(0);
             for(Command c:commands)if(eq(name,c.name)){
                 int wanted=c.row>0?c.page*cells+(c.row-1)*cols+c.col-1:-1;
