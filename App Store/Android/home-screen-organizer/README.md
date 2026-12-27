@@ -10,7 +10,7 @@ Every command rebuilds the whole movable workspace onto replacement pages, track
 
 Enter `get_layout` or tap Scan only to obtain the phone's actual inventory without moving anything. A fresh JSON inventory is saved to the app-specific external files directory as `layout.json`; it includes page/row/column positions, folder contents, dock entries, installed app labels and scan status. No server or AI API is used.
 
-The organizer stops if it cannot reliably identify a shortcut, scan all folders, verify a move, or preserve protected objects. Android does not expose Pixel Launcher's private layout database to this app. The implementation uses accessibility and verified gestures; identical shortcuts or a page before a widget page whose every shortcut changes position may require manual preparation. Back up your layout separately; an interrupted rebuild can leave a partially reorganized workspace.
+The organizer stops if it cannot reliably identify a shortcut, scan all folders, verify a move, or preserve protected objects. Android does not expose Pixel Launcher's private layout database to this app. The implementation uses accessibility and verified gestures; ambiguous installed app labels or a page before a widget page whose every shortcut changes position may require manual preparation. Back up your layout separately; an interrupted rebuild can leave a partially reorganized workspace.
 
 Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitHub Actions release uses the existing signing key.
 
@@ -27,3 +27,5 @@ During drag mode the service fits a live workspace grid from visible shortcut bo
 Pixel Launcher suppresses shortcut accessibility nodes in drag mode on the tested Pixel 8. The fallback grid now uses the measured 85% spring-loaded workspace scale instead of the normal grid.
 
 Measured from nine successful manual gestures on the owner’s Pixel: use a roughly 710 ms pickup dwell, a 90%-width workspace edge, shorter lift and drop pauses. Generated build directories are cleared before compilation to avoid stale classes.
+
+Version 3.0.19 previews extra standalone workspace copies before a rebuild, keeps one (prefer its commanded cell or page), and removes only the surplus. Labels shared by distinct installed apps are not automatically deleted. Folder/dock contents remain untouched. The removal gesture uses the demonstrated ~880 ms hold, lift away from the source, and the left **Remove** target only if the launcher exposes its exact label and bounds, including a check before release. The app never selects Uninstall. It verifies the source slot is empty and other cells unchanged; if a page collapses, it validates the resulting full scan before continuing. Physical removal still needs a Pixel test.
