@@ -114,7 +114,19 @@ final class LayoutPlan {
     static String unavailableReason(String name,String[] grid,int externalCount){
         for(String n:grid)if(eq(n,name))return null;
         if(externalCount==1)return null;
-        return externalCount>1?"multiple scanned sources; not uniquely identifiable":"not found in scanned home-screen pages, folders or dock; drawer ignored";
+        return externalCount>1?"multiple scanned sources; not uniquely identifiable":"not found in scanned home-screen pages, folders or dock";
+    }
+    // External source is not a workspace slot. Verify that the observed destination
+    // differs from the saved destination by exactly one newly created shortcut.
+    static String[] cachedExternalMove(String[] original,int cells,Move m,int actualSlot,String[] observed){
+        if(m.from>=0||m.to<0||actualSlot<0||actualSlot>=cells||observed.length!=cells||m.to/cells>original.length/cells)return null;
+        for(String s:original)if(eq(s,m.name))return null;
+        int dest=m.to/cells,at=dest*cells+actualSlot;
+        String[] updated=Arrays.copyOf(original,Math.max(original.length,(dest+1)*cells));
+        if(updated[at]!=null)return null;
+        updated[at]=m.name;
+        for(int i=0;i<cells;i++)if(!eq(updated[dest*cells+i],observed[i]))return null;
+        return updated;
     }
     static final class Move{
         final int from,to;final String name;final boolean staging;
