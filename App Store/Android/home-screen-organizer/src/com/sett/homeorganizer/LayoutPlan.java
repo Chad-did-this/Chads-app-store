@@ -74,6 +74,16 @@ final class LayoutPlan {
         }
         return pages>=limit?-1:grid.length;
     }
+    // Once the destination contains only saved group members, any observed
+    // free slot is valid during temporary staging. Final exact positions follow.
+    static boolean onStagingPage(String[] grid,int cells,String name,Collection<String> staged){
+        int pos=find(grid,name);if(pos<0)return false;int pg=pos/cells;
+        Set<String> allowed=new HashSet<>();allowed.add(key(name));for(String n:staged)allowed.add(key(n));
+        for(int j=0;j<cells;j++){String n=grid[pg*cells+j];if(n!=null&&!allowed.contains(key(n)))return false;}
+        if(staged.isEmpty())return pg==grid.length/cells-1;
+        for(String anchor:staged){int other=find(grid,anchor);if(other>=0&&other/cells==pg)return true;}
+        return false;
+    }
     // Only standalone workspace duplicates with one resolvable installed app label
     // are eligible. Folder and dock membership is deliberately not modified.
     static List<Integer> duplicateRemovals(String[] grid,List<Command> commands,int cols,int rows,Set<String> installed,Set<String> ambiguous){
@@ -176,15 +186,35 @@ final class LayoutPlan {
             }catch(IllegalArgumentException ignored){}
         }return match;
     }
-    // If no folder moved, a lightweight scan can remap cached membership by
-    // its unchanged order and grid slot even when preceding pages collapsed.
+    // Unique folder labels identify a folder even when page collapse or a drag
+    // changes its slot. For duplicate labels, reuse only an unchanged exact cell.
+    // Unmatched folders alone are candidates for inspection.
+    static Map<Integer,Integer> remapKnownFolders(String[] before,String[] after,int cells){
+        Map<String,List<Integer>> old=new HashMap<>(),now=new HashMap<>();
+        for(int i=0;i<before.length;i++)if(before[i]!=null&&before[i].startsWith("Folder: "))old.computeIfAbsent(key(before[i]),k->new ArrayList<>()).add(i);
+        for(int i=0;i<after.length;i++)if(after[i]!=null&&after[i].startsWith("Folder: "))now.computeIfAbsent(key(after[i]),k->new ArrayList<>()).add(i);
+        Map<Integer,Integer> result=new HashMap<>();
+        for(Map.Entry<String,List<Integer>> e:old.entrySet()){
+            List<Integer> a=e.getValue(),b=now.get(e.getKey());if(b==null)continue;
+            if(a.size()==1&&b.size()==1)result.put(a.get(0),b.get(0));
+            else if(a.equals(b))for(int i:a)result.put(i,i);
+        }
+        return result;
+    }
     static Map<Integer,Integer> remapUnchangedFolders(String[] before,String[] after,int cells){
-        List<Integer> old=new ArrayList<>(),now=new ArrayList<>();
-        for(int i=0;i<before.length;i++)if(before[i]!=null&&before[i].startsWith("Folder: "))old.add(i);
-        for(int i=0;i<after.length;i++)if(after[i]!=null&&after[i].startsWith("Folder: "))now.add(i);
-        if(old.size()!=now.size())return null;Map<Integer,Integer> map=new HashMap<>();
-        for(int i=0;i<old.size();i++){int a=old.get(i),b=now.get(i);if(a%cells!=b%cells||!eq(before[a],after[b]))return null;map.put(a,b);}
-        return map;
+        Map<Integer,Integer> mapped=remapKnownFolders(before,after,cells);
+        int old=0,now=0;for(String n:before)if(n!=null&&n.startsWith("Folder: "))old++;
+        for(String n:after)if(n!=null&&n.startsWith("Folder: "))now++;
+        return old==now&&mapped.size()==old?mapped:null;
+    }
+    // An unreadable folder is still an identifiable workspace shortcut when
+    // its label is unique. Preserve and move it as one object without opening it.
+    static String folderIdentity(String[] grid,int at,List<String> members){
+        String name=grid[at];int count=0;for(String n:grid)if(eq(n,name))count++;
+        if(count==1)return "folder:"+key(name);
+        if(members.isEmpty())throw new IllegalStateException("Cannot distinguish duplicate unreadable folder: "+name);
+        List<String> sorted=new ArrayList<>(members);Collections.sort(sorted);
+        return "folder:"+key(name)+":"+sorted;
     }
     static final class Result{
         final List<Move> moves;final String[] finalGrid;final int overflow;
