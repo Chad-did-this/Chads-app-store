@@ -1,0 +1,6 @@
+# Battery Alarm 1.0
+Native Android application. Android 8+; designed for Android 14–16. No network access or root required.
+Defaults: hot warning 40°C, cooled notification 32°C, warn while plugged in. Start monitoring in the app and allow notifications. Test alarm uses the Android alarm stream and vibration; testing starts monitoring if it is off. Hot alert sounds until silenced or unplugged. The cooled alarm sounds until silenced. Re-arms at the cool threshold. The app monitors battery sensor readings exposed by Android; it does not control charging.
+Use Android battery settings to allow unrestricted background operation if available. Do not force-stop the app. Monitoring does not automatically start after reboot. Actual device sensor reporting, alarm volume and OS/OEM background behavior can affect alert delivery. Test on the target device with an easily reachable threshold first.
+Build: set ANDROID_HOME to an SDK with platform android-35 and build tools 35.0.0, use a JDK 17, then run ./build.sh. The script generates a local development signing key if needed; builds with another key cannot update an existing installed APK without uninstalling the older one.
+Tests: AlarmLogicTest verifies state transitions independently of Android. The APK was compiled and its signature verified; physical-device behavior has not yet been tested.

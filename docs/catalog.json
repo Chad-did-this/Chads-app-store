@@ -228,5 +228,25 @@
     "releasePrefix": "sandbox-server-v",
     "asset": "sandbox-server.apk",
     "packageId": "com.sett.sandboxserver"
+  },
+  {
+    "id": "battery-alarm",
+    "platform": "android",
+    "name": "Battery Alarm",
+    "description": "Live battery temperature, adjustable hot and cooled alarms, vibration, charging-only toggle and background monitoring. No root required. Android 8+.",
+    "category": "Hardware",
+    "releasePrefix": "battery-alarm-v",
+    "asset": "battery-alarm.apk",
+    "packageId": "com.sett.batteryalarm"
+  },
+  {
+    "id": "home-screen-organizer",
+    "platform": "android",
+    "name": "Home Screen Organizer",
+    "description": "Keep your current launcher. Enter page-specific layouts and use local accessibility-based scanning, preview and verified icon drag automation. Existing home icons only; compatibility varies by launcher. Android 8+.",
+    "category": "App Management",
+    "releasePrefix": "home-screen-organizer-v",
+    "asset": "home-screen-organizer.apk",
+    "packageId": "com.sett.homeorganizer"
   }
 ]

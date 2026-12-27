@@ -1,0 +1,51 @@
+name: Battery Alarm APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/battery-alarm/**'
+      - '.github/workflows/battery-alarm.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: battery-alarm
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check logic
+        run: |
+          cd "App Store/Android/battery-alarm"
+          mkdir -p build/test
+          javac -d build/test $(find src -name 'AlarmLogic.java') $(find tests -name '*Test.java')
+          java -cp build/test com.sett.batteryalarm.AlarmLogicTest
+      - name: Build
+        run: bash "App Store/Android/battery-alarm/build.sh" --unsigned
+      - name: Sign
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/battery-alarm/build/aligned.apk" dist/battery-alarm.apk
+      - name: Verify
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/battery-alarm.apk
+          (cd dist && sha256sum battery-alarm.apk > battery-alarm.apk.sha256)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="battery-alarm-v1.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/battery-alarm.apk dist/battery-alarm.apk.sha256 --target "$GITHUB_SHA" --title "Battery Alarm 1.0.$GITHUB_RUN_NUMBER" --notes "Initial native Android release."
