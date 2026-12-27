@@ -39,6 +39,10 @@ class LayoutPlanTest {
  check(LayoutPlan.safeRemoveTarget("Remove",120,300,410,450,1080,2400));
  check(!LayoutPlan.safeRemoveTarget("Uninstall",650,300,980,450,1080,2400));
  check(!LayoutPlan.safeRemoveTarget("Remove",650,300,980,450,1080,2400));
+ check(LayoutPlan.unavailableReason("YouTube",new String[]{"Docs","Drive"},0)!=null);
+ check(LayoutPlan.unavailableReason("Drive",new String[]{"Docs","Drive"},0)==null);
+ check(LayoutPlan.unavailableReason("Docs",new String[]{"Drive"},1)==null);
+ check(LayoutPlan.unavailableReason("Docs",new String[]{"Drive"},2)!=null);
  System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
