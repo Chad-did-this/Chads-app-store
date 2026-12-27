@@ -43,6 +43,12 @@ class LayoutPlanTest {
  check(LayoutPlan.unavailableReason("Drive",new String[]{"Docs","Drive"},0)==null);
  check(LayoutPlan.unavailableReason("Docs",new String[]{"Drive"},1)==null);
  check(LayoutPlan.unavailableReason("Docs",new String[]{"Drive"},2)!=null);
+ String[] workspace={"A",null,"B",null};LayoutPlan.Move externalMove=new LayoutPlan.Move(-1,3,"Docs",true);
+ check(Arrays.equals(LayoutPlan.cachedExternalMove(workspace,2,externalMove,1,new String[]{"B","Docs"}),new String[]{"A",null,"B","Docs"}));
+ check(LayoutPlan.cachedExternalMove(workspace,2,externalMove,1,new String[]{"C","Docs"})==null);
+ check(LayoutPlan.cachedExternalMove(workspace,2,externalMove,0,new String[]{"Docs",null})==null);
+ LayoutPlan.Move newPageMove=new LayoutPlan.Move(-1,5,"Drive",true);
+ check(Arrays.equals(LayoutPlan.cachedExternalMove(workspace,2,newPageMove,1,new String[]{null,"Drive"}),new String[]{"A",null,"B",null,null,"Drive"}));
  System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
