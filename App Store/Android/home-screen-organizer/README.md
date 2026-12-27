@@ -15,3 +15,5 @@ The organizer stops if it cannot reliably identify a shortcut, scan all folders,
 Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitHub Actions release uses the existing signing key.
 
 After the initial inventory, verified workspace moves update cached page, slot and folder-member locations without rescanning every folder. Extracting an individual member changes its source folder, so the app refreshes inventory after that operation. A final scan verifies the complete result.
+
+Individual folder members are first extracted to a nearby empty workspace slot, and only then moved as normal workspace shortcuts. The drag waits for the folder to close before crossing pages and logs pickup, edge travel, and release.
