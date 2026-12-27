@@ -51,7 +51,7 @@ public class OrganizerService extends AccessibilityService {
  float x(int cell){return l+(r-l)*(cell%cols)/(cols-1);}
  float y(int cell){return t+(b-t)*(cell/cols)/(rows-1);}
  int cellAt(float cx,float cy){float dx=(r-l)/(cols-1),dy=(b-t)/(rows-1);int c=Math.round((cx-l)/dx),rr=Math.round((cy-t)/dy);if(c<0||c>=cols||rr<0||rr>=rows||Math.abs(cx-x(rr*cols+c))>dx*.49f||Math.abs(cy-y(rr*cols+c))>dy*.49f)return -1;return rr*cols+c;}
- void scan(){if(!armed||busy)return;if(history==null){fail("Run history unavailable");return;}busy=true;go.setEnabled(false);publishStatus("Creating public run log…");final int run=++historySession;history.begin("Home Screen Organizer 3.0.31; device="+Build.MODEL,new RunHistory.Listener(){public void ready(String path){if(armed&&historySession==run){trace("CONFIG","Public log: "+path);scanNow();}}public void failed(String error){if(armed&&historySession==run){fail("Cannot save public run log: "+error);}}});}
+ void scan(){if(!armed||busy)return;if(history==null){fail("Run history unavailable");return;}busy=true;go.setEnabled(false);publishStatus("Creating public run log…");final int run=++historySession;history.begin("Home Screen Organizer 3.0.32; device="+Build.MODEL,new RunHistory.Listener(){public void ready(String path){if(armed&&historySession==run){trace("CONFIG","Public log: "+path);scanNow();}}public void failed(String error){if(armed&&historySession==run){fail("Cannot save public run log: "+error);}}});}
  void scanNow(){try{if(!armed)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;trace("CONFIG","Grid "+cols+" x "+rows+"; max pages="+limit+"; scanOnly="+p.getBoolean("scanOnly",false)+"; commandMode="+p.getBoolean("commandMode",false));trace("PLAN",p.getBoolean("scanOnly",false)?"Scan only":p.getString("plan",""));commands=null;targets=null;rebuild=null;rebuilding=false;finalVerification=false;fullScans=0;quickScans=0;workspaceQuick=false;quickBefore=null;quickPending=null;fullPending=null;cachedUpdates=0;autoRun=!p.getBoolean("scanOnly",false);skippedCommands.clear();externalFailures.clear();excludedExternal.clear();activeExternalSource=null;stagedGroups.clear();failedFolderReads.clear();dropAdjustments.clear();dropFailures.clear();recoveryAttempts=0;activeMove=null;gestureRetries=0;removedCopies=0;pendingRemovalGrid=null;pendingRemovalPage=-1;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
  Intent intent=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);for(ResolveInfo ri:getPackageManager().queryIntentActivities(intent,0)){String k=LayoutPlan.key(str(ri.loadLabel(getPackageManager())));if(!installed.add(k))duplicateInstalled.add(k);}
  busy=true;applying=false;moved=0;states.clear();go.setEnabled(false);publishStatus("Starting layout scan");grid=null;external.clear();if(autoRun)loadSavedInventory();resetScan(true);
@@ -246,7 +246,7 @@ public class OrganizerService extends AccessibilityService {
  if(sources.isEmpty()&&(!installed.contains(LayoutPlan.key(c.name))||duplicateInstalled.contains(LayoutPlan.key(c.name)))){skipExternalCopy(c.name,"no verified source");scheduleRescan("Skipped unlocated "+c.name);return;}
  // Fill the temporary group from its first available slot. Exact positions
  // belong to the final layout, not the empty replacement page.
- int spot=c.page<retainedPageCount()?protectedExtractionSlot(c.page):LayoutPlan.stagingExtractionSlot(grid,cols,rows,stagedGroups.getOrDefault(c.page,new LinkedHashSet<>()),limit);trace("STAGING","Logical page "+(c.page+1)+" → replacement P"+(spot<0?"unavailable":String.valueOf(spot/cells+1))+"; slot "+(spot<0?"none":String.valueOf(spot%cells+1)));
+ int spot=LayoutPlan.frontGroup(commands)?frontExtractionSlot():c.page<retainedPageCount()?protectedExtractionSlot(c.page):LayoutPlan.stagingExtractionSlot(grid,cols,rows,stagedGroups.getOrDefault(c.page,new LinkedHashSet<>()),limit);trace("STAGING",(LayoutPlan.frontGroup(commands)?"Front group":"Logical page "+(c.page+1))+" → available P"+(spot<0?"unavailable":String.valueOf(spot/cells+1))+"; slot "+(spot<0?"none":String.valueOf(spot%cells+1)));
  if(spot<0)throw new IllegalArgumentException("No space for a new replacement page for "+c.name+". Increase the page limit.");
  if(extract==null)extract=new LayoutPlan.Move(-1,spot,c.name,true);
  }}
@@ -268,7 +268,7 @@ public class OrganizerService extends AccessibilityService {
  }
  LayoutPlan.Command commandFor(String name){if(commands==null)return null;for(LayoutPlan.Command c:commands)if(LayoutPlan.eq(c.name,name))return c;return null;}
  boolean verifiedPrestage(LayoutPlan.Move m){
-  if(rebuild!=null||commands==null||m.from<0)return false;
+  if(rebuild!=null||commands==null||m.from<0||LayoutPlan.frontGroup(commands))return false;
   LayoutPlan.Command c=commandFor(m.name);if(c==null)return false;
   if(c.page<retainedPageCount()){int at=LayoutPlan.find(grid,c.name);return at>=0&&at/cells==c.page&&(c.row==0||at%cells==(c.row-1)*cols+c.col-1);}
   LinkedHashSet<String> group=stagedGroups.computeIfAbsent(c.page,k->new LinkedHashSet<>());
@@ -288,7 +288,29 @@ public class OrganizerService extends AccessibilityService {
   for(int j=0;j<cells;j++)if(pg*cells+j!=from&&grid[pg*cells+j]!=null)return false;
   return true;
  }
+ boolean frontMember(String name){return name!=null&&!LayoutPlan.blocked(name)&&commandFor(name)!=null;}
+ int expectedFrontPages(){
+  int total=0;for(LayoutPlan.Command c:commands){int visible=0;for(String n:grid)if(LayoutPlan.eq(n,c.name))visible++;
+   int sources=excludedExternal.contains(LayoutPlan.key(c.name))?0:external.getOrDefault(LayoutPlan.key(c.name),Collections.emptyList()).size();
+   total+=Math.max(1,visible+sources);
+  }
+  return LayoutPlan.frontPages(grid,cells,total,limit);
+ }
+ int frontExtractionSlot(){for(int i=0;i<grid.length;i++)if(grid[i]==null)return i;return grid.length/cells<limit?grid.length:-1;}
+ int frontPreparationScore(String[] names,int boundary){int score=0;for(int i=0;i<names.length;i++)if(names[i]!=null&&!LayoutPlan.blocked(names[i])&&(frontMember(names[i])==(i<boundary)))score++;return score;}
+ LayoutPlan.Move nextFrontPreparationMove(){
+  int boundary=expectedFrontPages()*cells;
+  int hole=-1;for(int i=0;i<Math.min(boundary,grid.length);i++)if(grid[i]==null){hole=i;break;}
+  if(hole>=0){for(int from=boundary;from<grid.length;from++)if(frontMember(grid[from])&&!wouldCollapseBeforeWidget(from,hole))return new LayoutPlan.Move(from,hole,grid[from],true);return null;}
+  // If the front is full of unrelated shortcuts, relocate one blocker to
+  // real available space behind it so the next extraction has a free cell.
+  int tail=-1;for(int i=boundary;i<grid.length;i++)if(grid[i]==null){tail=i;break;}
+  if(tail<0&&grid.length>=boundary&&grid.length/cells<limit)tail=grid.length;
+  if(tail>=0)for(int i=0;i<Math.min(boundary,grid.length);i++)if(grid[i]!=null&&!LayoutPlan.blocked(grid[i])&&!frontMember(grid[i])&&!wouldCollapseBeforeWidget(i,tail))return new LayoutPlan.Move(i,tail,grid[i],true);
+  return null;
+ }
  LayoutPlan.Move nextKnownStagingMove(){
+  if(LayoutPlan.frontGroup(commands))return nextFrontPreparationMove();
   List<LayoutPlan.Command> ordered=new ArrayList<>(commands);ordered.sort(Comparator.comparingInt(c->c.page));
   for(LayoutPlan.Command c:ordered){
    int from=LayoutPlan.find(grid,c.name);if(from<0)continue;
@@ -359,7 +381,8 @@ public class OrganizerService extends AccessibilityService {
  }
  boolean cacheExternalDrop(LayoutPlan.Move m,String[] actual,int actualSlot){
  String[] updated=LayoutPlan.cachedExternalMove(grid,cells,m,actualSlot,actual);if(updated==null)return false;
- if(commands!=null)for(LayoutPlan.Command c:commands)if(LayoutPlan.eq(c.name,m.name)){stagedGroups.computeIfAbsent(c.page,k->new LinkedHashSet<>()).add(c.name);trace("STAGING","Verified "+m.name+" on replacement page "+(m.to/cells+1)+" for logical page "+(c.page+1));break;}
+ if(LayoutPlan.frontGroup(commands))trace("FRONT GROUP","Verified "+m.name+" in available workspace slot; final group position is flexible.");
+ else if(commands!=null)for(LayoutPlan.Command c:commands)if(LayoutPlan.eq(c.name,m.name)){stagedGroups.computeIfAbsent(c.page,k->new LinkedHashSet<>()).add(c.name);trace("STAGING","Verified "+m.name+" on replacement page "+(m.to/cells+1)+" for logical page "+(c.page+1));break;}
  final Source src=activeExternalSource;
  final List<String> expectedMembers=src!=null&&src.parent!=null?folderMembers(src):Collections.emptyList();
  if(src!=null&&src.parent!=null&&(expectedMembers.size()<=2||!expectedMembers.remove(LayoutPlan.key(m.name)))){
@@ -429,13 +452,14 @@ public class OrganizerService extends AccessibilityService {
   LayoutPlan.CachedMove prediction=LayoutPlan.cachedMove(grid,cells,located);
   LayoutPlan.CachedMove intended=LayoutPlan.cachedMove(grid,cells,planned);
   final boolean exact=LayoutPlan.samePage(prediction.grid,intended.grid);
+  final boolean flexible=rebuild!=null?rebuild.flexibleProgress(grid,prediction.grid):LayoutPlan.frontGroup(commands)&&frontPreparationScore(prediction.grid,expectedFrontPages()*cells)>frontPreparationScore(grid,expectedFrontPages()*cells);
   trace("PAGE VERIFY","Cached total pages="+grid.length/cells+"; observed resulting P"+(prediction.destinationPage+1)+" with "+LayoutPlan.countApps(actual)+" apps/folders; intended "+cellDescription(planned.to)+"; actual "+cellDescription(prediction.destinationPage*cells+located.to%cells));
   if(!cacheDrop(located,actual)){if(recordDropMismatch(planned,located))schedulePageMapRecovery("Observed drop did not match predicted page");return;}
   final boolean grouped=rebuild!=null?rebuild.groupedDrop(stableIds(),planned):verifiedPrestage(planned);
-  final boolean correct=exact||grouped;
+  final boolean correct=exact||grouped||flexible;
   if(!correct&&rebuild!=null)rebuild.reconcileAfterPageMap(planned,stableIds());
   Runnable confirmed=()->{cachedUpdates++;exportLayout();
-   if(correct){moved++;recoveryAttempts=0;dropFailures.remove(dropKey(planned));dropAdjustments.remove(dropKey(planned));log(grouped&&!exact?"Verified "+planned.name+" on its temporary group page; exact cell deferred.":"Verified move and source page: "+planned.name+"; "+moved+" moves.");}
+   if(correct){moved++;recoveryAttempts=0;dropFailures.remove(dropKey(planned));dropAdjustments.remove(dropKey(planned));log((grouped||flexible)&&!exact?"Verified "+planned.name+" in an acceptable group placement; no fixed cell required.":"Verified move and source page: "+planned.name+"; "+moved+" moves.");}
    else{trace("SELF CORRECT","Misplaced "+planned.name+"; using actual collapsed page and slot rather than repeating the same target coordinates.");if(!recordDropMismatch(planned,located))return;}
    if(rebuild!=null)advanceRebuild();else if(commands!=null)fullRebuild();else finishScan();};
   int originalSource=located.from/cells,destination=prediction.destinationPage;
