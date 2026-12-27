@@ -84,6 +84,10 @@ class LayoutPlanTest {
  LayoutPlan.Move moveCopy=new LayoutPlan.Move(2,1,"YT Music",true);
  LayoutPlan.Move observedCopy=LayoutPlan.locateWorkspaceDrop(twoWorkspace,2,moveCopy,new String[]{"YT Music","YT Music"});
  check(observedCopy!=null&&observedCopy.to==1);
+ check(LayoutPlan.commands("Chrome, front"));
+ check(LayoutPlan.frontGroup(LayoutPlan.parseCommands("Chrome, front\nYT Music, front",4,6,16)));
+ try{LayoutPlan.parseCommands("Chrome, front\nMusic, page 2",4,6,16);throw new AssertionError("Mixed modes must be rejected");}catch(IllegalArgumentException expected){}
+ check(LayoutPlan.frontPages(new String[]{"[protected widget]",null,null,null},4,5,16)==2);
  System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
