@@ -15,7 +15,7 @@ public class OrganizerService extends AccessibilityService {
  Handler h=new Handler(Looper.getMainLooper());String home;boolean armed,busy,applying,autoScan;int token,moved;
  WindowManager wm;LinearLayout overlay;TextView message;Button go,stopButton;SharedPreferences p;
  int cols,rows,limit,cells,w,hh,page;float l,r,t,b;
- String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands; RebuildPlan rebuild; boolean rebuilding,finalVerification,dragging; int fullScans,cachedUpdates; boolean recoveryUsed; LayoutPlan.Move activeMove;
+ String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands; RebuildPlan rebuild; boolean rebuilding,finalVerification,dragging; int fullScans,cachedUpdates,gestureRetries; boolean recoveryUsed; LayoutPlan.Move activeMove;
  final List<String[]> scanned=new ArrayList<>();final Map<String,List<Source>> external=new HashMap<>();final Set<String> installed=new HashSet<>(),duplicateInstalled=new HashSet<>();final Set<String> states=new HashSet<>();final List<String> unreadFolders=new ArrayList<>();
  static final class Icon {String name;float x,y;boolean block,folder;Icon(String n,float x,float y,boolean block,boolean folder){name=n;this.x=x;this.y=y;this.block=block;this.folder=folder;}}
  static final class Source {int page;Icon parent,icon;Source(int p,Icon parent,Icon icon){page=p;this.parent=parent;this.icon=icon;}}
@@ -43,7 +43,7 @@ public class OrganizerService extends AccessibilityService {
  float x(int cell){return l+(r-l)*(cell%cols)/(cols-1);}
  float y(int cell){return t+(b-t)*(cell/cols)/(rows-1);}
  int cellAt(float cx,float cy){float dx=(r-l)/(cols-1),dy=(b-t)/(rows-1);int c=Math.round((cx-l)/dx),rr=Math.round((cy-t)/dy);if(c<0||c>=cols||rr<0||rr>=rows||Math.abs(cx-x(rr*cols+c))>dx*.49f||Math.abs(cy-y(rr*cols+c))>dy*.49f)return -1;return rr*cols+c;}
- void scan(){try{if(!armed||busy)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;commands=null;targets=null;rebuild=null;rebuilding=false;finalVerification=false;fullScans=0;cachedUpdates=0;recoveryUsed=false;activeMove=null;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
+ void scan(){try{if(!armed||busy)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;commands=null;targets=null;rebuild=null;rebuilding=false;finalVerification=false;fullScans=0;cachedUpdates=0;recoveryUsed=false;activeMove=null;gestureRetries=0;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
  Intent intent=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);for(ResolveInfo ri:getPackageManager().queryIntentActivities(intent,0)){String k=LayoutPlan.key(str(ri.loadLabel(getPackageManager())));if(!installed.add(k))duplicateInstalled.add(k);}
  busy=true;applying=false;moved=0;states.clear();go.setEnabled(false);resetScan(true);
  }catch(Exception e){fail(e.getMessage());}}
@@ -184,8 +184,8 @@ public class OrganizerService extends AccessibilityService {
  void swipe(int dir,Runnable done){gesture(w*(dir>0?.85f:.15f),hh*.54f,w*(dir>0?.15f:.85f),hh*.54f,350,done);}
  void tap(float x,float y,Runnable done){gesture(x,y,x,y,70,done);}
  void gesture(float x,float y,float xx,float yy,long dur,Runnable done){Path p=new Path();p.moveTo(x,y);if(x!=xx||y!=yy)p.lineTo(xx,yy);dispatch(new GestureDescription.StrokeDescription(p,0,dur),done);}
- void overlayTouch(boolean enabled){if(overlay==null)return;try{WindowManager.LayoutParams lp=(WindowManager.LayoutParams)overlay.getLayoutParams();if(enabled)lp.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;else lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;wm.updateViewLayout(overlay,lp);}catch(Exception ignored){}}
- void dispatch(GestureDescription.StrokeDescription s,Runnable done){if(!dragging&&!launcherActive()){fail("Launcher not active.");return;}int old=token;overlayTouch(false);boolean sent=dispatchGesture(new GestureDescription.Builder().addStroke(s).build(),new GestureResultCallback(){public void onCompleted(GestureDescription g){if(!dragging)overlayTouch(true);if(old==token&&armed)later(16,done);}public void onCancelled(GestureDescription g){dragging=false;overlayTouch(true);if(old==token&&armed)fail("Gesture cancelled during "+(activeMove==null?"navigation":activeMove.name)+".");}},h);if(!sent){overlayTouch(true);fail("Android rejected gesture.");}}
+ void overlayTouch(boolean enabled){if(overlay==null)return;try{WindowManager.LayoutParams lp=(WindowManager.LayoutParams)overlay.getLayoutParams();int before=lp.flags;if(enabled)lp.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;else lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;if(before!=lp.flags)wm.updateViewLayout(overlay,lp);}catch(Exception ignored){}}
+ void dispatch(GestureDescription.StrokeDescription s,Runnable done){if(!dragging&&!launcherActive()){fail("Launcher not active.");return;}int old=token;overlayTouch(false);boolean sent=dispatchGesture(new GestureDescription.Builder().addStroke(s).build(),new GestureResultCallback(){public void onCompleted(GestureDescription g){if(!dragging)overlayTouch(true);if(old==token&&armed){if(dragging){try{done.run();}catch(Exception e){fail(e.getMessage()==null?"Drag interrupted.":e.getMessage());}}else later(16,done);}}public void onCancelled(GestureDescription g){boolean wasDrag=dragging;dragging=false;overlayTouch(true);if(old==token&&armed){if(wasDrag&&applying&&activeMove!=null)retryGesture("Android cancelled the drag");else fail("Navigation gesture cancelled.");}}},h);if(!sent){boolean wasDrag=dragging;dragging=false;overlayTouch(true);if(wasDrag&&applying&&activeMove!=null)retryGesture("Android rejected the drag");else fail("Android rejected gesture.");}}
  // Update cached membership and positions without opening every folder again.
  boolean cacheDrop(LayoutPlan.Move m,String[] observed){
  if(m.from<0)return false;
@@ -207,6 +207,42 @@ public class OrganizerService extends AccessibilityService {
  grid=change.grid;scanned.clear();for(int j=0;j<grid.length;j+=cells)scanned.add(Arrays.copyOfRange(grid,j,j+cells));
  page=change.destinationPage;cachedUpdates++;exportLayout();return true;
  }
+ // Retain the exact move, cached layout and folder membership after an OS-cancelled gesture.
+ void retryGesture(String reason){
+ dragging=false;overlayTouch(true);token++;
+ LayoutPlan.Move m=activeMove;
+ if(m==null){fail(reason);return;}
+ if(gestureRetries>=3){pauseRetry(reason+" after 3 retries.");return;}
+ gestureRetries++;
+ log(reason+"; retry "+gestureRetries+" of 3 for "+m.name+"; retaining scan.");
+ message.setText("Retry "+gestureRetries+"/3 • "+m.name+" • saved plan kept");
+ later(650,()->recoverGesture(m,0));
+ }
+ void pauseRetry(String reason){
+ dragging=false;overlayTouch(true);busy=false;applying=true;log(reason+" Saved plan retained.");
+ if(overlay==null)show();
+ if(overlay==null){fail(reason);return;}
+ message.setText(reason+" Retry same move; no full scan.");
+ go.setText("Retry move");go.setEnabled(true);go.setOnClickListener(v->{busy=true;applying=true;gestureRetries=0;go.setEnabled(false);recoverGesture(activeMove,0);});
+ }
+ void recoverGesture(LayoutPlan.Move m,int tick){
+ if(m==null){fail("Missing move to retry.");return;}
+ if(!launcherActive()){if(tick<2){later(500,()->recoverGesture(m,tick+1));return;}pauseRetry("Launcher is not active.");return;}
+ AccessibilityNodeInfo rt=root(),popup=id(rt,"popup_container");if(rt!=null)rt.recycle();
+ if(popup!=null){popup.recycle();performGlobalAction(GLOBAL_ACTION_BACK);later(450,()->recoverGesture(m,tick+1));return;}
+ if(folderOpen()){
+ List<Source> srcs=external.getOrDefault(LayoutPlan.key(m.name),Collections.emptyList());
+ if(m.from<0&&srcs.size()==1&&srcs.get(0).parent!=null&&isExpectedFolder(srcs.get(0).parent)){
+ page=srcs.get(0).page;findExternal("folder_content",m,page,0,new HashSet<>());return;
+ }
+ closeFolder(0,()->recoverGesture(m,tick+1));return;
+ }
+ String[] visible=names(readPage());
+ int found=-1;for(int pg=0;pg<scanned.size();pg++)if(same(visible,scanned.get(pg))){if(found>=0){pauseRetry("Visible page is ambiguous.");return;}found=pg;}
+ if(found<0){pauseRetry("Visible page changed during cancellation. Inspect before retrying.");return;}
+ page=found;
+ execute(m);
+ }
  void navigationMismatch(){
  if(applying&&rebuilding&&!recoveryUsed&&activeMove!=null){
  recoveryUsed=true;
@@ -216,7 +252,7 @@ public class OrganizerService extends AccessibilityService {
  fail("Page no longer matches scan.");
  }
  void nav(int dest,Runnable done){if(page==dest){if(!same(names(readPage()),scanned.get(page))){navigationMismatch();return;}done.run();return;}int dir=dest>page?1:-1;swipe(dir,()->later(420,()->{int next=page+dir;if(next<0||next>=scanned.size()||!same(names(readPage()),scanned.get(next))){navigationMismatch();return;}page=next;nav(dest,done);}));}
- void execute(LayoutPlan.Move m){activeMove=m;if(m.to/cells>scanned.size()){fail("Cannot skip empty pages.");return;}message.setText("Moving "+m.name+" → P"+(m.to/cells+1)+" • "+moved+" done");log("In progress: "+m.name+" → P"+(m.to/cells+1)+" slot "+(m.to%cells+1)+"; "+moved+" verified moves.");
+ void execute(LayoutPlan.Move m){if(activeMove!=m)gestureRetries=0;activeMove=m;if(m.to/cells>scanned.size()){fail("Cannot skip empty pages.");return;}message.setText("Moving "+m.name+" → P"+(m.to/cells+1)+" • "+moved+" done");log("In progress: "+m.name+" → P"+(m.to/cells+1)+" slot "+(m.to%cells+1)+"; "+moved+" verified moves.");
  if(m.from>=0){nav(m.from/cells,()->{Icon src=readPage()[m.from%cells];if(src==null||src.block||!LayoutPlan.eq(src.name,m.name)){fail("Source icon changed.");return;}beginDrag(src,page,m);});return;}
  List<Source> srcs=external.getOrDefault(LayoutPlan.key(m.name),Collections.emptyList());
  if(srcs.size()==1){Source src=srcs.get(0);nav(src.page,()->{if(src.parent==null){AccessibilityNodeInfo rt=root(),dock=id(rt,"hotseat");List<Icon> icons=listIcons(dock,false);if(dock!=null)dock.recycle();if(rt!=null)rt.recycle();Icon match=unique(icons,m.name);if(match==null){fail("Dock shortcut changed.");return;}beginDrag(match,page,m);}else openFolder(src.parent,0,()->findExternal("folder_content",m,page,0,new HashSet<>()),()->fail("Source folder did not open: "+src.parent.name));});return;}
@@ -241,7 +277,7 @@ public class OrganizerService extends AccessibilityService {
  final float yy=liftY;
  dragging=true;overlayTouch(false);
  log("Pickup "+m.name+" at "+Math.round(src.x)+","+Math.round(src.y)+"; folder="+fromFolder+"; exitY="+Math.round(yy));
- GestureDescription.StrokeDescription hold=seg(null,src.x,src.y,src.x,src.y,850,true);
+ long holdMs=ViewConfiguration.getLongPressTimeout()+(gestureRetries==0?40:gestureRetries==1?15:85);log("Pickup hold "+holdMs+"ms; retry "+gestureRetries);GestureDescription.StrokeDescription hold=seg(null,src.x,src.y,src.x,src.y,holdMs,true);
  dispatch(hold,()->{
  GestureDescription.StrokeDescription lift=seg(hold,src.x,src.y,src.x,yy,500,true);
  dispatch(lift,()->{
@@ -260,7 +296,7 @@ public class OrganizerService extends AccessibilityService {
  if(!folderOpen()){log("Confirmed folder closed");drag(prev,src.x,yy,pg,m);return;}
  if(attempt>=2){
  GestureDescription.StrokeDescription cancel=seg(prev,src.x,yy,src.x,src.y,450,false);
- dispatch(cancel,()->{dragging=false;overlayTouch(true);fail("Folder did not release "+m.name+". Staging cancelled.");});return;
+ dispatch(cancel,()->{dragging=false;overlayTouch(true);retryGesture("Folder did not release "+m.name);});return;
  }
  GestureDescription.StrokeDescription wait=seg(prev,src.x,yy,src.x,yy,750,true);
  dispatch(wait,()->awaitFolderExit(wait,src,yy,pg,m,attempt+1));
