@@ -35,10 +35,10 @@ public class MainActivity extends Activity {
  LinearLayout a=row();columns=num(a,"Columns","cols",4);rows=num(a,"Rows","rows",5);pages=num(a,"Page limit","pages",16);
  LinearLayout c=row();left=num(c,"Left %","left",13);right=num(c,"Right %","right",87);
  LinearLayout d=row();top=num(d,"Top %","top",20);bottom=num(d,"Bottom %","bottom",75);
- gap(12);action("Run command / preview layout",blue,bg,v->startScan(false));
+ gap(12);action("Build this layout",blue,bg,v->startScan(false));
  action("Scan only (no changes)",panel,ink,v->startScan(true));
  action("Stop active operation",panel,ink,v->{if(OrganizerService.instance!=null)OrganizerService.instance.stop("Stopped by you.");});
- if(!p.getString("journal","").isEmpty()){root.addView(text("Last operation: "+p.getString("journal",""),13,muted));gap(8);}String injected=getIntent().getStringExtra("command");if(injected!=null)plan.setText(injected);root.addView(text("The app reads your native Pixel Launcher, previews the rebuild, then moves existing icons and folders itself. Empty old pages disappear through Pixel Launcher. Widgets and unrelated dock icons stay in place.",13,muted));
+ if(!p.getString("journal","").isEmpty()){root.addView(text("Last operation: "+p.getString("journal",""),13,muted));gap(8);}String injected=getIntent().getStringExtra("command");if(injected!=null)plan.setText(injected);root.addView(text("The app scans your native Pixel Launcher and builds immediately, retrying recoverable failures until you stop it. Empty old pages disappear through Pixel Launcher. Widgets and unrelated dock icons stay in place.",13,muted));
  }
  protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);String c=i.getStringExtra("command");if(c!=null)plan.setText(c);}
  String formatCode(String c){return c.substring(0,4)+"-"+c.substring(4,8)+"-"+c.substring(8);}
