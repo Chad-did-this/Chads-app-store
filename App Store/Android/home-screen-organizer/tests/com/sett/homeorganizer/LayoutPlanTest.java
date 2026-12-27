@@ -34,7 +34,7 @@ class LayoutPlanTest {
  List<LayoutPlan.Command> preferred=LayoutPlan.parseCommands("Docs, page 1, row 2, column 1",2,2,16);
  check(LayoutPlan.duplicateRemovals(duplicates,preferred,2,2,known,Collections.emptySet()).equals(Arrays.asList(0,5)));
  check(LayoutPlan.duplicateRemovals(duplicates,Collections.emptyList(),2,2,known,Collections.emptySet()).equals(Arrays.asList(2,5)));
- try{LayoutPlan.duplicateRemovals(duplicates,preferred,2,2,known,Collections.singleton("docs"));throw new AssertionError();}catch(IllegalArgumentException expected){}
+ check(LayoutPlan.duplicateRemovals(duplicates,preferred,2,2,known,Collections.singleton("docs")).equals(Arrays.asList(5)));
  String[] after=LayoutPlan.afterRemoval(duplicates,0);check(after[0]==null&&after[2].equals("Docs")&&after[3].equals("Folder: Docs"));
  check(LayoutPlan.safeRemoveTarget("Remove",120,300,410,450,1080,2400));
  check(!LayoutPlan.safeRemoveTarget("Uninstall",650,300,980,450,1080,2400));
@@ -88,6 +88,14 @@ class LayoutPlanTest {
  check(LayoutPlan.frontGroup(LayoutPlan.parseCommands("Chrome, front\nYT Music, front",4,6,16)));
  try{LayoutPlan.parseCommands("Chrome, front\nMusic, page 2",4,6,16);throw new AssertionError("Mixed modes must be rejected");}catch(IllegalArgumentException expected){}
  check(LayoutPlan.frontPages(new String[]{"[protected widget]",null,null,null},4,5,16)==2);
+ // Front-group cleanup after a successful second extraction: keep the
+ // first real shortcut, remove the later copy, leave folders untouched.
+ String[] extractedCopies={"YT Music",null,"YT Music","Folder: Music"};
+ List<LayoutPlan.Command> musicFront=LayoutPlan.parseCommands("YT Music, front",2,2,16);
+ List<Integer> extra=LayoutPlan.duplicateRemovals(extractedCopies,musicFront,2,2,Collections.singleton("yt music"),Collections.emptySet());
+ check(extra.equals(Arrays.asList(2)));
+ check(Arrays.equals(LayoutPlan.afterRemoval(extractedCopies,extra.get(0)),new String[]{"YT Music",null,null,"Folder: Music"}));
+ check(LayoutPlan.duplicateRemovals(extractedCopies,musicFront,2,2,Collections.singleton("yt music"),Collections.singleton("yt music")).isEmpty());
  System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
