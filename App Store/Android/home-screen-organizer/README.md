@@ -25,3 +25,5 @@ A continuous non-zero pickup path holds within touch slop, lifts, and settles wi
 During drag mode the service fits a live workspace grid from visible shortcut bounds and hovers over the target before release. A rejected drop retries against the saved plan if the source is unchanged.
 
 Pixel Launcher suppresses shortcut accessibility nodes in drag mode on the tested Pixel 8. The fallback grid now uses the measured 85% spring-loaded workspace scale instead of the normal grid.
+
+Measured from nine successful manual gestures on the owner’s Pixel: use a roughly 710 ms pickup dwell, a 90%-width workspace edge, shorter lift and drop pauses. Generated build directories are cleared before compilation to avoid stale classes.

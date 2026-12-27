@@ -11,7 +11,6 @@ final class RebuildPlan {
     final Set<String> inventory;
     final List<String> anchors=new ArrayList<>();
     int group=0;
-    boolean restoring=false;
     RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols){
         this.cells=cells;this.limit=limit;labels=new HashMap<>();
         int lastWidget=-1;for(int i=0;i<ids.length;i++){

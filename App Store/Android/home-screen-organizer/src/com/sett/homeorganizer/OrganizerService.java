@@ -173,7 +173,7 @@ public class OrganizerService extends AccessibilityService {
  exportLayout();
  if(commands!=null){fullRebuild();return;}
  if(raw.isEmpty()&&commands==null){int icons=0,folders=0;StringBuilder inventory=new StringBuilder();for(int pg=0;pg<scanned.size();pg++){inventory.append("Page ").append(pg+1).append(": ");for(String name:scanned.get(pg))if(name!=null&&!LayoutPlan.blocked(name)){icons++;if(name.startsWith("Folder: "))folders++;inventory.append(name);if(name.startsWith("Folder: ")){int slot=-1;for(int j=0;j<cells;j++)if(scanned.get(pg)[j]==name){slot=j;break;}List<String> members=new ArrayList<>();for(List<Source> values:external.values())for(Source src:values)if(src.page==pg&&src.parent!=null&&cellAt(src.parent.x,src.parent.y)==slot&&LayoutPlan.eq(src.parent.name,name))members.add(src.icon.name);inventory.append(" [").append(String.join(", ",members)).append("]");}inventory.append(", ");}inventory.append("\n");}if(!unreadFolders.isEmpty())inventory.append("Unreadable: ").append(unreadFolders);busy=false;message.setText("Scan complete: "+scanned.size()+" pages, "+icons+" workspace icons, "+folders+" folders. "+(unreadFolders.isEmpty()?"":"Unreadable: "+unreadFolders.size()+". ")+"No changes.");go.setText("Copy inventory");go.setEnabled(true);go.setOnClickListener(v->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Home screen inventory",inventory.toString()));stop("Inventory copied. No icons moved.");});return;}
- if(commands!=null){if(!applying||targets==null)targets=LayoutPlan.commandTargets(commands,grid,cols,rows);}else targets=LayoutPlan.fit(raw,grid,cells);Set<String> available=new HashSet<>();
+ targets=LayoutPlan.fit(raw,grid,cells);Set<String> available=new HashSet<>();
  for(String n:targets.values()){String k=LayoutPlan.key(n);int count=0;for(String v:grid)if(LayoutPlan.eq(v,n))count++;List<Source> ext=external.getOrDefault(k,Collections.emptyList());count+=ext.size();if(count>1)throw new IllegalArgumentException("Multiple existing shortcuts for "+n+". Resolve the duplicate first.");if(count==0&&!unreadFolders.isEmpty())throw new IllegalArgumentException("Cannot safely add "+n+": unreadable folders "+unreadFolders+". This avoids duplicate shortcuts.");if(count==0&&duplicateInstalled.contains(k))throw new IllegalArgumentException("Several installed apps are called "+n+".");if(ext.size()==1||installed.contains(k))available.add(k);}
  result=LayoutPlan.plan(targets,grid,cells,available);
  if(applying){if(result.moves.isEmpty()){finish();return;}String state=sig(grid)+external.keySet().toString()+result.moves.get(0).name;if(!states.add(state)||moved>limit*cells*3)throw new IllegalStateException("Repeated layout or move limit. Review changes before resuming.");execute(result.moves.get(0));return;}
@@ -282,15 +282,15 @@ public class OrganizerService extends AccessibilityService {
  AccessibilityNodeInfo rt=root(),content=id(rt,"folder_content"),title=id(rt,"folder_name");
  Rect area=content==null?new Rect(0,(int)(src.y-dp(100)),w,(int)(src.y+dp(100))):bounds(content);
  if(title!=null){area.union(bounds(title));title.recycle();}if(content!=null)content.recycle();if(rt!=null)rt.recycle();
- float down=area.bottom+dp(115),up=area.top-dp(115);
+ float down=area.bottom+dp(65),up=area.top-dp(65);
  liftY=down<hh*.75f?down:Math.max(hh*.13f,up);
  }else if(m.from<0)liftY=hh*.15f;
  if(Math.abs(liftY-src.y)<dp(30))liftY=Math.min(hh*.7f,src.y+dp(95));
  final float yy=liftY;
  dragging=true;dragGrid=null;overlayTouch(false);
  log("Pickup "+m.name+" at "+Math.round(src.x)+","+Math.round(src.y)+"; folder="+fromFolder+"; exitY="+Math.round(yy));
- long holdMs=ViewConfiguration.getLongPressTimeout()+(gestureRetries==0?100:gestureRetries==1?45:170);
- long liftMs=500,waitMs=fromFolder?1300:350;float speed=Math.max(.5f,Math.abs(yy-src.y)/liftMs);
+ long holdMs=Math.max(ViewConfiguration.getLongPressTimeout()+100,gestureRetries==0?710:gestureRetries==1?650:850);
+ long liftMs=Math.max(250,Math.min(650,Math.round(Math.abs(yy-src.y)/1.5f))),waitMs=fromFolder?650:150;float speed=Math.max(.5f,Math.abs(yy-src.y)/liftMs);
  Path pickup=new Path();pickup.moveTo(src.x,src.y);
  dwellPath(pickup,src.x,src.y,speed*holdMs);
  pickup.lineTo(src.x,yy);
@@ -362,13 +362,13 @@ public class OrganizerService extends AccessibilityService {
  void drag(GestureDescription.StrokeDescription prev,float ax,float ay,int pg,LayoutPlan.Move m){int dest=m.to/cells;calibrateDragGrid(pg,m.name);int slot=m.to%cells;
  final float tx=dragGrid==null?x(slot):dragGrid[0]+dragGrid[1]*(slot%cols),ty=dragGrid==null?y(slot):dragGrid[2]+dragGrid[3]*(slot/cols);
  if(pg==dest){log("Hover drop slot "+slot+" at "+Math.round(tx)+","+Math.round(ty));
- GestureDescription.StrokeDescription hover=seg(prev,ax,ay,tx,ty,650,true);dispatch(hover,()->{
- GestureDescription.StrokeDescription settle=seg(hover,tx,ty,tx,ty,800,true);dispatch(settle,()->{
+ GestureDescription.StrokeDescription hover=seg(prev,ax,ay,tx,ty,380,true);dispatch(hover,()->{
+ GestureDescription.StrokeDescription settle=seg(hover,tx,ty,tx,ty,250,true);dispatch(settle,()->{
  GestureDescription.StrokeDescription drop=seg(settle,tx,ty,tx,ty,120,false);dispatch(drop,()->{dragging=false;overlayTouch(true);log("Released "+m.name+" at target; verifying");later(1000,()->{
  String[] actual=names(readPage());if(!LayoutPlan.eq(actual[slot],m.name)){
  if(m.from<0){int actualSlot=-1;for(int j=0;j<actual.length;j++)if(LayoutPlan.eq(actual[j],m.name))actualSlot=j;if(actualSlot>=0){moved++;log("Extracted "+m.name+" at nearby slot "+actualSlot+"; refreshing changed folder inventory.");resetScan(true);return;}}
  retryGesture("Drop not verified; slot "+slot+" contains "+actual[slot]);return;}
  moved++;recoveryUsed=false;if(rebuilding&&m.from>=0&&cacheDrop(m,actual)){log("Verified "+moved+" moves. Updating cached inventory.");advanceRebuild();return;}
  log("Verified "+moved+" moves. Refreshing changed inventory.");resetScan(true);});});});});return;}
- int dir=dest>pg?1:-1;float edge=dir>0?w*.985f:w*.015f,cy=hh*.48f;log("Holding "+m.name+" at page edge P"+(pg+1)+" → P"+(pg+dir+1));GestureDescription.StrokeDescription slide=seg(prev,ax,ay,edge,cy,420,true);dispatch(slide,()->{GestureDescription.StrokeDescription pause=seg(slide,edge,cy,edge,cy,1500,true);dispatch(pause,()->{float mid=w*.5f;GestureDescription.StrokeDescription enter=seg(pause,edge,cy,mid,cy,300,true);dispatch(enter,()->drag(enter,mid,cy,pg+dir,m));});});}
+ int dir=dest>pg?1:-1;float edge=dir>0?w*.90f:w*.10f,cy=hh*.36f;log("Holding "+m.name+" at page edge P"+(pg+1)+" → P"+(pg+dir+1));GestureDescription.StrokeDescription slide=seg(prev,ax,ay,edge,cy,420,true);dispatch(slide,()->{GestureDescription.StrokeDescription pause=seg(slide,edge,cy,edge,cy,1250,true);dispatch(pause,()->{float mid=w*.5f;GestureDescription.StrokeDescription enter=seg(pause,edge,cy,mid,cy,300,true);dispatch(enter,()->drag(enter,mid,cy,pg+dir,m));});});}
 }
