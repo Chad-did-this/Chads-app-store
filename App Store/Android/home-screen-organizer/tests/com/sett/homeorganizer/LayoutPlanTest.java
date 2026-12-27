@@ -28,6 +28,17 @@ class LayoutPlanTest {
  check(LayoutPlan.extractionSlot(stage,4,6,0,16)==48+3*4);
  check(LayoutPlan.extractionSlot(stage,4,6,0,2)==-1);
  stage[4*4]=null;check(LayoutPlan.extractionSlot(stage,4,6,0,16)==4*4);
+ // Preserve the requested Docs location, deduplicate standalone apps only.
+ String[] duplicates={"Docs","Other","Docs","Folder: Docs",null,"Other",null,null};
+ Set<String> known=new HashSet<>(Arrays.asList("docs","other"));
+ List<LayoutPlan.Command> preferred=LayoutPlan.parseCommands("Docs, page 1, row 2, column 1",2,2,16);
+ check(LayoutPlan.duplicateRemovals(duplicates,preferred,2,2,known,Collections.emptySet()).equals(Arrays.asList(0,5)));
+ check(LayoutPlan.duplicateRemovals(duplicates,Collections.emptyList(),2,2,known,Collections.emptySet()).equals(Arrays.asList(2,5)));
+ try{LayoutPlan.duplicateRemovals(duplicates,preferred,2,2,known,Collections.singleton("docs"));throw new AssertionError();}catch(IllegalArgumentException expected){}
+ String[] after=LayoutPlan.afterRemoval(duplicates,0);check(after[0]==null&&after[2].equals("Docs")&&after[3].equals("Folder: Docs"));
+ check(LayoutPlan.safeRemoveTarget("Remove",120,300,410,450,1080,2400));
+ check(!LayoutPlan.safeRemoveTarget("Uninstall",650,300,980,450,1080,2400));
+ check(!LayoutPlan.safeRemoveTarget("Remove",650,300,980,450,1080,2400));
  System.out.println("Passed: safe drawer extraction, cross-page, full-grid swap, staging cleanup, overflow preservation, external apps, new pages, widgets, invalid gaps, missing/duplicate labels.");
  }
 }
