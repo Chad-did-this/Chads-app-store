@@ -16,7 +16,7 @@ Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitH
 
 After the initial inventory, verified workspace moves update cached page, slot and folder-member locations without rescanning every folder. Extracting an individual member changes its source folder, so the app refreshes inventory after that operation. A final scan verifies the complete result.
 
-Individual folder members are first extracted to a nearby empty workspace slot, and only then moved as normal workspace shortcuts. The drag waits for the folder to close before crossing pages and logs pickup, edge travel, and release.
+Folder, dock and drawer shortcuts are first extracted to an empty central workspace cell, away from the top remove target, then moved as ordinary workspace shortcuts. The drag waits for the source panel to close before crossing pages. Drawer pickups use the recorded 680 ms dwell and a continuous move toward the middle of the screen.
 
 Cancelled gestures retain the existing plan and retry the same source and destination up to three times after confirming the source is still available. The app uses the device long-press setting rather than a fixed 850 ms hold.
 
