@@ -32,11 +32,12 @@ jobs:
         run: |
           cd "App Store/Android/home-screen-organizer"
           mkdir -p build/test
-          javac -d build/test $(find src \( -name 'LayoutPlan.java' -o -name 'RebuildPlan.java' -o -name 'StatusWire.java' -o -name 'RunTraceFormat.java' \)) $(find tests -name '*Test.java')
+          javac -d build/test $(find src \( -name 'LayoutPlan.java' -o -name 'RebuildPlan.java' -o -name 'StatusWire.java' -o -name 'RunTraceFormat.java' -o -name 'RetryPolicy.java' \)) $(find tests -name '*Test.java')
           java -cp build/test com.sett.homeorganizer.LayoutPlanTest
           java -cp build/test com.sett.homeorganizer.RebuildPlanTest
           java -cp build/test com.sett.homeorganizer.StatusWireTest
           java -cp build/test com.sett.homeorganizer.RunTraceFormatTest
+          java -cp build/test com.sett.homeorganizer.RetryPolicyTest
       - name: Build
         run: |
           bash "App Store/Android/home-screen-organizer/build.sh" --unsigned
