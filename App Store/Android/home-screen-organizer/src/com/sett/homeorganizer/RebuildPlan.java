@@ -9,6 +9,8 @@ final class RebuildPlan {
     final List<String[]> desired=new ArrayList<>();
     final Map<String,String> labels;
     final Set<String> inventory;
+    final Map<String,List<String>> copies=new LinkedHashMap<>();
+    int extraCopiesBehind;
     final List<String> anchors=new ArrayList<>();
     int group,plannedMoves;boolean directPlacement;
     RebuildPlan(String[] ids,String[] names,int cells,int limit,List<LayoutPlan.Command> commands,int cols){this(ids,names,cells,limit,commands,cols,Collections.emptyMap());}
@@ -19,16 +21,17 @@ final class RebuildPlan {
             else if(ids[i]!=null&&labels.put(ids[i],names[i])!=null)throw new IllegalArgumentException("Identical shortcuts cannot be distinguished: "+names[i]);
         }
         retainedPrefix=lastWidget+1;group=retainedPrefix;inventory=new HashSet<>(labels.keySet());
+        for(String id:ids)if(movable(id))copies.computeIfAbsent(LayoutPlan.key(labels.get(id)),k->new ArrayList<>()).add(id);
         // Requested pages are reserved for instructed shortcuts. Unassigned objects
         // are kept intact and packed in original order into the remaining pages.
         Map<LayoutPlan.Command,String> requests=new LinkedHashMap<>();
+        Map<LayoutPlan.Command,List<String>> extras=new LinkedHashMap<>();
         Set<String> instructed=new HashSet<>();
         int requestedPages=0;
         for(LayoutPlan.Command c:commands){
-            String found=null;for(String id:labels.keySet())if(LayoutPlan.eq(labels.get(id),c.name)){
-                if(found!=null)throw new IllegalArgumentException("Ambiguous: "+c.name);found=id;}
-            if(found==null)throw new IllegalArgumentException("Shortcut not on workspace yet: "+c.name);
-            requests.put(c,found);instructed.add(found);requestedPages=Math.max(requestedPages,c.page+1);
+            List<String> matches=copies.getOrDefault(LayoutPlan.key(c.name),Collections.emptyList());
+            if(matches.isEmpty())throw new IllegalArgumentException("Shortcut not on workspace yet: "+c.name);
+            requests.put(c,matches.get(0));instructed.add(matches.get(0));extras.put(c,matches.subList(1,matches.size()));requestedPages=Math.max(requestedPages,c.page+1);
         }
         int frontPages=Math.max(requestedPages,retainedPrefix);
         for(int pg=0;pg<frontPages;pg++){
@@ -45,6 +48,15 @@ final class RebuildPlan {
             else for(int j=0;j<cells;j++)if(a[j]==null){pos=j;break;}
             if(pos<0||pos>=cells||a[pos]!=null)throw new IllegalArgumentException("No available target for "+c.name);
             a[pos]=e.getValue();
+        }
+        // Reserve the complete requested list before allocating copies. A
+        // duplicate takes another free cell on its requested page, or the
+        // next available requested page. Preserve extras behind the front
+        // pages if there is no remaining capacity; never remove a shortcut.
+        for(Map.Entry<LayoutPlan.Command,List<String>> e:extras.entrySet())for(String id:e.getValue()){
+            int pg=e.getKey().page,slot=firstFree(desired.get(pg));
+            if(slot<0)for(int q=0;q<requestedPages;q++){int free=firstFree(desired.get(q));if(free>=0){pg=q;slot=free;break;}}
+            if(slot>=0){desired.get(pg)[slot]=id;instructed.add(id);}else extraCopiesBehind++;
         }
         // Pack the remaining items, preserving their relative scan order and
         // whole folders, but not the empty cells from each original page.
@@ -74,6 +86,10 @@ final class RebuildPlan {
         for(int i=0;i<desired.size();i++)anchors.add(null);
         // Simulate the real page collapse/order before starting a destructive move.
         // Worst-case old-pages + replacement-pages overstates required capacity.
+        boolean duplicateNames=false;for(List<String> matching:copies.values())if(matching.size()>1){duplicateNames=true;break;}
+        // Identical copies are interchangeable. Do not use either as a page
+        // anchor; direct slot matching preserves both without confusing identities.
+        if(duplicateNames){directPlacement=true;group=desired.size();plannedMoves=preflight(ids);return;}
         boolean seeded=seedStagingPages(ids,frontPages,stagedGroups);
         try{plannedMoves=preflight(ids);}catch(IllegalStateException mismatch){
             Collections.fill(anchors,null);
@@ -115,12 +131,13 @@ final class RebuildPlan {
             throw new IllegalStateException("Replacement layout did not converge in preflight.");
         }finally{group=directPlacement?desired.size():retainedPrefix;for(int i=0;i<anchors.size();i++)anchors.set(i,initialAnchors.get(i));}
     }
+    static int firstFree(String[] a){for(int i=0;i<a.length;i++)if(a[i]==null)return i;return -1;}
     static boolean empty(String[] a){for(String s:a)if(s!=null)return false;return true;}
     int find(String[] a,String id){for(int i=0;i<a.length;i++)if(Objects.equals(a[i],id))return i;return -1;}
     boolean movable(String id){return id!=null&&!LayoutPlan.blocked(id);}
     boolean stageable(String id){return movable(id)&&!keepers.contains(id);}
     int count(){return plannedMoves;}
-    String targetSummary(){StringBuilder s=new StringBuilder("Final pages="+desired.size()+"; protected prefix="+retainedPrefix+"; direct="+directPlacement);for(int pg=0;pg<desired.size();pg++){int icons=0,widgets=0;for(String id:desired.get(pg))if(LayoutPlan.blocked(id))widgets++;else if(id!=null)icons++;s.append("; P").append(pg+1).append("=").append(icons).append(" icons + ").append(widgets).append(" widget cells");}return s.toString();}
+    String targetSummary(){StringBuilder s=new StringBuilder("Final pages="+desired.size()+"; protected prefix="+retainedPrefix+"; direct="+directPlacement+"; extra copies behind requested pages="+extraCopiesBehind);for(int pg=0;pg<desired.size();pg++){int icons=0,widgets=0;for(String id:desired.get(pg))if(LayoutPlan.blocked(id))widgets++;else if(id!=null)icons++;s.append("; P").append(pg+1).append("=").append(icons).append(" icons + ").append(widgets).append(" widget cells");}return s.toString();}
     // Replacement pages are temporary: stage group membership first, exact cells later.
     // An anchor follows the real shortcut through native page collapse.
     boolean grouping(){return group<desired.size();}
@@ -144,9 +161,26 @@ final class RebuildPlan {
         String anchor=anchors.get(group);
         if(anchor!=null&&LayoutPlan.eq(labels.get(anchor),intended.name)&&!groupedDrop(actual,intended))anchors.set(group,null);
     }
+    // Reassign interchangeable copy IDs to matching target cells first.
+    // The actual shortcut label and multiplicity, not its arbitrary ordinal,
+    // determines whether it is already in the correct place.
+    String[] canonicalCopies(String[] actual){
+        String[] map=actual.clone();
+        for(List<String> ids:copies.values())if(ids.size()>1){
+            Set<String> family=new HashSet<>(ids);List<Integer> positions=new ArrayList<>();Set<String> used=new HashSet<>();
+            for(int i=0;i<map.length;i++)if(family.contains(map[i])){
+                String wanted=i/cells<desired.size()?desired.get(i/cells)[i%cells]:null;
+                if(family.contains(wanted)&&used.add(wanted))map[i]=wanted;else positions.add(i);
+            }
+            Iterator<String> remaining=ids.stream().filter(id->!used.contains(id)).iterator();
+            for(int position:positions){if(!remaining.hasNext())throw new IllegalStateException("Shortcut count changed.");map[position]=remaining.next();}
+        }
+        return map;
+    }
     LayoutPlan.Move next(String[] actual){
         Set<String> now=new HashSet<>();for(String id:actual)if(movable(id)&&!now.add(id))throw new IllegalStateException("Duplicate identity during rebuild.");
         if(!inventory.equals(now))throw new IllegalStateException("Workspace inventory changed; stopped to protect shortcuts.");
+        actual=canonicalCopies(actual);
         while(group<desired.size()){
             String[] a=desired.get(group);String anchor=anchors.get(group);
             int dest=anchor==null?actual.length/cells:find(actual,anchor)/cells;
