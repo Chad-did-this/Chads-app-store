@@ -1,0 +1,3 @@
+# Home Organizer Status Viewer 1.0.0
+
+Install this separate app on a second Android phone connected to the same local Wi-Fi as Home Screen Organizer 3.0.20 or later. Enable the organizer accessibility service and leave Wi-Fi status enabled. The viewer discovers the organizer using DNS-SD. Select it, enter its 12-character pairing code shown in the organizer's main screen, and connect. If multicast discovery is blocked by your router, enter the organizer's private IPv4 address instead. The viewer only reads operation progress; it cannot operate the phone, view screenshots or access stored plans. Status traffic is challenge-authenticated and encrypted with AES-GCM. No cloud service is used.
