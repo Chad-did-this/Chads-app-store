@@ -18,39 +18,40 @@ final class RebuildPlan {
             else if(ids[i]!=null&&labels.put(ids[i],names[i])!=null)throw new IllegalArgumentException("Identical shortcuts cannot be distinguished: "+names[i]);
         }
         retainedPrefix=lastWidget+1;inventory=new HashSet<>(labels.keySet());
-        for(int i=0;i<ids.length;i+=cells)desired.add(Arrays.copyOfRange(ids,i,i+cells));
-        // Clear all requested sources before fitting them, so cyclic changes need no extra space.
+        // The explicit plan defines the front pages. Unassigned workspace items
+        // keep their original row/column and relative page grouping in trailing pages.
         Map<LayoutPlan.Command,String> requests=new LinkedHashMap<>();
+        Set<String> instructed=new HashSet<>();
+        int requestedPages=0;
         for(LayoutPlan.Command c:commands){
-            String found=null;for(String id:labels.keySet())if(LayoutPlan.eq(labels.get(id),c.name)){if(found!=null)throw new IllegalArgumentException("Ambiguous: "+c.name);found=id;}
+            String found=null;for(String id:labels.keySet())if(LayoutPlan.eq(labels.get(id),c.name)){
+                if(found!=null)throw new IllegalArgumentException("Ambiguous: "+c.name);found=id;}
             if(found==null)throw new IllegalArgumentException("Shortcut not on workspace yet: "+c.name);
-            requests.put(c,found);for(String[] a:desired)for(int j=0;j<cells;j++)if(found.equals(a[j]))a[j]=null;
-            while(desired.size()<=c.page)desired.add(new String[cells]);
+            requests.put(c,found);instructed.add(found);requestedPages=Math.max(requestedPages,c.page+1);
         }
-        List<String> displaced=new ArrayList<>();
-        Set<Integer> reserved=new HashSet<>();
-        // Reserve exact positions before flexible page-only commands, regardless of input order.
+        int frontPages=Math.max(requestedPages,retainedPrefix);
+        for(int pg=0;pg<frontPages;pg++){
+            String[] front=new String[cells];
+            for(int j=0;j<cells;j++){int position=pg*cells+j;if(position<ids.length&&LayoutPlan.blocked(ids[position]))front[j]=ids[position];}
+            desired.add(front);
+        }
+        // Reserve exact positions before flexible page-only commands.
         List<Map.Entry<LayoutPlan.Command,String>> ordered=new ArrayList<>(requests.entrySet());
         ordered.sort(Comparator.comparingInt(e->e.getKey().row>0?0:1));
         for(Map.Entry<LayoutPlan.Command,String> e:ordered){
             LayoutPlan.Command c=e.getKey();String[] a=desired.get(c.page);int pos=-1;
             if(c.row>0)pos=(c.row-1)*cols+c.col-1;
-            else for(int j=0;j<cells;j++)if(a[j]==null&&!reserved.contains(c.page*cells+j)){pos=j;break;}
-            if(pos<0)for(int j=cells-1;j>=0;j--)if(!LayoutPlan.blocked(a[j])&&!reserved.contains(c.page*cells+j)){pos=j;break;}
-            if(pos<0||LayoutPlan.blocked(a[pos])||!reserved.add(c.page*cells+pos))throw new IllegalArgumentException("No available target for "+c.name);
-            if(a[pos]!=null)displaced.add(a[pos]);a[pos]=e.getValue();
+            else for(int j=0;j<cells;j++)if(a[j]==null){pos=j;break;}
+            if(pos<0||pos>=cells||a[pos]!=null)throw new IllegalArgumentException("No available target for "+c.name);
+            a[pos]=e.getValue();
         }
-        for(String id:displaced){boolean placed=false;for(int i=0;i<desired.size()&&!placed;i++)for(int j=0;j<cells;j++)if(desired.get(i)[j]==null){desired.get(i)[j]=id;placed=true;break;}
-            if(!placed){String[] a=new String[cells];a[0]=id;desired.add(a);}
-        }
-        // An empty page cannot survive in Pixel Launcher. Keep page numbers by filling
-        // intermediate holes with an unrelated shortcut from a later page, when possible.
-        for(int i=0;i<desired.size();i++)if(empty(desired.get(i))){
-            if(i==desired.size()-1){desired.remove(i--);continue;}
-            boolean filled=false;
-            for(int j=desired.size()-1;j>i&&!filled;j--)for(int k=cells-1;k>=0;k--)if(desired.get(j)[k]!=null&&!LayoutPlan.blocked(desired.get(j)[k])&&!reserved.contains(j*cells+k)){
-                desired.get(i)[0]=desired.get(j)[k];desired.get(j)[k]=null;filled=true;break;}
-            if(!filled)throw new IllegalArgumentException("Pixel Launcher cannot retain an empty intermediate page "+(i+1));
+        // Never silently fill a requested-page gap with unrelated icons. Pixel
+        // cannot maintain an empty page ahead of a later page.
+        for(int pg=0;pg<frontPages;pg++)if(empty(desired.get(pg)))throw new IllegalArgumentException("Page "+(pg+1)+" has no requested shortcuts or protected widget. Pixel Launcher cannot keep it empty before later pages.");
+        for(int pg=0;pg<ids.length/cells;pg++){
+            String[] overflow=new String[cells];
+            for(int j=0;j<cells;j++){String id=ids[pg*cells+j];if(movable(id)&&!instructed.contains(id))overflow[j]=id;}
+            if(!empty(overflow))desired.add(overflow);
         }
         if(desired.size()>limit)throw new IllegalArgumentException("Not enough page capacity.");
         // Widget pages cannot disappear. Keep an unchanged shortcut on any intervening
@@ -64,8 +65,25 @@ final class RebuildPlan {
             keepers.add(keeper);
         }
         for(int i=0;i<desired.size();i++)anchors.add(null);
-        int stagedGroups=0;for(String[] a:desired){for(String id:a)if(stageable(id)){stagedGroups++;break;}}
-        if(ids.length/cells+stagedGroups>limit)throw new IllegalArgumentException("Page limit is too low for the replacement workspace; increase it in settings.");
+        // Simulate the real page collapse/order before starting a destructive move.
+        // Worst-case old-pages + replacement-pages overstates required capacity.
+        preflight(ids);
+    }
+    void preflight(String[] initial){
+        String[] current=initial.clone();
+        try{
+            for(int n=0;n<=inventory.size()*3+limit*cells;n++){
+                LayoutPlan.Move m=next(current);if(m==null)return;
+                if(m.from<0||m.from>=current.length||m.to<0)throw new IllegalStateException("Invalid simulated move");
+                if(m.to>=current.length)current=Arrays.copyOf(current,current.length+cells);
+                if(current[m.to]!=null)throw new IllegalStateException("Occupied simulated destination");
+                current[m.to]=current[m.from];current[m.from]=null;
+                List<String> compact=new ArrayList<>();
+                for(int i=0;i<current.length;i+=cells){String[] page=Arrays.copyOfRange(current,i,i+cells);if(!empty(page))Collections.addAll(compact,page);}
+                current=compact.toArray(new String[0]);
+            }
+            throw new IllegalStateException("Replacement layout did not converge in preflight.");
+        }finally{group=0;Collections.fill(anchors,null);}
     }
     static boolean empty(String[] a){for(String s:a)if(s!=null)return false;return true;}
     int find(String[] a,String id){for(int i=0;i<a.length;i++)if(Objects.equals(a[i],id))return i;return -1;}
