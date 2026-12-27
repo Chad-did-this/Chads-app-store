@@ -22,7 +22,7 @@ final class LayoutPlan {
         if(targets.isEmpty())throw new IllegalArgumentException("Add at least one app.");
         return targets;
     }
-    static boolean commands(String text){String a=text.trim().toLowerCase(Locale.ROOT);return a.startsWith("move ")||a.startsWith("put ")||a.equals("scan");}
+    static boolean commands(String text){String a=text.trim().toLowerCase(Locale.ROOT);return a.startsWith("move ")||a.startsWith("put ")||a.equals("scan")||a.matches("(?s).*,\\s*page\\s+\\d+.*");}
     static final class Command{
         final String name;final int page,row,col;
         Command(String n,int p,int r,int c){name=n;page=p;row=r;col=c;}
@@ -30,7 +30,7 @@ final class LayoutPlan {
     static List<Command> parseCommands(String text,int cols,int rows,int max){
         List<Command> out=new ArrayList<>();Set<String> seen=new HashSet<>();
         java.util.regex.Pattern regex=java.util.regex.Pattern.compile("(?i)^(?:move|put)\\s+(.+?)\\s+(?:to|on)\\s+page\\s+(\\d+)(?:\\s+row\\s+(\\d+)\\s+col(?:umn)?\\s+(\\d+))?$");
-        for(String line:text.split("\\r?\\n")){if(line.trim().isEmpty())continue;java.util.regex.Matcher m=regex.matcher(line.trim());if(!m.matches())throw new IllegalArgumentException("Use: put Chrome on page 1, or move Chrome to page 2 row 3 column 1");
+        for(String line:text.split("\\r?\\n")){if(line.trim().isEmpty())continue;String simple=line.trim().replaceFirst("(?i)^(.+?),\\s*page\\s+(\\d+)(?:,\\s*row\\s+(\\d+),\\s*col(?:umn)?\\s+(\\d+))?$","put $1 on page $2"); if(line.trim().matches("(?i).*,\\s*row\\s+.*"))simple=line.trim().replaceFirst("(?i)^(.+?),\\s*page\\s+(\\d+),\\s*row\\s+(\\d+),\\s*col(?:umn)?\\s+(\\d+)$","put $1 on page $2 row $3 column $4"); java.util.regex.Matcher m=regex.matcher(simple);if(!m.matches())throw new IllegalArgumentException("Use: Chrome, page 1");
             String name=m.group(1).trim();int page=Integer.parseInt(m.group(2)),r=m.group(3)==null?0:Integer.parseInt(m.group(3)),c=m.group(4)==null?0:Integer.parseInt(m.group(4));
             if(page<1||page>max||r<0||r>rows||c<0||c>cols||(m.group(3)!=null&&(r==0||c==0))||!seen.add(key(name)))throw new IllegalArgumentException("Invalid or duplicate command for "+name);
             out.add(new Command(name,page-1,r,c));

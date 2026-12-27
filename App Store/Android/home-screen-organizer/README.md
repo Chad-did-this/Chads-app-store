@@ -1,15 +1,15 @@
-# Home Screen Organizer 2.0 (Pixel Launcher)
-Local accessibility automation for Google Pixel Launcher. It does not replace the launcher, use network access, or install/uninstall other apps. Existing layout changes persist after the organizer is removed.
+# Home Screen Organizer 3.0
 
-Install/update the APK, enable the Home Screen Organizer Accessibility service, and open it. The default 4 × 6 grid and icon-center percentages were measured on the connected Pixel 8; adjust them if the launcher grid or screen scaling changes. Enter a line per desired home page, e.g. `Page 1: Phone, Messages, -, Camera` and `Page 2: YouTube, ChatGPT`. Entries fill usable cells row-major, skipping protected widget cells. A dash skips one usable cell. Labels must match installed apps/shortcuts. Empty intermediate pages cannot be retained by Pixel Launcher.
+Native Pixel Launcher is retained. Enable the organizer accessibility service, enter one command per line, run, then select **Rebuild all** after the scan.
 
-Save & scan, ensure you are on page one, and tap Scan. Read the preview before applying. The organizer scans workspace and dock, opens folders to read their contents, plans destinations, preserves unrelated icons in free/overflow cells, and uses spare cells for cycles. It can attempt drawer/folder extraction and drag into a new page when necessary. It verifies the destination after each drag, returns home, scans again, and replans. It never knowingly merges icons by dropping onto occupied cells, deletes apps, or removes unrelated shortcuts. Existing duplicate labels are reported rather than guessed. It relies on Pixel Launcher automatically collapsing empty pages; trailing empty pages are reported if retained. An interruption leaves already-completed moves in the launcher; the next scan can resume the saved layout.
+    Chrome, page 1
+    YouTube, page 2
+    Maps, page 3, row 2, column 1
 
-The pure planning tests cover full grids, cycles, temporary page cleanup, overflow preservation, new pages, external sources, protected widgets and invalid input. Actual gestures depend on the Android version, accessibility visibility, grid and launcher. Stop if a drag is not verified; review the actual home screen before continuing. Non-Pixel launchers are not supported by this release.
+Every command rebuilds the whole movable workspace onto replacement pages, tracking each shortcut and whole folder through automatic page-index changes. Page one is reused if it contains the protected At a Glance widget. The launcher itself removes empty pages. A full destination moves an unrelated icon into other free capacity rather than deleting it. A requested app in a folder/dock/drawer is extracted before rebuilding.
 
-Scan-only mode reads the workspace and folders without entering or saving a plan and never moves icons; the inventory can be copied locally. The accessibility status refreshes after the service connects.
+Enter `get_layout` or tap Scan only to obtain the phone's actual inventory without moving anything. A fresh JSON inventory is saved to the app-specific external files directory as `layout.json`; it includes page/row/column positions, folder contents, dock entries, installed app labels and scan status. No server or AI API is used.
 
-## Commands
-Type `scan`, `put Chrome on page 1`, or `move Chrome to page 2 row 3 column 1` in the app, then Run command / preview layout. The app automatically scans on-device, selects an empty slot (or safely plans overflow), and previews actions. Tap Apply to authorize actual movement. ADB can load the command without performing gestures: `adb shell am start -n com.sett.homeorganizer/.MainActivity --es command '"put Chrome on page 1"'`. Confirm Run and Apply in the app to prevent another app silently rearranging your launcher.
+The organizer stops if it cannot reliably identify a shortcut, scan all folders, verify a move, or preserve protected objects. Android does not expose Pixel Launcher's private layout database to this app. The implementation uses accessibility and verified gestures; custom widgets on other pages and identical shortcuts may require manual preparation. Back up your layout separately; an interrupted rebuild can leave a partially reorganized workspace.
 
-2.1.1 uses native Accessibility CLICK for folder opening and waits for the exact folder title/content before inspection. It polls through launcher animations, retries once, reports unreadable folders (never silently assumes a drawer-only app), and makes the floating controls non-intercepting during injected gestures. Starts scans from the launcher Home action rather than asking users to find page one manually.
+Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitHub Actions release uses the existing signing key.

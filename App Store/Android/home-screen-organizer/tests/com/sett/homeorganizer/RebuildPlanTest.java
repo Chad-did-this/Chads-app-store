@@ -1,0 +1,28 @@
+package com.sett.homeorganizer;
+import java.util.*;
+public class RebuildPlanTest {
+ static void check(boolean b){if(!b)throw new AssertionError();}
+ static void test(String[] input,String command,int expectedPage,int movesMin){
+  int cells=4;List<LayoutPlan.Command> commands=LayoutPlan.parseCommands(command,2,2,16);
+  RebuildPlan p=new RebuildPlan(input,input,cells,16,commands,2);
+  String[] current=input.clone();int count=0;
+  while(true){LayoutPlan.Move m=p.next(current);if(m==null)break;
+   check(++count<100);check(current[m.from].equals(m.name));
+   if(m.to>=current.length)current=Arrays.copyOf(current,current.length+cells);
+   check(current[m.to]==null);current[m.to]=current[m.from];current[m.from]=null;
+   // Native launcher removes emptied, unprotected pages; page indices are unstable.
+   List<String> list=new ArrayList<>();for(int i=0;i<current.length;i+=cells){
+    String[] page=Arrays.copyOfRange(current,i,i+cells);if(!RebuildPlan.empty(page))Collections.addAll(list,page);
+   }current=list.toArray(new String[0]);
+  }
+  check(count>=movesMin);int index=Arrays.asList(current).indexOf("Chrome");check(index/cells==expectedPage-1);
+ }
+ public static void main(String[] args){
+  check(LayoutPlan.commands("Chrome, page 1"));check(LayoutPlan.parseCommands("Chrome, page 2, row 2, column 1",2,2,16).get(0).row==2);
+  test(new String[]{"[protected widget]","A","B",null,"Chrome","C",null,null,"D","Tools",null,null},"Chrome, page 1",1,6);
+  test(new String[]{"A","B","C","D","Chrome","E",null,null},"Chrome, page 1",1,6);
+  test(new String[]{"[protected widget]","A",null,null,"Chrome","B",null,null},"Chrome, page 2",2,3);
+  test(new String[]{"A","B",null,null,"Chrome","C",null,null},"Chrome, page 3",3,4);
+  System.out.println("Rebuild simulations passed.");
+ }
+}
