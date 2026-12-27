@@ -158,6 +158,37 @@ final class LayoutPlan {
         }
         return new CachedMove(updated,removed,dest,destination);
     }
+    static boolean samePage(String[] a,String[] b){
+        if(a.length!=b.length)return false;for(int i=0;i<a.length;i++)if(!eq(a[i],b[i]))return false;return true;
+    }
+    static int countApps(String[] page){int n=0;for(String s:page)if(s!=null&&!blocked(s))n++;return n;}
+    // Match the real observed page against every possible destination, not just
+    // the intended index. A unique signature identifies the actual drop.
+    static Move locateWorkspaceDrop(String[] original,int cells,Move requested,String[] observed){
+        if(requested.from<0||observed.length!=cells)return null;
+        int slot=-1;for(int i=0;i<cells;i++)if(eq(observed[i],requested.name)){if(slot>=0)return null;slot=i;}
+        if(slot<0)return null;Move match=null;
+        for(int pg=0;pg<=original.length/cells;pg++){
+            int to=pg*cells+slot;if(to==requested.from)continue;
+            if(to<original.length&&original[to]!=null)continue;
+            Move possible=new Move(requested.from,to,requested.name,requested.staging);
+            try{CachedMove expected=cachedMove(original,cells,possible);
+                if(countApps(expected.destination)==countApps(observed)&&samePage(expected.destination,observed)){
+                    if(match!=null)return null;match=possible;
+                }
+            }catch(IllegalArgumentException ignored){}
+        }return match;
+    }
+    // If no folder moved, a lightweight scan can remap cached membership by
+    // its unchanged order and grid slot even when preceding pages collapsed.
+    static Map<Integer,Integer> remapUnchangedFolders(String[] before,String[] after,int cells){
+        List<Integer> old=new ArrayList<>(),now=new ArrayList<>();
+        for(int i=0;i<before.length;i++)if(before[i]!=null&&before[i].startsWith("Folder: "))old.add(i);
+        for(int i=0;i<after.length;i++)if(after[i]!=null&&after[i].startsWith("Folder: "))now.add(i);
+        if(old.size()!=now.size())return null;Map<Integer,Integer> map=new HashMap<>();
+        for(int i=0;i<old.size();i++){int a=old.get(i),b=now.get(i);if(a%cells!=b%cells||!eq(before[a],after[b]))return null;map.put(a,b);}
+        return map;
+    }
     static final class Result{
         final List<Move> moves;final String[] finalGrid;final int overflow;
         Result(List<Move> m,String[] g,int o){moves=m;finalGrid=g;overflow=o;}
