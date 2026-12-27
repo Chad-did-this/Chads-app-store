@@ -1,5 +1,6 @@
 <resources>
-<string name="service_description">Runs only an explicitly requested home screen layout operation. Reads launcher icon labels and performs swipes and drags. No internet, no background recording.</string>
+<string name="service_description">Runs only an explicitly requested home screen layout operation. Reads launcher icon labels and performs swipes and drags. Optional encrypted local Wi-Fi status; no external server or background recording.</string>
 <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
 <item name="android:fontFamily">sans</item><item name="android:windowBackground">#10151F</item><item name="android:statusBarColor">#10151F</item><item name="android:navigationBarColor">#10151F</item><item name="android:colorAccent">#A8CBFF</item>
-</style></resources>
+</style>
+</resources>
