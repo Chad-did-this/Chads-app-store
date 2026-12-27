@@ -16,7 +16,7 @@ Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitH
 
 After the initial inventory, verified workspace moves update cached page, slot and folder-member locations without rescanning every folder. Extracting an individual member changes its source folder, so the app refreshes inventory after that operation. A final scan verifies the complete result.
 
-Folder and dock shortcuts are first extracted to an empty central workspace cell, away from the top remove target, then moved as ordinary workspace shortcuts. The drag waits for the source panel to close before crossing pages. Drawer pickups use an alternative initial lift after failure.
+Folder and dock shortcuts are first extracted to a new replacement page, away from the top remove target, then moved as ordinary workspace shortcuts. The drag waits for the source panel to close before crossing pages. Drawer pickups use an alternative initial lift after failure.
 
 Cancelled gestures retain the existing plan and automatically retry the same source and destination with capped backoff after confirming the source is still available. The app uses the device long-press setting rather than a fixed 850 ms hold.
 
@@ -41,3 +41,5 @@ Version 3.0.23 introduced per-command defer and skipped reporting. If an externa
 Version 3.0.24 restores drawer extraction for unique installed apps and retries with an alternate lift before skipping only the failing shortcut. A successful drawer extraction updates the cached destination immediately; a dock/folder extraction rereads only its changed source. A full scan is required only if the observed destination differs unexpectedly, a small folder may collapse, or the source verification fails. The final verification still checks the full layout. Existing workspace moves retain cached page/folder identities.
 
 Version 3.0.25 applies the requested-page-first rule. The first logical pages contain only instructed shortcuts and protected widget cells; unassigned apps and whole folders are relocated to trailing pages, retaining the source page order and grid positions. A blank required intermediate page cannot be represented on Pixel Launcher, so it is rejected rather than silently filled with unrelated apps. The planner simulates moves and automatic empty-page removal before physical rebuilding to validate capacity and final ordering.
+
+Version 3.0.26 stages missing shortcuts on a freshly appended replacement page for their logical requested page. It does not borrow open cells from an existing original page. Further shortcuts for the same group reuse its verified staging page; explicit row/column positions are used when safely below the top remove target, with a central fallback. A staged page that already matches its planned group is reused by the full-rebuild planner, after preflight verification; other staged layouts are migrated normally.
