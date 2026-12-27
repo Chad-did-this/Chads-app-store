@@ -22,6 +22,32 @@ final class LayoutPlan {
         if(targets.isEmpty())throw new IllegalArgumentException("Add at least one app.");
         return targets;
     }
+    static boolean commands(String text){String a=text.trim().toLowerCase(Locale.ROOT);return a.startsWith("move ")||a.startsWith("put ")||a.equals("scan");}
+    static final class Command{
+        final String name;final int page,row,col;
+        Command(String n,int p,int r,int c){name=n;page=p;row=r;col=c;}
+    }
+    static List<Command> parseCommands(String text,int cols,int rows,int max){
+        List<Command> out=new ArrayList<>();Set<String> seen=new HashSet<>();
+        java.util.regex.Pattern regex=java.util.regex.Pattern.compile("(?i)^(?:move|put)\\s+(.+?)\\s+(?:to|on)\\s+page\\s+(\\d+)(?:\\s+row\\s+(\\d+)\\s+col(?:umn)?\\s+(\\d+))?$");
+        for(String line:text.split("\\r?\\n")){if(line.trim().isEmpty())continue;java.util.regex.Matcher m=regex.matcher(line.trim());if(!m.matches())throw new IllegalArgumentException("Use: put Chrome on page 1, or move Chrome to page 2 row 3 column 1");
+            String name=m.group(1).trim();int page=Integer.parseInt(m.group(2)),r=m.group(3)==null?0:Integer.parseInt(m.group(3)),c=m.group(4)==null?0:Integer.parseInt(m.group(4));
+            if(page<1||page>max||r<0||r>rows||c<0||c>cols||(m.group(3)!=null&&(r==0||c==0))||!seen.add(key(name)))throw new IllegalArgumentException("Invalid or duplicate command for "+name);
+            out.add(new Command(name,page-1,r,c));
+        }if(out.isEmpty())throw new IllegalArgumentException("Add a move command.");return out;
+    }
+    static Map<Integer,String> commandTargets(List<Command> commands,String[] grid,int cols,int rows){
+        int cells=cols*rows;Map<Integer,String> result=new TreeMap<>();
+        for(Command c:commands)if(c.row>0){int at=c.page*cells+(c.row-1)*cols+c.col-1;if(at<grid.length&&blocked(grid[at]))throw new IllegalArgumentException("Target is a protected widget: "+c.name);if(result.put(at,c.name)!=null)throw new IllegalArgumentException("Two apps target the same cell.");}
+        for(Command c:commands)if(c.row==0){
+            int start=c.page*cells,end=start+cells,at=-1;
+            for(int j=start;j<end;j++)if(j<grid.length&&eq(grid[j],c.name)&&!result.containsKey(j)){at=j;break;}
+            if(at<0)for(int j=start;j<end;j++)if(!result.containsKey(j)&&(j>=grid.length||grid[j]==null)){at=j;break;}
+            if(at<0)for(int j=start;j<end;j++)if(!result.containsKey(j)&&(j>=grid.length||!blocked(grid[j]))){at=j;break;}
+            if(at<0)throw new IllegalArgumentException("No usable icon cell on page "+(c.page+1));
+            result.put(at,c.name);
+        }return result;
+    }
     // Requested positions are relative to the page's usable cells. Reserved widgets are never touched.
     static Map<Integer,String> fit(Map<Integer,String> raw,String[] grid,int cells){
         Map<Integer,String> out=new TreeMap<>();

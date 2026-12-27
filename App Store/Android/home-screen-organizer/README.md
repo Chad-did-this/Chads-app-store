@@ -8,3 +8,6 @@ Save & scan, ensure you are on page one, and tap Scan. Read the preview before a
 The pure planning tests cover full grids, cycles, temporary page cleanup, overflow preservation, new pages, external sources, protected widgets and invalid input. Actual gestures depend on the Android version, accessibility visibility, grid and launcher. Stop if a drag is not verified; review the actual home screen before continuing. Non-Pixel launchers are not supported by this release.
 
 Scan-only mode reads the workspace and folders without entering or saving a plan and never moves icons; the inventory can be copied locally. The accessibility status refreshes after the service connects.
+
+## Commands
+Type `scan`, `put Chrome on page 1`, or `move Chrome to page 2 row 3 column 1` in the app, then Run command / preview layout. The app automatically scans on-device, selects an empty slot (or safely plans overflow), and previews actions. Tap Apply to authorize actual movement. ADB can load the command without performing gestures: `adb shell am start -n com.sett.homeorganizer/.MainActivity --es command '"put Chrome on page 1"'`. Confirm Run and Apply in the app to prevent another app silently rearranging your launcher.

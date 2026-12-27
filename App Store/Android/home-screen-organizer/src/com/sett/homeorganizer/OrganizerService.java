@@ -12,19 +12,19 @@ import java.util.*;
 
 public class OrganizerService extends AccessibilityService {
  static OrganizerService instance;
- Handler h=new Handler(Looper.getMainLooper());String home;boolean armed,busy,applying;int token,moved;
+ Handler h=new Handler(Looper.getMainLooper());String home;boolean armed,busy,applying,autoScan;int token,moved;
  WindowManager wm;LinearLayout overlay;TextView message;Button go,stopButton;SharedPreferences p;
  int cols,rows,limit,cells,w,hh,page;float l,r,t,b;
- String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;
+ String[] grid;Map<Integer,String> raw,targets;LayoutPlan.Result result;List<LayoutPlan.Command> commands;
  final List<String[]> scanned=new ArrayList<>();final Map<String,List<Source>> external=new HashMap<>();final Set<String> installed=new HashSet<>(),duplicateInstalled=new HashSet<>();final Set<String> states=new HashSet<>();
  static final class Icon {String name;float x,y;boolean block,folder;Icon(String n,float x,float y,boolean block,boolean folder){name=n;this.x=x;this.y=y;this.block=block;this.folder=folder;}}
  static final class Source {int page;Icon parent,icon;Source(int p,Icon parent,Icon icon){page=p;this.parent=parent;this.icon=icon;}}
  public void onServiceConnected(){instance=this;wm=(WindowManager)getSystemService(WINDOW_SERVICE);}
  public void onAccessibilityEvent(AccessibilityEvent e){if(!armed)return;if(home!=null&&home.contentEquals(e.getPackageName()==null?"":e.getPackageName())&&overlay==null)show();}
- final Runnable overlayWatch=new Runnable(){public void run(){if(!armed)return;try{if(launcherActive()){if(overlay==null)show();}else if(!busy)hide();}catch(Exception ex){android.util.Log.w("HomeOrganizer","Overlay check",ex);}h.postDelayed(this,800);}};
+ final Runnable overlayWatch=new Runnable(){public void run(){if(!armed)return;try{if(launcherActive()){if(overlay==null)show();if(overlay!=null&&!busy&&autoScan){autoScan=false;scan();}}else if(!busy)hide();}catch(Exception ex){android.util.Log.w("HomeOrganizer","Overlay check",ex);}h.postDelayed(this,800);}};
  public void onInterrupt(){stop("Interrupted.");}
  public void onDestroy(){stop("Service stopped.");instance=null;super.onDestroy();}
- void arm(String pkg){stop("");home=pkg;armed=true;p=getSharedPreferences(MainActivity.PREF,0);h.postDelayed(overlayWatch,450);}
+ void arm(String pkg){stop("");home=pkg;armed=true;autoScan=true;p=getSharedPreferences(MainActivity.PREF,0);h.postDelayed(overlayWatch,450);}
  int dp(int d){return (int)(d*getResources().getDisplayMetrics().density+.5f);}
  void show(){if(overlay!=null||!armed)return;overlay=new LinearLayout(this);overlay.setOrientation(1);overlay.setPadding(dp(10),dp(5),dp(10),dp(5));GradientDrawable bg=new GradientDrawable();bg.setColor(0xf01d2838);bg.setCornerRadius(dp(12));overlay.setBackground(bg);
  message=new TextView(this);message.setTextColor(0xffe8effa);message.setTextSize(12);message.setText("Go to first page, then scan.");overlay.addView(message);
@@ -42,7 +42,7 @@ public class OrganizerService extends AccessibilityService {
  float x(int cell){return l+(r-l)*(cell%cols)/(cols-1);}
  float y(int cell){return t+(b-t)*(cell/cols)/(rows-1);}
  int cellAt(float cx,float cy){float dx=(r-l)/(cols-1),dy=(b-t)/(rows-1);int c=Math.round((cx-l)/dx),rr=Math.round((cy-t)/dy);if(c<0||c>=cols||rr<0||rr>=rows||Math.abs(cx-x(rr*cols+c))>dx*.49f||Math.abs(cy-y(rr*cols+c))>dy*.49f)return -1;return rr*cols+c;}
- void scan(){try{if(!armed||busy)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 2 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;raw=p.getBoolean("scanOnly",false)?Collections.emptyMap():LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
+ void scan(){try{if(!armed||busy)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 2 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;commands=null;targets=null;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
  Intent intent=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);for(ResolveInfo ri:getPackageManager().queryIntentActivities(intent,0)){String k=LayoutPlan.key(str(ri.loadLabel(getPackageManager())));if(!installed.add(k))duplicateInstalled.add(k);}
  busy=true;applying=false;moved=0;states.clear();go.setEnabled(false);resetScan(false);
  }catch(Exception e){fail(e.getMessage());}}
@@ -84,8 +84,8 @@ public class OrganizerService extends AccessibilityService {
  for(Icon ic:icons){String k=LayoutPlan.key(ic.name);if(seen.add(k))addSource(ic,parent,pg);}
  boolean more=content.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);content.recycle();if(more&&count<15)later(450,()->scanFolderPages(parent,pg,signatures,seen,count+1,done));else if(more)fail("Folder scan limit reached.");else done.run();}
  void finishScan(){if(scanned.isEmpty()){fail("No home pages found.");return;}grid=new String[scanned.size()*cells];for(int i=0;i<scanned.size();i++)System.arraycopy(scanned.get(i),0,grid,i*cells,cells);
- if(raw.isEmpty()){int icons=0,folders=0;StringBuilder inventory=new StringBuilder();for(int pg=0;pg<scanned.size();pg++){inventory.append("Page ").append(pg+1).append(": ");for(String name:scanned.get(pg))if(name!=null&&!LayoutPlan.blocked(name)){icons++;if(name.startsWith("Folder: "))folders++;inventory.append(name).append(", ");}inventory.append("\n");}busy=false;message.setText("Scan complete: "+scanned.size()+" pages, "+icons+" workspace icons, "+folders+" folders. No changes.");go.setText("Copy inventory");go.setEnabled(true);go.setOnClickListener(v->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Home screen inventory",inventory.toString()));stop("Inventory copied. No icons moved.");});return;}
- targets=LayoutPlan.fit(raw,grid,cells);Set<String> available=new HashSet<>();
+ if(raw.isEmpty()&&commands==null){int icons=0,folders=0;StringBuilder inventory=new StringBuilder();for(int pg=0;pg<scanned.size();pg++){inventory.append("Page ").append(pg+1).append(": ");for(String name:scanned.get(pg))if(name!=null&&!LayoutPlan.blocked(name)){icons++;if(name.startsWith("Folder: "))folders++;inventory.append(name).append(", ");}inventory.append("\n");}busy=false;message.setText("Scan complete: "+scanned.size()+" pages, "+icons+" workspace icons, "+folders+" folders. No changes.");go.setText("Copy inventory");go.setEnabled(true);go.setOnClickListener(v->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Home screen inventory",inventory.toString()));stop("Inventory copied. No icons moved.");});return;}
+ if(commands!=null){if(!applying||targets==null)targets=LayoutPlan.commandTargets(commands,grid,cols,rows);}else targets=LayoutPlan.fit(raw,grid,cells);Set<String> available=new HashSet<>();
  for(String n:targets.values()){String k=LayoutPlan.key(n);int count=0;for(String v:grid)if(LayoutPlan.eq(v,n))count++;List<Source> ext=external.getOrDefault(k,Collections.emptyList());count+=ext.size();if(count>1)throw new IllegalArgumentException("Multiple existing shortcuts for "+n+". Resolve the duplicate first.");if(count==0&&duplicateInstalled.contains(k))throw new IllegalArgumentException("Several installed apps are called "+n+".");if(ext.size()==1||installed.contains(k))available.add(k);}
  result=LayoutPlan.plan(targets,grid,cells,available);
  if(applying){if(result.moves.isEmpty()){finish();return;}String state=sig(grid)+external.keySet().toString()+result.moves.get(0).name;if(!states.add(state)||moved>limit*cells*3)throw new IllegalStateException("Repeated layout or move limit. Review changes before resuming.");execute(result.moves.get(0));return;}
