@@ -27,6 +27,8 @@ public class RebuildPlanTest {
   test(new String[]{"[protected widget]","A","B",null,"C","[protected widget]","D",null,"[protected widget]","[protected widget]","E","F","G",null,"[protected widget]",null,"Social",null,null,null,"Chrome",null,null,null},"Chrome, page 1",1,16);
   // An ordinary intervening page is anchored by an unchanged shortcut.
   test(new String[]{"[protected widget]","A","B",null,"C","D",null,null,"[protected widget]","E","F",null,"Chrome",null,null,null},"Chrome, page 1",1,10);
+  RebuildPlan exactFirst=new RebuildPlan(new String[]{"A","Chrome","B",null},new String[]{"A","Chrome","B",null},4,16,LayoutPlan.parseCommands("Chrome, page 1\nA, page 1, row 1, column 1",2,2,16),2);
+  check(exactFirst.desired.get(0)[0].equals("A"));check(exactFirst.desired.get(0)[1].equals("Chrome"));
   LayoutPlan.CachedMove c=LayoutPlan.cachedMove(new String[]{"A",null,"B",null},2,new LayoutPlan.Move(0,4,"A",true));
   check(c.removedPage==0&&c.destinationPage==1&&Arrays.equals(c.grid,new String[]{"B",null,"A",null}));
   LayoutPlan.CachedMove folder=LayoutPlan.cachedMove(new String[]{"Folder: Tools","A",null,null},2,new LayoutPlan.Move(0,3,"Folder: Tools",true));
