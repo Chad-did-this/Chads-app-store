@@ -78,6 +78,38 @@ final class LayoutPlan {
         }
         return pages<limit?grid.length+center*cols:-1;
     }
+    // Only standalone workspace duplicates with one resolvable installed app label
+    // are eligible. Folder and dock membership is deliberately not modified.
+    static List<Integer> duplicateRemovals(String[] grid,List<Command> commands,int cols,int rows,Set<String> installed,Set<String> ambiguous){
+        int cells=cols*rows;
+        Map<String,List<Integer>> groups=new LinkedHashMap<>();
+        for(int i=0;i<grid.length;i++){
+            String n=grid[i];if(n!=null&&!blocked(n)&&!n.startsWith("Folder: "))groups.computeIfAbsent(key(n),k->new ArrayList<>()).add(i);
+        }
+        List<Integer> remove=new ArrayList<>();
+        for(Map.Entry<String,List<Integer>> e:groups.entrySet()){
+            List<Integer> slots=e.getValue();if(slots.size()<2)continue;
+            String name=grid[slots.get(0)];
+            if(!installed.contains(e.getKey())||ambiguous.contains(e.getKey()))throw new IllegalArgumentException("Same name may be different apps: "+name+". No shortcuts removed.");
+            int keep=slots.get(0);
+            for(Command c:commands)if(eq(name,c.name)){
+                int wanted=c.row>0?c.page*cells+(c.row-1)*cols+c.col-1:-1;
+                if(slots.contains(wanted))keep=wanted;
+                else for(int i:slots)if(i/cells==c.page){keep=i;break;}
+                break;
+            }
+            for(int i:slots)if(i!=keep)remove.add(i);
+        }
+        return remove;
+    }
+    static boolean safeRemoveTarget(String label,int left,int top,int right,int bottom,int width,int height){
+        return eq(label,"Remove")&&left>=0&&top>=0&&right>left&&bottom>top&&right<=width&&bottom<=height
+                &&(left+right)/2f<width*.5f&&(top+bottom)/2f<height*.24f;
+    }
+    static String[] afterRemoval(String[] original,int from){
+        if(from<0||from>=original.length||original[from]==null||blocked(original[from])||original[from].startsWith("Folder: "))throw new IllegalArgumentException("Invalid shortcut removal.");
+        String[] expected=original.clone();expected[from]=null;return expected;
+    }
     static final class Move{
         final int from,to;final String name;final boolean staging;
         Move(int from,int to,String name,boolean staging){this.from=from;this.to=to;this.name=name;this.staging=staging;}
