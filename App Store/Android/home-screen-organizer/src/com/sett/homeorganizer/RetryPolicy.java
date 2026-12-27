@@ -12,7 +12,7 @@ final class RetryPolicy {
             ||message.startsWith("Page no longer matches scan")||message.startsWith("Workspace changed while reading")
             ||message.startsWith("Folder did not close")||message.startsWith("Source folder did not open")
             ||message.startsWith("Source list not available")||message.startsWith("Source icon changed")
-            ||message.startsWith("Duplicate source changed")||message.startsWith("Cannot verify all folders")
+            ||message.startsWith("Duplicate source changed")
             ||message.startsWith("Remove target changed")||message.startsWith("Cannot confirm the left Remove target")
             ||message.startsWith("Source panel did not release");
     }
