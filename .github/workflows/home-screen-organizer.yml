@@ -47,5 +47,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="home-screen-organizer-v1.0.$GITHUB_RUN_NUMBER"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-screen-organizer.apk dist/home-screen-organizer.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer 1.0.$GITHUB_RUN_NUMBER" --notes "Initial native Android release."
+          tag="home-screen-organizer-v2.0.$GITHUB_RUN_NUMBER"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-screen-organizer.apk dist/home-screen-organizer.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer 2.0.$GITHUB_RUN_NUMBER" --notes "Pixel Launcher scan, safe placement planning, overflow and cleanup verification."

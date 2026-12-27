@@ -243,7 +243,7 @@
     "id": "home-screen-organizer",
     "platform": "android",
     "name": "Home Screen Organizer",
-    "description": "Keep your current launcher. Enter page-specific layouts and use local accessibility-based scanning, preview and verified icon drag automation. Existing home icons only; compatibility varies by launcher. Android 8+.",
+    "description": "Pixel Launcher organizer 2.0. Scans existing pages, folders and dock; plans full-grid swaps, overflow, drawer/folder extraction and new pages; verifies and replans after moves. Local Accessibility automation, no AI credits. Pixel Launcher only; device gestures may vary.",
     "category": "App Management",
     "releasePrefix": "home-screen-organizer-v",
     "asset": "home-screen-organizer.apk",
