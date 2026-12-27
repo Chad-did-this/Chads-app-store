@@ -22,13 +22,27 @@ public class RebuildPlanTest {
   test(new String[]{"[protected widget]","A","B",null,"Chrome","C",null,null,"D","Tools",null,null},"Chrome, page 1",1,6);
   test(new String[]{"A","B","C","D","Chrome","E",null,null},"Chrome, page 1",1,6);
   test(new String[]{"[protected widget]","A",null,null,"Chrome","B",null,null},"Chrome, page 2",2,3);
-  test(new String[]{"A","B",null,null,"Chrome","C",null,null},"Chrome, page 3",3,4);
+  try{new RebuildPlan(new String[]{"A","B",null,null,"Chrome","C",null,null},new String[]{"A","B",null,null,"Chrome","C",null,null},4,16,LayoutPlan.parseCommands("Chrome, page 3",2,2,16),2);throw new AssertionError("Empty leading pages must be rejected");}catch(IllegalArgumentException expected){}
   // Real Pixel shape: four widget-bearing pages, one ordinary page, then extracted Chrome.
-  test(new String[]{"[protected widget]","A","B",null,"C","[protected widget]","D",null,"[protected widget]","[protected widget]","E","F","G",null,"[protected widget]",null,"Social",null,null,null,"Chrome",null,null,null},"Chrome, page 1",1,16);
+  test(new String[]{"[protected widget]","A","B",null,"C","[protected widget]","D",null,"[protected widget]","[protected widget]","E","F","G",null,"[protected widget]",null,"Social",null,null,null,"Chrome",null,null,null},"Chrome, page 1",1,9);
   // An ordinary intervening page is anchored by an unchanged shortcut.
-  test(new String[]{"[protected widget]","A","B",null,"C","D",null,null,"[protected widget]","E","F",null,"Chrome",null,null,null},"Chrome, page 1",1,10);
+  test(new String[]{"[protected widget]","A","B",null,"C","D",null,null,"[protected widget]","E","F",null,"Chrome",null,null,null},"Chrome, page 1\nC, page 2, row 1, column 1",1,7);
   RebuildPlan exactFirst=new RebuildPlan(new String[]{"A","Chrome","B",null},new String[]{"A","Chrome","B",null},4,16,LayoutPlan.parseCommands("Chrome, page 1\nA, page 1, row 1, column 1",2,2,16),2);
   check(exactFirst.desired.get(0)[0].equals("A"));check(exactFirst.desired.get(0)[1].equals("Chrome"));
+  // Requested pages stay clean; unassigned apps retain their source grouping and slots.
+  String[] original={"A","Chrome","B",null,"C","Drive","D",null};
+  RebuildPlan segregated=new RebuildPlan(original,original,4,16,LayoutPlan.parseCommands("Chrome, page 1, row 1, column 2\nDrive, page 2, row 2, column 2",2,2,16),2);
+  check(Arrays.equals(segregated.desired.get(0),new String[]{null,"Chrome",null,null}));
+  check(Arrays.equals(segregated.desired.get(1),new String[]{null,null,null,"Drive"}));
+  check(Arrays.equals(segregated.desired.get(2),new String[]{"A",null,"B",null}));
+  check(Arrays.equals(segregated.desired.get(3),new String[]{"C",null,"D",null}));
+  String[] current=original.clone();int iterations=0;
+  for(LayoutPlan.Move m;(m=segregated.next(current))!=null;){
+    check(++iterations<30);if(m.to>=current.length)current=Arrays.copyOf(current,current.length+4);
+    current[m.to]=current[m.from];current[m.from]=null;
+    List<String> compact=new ArrayList<>();for(int i=0;i<current.length;i+=4){String[] p=Arrays.copyOfRange(current,i,i+4);if(!RebuildPlan.empty(p))Collections.addAll(compact,p);}current=compact.toArray(new String[0]);
+  }
+  check(Arrays.equals(current,new String[]{null,"Chrome",null,null,null,null,null,"Drive","A",null,"B",null,"C",null,"D",null}));
   LayoutPlan.CachedMove c=LayoutPlan.cachedMove(new String[]{"A",null,"B",null},2,new LayoutPlan.Move(0,4,"A",true));
   check(c.removedPage==0&&c.destinationPage==1&&Arrays.equals(c.grid,new String[]{"B",null,"A",null}));
   LayoutPlan.CachedMove folder=LayoutPlan.cachedMove(new String[]{"Folder: Tools","A",null,null},2,new LayoutPlan.Move(0,3,"Folder: Tools",true));
