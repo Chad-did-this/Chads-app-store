@@ -2,15 +2,15 @@
 
 Native Pixel Launcher is retained. Enable the organizer accessibility service, enter one command per line, and select **Build this layout**. It scans and begins automatically without another confirmation.
 
-    Chrome, page 1
-    YouTube, page 2
-    Maps, page 3, row 2, column 1
+    Chrome, front
+    YouTube, front
+    Maps, front
 
-Every command rebuilds the whole movable workspace onto replacement pages, tracking each shortcut and whole folder through automatic page-index changes. Every original widget page remains in place; pages preceding the last widget page keep their index. Non-widget pages in that prefix retain one unchanged shortcut as an anchor. The launcher itself removes empty pages. Explicitly requested pages contain only the requested shortcuts and fixed widgets. Unassigned icons or folders move to trailing replacement pages in their original page order and row/column. A requested app in a folder/dock/drawer may be extracted before rebuilding. Failed individual pickups can be deferred.
+Front-group commands fill as many leading pages as needed, keeping already-correct apps where they are and compacting other apps and whole folders behind the group. Widgets remain in place. The organizer verifies actual page/slot positions after moves but does not assign individual rows, columns or pages in front-group mode. Page-specific or explicit-slot commands are available only when intentionally entered; the mode label above Build tells you which is active.
 
 Enter `get_layout` or tap Scan only to obtain the phone's actual inventory without moving anything. A fresh JSON inventory is saved to the app-specific external files directory as `layout.json`; it includes page/row/column positions, folder contents, dock entries, installed app labels and scan status. No server or AI API is used.
 
-The organizer stops if it cannot reliably identify a shortcut, scan all folders, verify a move, or preserve protected objects. Android does not expose Pixel Launcher's private layout database to this app. The implementation uses accessibility and verified gestures; ambiguous installed app labels or a page before a widget page whose every shortcut changes position may require manual preparation. Back up your layout separately; an interrupted rebuild can leave a partially reorganized workspace.
+The organizer preserves unreadable folders and continues with reachable shortcuts; it pauses if it cannot verify a move or preserve protected objects. Android does not expose Pixel Launcher's private layout database to this app. The implementation uses accessibility and verified gestures; ambiguous installed app labels or a page before a widget page whose every shortcut changes position may require manual preparation. Back up your layout separately; an interrupted rebuild can leave a partially reorganized workspace.
 
 Build with Android SDK 35 and Java 17 using `bash build.sh --unsigned`. The GitHub Actions release uses the existing signing key.
 
@@ -61,3 +61,5 @@ Version 3.0.32 adds flexible front-group commands such as `Chrome, front`. The r
 Version 3.0.33 restores safe duplicate cleanup before and between extractions: repeated labels do not block pickup, and when two standalone shortcuts are verified as the same uniquely named installed app, the later extra is removed using the confirmed Remove control, never Uninstall. An ambiguous label is preserved, not treated as an error, and a failed safe removal is skipped after bounded recovery. The front group counts only actual retained shortcuts.
 
 Version 3.0.34 identifies each same-label folder by its occurrence in the current page map, even if its contents cannot be read. Unnamed folders are preserved as whole movable shortcuts rather than aborting the build. The planner verifies placement and preserves folder count; cached membership is associated with the actual source and destination cells, not the occurrence ordinal.
+
+Version 3.0.35 removes the unused early command-to-cell planner and obsolete move wrapper, consolidates duplicate run state, and matches default grid settings to the active preset. The editable plan draft is saved separately from the active run, so reopening the app no longer restores a previously launched plan over a newer draft. The mode description immediately above Build distinguishes flexible front-group commands from page-specific or explicit-position commands. Gesture and verification implementations are unchanged.
