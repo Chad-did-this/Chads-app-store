@@ -5,6 +5,22 @@ class LayoutPlanTest {
  static String[] simulate(String[] grid,LayoutPlan.Result r,int cells){String[] a=Arrays.copyOf(grid,Math.max(grid.length,r.finalGrid.length+cells));for(LayoutPlan.Move m:r.moves){if(m.to>=a.length)a=Arrays.copyOf(a,m.to+cells);check(a[m.to]==null);if(m.from>=0){check(LayoutPlan.eq(a[m.from],m.name));a[m.from]=null;}a[m.to]=m.name;}return a;}
  static void verify(Map<Integer,String> t,String[] g){for(Map.Entry<Integer,String> e:t.entrySet())check(LayoutPlan.eq(g[e.getKey()],e.getValue()));}
  public static void main(String[] args){
+ // Unique front membership precedes cleanup and is independent of command order.
+ List<LayoutPlan.Command> membership=LayoutPlan.parseCommands("A, front\nB, front\nC, front",2,2,16);
+ String[] membershipGrid={"A","A","X","B","C","Y",null,null};
+ LayoutPlan.Move blocker=LayoutPlan.frontMembershipMove(membershipGrid,4,16,membership);
+ check(blocker!=null&&blocker.name.equals("X")&&blocker.from==2&&blocker.to==6);
+ String[] cleared=LayoutPlan.cachedMove(membershipGrid,4,blocker).grid;
+ check(LayoutPlan.frontMembershipScore(cleared,4,16,membership)>LayoutPlan.frontMembershipScore(membershipGrid,4,16,membership));
+ LayoutPlan.Move bring=LayoutPlan.frontMembershipMove(cleared,4,16,membership);
+ check(bring!=null&&bring.name.equals("C")&&bring.to==2);
+ String[] grouped=LayoutPlan.cachedMove(cleared,4,bring).grid;
+ check(LayoutPlan.frontMembershipMove(grouped,4,16,membership)==null);
+ // If a duplicate blocks a missing member, free a single cell without reordering.
+ String[] crowded={"A","B","A","B","C",null,null,null};
+ LayoutPlan.Move surplus=LayoutPlan.frontMembershipMove(crowded,4,16,membership);
+ check(surplus!=null&&surplus.from==2&&surplus.to==5);
+
  Map<Integer,String> t=LayoutPlan.parse("Page 1: B, A\nPage 2: -, C",2,2,16);
  String[] original={"A","B",null,null,"C",null,null,null};
  verify(t,simulate(original,LayoutPlan.plan(t,original,4,Collections.emptySet()),4));
