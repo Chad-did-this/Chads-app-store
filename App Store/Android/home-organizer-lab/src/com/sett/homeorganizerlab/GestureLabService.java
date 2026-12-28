@@ -138,7 +138,7 @@ public final class GestureLabService extends AccessibilityService {
   StringBuilder b=new StringBuilder();org.json.JSONArray reserved=new org.json.JSONArray();Set<String> keys=new HashSet<>();
   for(int i=0;i<pages.size();i++){LauncherMap.Screen page=pages.get(i);b.append("PAGE ").append(i+1).append('\n').append(page.describe()).append('\n');reserved.put(page.reserved());for(LauncherMap.Item item:page.items)if(item.type==LauncherMap.FOLDER)keys.add(CsvMap.key(i,item));}
   folders.keySet().retainAll(keys);prefs.edit().putString("inventory",b.toString()).putString("reserved",reserved.toString()).putInt("scanCols",spec.cols).putInt("scanRows",spec.rows).apply();
-  try{LocalRecords.saveCurrentCsv(this,prefs,CsvMap.render(pages,folders));trace("CSV updated: Downloads / Home Organizer Lab / Current Layout.csv");}catch(Exception e){trace("CSV export failed: "+e.getMessage());throw new IllegalStateException("CSV update failed: "+e.getMessage());}
+  try{LocalRecords.saveCurrentCsv(this,prefs,CsvMap.render(pages,folders));trace("CSV updated: Downloads / Home Screen Organizer V2 / Current Layout.csv");}catch(Exception e){trace("CSV export failed: "+e.getMessage());throw new IllegalStateException("CSV update failed: "+e.getMessage());}
  }
  void saveInventory(){
   writeCurrentMap();String value=prefs.getString("inventory","");trace("PAGE MAP\n"+value);try{LocalRecords.save(this,"Inventory "+LocalRecords.timestamp()+".txt",value);}catch(Exception e){trace("Inventory export failed: "+e.getMessage());}finish(true,pages.size()+" pages recorded to CSV");
