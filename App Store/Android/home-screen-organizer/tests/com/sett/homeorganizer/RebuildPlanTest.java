@@ -127,6 +127,24 @@ public class RebuildPlanTest {
   String[] flexibleMap=pixel;count=0;
   for(LayoutPlan.Move m;(m=flexibleLarge.next(flexibleMap))!=null;){check(++count<1000);flexibleMap=LayoutPlan.cachedMove(flexibleMap,24,m).grid;}
   check(flexibleMap.length==6*24&&flexibleLarge.categoryScore(flexibleMap)==110);
+  // Regression: two unreadable unnamed folders at different positions must
+  // not stop the planner. Re-derive occurrence IDs after every verified move,
+  // just like the real launcher scan after compacting empty pages.
+  String unnamed="Folder: Unnamed folder";
+  String[] twoFolders={unnamed,"X",null,null,"A","B",null,null,unnamed,"Y",null,null};
+  for(String groupPlan:Arrays.asList("A, front\nB, front","A, page 1\nB, page 1")){
+   RebuildPlan folderPlan=new RebuildPlan(LayoutPlan.stableIdentities(twoFolders),twoFolders,4,16,LayoutPlan.parseCommands(groupPlan,2,2,16),2);
+   String[] actual=twoFolders.clone();int steps=0;
+   for(LayoutPlan.Move m;(m=folderPlan.next(LayoutPlan.stableIdentities(actual)))!=null;){
+    check(++steps<60);check(LayoutPlan.eq(actual[m.from],m.name));
+    actual=LayoutPlan.cachedMove(actual,4,m).grid;
+    check(Collections.frequency(Arrays.asList(actual),unnamed)==2);
+   }
+   check(steps>0&&actual.length==8);
+   List<String> first=Arrays.asList(Arrays.copyOfRange(actual,0,4));
+   check(first.contains("A")&&first.contains("B")&&!first.contains(unnamed));
+   check(Collections.frequency(Arrays.asList(Arrays.copyOfRange(actual,4,8)),unnamed)==2);
+  }
   System.out.println("Rebuild and cached movement simulations passed.");
  }
 }
