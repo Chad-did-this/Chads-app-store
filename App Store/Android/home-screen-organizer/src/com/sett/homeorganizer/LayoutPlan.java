@@ -96,6 +96,40 @@ final class LayoutPlan {
     }
     // Only standalone workspace duplicates with one resolvable installed app label
     // are eligible. Folder and dock membership is deliberately not modified.
+    // Front membership is based on unique requested labels, not input order.
+    // Remove blockers before duplicate cleanup; do not force individual slots.
+    static Set<String> requestedLabels(List<Command> commands){
+        Set<String> wanted=new HashSet<>();for(Command c:commands)wanted.add(key(c.name));return wanted;
+    }
+    static boolean canMoveWithoutShiftingWidgets(String[] grid,int cells,int from,int to){
+        int last=-1;for(int i=0;i<grid.length;i++)if(blocked(grid[i]))last=i/cells;
+        if(from/cells==to/cells||from/cells>last)return true;
+        int base=from/cells*cells;for(int i=base;i<base+cells;i++)if(i!=from&&grid[i]!=null)return true;
+        return false;
+    }
+    static int frontMembershipScore(String[] grid,int cells,int limit,List<Command> commands){
+        Set<String> wanted=requestedLabels(commands),seen=new HashSet<>();int score=0;
+        int end=Math.min(grid.length,frontPages(grid,cells,wanted.size(),limit)*cells);
+        for(int i=0;i<end;i++){String n=grid[i];if(n==null||blocked(n))continue;
+            if(wanted.contains(key(n))&&seen.add(key(n)))score+=2;else score--;}
+        return score;
+    }
+    static Move frontMembershipMove(String[] grid,int cells,int limit,List<Command> commands){
+        Set<String> wanted=requestedLabels(commands),present=new HashSet<>();
+        int boundary=frontPages(grid,cells,wanted.size(),limit)*cells,end=Math.min(grid.length,boundary),hole=-1;
+        List<Integer> duplicate=new ArrayList<>(),blockers=new ArrayList<>();
+        for(int i=0;i<end;i++){String n=grid[i];if(n==null){if(hole<0)hole=i;continue;}if(blocked(n))continue;
+            if(!wanted.contains(key(n)))blockers.add(i);else if(!present.add(key(n)))duplicate.add(i);}
+        if(hole<0&&grid.length<boundary)hole=grid.length;
+        if(hole>=0)for(int i=boundary;i<grid.length;i++){String n=grid[i];if(n!=null&&!blocked(n)&&wanted.contains(key(n))&&!present.contains(key(n))&&canMoveWithoutShiftingWidgets(grid,cells,i,hole))return new Move(i,hole,n,true);}
+        int tail=-1;for(int i=boundary;i<grid.length;i++)if(grid[i]==null){tail=i;break;}
+        if(tail<0&&grid.length>=boundary&&grid.length/cells<limit)tail=grid.length;
+        if(tail<0)return null;
+        for(int from:blockers)if(canMoveWithoutShiftingWidgets(grid,cells,from,tail))return new Move(from,tail,grid[from],true);
+        // Move a surplus copy only when it blocks a missing requested app.
+        if(hole<0&&present.size()<wanted.size())for(int from:duplicate)if(canMoveWithoutShiftingWidgets(grid,cells,from,tail))return new Move(from,tail,grid[from],true);
+        return null;
+    }
     static List<Integer> duplicateRemovals(String[] grid,List<Command> commands,int cols,int rows,Set<String> installed,Set<String> ambiguous){
         int cells=cols*rows;
         Map<String,List<Integer>> groups=new LinkedHashMap<>();
