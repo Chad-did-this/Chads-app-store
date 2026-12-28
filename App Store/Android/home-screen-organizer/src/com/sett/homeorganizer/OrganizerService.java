@@ -51,7 +51,7 @@ public class OrganizerService extends AccessibilityService {
  float x(int cell){return l+(r-l)*(cell%cols)/(cols-1);}
  float y(int cell){return t+(b-t)*(cell/cols)/(rows-1);}
  int cellAt(float cx,float cy){float dx=(r-l)/(cols-1),dy=(b-t)/(rows-1);int c=Math.round((cx-l)/dx),rr=Math.round((cy-t)/dy);if(c<0||c>=cols||rr<0||rr>=rows||Math.abs(cx-x(rr*cols+c))>dx*.49f||Math.abs(cy-y(rr*cols+c))>dy*.49f)return -1;return rr*cols+c;}
- void scan(){if(!armed||busy)return;if(history==null){fail("Run history unavailable");return;}busy=true;go.setEnabled(false);publishStatus("Creating public run log…");final int run=++historySession;history.begin("Home Screen Organizer 3.0.35; device="+Build.MODEL,new RunHistory.Listener(){public void ready(String path){if(armed&&historySession==run){trace("CONFIG","Public log: "+path);scanNow();}}public void failed(String error){if(armed&&historySession==run){fail("Cannot save public run log: "+error);}}});}
+ void scan(){if(!armed||busy)return;if(history==null){fail("Run history unavailable");return;}busy=true;go.setEnabled(false);publishStatus("Creating public run log…");final int run=++historySession;history.begin("Home Screen Organizer 3.0.36; device="+Build.MODEL,new RunHistory.Listener(){public void ready(String path){if(armed&&historySession==run){trace("CONFIG","Public log: "+path);scanNow();}}public void failed(String error){if(armed&&historySession==run){fail("Cannot save public run log: "+error);}}});}
  void scanNow(){try{if(!armed)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;trace("CONFIG","Grid "+cols+" x "+rows+"; max pages="+limit+"; scanOnly="+p.getBoolean("scanOnly",false)+"; commandMode="+p.getBoolean("commandMode",false));trace("PLAN",p.getBoolean("scanOnly",false)?"Scan only":p.getString("plan",""));commands=null;targets=null;rebuild=null;finalVerification=false;fullScans=0;quickScans=0;workspaceQuick=false;quickBefore=null;quickPending=null;fullPending=null;cachedUpdates=0;autoRun=!p.getBoolean("scanOnly",false);skippedCommands.clear();externalFailures.clear();excludedExternal.clear();activeExternalSource=null;stagedGroups.clear();failedFolderReads.clear();dropAdjustments.clear();dropFailures.clear();recoveryAttempts=0;activeMove=null;gestureRetries=0;removedCopies=0;activeRemovalName=null;cleanupSkipped.clear();removalFailures.clear();pendingRemovalGrid=null;pendingRemovalPage=-1;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
  Intent intent=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);for(ResolveInfo ri:getPackageManager().queryIntentActivities(intent,0)){String k=LayoutPlan.key(str(ri.loadLabel(getPackageManager())));if(!installed.add(k))duplicateInstalled.add(k);}
  busy=true;applying=false;moved=0;states.clear();go.setEnabled(false);publishStatus("Starting layout scan");grid=null;external.clear();if(autoRun)loadSavedInventory();resetScan(true);
@@ -228,7 +228,10 @@ public class OrganizerService extends AccessibilityService {
  filterKnownCommands();if(commands.isEmpty()){finish();return;}
  // Handle every source normally, but clean extra standalone shortcuts
  // once they exist. This frees cells before further extractions.
- List<Integer> cleanup=cleanupCandidates();if(!cleanup.isEmpty()){executeRemoval(cleanup.get(0));return;}
+ if(LayoutPlan.frontGroup(commands)){
+  LayoutPlan.Move membership=LayoutPlan.frontMembershipMove(grid,cells,limit,commands);
+  if(membership!=null){if(moved>limit*cells*3)throw new IllegalStateException("Front membership moves exceeded limit.");trace("FRONT GROUP","Move misplaced workspace shortcut first: "+membership.name);execute(membership);return;}
+ }else{List<Integer> cleanup=cleanupCandidates();if(!cleanup.isEmpty()){executeRemoval(cleanup.get(0));return;}}
  }
  String[] ids=stableIds();
  // A requested folder/dock/drawer app may first be turned into a visible workspace shortcut; skip only after actual failure or ambiguous identity.
@@ -241,7 +244,7 @@ public class OrganizerService extends AccessibilityService {
  if(sources.isEmpty()&&(!installed.contains(LayoutPlan.key(c.name))||duplicateInstalled.contains(LayoutPlan.key(c.name)))){skipExternalCopy(c.name,"no verified source");scheduleRescan("Skipped unlocated "+c.name);return;}
  // Fill the temporary group from its first available slot. Exact positions
  // belong to the final layout, not the empty replacement page.
- int spot=LayoutPlan.frontGroup(commands)?frontExtractionSlot():c.page<retainedPageCount()?protectedExtractionSlot(c.page):LayoutPlan.stagingExtractionSlot(grid,cols,rows,stagedGroups.getOrDefault(c.page,new LinkedHashSet<>()),limit);trace("STAGING",(LayoutPlan.frontGroup(commands)?"Front group":"Logical page "+(c.page+1))+" → available P"+(spot<0?"unavailable":String.valueOf(spot/cells+1))+"; slot "+(spot<0?"none":String.valueOf(spot%cells+1)));
+ int spot=LayoutPlan.frontGroup(commands)?frontExtractionSlot(c.name):c.page<retainedPageCount()?protectedExtractionSlot(c.page):LayoutPlan.stagingExtractionSlot(grid,cols,rows,stagedGroups.getOrDefault(c.page,new LinkedHashSet<>()),limit);trace("STAGING",(LayoutPlan.frontGroup(commands)?"Front group":"Logical page "+(c.page+1))+" → available P"+(spot<0?"unavailable":String.valueOf(spot/cells+1))+"; slot "+(spot<0?"none":String.valueOf(spot%cells+1)));
  if(spot<0)throw new IllegalArgumentException("No space for a new replacement page for "+c.name+". Increase the page limit.");
  if(extract==null)extract=new LayoutPlan.Move(-1,spot,c.name,true);
  }}
@@ -249,6 +252,7 @@ public class OrganizerService extends AccessibilityService {
  for(String id:ids)if(LayoutPlan.blocked(id)&&!id.equals("[protected widget]"))throw new IllegalStateException("Protected or unrecognized object prevents complete rebuild.");
  
  final LayoutPlan.Move first=extract;
+ if(first==null&&LayoutPlan.frontGroup(commands)){List<Integer> cleanup=cleanupCandidates();if(!cleanup.isEmpty()){trace("FRONT GROUP","Known apps grouped and extractions complete; cleaning verified extra shortcuts.");executeRemoval(cleanup.get(0));return;}}
  if(first==null){rebuild=new RebuildPlan(ids,grid,cells,limit,commands,cols,stagedGroups);trace("FINAL TARGET",rebuild.targetSummary());trace("DECISION","Created one final rebuild plan; planned moves="+rebuild.count());}else trace("DECISION","Extract "+first.name+" into temporary "+cellDescription(first.to));
  message.setText("Full rebuild • "+scanned.size()+" existing pages • "+(rebuild==null?"extract requested shortcut":rebuild.count()+" icon moves"));
  if(first!=null){
@@ -283,29 +287,15 @@ public class OrganizerService extends AccessibilityService {
   for(int j=0;j<cells;j++)if(pg*cells+j!=from&&grid[pg*cells+j]!=null)return false;
   return true;
  }
- boolean frontMember(String name){return name!=null&&!LayoutPlan.blocked(name)&&commandFor(name)!=null;}
- int expectedFrontPages(){
-  int total=0;for(LayoutPlan.Command c:commands){int visible=0;for(String n:grid)if(LayoutPlan.eq(n,c.name))visible++;
-   int sources=excludedExternal.contains(LayoutPlan.key(c.name))?0:external.getOrDefault(LayoutPlan.key(c.name),Collections.emptyList()).size();
-   total+=Math.max(1,visible+sources);
-  }
-  return LayoutPlan.frontPages(grid,cells,total,limit);
- }
- int frontExtractionSlot(){for(int i=0;i<grid.length;i++)if(grid[i]==null)return i;return grid.length/cells<limit?grid.length:-1;}
- int frontPreparationScore(String[] names,int boundary){int score=0;for(int i=0;i<names.length;i++)if(names[i]!=null&&!LayoutPlan.blocked(names[i])&&(frontMember(names[i])==(i<boundary)))score++;return score;}
- LayoutPlan.Move nextFrontPreparationMove(){
-  int boundary=expectedFrontPages()*cells;
-  int hole=-1;for(int i=0;i<Math.min(boundary,grid.length);i++)if(grid[i]==null){hole=i;break;}
-  if(hole>=0){for(int from=boundary;from<grid.length;from++)if(frontMember(grid[from])&&!wouldCollapseBeforeWidget(from,hole))return new LayoutPlan.Move(from,hole,grid[from],true);return null;}
-  // If the front is full of unrelated shortcuts, relocate one blocker to
-  // real available space behind it so the next extraction has a free cell.
-  int tail=-1;for(int i=boundary;i<grid.length;i++)if(grid[i]==null){tail=i;break;}
-  if(tail<0&&grid.length>=boundary&&grid.length/cells<limit)tail=grid.length;
-  if(tail>=0)for(int i=0;i<Math.min(boundary,grid.length);i++)if(grid[i]!=null&&!LayoutPlan.blocked(grid[i])&&!frontMember(grid[i])&&!wouldCollapseBeforeWidget(i,tail))return new LayoutPlan.Move(i,tail,grid[i],true);
-  return null;
+ int frontExtractionSlot(String name){
+  int boundary=LayoutPlan.frontPages(grid,cells,commands.size(),limit)*cells;
+  boolean hasFrontCopy=false;for(int i=0;i<Math.min(boundary,grid.length);i++)if(LayoutPlan.eq(grid[i],name)){hasFrontCopy=true;break;}
+  if(hasFrontCopy)for(int i=boundary;i<grid.length;i++)if(grid[i]==null)return i;
+  for(int i=0;i<grid.length;i++)if(grid[i]==null)return i;
+  return grid.length/cells<limit?grid.length:-1;
  }
  LayoutPlan.Move nextKnownStagingMove(){
-  if(LayoutPlan.frontGroup(commands))return nextFrontPreparationMove();
+  if(LayoutPlan.frontGroup(commands))return null;
   List<LayoutPlan.Command> ordered=new ArrayList<>(commands);ordered.sort(Comparator.comparingInt(c->c.page));
   for(LayoutPlan.Command c:ordered){
    int from=LayoutPlan.find(grid,c.name);if(from<0)continue;
@@ -352,7 +342,7 @@ public class OrganizerService extends AccessibilityService {
  void tap(float x,float y,Runnable done){gesture(x,y,x,y,70,done);}
  void gesture(float x,float y,float xx,float yy,long dur,Runnable done){Path p=new Path();p.moveTo(x,y);if(x!=xx||y!=yy)p.lineTo(xx,yy);else{p.lineTo(x+1,y);p.lineTo(x,y);}dispatch(new GestureDescription.StrokeDescription(p,0,dur),done);}
  void overlayTouch(boolean enabled){if(overlay==null)return;if(busy&&p!=null&&p.getBoolean("hideWhileRunning",true))enabled=false;try{WindowManager.LayoutParams lp=(WindowManager.LayoutParams)overlay.getLayoutParams();int before=lp.flags;if(enabled)lp.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;else lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;if(before!=lp.flags)wm.updateViewLayout(overlay,lp);}catch(Exception ignored){}}
- void dispatch(GestureDescription.StrokeDescription s,Runnable done){PathMeasure measure=new PathMeasure(s.getPath(),false);float[] start=new float[2],end=new float[2];measure.getPosTan(0,start,null);measure.getPosTan(measure.getLength(),end,null);trace("GESTURE","Dispatch "+Math.round(start[0])+","+Math.round(start[1])+" → "+Math.round(end[0])+","+Math.round(end[1])+"; duration="+s.getDuration()+"ms; pathLength="+Math.round(measure.getLength())+"px; continues="+s.willContinue());if(!dragging&&!launcherActive()){fail("Launcher not active.");return;}int old=token;overlayTouch(false);boolean sent=dispatchGesture(new GestureDescription.Builder().addStroke(s).build(),new GestureResultCallback(){public void onCompleted(GestureDescription g){trace("GESTURE RESULT","Android completed gesture");if(!dragging)overlayTouch(true);if(old==token&&armed){if(dragging){try{done.run();}catch(Exception e){fail(e.getMessage()==null?"Drag interrupted.":e.getMessage());}}else later(16,done);}}public void onCancelled(GestureDescription g){trace("GESTURE RESULT","Android cancelled gesture");boolean wasDrag=dragging;dragging=false;overlayTouch(true);if(old==token&&armed){if(wasDrag&&applying&&activeMove!=null)retryGesture("Android cancelled the drag");else fail("Navigation gesture cancelled.");}}},h);if(!sent){trace("GESTURE RESULT","Android rejected gesture dispatch");boolean wasDrag=dragging;dragging=false;overlayTouch(true);if(wasDrag&&applying&&activeMove!=null)retryGesture("Android rejected the drag");else fail("Android rejected gesture.");}}
+ void dispatch(GestureDescription.StrokeDescription s,Runnable done){PathMeasure measure=new PathMeasure(s.getPath(),false);float[] start=new float[2],end=new float[2];measure.getPosTan(0,start,null);measure.getPosTan(measure.getLength(),end,null);trace("GESTURE","Dispatch "+Math.round(start[0])+","+Math.round(start[1])+" → "+Math.round(end[0])+","+Math.round(end[1])+"; duration="+s.getDuration()+"ms; pathLength="+Math.round(measure.getLength())+"px; continues="+s.willContinue());if(!dragging&&!launcherActive()){fail("Launcher not active.");return;}int old=token;overlayTouch(false);boolean sent=dispatchGesture(new GestureDescription.Builder().addStroke(s).build(),new GestureResultCallback(){public void onCompleted(GestureDescription g){trace("GESTURE RESULT","Android completed gesture");if(!dragging)overlayTouch(true);if(old==token&&armed){if(dragging){try{done.run();}catch(Exception e){fail(e.getMessage()==null?"Drag interrupted.":e.getMessage());}}else later(16,done);}}public void onCancelled(GestureDescription g){trace("GESTURE RESULT","Android cancelled gesture");boolean wasDrag=dragging;dragging=false;overlayTouch(true);if(old==token&&armed){if(wasDrag&&activeRemovalName!=null)recoverCancelledRemoval("Android cancelled duplicate pickup or drag");else if(wasDrag&&applying&&activeMove!=null)retryGesture("Android cancelled the drag");else fail("Navigation gesture cancelled.");}}},h);if(!sent){trace("GESTURE RESULT","Android rejected gesture dispatch");boolean wasDrag=dragging;dragging=false;overlayTouch(true);if(wasDrag&&activeRemovalName!=null)recoverCancelledRemoval("Android rejected duplicate drag");else if(wasDrag&&applying&&activeMove!=null)retryGesture("Android rejected the drag");else fail("Android rejected gesture.");}}
  // A verified external extraction changes one destination and at most its own source.
  boolean sameFolder(Source a,Source b){
  if(a.parent==null||b.parent==null||a.page!=b.page||!LayoutPlan.eq(a.parent.name,b.parent.name))return false;
@@ -447,7 +437,7 @@ public class OrganizerService extends AccessibilityService {
   LayoutPlan.CachedMove prediction=LayoutPlan.cachedMove(grid,cells,located);
   LayoutPlan.CachedMove intended=LayoutPlan.cachedMove(grid,cells,planned);
   final boolean exact=LayoutPlan.samePage(prediction.grid,intended.grid);
-  final boolean flexible=rebuild!=null?rebuild.flexibleProgress(grid,prediction.grid):LayoutPlan.frontGroup(commands)&&frontPreparationScore(prediction.grid,expectedFrontPages()*cells)>frontPreparationScore(grid,expectedFrontPages()*cells);
+  final boolean flexible=rebuild!=null?rebuild.flexibleProgress(grid,prediction.grid):LayoutPlan.frontGroup(commands)&&LayoutPlan.frontMembershipScore(prediction.grid,cells,limit,commands)>LayoutPlan.frontMembershipScore(grid,cells,limit,commands);
   trace("PAGE VERIFY","Cached total pages="+grid.length/cells+"; observed resulting P"+(prediction.destinationPage+1)+" with "+LayoutPlan.countApps(actual)+" apps/folders; intended "+cellDescription(planned.to)+"; actual "+cellDescription(prediction.destinationPage*cells+located.to%cells));
   if(!cacheDrop(located,actual)){if(recordDropMismatch(planned,located))schedulePageMapRecovery("Observed drop did not match predicted page");return;}
   final boolean grouped=rebuild!=null?rebuild.groupedDrop(stableIds(),planned):verifiedPrestage(planned);
@@ -554,6 +544,17 @@ public class OrganizerService extends AccessibilityService {
   if(attempts>=3){cleanupSkipped.add(key);trace("SKIPPED CLEANUP","Could not safely remove another "+activeRemovalName+" shortcut after three recovery attempts; preserving it.");}
   activeRemovalName=null;
  }
+ void recoverCancelledRemoval(String reason){
+  trace("REMOVE RECOVERY",reason+"; verify source page before any rescan.");
+  recordRemovalRecovery();final int pg=page;
+  later(800,()->{
+   try{
+    String[] live=names(readPage());
+    if(pg>=0&&pg<scanned.size()&&same(live,scanned.get(pg))){trace("REMOVE RECOVERY","Source page unchanged; keep current page and folder map.");fullRebuild();return;}
+   }catch(WorkspaceUnavailable ignored){}
+   scheduleRescan("Duplicate removal source changed or not visible after "+reason);
+  });
+ }
  void confirmedRemoval(){if(activeRemovalName!=null)removalFailures.remove(LayoutPlan.key(activeRemovalName));activeRemovalName=null;removedCopies++;recoveryAttempts=0;}
  void executeRemoval(int from){
  trace("REMOVE DECISION","Selected extra shortcut at "+cellDescription(from)+"; retain one workspace copy.");activeMove=null;
@@ -567,12 +568,14 @@ public class OrganizerService extends AccessibilityService {
   if(src==null||src.block||src.folder||!LayoutPlan.eq(src.name,name)){fail("Duplicate source changed.");return;}
   if(!launcherActive()){fail("Launcher not active.");return;}
   final float ax=src.x,ay=src.y;
-  final float ly=ay<hh*.65f?Math.min(hh*.70f,ay+dp(85)):ay-dp(85);
-  long hold=Math.max(ViewConfiguration.getLongPressTimeout()+120,880);
-  long travel=400;float speed=Math.max(.4f,Math.abs(ly-ay)/travel);
-  Path pickup=new Path();pickup.moveTo(ax,ay);dwellPath(pickup,ax,ay,speed*hold);pickup.lineTo(ax,ly);dwellPath(pickup,ax,ly,speed*180);
+  int attempt=removalFailures.getOrDefault(LayoutPlan.key(name),0);
+  float lift=Math.max(hh*.19f,ay-dp(75));if(Math.abs(lift-ay)<dp(30))lift=Math.min(hh*.7f,ay+dp(95));
+  final float ly=lift;
+  long hold=Math.max(ViewConfiguration.getLongPressTimeout()+100,attempt==0?710:attempt==1?880:950);
+  float travel=Math.abs(ly-ay);long liftMs=Math.max(250,Math.min(650,Math.round(travel/1.5f)));
   dragging=true;overlayTouch(false);
-  GestureDescription.StrokeDescription first=new GestureDescription.StrokeDescription(pickup,0,hold+travel+180,true);
+  trace("REMOVE PICKUP","Using normal workspace pickup for "+name+"; hold="+hold+"ms; attempt="+(attempt+1));
+  GestureDescription.StrokeDescription first=pickupStroke(ax,ay,ax,ly,hold,liftMs,150);
   dispatch(first,()->awaitRemoveTarget(first,ax,ly,src,from,0));
  }));
  }
@@ -591,7 +594,7 @@ public class OrganizerService extends AccessibilityService {
  // Cancel via Back, away from either drop target, and end the held contact.
  performGlobalAction(GLOBAL_ACTION_BACK);
  GestureDescription.StrokeDescription end=seg(prev,ax,ay,ax,ay,120,false);
- dispatch(end,()->{dragging=false;overlayTouch(true);fail(reason);});
+ dispatch(end,()->{dragging=false;overlayTouch(true);recoverCancelledRemoval(reason);});
  }
  void awaitRemoveTarget(GestureDescription.StrokeDescription prev,float ax,float ay,Icon src,int from,int attempt){
  Rect target=removeTarget();
@@ -653,13 +656,9 @@ public class OrganizerService extends AccessibilityService {
  log("Pickup "+m.name+" at "+Math.round(src.x)+","+Math.round(src.y)+"; source="+(fromDrawer?"drawer":fromFolder?"folder":"workspace/dock")+"; exit="+Math.round(liftX)+","+Math.round(yy));
  long holdMs=Math.max(ViewConfiguration.getLongPressTimeout()+100,gestureRetries==0?(fromDrawer?680:710):gestureRetries==1?(fromDrawer?850:650):950);
  float travel=(float)Math.hypot(liftX-src.x,yy-src.y);
- long liftMs=Math.max(250,Math.min(650,Math.round(travel/1.5f))),waitMs=fromFolder?650:fromDrawer?250:150;float speed=Math.max(.5f,travel/liftMs);
- Path pickup=new Path();pickup.moveTo(src.x,src.y);
- dwellPath(pickup,src.x,src.y,speed*holdMs);
- pickup.lineTo(liftX,yy);
- dwellPath(pickup,liftX,yy,speed*waitMs);
+ long liftMs=Math.max(250,Math.min(650,Math.round(travel/1.5f))),waitMs=fromFolder?650:fromDrawer?250:150;
  log("Continuous pickup path: "+holdMs+"ms hold, "+liftMs+"ms lift, "+waitMs+"ms settle; retry "+gestureRetries);
- GestureDescription.StrokeDescription move=new GestureDescription.StrokeDescription(pickup,0,holdMs+liftMs+waitMs,true);
+ GestureDescription.StrokeDescription move=pickupStroke(src.x,src.y,liftX,yy,holdMs,liftMs,waitMs);
  dispatch(move,()->{
  if((fromFolder||fromDrawer)&&sourcePanelOpen(fromDrawer)){
  log("Source panel still open; waiting for exit before staging "+m.name);
@@ -667,6 +666,11 @@ public class OrganizerService extends AccessibilityService {
  }
  log("Picked up "+m.name+"; route to P"+(m.to/cells+1));drag(move,liftX,yy,pg,m);
  });
+ }
+ GestureDescription.StrokeDescription pickupStroke(float sx,float sy,float tx,float ty,long holdMs,long liftMs,long waitMs){
+  float speed=Math.max(.5f,(float)Math.hypot(tx-sx,ty-sy)/liftMs);
+  Path pickup=new Path();pickup.moveTo(sx,sy);dwellPath(pickup,sx,sy,speed*holdMs);pickup.lineTo(tx,ty);dwellPath(pickup,tx,ty,speed*waitMs);
+  return new GestureDescription.StrokeDescription(pickup,0,holdMs+liftMs+waitMs,true);
  }
  // Keep contact inside touch slop while providing a nonzero trajectory.
  void dwellPath(Path p,float x,float y,float distance){
