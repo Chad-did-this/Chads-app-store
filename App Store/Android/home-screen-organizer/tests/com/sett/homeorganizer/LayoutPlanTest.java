@@ -19,7 +19,12 @@ class LayoutPlanTest {
  try{LayoutPlan.plan(LayoutPlan.parse("Page 3: A",2,2,16),full,4,Collections.emptySet());throw new AssertionError();}catch(IllegalArgumentException expected){}
  try{LayoutPlan.plan(add,full,4,Collections.emptySet());throw new AssertionError();}catch(IllegalArgumentException expected){}
  try{LayoutPlan.parse("Page 1: A,A",2,2,16);throw new AssertionError();}catch(IllegalArgumentException expected){}
- Map<Integer,String> cmd=LayoutPlan.commandTargets(LayoutPlan.parseCommands("put Chrome on page 1\nmove GitHub to page 2 row 2 column 1",2,2,16),new String[]{"[widget]","A",null,"B"},2,2);check(cmd.get(2).equals("Chrome")&&cmd.get(6).equals("GitHub"));
+ List<LayoutPlan.Command> cmd=LayoutPlan.parseCommands("put Chrome on page 1\nmove GitHub to page 2 row 2 column 1",2,2,16);
+ check(cmd.get(0).page==0&&cmd.get(1).page==1&&cmd.get(1).row==2&&cmd.get(1).col==1);
+ check(LayoutPlan.modeDescription("Chrome, front\nYouTube, front",4,6,16).startsWith("Flexible front group"));
+ check(LayoutPlan.modeDescription("Chrome, page 1",4,6,16).startsWith("Page-specific layout"));
+ check(LayoutPlan.modeDescription("Chrome, front\nYouTube, page 1",4,6,16).startsWith("Check commands"));
+ check(LayoutPlan.modeDescription("get_layout",4,6,16).startsWith("Scan only"));
  // Stage on a truly new page; never fill an existing unrelated page.
  String[] stage=new String[48];Arrays.fill(stage,"occupied");stage[24+3*4+2]=null;
  check(LayoutPlan.stagingExtractionSlot(stage,4,6,Collections.emptyList(),16)==48);
