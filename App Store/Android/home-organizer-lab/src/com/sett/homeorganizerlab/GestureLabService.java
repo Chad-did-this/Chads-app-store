@@ -89,19 +89,48 @@ public final class GestureLabService extends AccessibilityService {
  void tap(float x,float y,Next done){send(segment(null,x,y,x,y,70,false),()->later(500,done));}
  void swipe(boolean next,Next done){float x=grid.width*(next?.85f:.15f);send(segment(null,x,grid.height*.54f,grid.width-x,grid.height*.54f,350,false),()->later(500,done));}
  void startTest(){
+  if(spec.kind==TestSpec.SCAN){pages.clear();mapStale=false;trace("SCAN Return to Home before looking for page boundaries.");goHome(()->{workspace();seekBeginning(0,0);});return;}
   LauncherMap.Screen from=read();trace("BEFORE "+from.describe());
   switch(spec.kind){
    case TestSpec.INSPECT: prefs.edit().putString("inventory",from.describe()).apply();if(from.panel.equals("Workspace"))lastWorkspace=from;finish(true,from.items.size()+" visible objects");return;
-   case TestSpec.SCAN: workspace();pages.clear();mapStale=false;seekBeginning(0,0);return;
-   case TestSpec.NEXT:case TestSpec.PREV: workspace();swipe(spec.kind==TestSpec.NEXT,()->{LauncherMap.Screen after=workspace();trace("AFTER "+after.describe());finish(!after.signature().equals(from.signature()),after.signature().equals(from.signature())?"Same page or launcher edge":"Page changed");});return;
+   case TestSpec.SCAN:return;
+   case TestSpec.NEXT: workspace();swipe(true,()->{LauncherMap.Screen after=workspace();trace("AFTER "+after.describe());finish(!after.signature().equals(from.signature()),after.signature().equals(from.signature())?"Same page or launcher edge":"Page changed");});return;
+   case TestSpec.PREV: workspace();swipe(false,()->readPrevious(from,0,(after,discover)->{trace("AFTER "+after.describe());if(discover){finish(false,"Left edge reached; returned to Home.");return;}finish(!after.signature().equals(from.signature()),after.signature().equals(from.signature())?"Same page or launcher edge":"Page changed");}));return;
    case TestSpec.DRAWER: workspace();send(segment(null,grid.width*.5f,grid.height*.78f,grid.width*.5f,grid.height*.20f,380,false),()->later(600,()->finish(read().panel.equals("Drawer"),"Drawer "+(read().panel.equals("Drawer")?"visible":"not visible"))));return;
    case TestSpec.FOLDER: workspace();LauncherMap.Item folder=from.pick(spec.label,LauncherMap.FOLDER,spec.sourceRow,spec.sourceCol);tap(folder.bounds.exactCenterX(),folder.bounds.top+folder.bounds.height()*.40f,()->{LauncherMap.Screen open=read();trace("AFTER "+open.describe());finish(open.panel.equals("Folder"),"Folder "+(open.panel.equals("Folder")?"visible":"not visible"));});return;
    default: dragTest(from);
   }
  }
+ void goHome(Next done){
+  performGlobalAction(GLOBAL_ACTION_HOME);
+  later(550,()->{performGlobalAction(GLOBAL_ACTION_HOME);later(650,done);});
+ }
+ interface PreviousResult {void accept(LauncherMap.Screen after,boolean leftPanel);}
+ void readPrevious(LauncherMap.Screen before,int attempt,PreviousResult done){
+  LauncherMap.Screen current;
+  try{current=workspace();}
+  catch(IllegalStateException ex){
+   if(attempt<2){later(350,()->readPrevious(before,attempt+1,done));return;}
+   // A deliberate previous-page swipe on Pixel may open Discover.
+   // Do not treat the Google feed as a page. Return Home and confirm
+   // we see the same first workspace that was visible before the swipe.
+   trace("LEFT BOUNDARY Non-workspace after previous swipe: "+ex.getMessage()+"; returning Home.");
+   goHome(()->{
+    LauncherMap.Screen home=workspace();
+    boolean confirmed=home.signature().equals(before.signature());
+    trace("LEFT BOUNDARY Home signature "+(confirmed?"matches previous page; left edge confirmed":"changed; find edge again"));
+    done.accept(home,confirmed);
+   });return;
+  }
+  done.accept(current,false);
+ }
  void seekBeginning(int swipes,int repeats){
-  if(swipes>=20)throw new IllegalStateException("Could not establish left edge.");String before=workspace().signature();
-  swipe(false,()->{String after=workspace().signature();int n=before.equals(after)?repeats+1:0;if(n>=3){pages.add(lastWorkspace);scanForward(0,0);}else seekBeginning(swipes+1,n);});
+  if(swipes>=20)throw new IllegalStateException("Could not establish left edge.");LauncherMap.Screen before=workspace();
+  swipe(false,()->readPrevious(before,0,(after,leftPanel)->{
+   int n=before.signature().equals(after.signature())?repeats+1:0;
+   if(leftPanel||n>=3){pages.add(after);trace("PAGE 1 verified; scan right.");scanForward(0,0);}
+   else seekBeginning(swipes+1,n);
+  }));
  }
  void scanForward(int swipes,int repeats){
   if(swipes>=24)throw new IllegalStateException("Could not establish right edge.");String before=workspace().signature();
