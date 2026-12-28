@@ -258,5 +258,15 @@
     "releasePrefix": "home-organizer-status-v",
     "asset": "home-organizer-status.apk",
     "packageId": "com.sett.hso.viewer"
+  },
+  {
+    "id": "home-organizer-lab",
+    "platform": "android",
+    "name": "Home Organizer Lab",
+    "description": "Independent Pixel gesture-test lab, batch page planner, widget footprint and page inventory, versioned local plans. One test at a time; no AI credits.",
+    "category": "App Management",
+    "releasePrefix": "home-organizer-lab-v",
+    "asset": "home-organizer-lab.apk",
+    "packageId": "com.sett.homeorganizerlab"
   }
 ]
