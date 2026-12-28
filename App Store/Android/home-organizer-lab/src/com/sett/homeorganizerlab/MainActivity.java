@@ -32,7 +32,7 @@ public final class MainActivity extends Activity {
  int num(EditText e){return Integer.parseInt(e.getText().toString().trim());}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);p=getSharedPreferences("lab",0);loadBatches();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(14),dp(10),dp(14),dp(10));setContentView(root);
-  root.addView(text("Home Organizer Lab",26,INK));TextView badge=text("1.0.0 • Test gestures before automating",13,ACCENT);root.addView(badge);
+  root.addView(text("Home Screen Organizer V2",26,INK));TextView badge=text("1.0.1 • Test gestures before automating",13,ACCENT);root.addView(badge);
   top=new LinearLayout(this);root.addView(top);String[] tabs={"Gesture lab","Batches","Inventory"};
   for(int i=0;i<tabs.length;i++){final int tab=i;top.addView(button(tabs[i],v->switchTab(tab)),new LinearLayout.LayoutParams(0,-2,1));}
   ScrollView scroll=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));switchTab(0);
@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
   heading("Step 2 • Confirm outcome");
   lastResult=text("",15,INK);body.addView(lastResult);refreshResult();
   LinearLayout result=row();result.addView(button("Mark PASS",v->mark(true)),new LinearLayout.LayoutParams(0,-2,1));result.addView(button("Mark FAIL",v->mark(false)),new LinearLayout.LayoutParams(0,-2,1));
-  paragraph("Review Downloads / Home Organizer Lab for the test trace. Only the user can confirm a gesture is actually correct. No successful mark is assumed from Android's delivery callback.");
+  paragraph("Review Downloads / Home Screen Organizer V2 for the test trace. Only the user can confirm a gesture is actually correct. No successful mark is assumed from Android's delivery callback.");
  }
  void saveGestureFields(){if(testKind==null||sourceLabel==null)return;p.edit().putInt("kind",testKind.getSelectedItemPosition()).putString("sourceLabel",sourceLabel.getText().toString()).putString("cols",cols.getText().toString()).putString("rows",rows.getText().toString()).putString("sr",sr.getText().toString()).putString("sc",sc.getText().toString()).putString("tr",tr.getText().toString()).putString("tc",tc.getText().toString()).putString("delta",delta.getText().toString()).putString("hold",hold.getText().toString()).putString("lift",lift.getText().toString()).putString("edge",edge.getText().toString()).putString("settle",settle.getText().toString()).apply();}
  void arm(){
@@ -71,7 +71,7 @@ public final class MainActivity extends Activity {
  void mark(boolean passed){int k=p.getInt("lastKind",-1);if(k<0){dialog("Run a test first.");return;}String status=passed?"PASS":"FAIL";p.edit().putString("test."+k,status).apply();try{LocalRecords.save(this,"Gesture Assessment "+LocalRecords.timestamp()+".txt",TestSpec.NAMES[k]+" | "+status+"\n"+p.getString("lastResult","")+"\nTrace: "+p.getString("lastLog",""));}catch(Exception e){dialog(e.getMessage());return;}Toast.makeText(this,status+" saved",Toast.LENGTH_SHORT).show();refreshResult();}
  @Override protected void onResume(){super.onResume();if(selectedTab==0)refreshResult();else if(selectedTab==2){body.removeAllViews();inventoryTab();}}
  @Override protected void onPause(){if(selectedTab==0&&testKind!=null)saveGestureFields();super.onPause();}
- void dialog(String s){new AlertDialog.Builder(this).setTitle("Home Organizer Lab").setMessage(s==null?"Check the input.":s).setPositiveButton("OK",null).show();}
+ void dialog(String s){new AlertDialog.Builder(this).setTitle("Home Screen Organizer V2").setMessage(s==null?"Check the input.":s).setPositiveButton("OK",null).show();}
  List<String> installed(){
   Intent i=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);TreeSet<String> values=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
   for(ResolveInfo r:getPackageManager().queryIntentActivities(i,0))if(r.activityInfo!=null)values.add(r.loadLabel(getPackageManager()).toString()+" ["+r.activityInfo.packageName+"]");
@@ -84,7 +84,7 @@ public final class MainActivity extends Activity {
   for(int i=0;i<batches.size();i++){final int at=i;TextView title=text("Batch "+(i+1)+" • "+batches.get(i).size()+" apps",17,INK);body.addView(title);paragraph(String.join("\n",batches.get(i)));LinearLayout controls=row();controls.addView(button("Edit",v->choose(at)),new LinearLayout.LayoutParams(0,-2,1));controls.addView(button("Up",v->{if(at>0){Collections.swap(batches,at,at-1);batchChanged();}}),new LinearLayout.LayoutParams(0,-2,1));controls.addView(button("Down",v->{if(at<batches.size()-1){Collections.swap(batches,at,at+1);batchChanged();}}),new LinearLayout.LayoutParams(0,-2,1));controls.addView(button("Remove",v->{batches.remove(at);batchChanged();}),new LinearLayout.LayoutParams(0,-2,1));}
   action("Add app batch",v->choose(-1));
   action("Preview page batches",v->{try{dialog(preview());}catch(Exception e){dialog(e.getMessage());}});
-  action("Save versioned plan TXT",v->{try{int version=p.getInt("planVersion",0)+1;String result=preview();LocalRecords.save(this,"Current Plan V"+version+".txt",result);p.edit().putInt("planVersion",version).apply();dialog("Saved to Downloads / Home Organizer Lab / Current Plan V"+version+".txt");}catch(Exception e){dialog(e.getMessage());}});
+  action("Save versioned plan TXT",v->{try{int version=p.getInt("planVersion",0)+1;String result=preview();LocalRecords.save(this,"Current Plan V"+version+".txt",result);p.edit().putInt("planVersion",version).apply();dialog("Saved to Downloads / Home Screen Organizer V2 / Current Plan V"+version+".txt");}catch(Exception e){dialog(e.getMessage());}});
   heading("Automatic build");paragraph("Not armed in this gesture-test edition. First validate pickups, page crossing, placement, extraction, widget movement and shortcut removal independently. Page batches have no fixed individual app coordinates.");
   StringBuilder status=new StringBuilder();for(int i=2;i<TestSpec.NAMES.length;i++)status.append(TestSpec.NAMES[i]).append(": ").append(p.getString("test."+i,"not confirmed")).append('\n');paragraph(status.toString());
  }
@@ -105,7 +105,7 @@ public final class MainActivity extends Activity {
   b.append("\nUnassigned apps/folders follow all selected batches. No individual fixed rows or columns.\n");return b.toString();
  }
  void inventoryTab(){
-  heading("Visible page map");paragraph("Run Inspect visible screen or Scan all home pages in Gesture lab. A scan records pages, A1–F4 occupied and empty cells, folder members and recognized widget footprints to the editable Downloads / Home Organizer Lab / Current Layout.csv. Verified test moves update changed pages.");
+  heading("Visible page map");paragraph("Run Inspect visible screen or Scan all home pages in Gesture lab. A scan records pages, A1–F4 occupied and empty cells, folder members and recognized widget footprints to the editable Downloads / Home Screen Organizer V2 / Current Layout.csv. Verified test moves update changed pages.");
   action("Go to gesture lab",v->switchTab(0));String value=p.getString("inventory","No scan saved yet.");body.addView(text(value,14,INK));
   action("Copy inventory",v->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Lab inventory",value));Toast.makeText(this,"Copied",Toast.LENGTH_SHORT).show();});
  }
