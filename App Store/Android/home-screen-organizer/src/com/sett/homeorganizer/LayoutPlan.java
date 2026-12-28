@@ -23,6 +23,18 @@ final class LayoutPlan {
         return targets;
     }
     static boolean commands(String text){String a=text.trim().toLowerCase(Locale.ROOT);return a.startsWith("move ")||a.startsWith("put ")||a.equals("scan")||a.matches("(?s).*,\\s*page\\s+\\d+.*")||a.matches("(?s).*,\\s*front(?:\\s|$).*");}
+    static String modeDescription(String input,int cols,int rows,int limit){
+        String value=input.trim();
+        if(value.isEmpty())return "No layout commands entered.";
+        if(value.equalsIgnoreCase("scan")||value.equalsIgnoreCase("get_layout"))return "Scan only — no icons moved.";
+        try{
+            if(commands(value)){
+                List<Command> parsed=parseCommands(value,cols,rows,limit);
+                return frontGroup(parsed)?"Flexible front group — "+parsed.size()+" apps, no fixed pages or cells.":"Page-specific layout — "+parsed.size()+" apps; fixed placement rules apply.";
+            }
+            parse(value,cols,rows,limit);return "Explicit layout — fixed positions apply.";
+        }catch(IllegalArgumentException e){return "Check commands: "+e.getMessage();}
+    }
     static final class Command{
         final String name;final int page,row,col;
         Command(String n,int p,int r,int c){name=n;page=p;row=r;col=c;}
@@ -45,19 +57,6 @@ final class LayoutPlan {
             if(page<1||page>max||r<0||r>rows||c<0||c>cols||(m.group(3)!=null&&(r==0||c==0))||!seen.add(key(name)))throw new IllegalArgumentException("Invalid or duplicate command for "+name);
             out.add(new Command(name,page-1,r,c));
         }if(out.isEmpty())throw new IllegalArgumentException("Add a move command.");return out;
-    }
-    static Map<Integer,String> commandTargets(List<Command> commands,String[] grid,int cols,int rows){
-        if(frontGroup(commands))throw new IllegalArgumentException("Front group is resolved from actual available cells.");
-        int cells=cols*rows;Map<Integer,String> result=new TreeMap<>();
-        for(Command c:commands)if(c.row>0){int at=c.page*cells+(c.row-1)*cols+c.col-1;if(at<grid.length&&blocked(grid[at]))throw new IllegalArgumentException("Target is a protected widget: "+c.name);if(result.put(at,c.name)!=null)throw new IllegalArgumentException("Two apps target the same cell.");}
-        for(Command c:commands)if(c.row==0){
-            int start=c.page*cells,end=start+cells,at=-1;
-            for(int j=start;j<end;j++)if(j<grid.length&&eq(grid[j],c.name)&&!result.containsKey(j)){at=j;break;}
-            if(at<0)for(int j=start;j<end;j++)if(!result.containsKey(j)&&(j>=grid.length||grid[j]==null)){at=j;break;}
-            if(at<0)for(int j=start;j<end;j++)if(!result.containsKey(j)&&(j>=grid.length||!blocked(grid[j]))){at=j;break;}
-            if(at<0)throw new IllegalArgumentException("No usable icon cell on page "+(c.page+1));
-            result.put(at,c.name);
-        }return result;
     }
     // Requested positions are relative to the page's usable cells. Reserved widgets are never touched.
     static Map<Integer,String> fit(Map<Integer,String> raw,String[] grid,int cells){
@@ -303,5 +302,4 @@ final class LayoutPlan {
     static int visiblePages(String[] grid,int existing,int cells){int end=grid.length;while(end>existing*cells&&emptyPage(grid,end-cells,end))end-=cells;return end/cells;}
     static boolean emptyPage(String[] g,int start,int end){for(int i=start;i<end;i++)if(g[i]!=null)return false;return true;}
     static int find(String[] a,String n){for(int i=0;i<a.length;i++)if(eq(a[i],n))return i;return -1;}
-    static List<Move> moves(Map<Integer,String> targets,String[] original){return plan(targets,original,original.length,Collections.emptySet()).moves;}
 }
