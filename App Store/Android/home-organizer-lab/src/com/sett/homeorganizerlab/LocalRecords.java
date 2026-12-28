@@ -10,7 +10,7 @@ import java.util.*;
 
 final class LocalRecords {
  static String timestamp(){return new SimpleDateFormat("yyyyMMdd-HHmmss-SSS",Locale.US).format(new Date());}
- static final String FOLDER="Home Organizer Lab";
+ static final String FOLDER="Home Screen Organizer V2";
  static OutputStream create(Context c,String name)throws IOException{
   if(Build.VERSION.SDK_INT>=29){
    ContentValues v=new ContentValues();v.put(MediaStore.MediaColumns.DISPLAY_NAME,name);v.put(MediaStore.MediaColumns.MIME_TYPE,name.endsWith(".csv")?"text/csv":"text/plain");v.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/"+FOLDER);
