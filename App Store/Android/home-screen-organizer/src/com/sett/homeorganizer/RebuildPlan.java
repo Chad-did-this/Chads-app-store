@@ -24,7 +24,7 @@ final class RebuildPlan {
         for(String id:ids)if(movable(id))copies.computeIfAbsent(LayoutPlan.key(labels.get(id)),k->new ArrayList<>()).add(id);
         if(LayoutPlan.frontGroup(commands)){
             frontPacking=true;directPlacement=true;
-            for(LayoutPlan.Command c:commands){String key=LayoutPlan.key(c.name);List<String> matching=copies.get(key);if(matching==null||matching.isEmpty())throw new IllegalArgumentException("Shortcut not on workspace yet: "+c.name);frontLabels.add(key);frontIds.addAll(matching);}
+            for(LayoutPlan.Command c:commands){String key=LayoutPlan.key(c.name);List<String> matching=copies.get(key);if(matching==null||matching.isEmpty())throw new IllegalArgumentException("Shortcut not on workspace yet: "+c.name);frontLabels.add(key);frontIds.add(matching.get(0));}
             initializeFront(ids);
             group=desired.size();plannedMoves=preflight(ids);buildFlexibleTarget(ids);return;
         }
@@ -150,10 +150,12 @@ final class RebuildPlan {
         for(int pg=0;pg<quota.length;pg++)if(kept[pg]!=quota[pg])throw new IllegalStateException("Front-group shortcut counts changed.");
     }
     int categoryScore(String[] names){
-        if(!frontPacking)return 0;int score=0;
+        if(!frontPacking)return 0;int score=0;Set<String> seen=new HashSet<>();
         for(int pg=0;pg<quota.length;pg++){
             int count=0;for(int j=0;j<cells;j++){int i=pg*cells+j;if(i>=names.length)break;String n=names[i];
-                if(movable(n)&&((pg<frontPageCount)==frontLabels.contains(LayoutPlan.key(n))))count++;
+                if(!movable(n))continue;
+                String key=LayoutPlan.key(n);boolean primary=frontLabels.contains(key)&&seen.add(key);
+                if((pg<frontPageCount)==primary)count++;
             }score+=Math.min(count,quota[pg]);
         }
         return score;
