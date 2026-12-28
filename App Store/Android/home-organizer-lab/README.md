@@ -1,4 +1,4 @@
-# Home Screen Organizer V2 1.0.2
+# Home Screen Organizer V2 1.0.3
 
 A new, independent Android app (com.sett.homeorganizerlab). It does not update or reuse the former organizer's run state. The first release is a physical gesture laboratory, not an unattended organizer. Each attempt is separately armed and run once; no automatic retries or background movement. Confirm pass/fail after seeing the result.
 
@@ -16,3 +16,5 @@ Select installed apps by package/label, arrange batches, preview consecutive pag
 The batch executor is intentionally not armed in this first test edition until the user demonstrates and confirms the gestures. Physical gesture correctness is not implied by compiled APKs or planner tests.
 
 Build uses SDK 35, Java 17 and the existing app store signing workflow. Runs locally without network or AI API.\n\nThe scanner writes an editable Current Layout.csv in Downloads/Home Screen Organizer V2 with page, A1–F4 cell, item type, label, widget span, folder page/member cell, bounds and status. It opens known folders and reads their visible contents. Unchanged cached folder locations are reused during the same service session. Verified moves update observed source/destination pages; ambiguous page collapse requires a new scan rather than inventing locations.\n
+
+1.0.3: Scan begins with Home. A previous-page swipe that opens Google Discover is treated as a left boundary only after Home returns to the matching launcher page. The feed is never recorded as a workspace page.
