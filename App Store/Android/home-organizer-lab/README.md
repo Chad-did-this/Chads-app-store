@@ -1,4 +1,4 @@
-# Home Screen Organizer V2 1.0.1
+# Home Screen Organizer V2 1.0.2
 
 A new, independent Android app (com.sett.homeorganizerlab). It does not update or reuse the former organizer's run state. The first release is a physical gesture laboratory, not an unattended organizer. Each attempt is separately armed and run once; no automatic retries or background movement. Confirm pass/fail after seeing the result.
 
