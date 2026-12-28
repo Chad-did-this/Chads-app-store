@@ -227,14 +227,18 @@ final class LayoutPlan {
         for(String n:after)if(n!=null&&n.startsWith("Folder: "))now++;
         return old==now&&mapped.size()==old?mapped:null;
     }
-    // An unreadable folder is still an identifiable workspace shortcut when
-    // its label is unique. Preserve and move it as one object without opening it.
-    static String folderIdentity(String[] grid,int at,List<String> members){
-        String name=grid[at];int count=0;for(String n:grid)if(eq(n,name))count++;
-        if(count==1)return "folder:"+key(name);
-        if(members.isEmpty())throw new IllegalStateException("Cannot distinguish duplicate unreadable folder: "+name);
-        List<String> sorted=new ArrayList<>(members);Collections.sort(sorted);
-        return "folder:"+key(name)+":"+sorted;
+    // Each occupied cell gets an occurrence identity from the current page map.
+    // Same-label folders are separate whole shortcuts, even when neither
+    // membership can be read. The planner treats their ordinals as interchangeable;
+    // verified moves and cached membership remain tied to source/destination cells.
+    static String[] stableIdentities(String[] grid){
+        String[] ids=grid.clone();Map<String,Integer> occurrences=new HashMap<>();
+        for(int at=0;at<ids.length;at++){
+            String name=ids[at];if(name==null||blocked(name))continue;
+            String family=name.startsWith("Folder: ")?"folder:"+key(name):"app:"+key(name);
+            ids[at]=family+"#"+occurrences.merge(family,1,Integer::sum);
+        }
+        return ids;
     }
     static final class Result{
         final List<Move> moves;final String[] finalGrid;final int overflow;
