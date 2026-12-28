@@ -145,6 +145,16 @@ public class RebuildPlanTest {
    check(first.contains("A")&&first.contains("B")&&!first.contains(unnamed));
    check(Collections.frequency(Arrays.asList(Arrays.copyOfRange(actual,4,8)),unnamed)==2);
   }
+  // A retained duplicate should not increase the number of front pages.
+  String[] extraNames={"A","A","B","C","D","X",null,null};
+  RebuildPlan oneEach=new RebuildPlan(LayoutPlan.stableIdentities(extraNames),extraNames,4,16,LayoutPlan.parseCommands("A, front\nB, front\nC, front\nD, front",2,2,16),2);
+  check(oneEach.frontPageCount==1&&oneEach.desired.size()==2);
+  String[] oneEachMap=extraNames.clone();int oneEachMoves=0;
+  for(LayoutPlan.Move m;(m=oneEach.next(LayoutPlan.stableIdentities(oneEachMap)))!=null;){
+   check(++oneEachMoves<30);oneEachMap=LayoutPlan.cachedMove(oneEachMap,4,m).grid;
+  }
+  check(new HashSet<>(Arrays.asList(Arrays.copyOfRange(oneEachMap,0,4))).equals(new HashSet<>(Arrays.asList("A","B","C","D"))));
+  check(Collections.frequency(Arrays.asList(oneEachMap),"A")==2);
   System.out.println("Rebuild and cached movement simulations passed.");
  }
 }
