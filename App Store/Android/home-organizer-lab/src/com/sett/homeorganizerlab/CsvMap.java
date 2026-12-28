@@ -1,5 +1,7 @@
 package com.sett.homeorganizerlab;
 import java.util.*;
+import android.graphics.Rect;
+import java.util.regex.*;
 
 final class CsvMap {
  static String cell(int row,int col){return String.valueOf((char)('A'+row-1))+col;}
@@ -13,6 +15,75 @@ final class CsvMap {
   List<Integer> sorted=new ArrayList<>(),result=new ArrayList<>();for(LauncherMap.Item item:items)sorted.add(Math.round(x?item.bounds.exactCenterX():item.bounds.exactCenterY()));Collections.sort(sorted);for(int value:sorted)if(result.isEmpty()||Math.abs(result.get(result.size()-1)-value)>tolerance)result.add(value);return result;
  }
  static int nearest(List<Integer> values,int v){int best=0;for(int i=1;i<values.size();i++)if(Math.abs(values.get(i)-v)<Math.abs(values.get(best)-v))best=i;return best+1;}
+ static final class Loaded {
+  final List<LauncherMap.Screen> pages=new ArrayList<>();
+  final Map<String,FolderInfo> folders=new LinkedHashMap<>();
+ }
+ private static Rect rect(String value){
+  Matcher m=Pattern.compile("\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]").matcher(value);
+  if(!m.matches())throw new IllegalArgumentException("Invalid saved bounds: "+value);
+  Rect r=new Rect(Integer.parseInt(m.group(1)),Integer.parseInt(m.group(2)),Integer.parseInt(m.group(3)),Integer.parseInt(m.group(4)));
+  if(r.isEmpty())throw new IllegalArgumentException("Empty saved bounds.");
+  return r;
+ }
+ private static final class SavedPage {
+  final Map<Integer,LauncherMap.Item> occupied=new HashMap<>();
+  final Map<String,LauncherMap.Item> objects=new LinkedHashMap<>();
+  final BitSet cells=new BitSet();
+ }
+ private static final class SavedFolderPage {
+  Rect region;final List<LauncherMap.Item> members=new ArrayList<>();
+ }
+ static Loaded load(String input,LauncherMap.Grid grid){
+  List<List<String>> rows=CsvRows.parse(input);
+  List<String> header=Arrays.asList("Page","Cell","Type","Label","RowSpan","ColumnSpan","FolderPage","FolderMemberCell","Bounds","Status");
+  if(rows.isEmpty()||!rows.get(0).equals(header))throw new IllegalArgumentException("Layout CSV header does not match V2.");
+  TreeMap<Integer,SavedPage> byPage=new TreeMap<>();List<List<String>> children=new ArrayList<>();
+  for(int i=1;i<rows.size();i++){
+   List<String> v=rows.get(i);if(v.size()!=10)throw new IllegalArgumentException("Invalid CSV row "+(i+1));
+   int pg=Integer.parseInt(v.get(0))-1;if(pg<0||pg>=64)throw new IllegalArgumentException("Invalid page number.");
+   int cell=CsvRows.cellIndex(v.get(1),grid.rows,grid.columns);String type=v.get(2);
+   if(type.startsWith("Folder ")){children.add(v);continue;}
+   SavedPage p=byPage.computeIfAbsent(pg,k->new SavedPage());
+   if(p.cells.get(cell))throw new IllegalArgumentException("Two objects at page "+(pg+1)+" "+v.get(1));
+   p.cells.set(cell);if(type.equals("Empty"))continue;
+   int kind=type.equals("App")?LauncherMap.APP:type.equals("Folder")?LauncherMap.FOLDER:type.equals("Widget")?LauncherMap.WIDGET:-1;
+   if(kind<0||v.get(3).isEmpty())throw new IllegalArgumentException("Unknown CSV object type or label.");
+   Rect bounds=rect(v.get(8));if(bounds.right<0||bounds.bottom<0||bounds.left>=grid.width||bounds.top>=grid.height)throw new IllegalArgumentException("Saved object outside screen.");
+   String id=kind+"|"+v.get(3)+"|"+bounds.toShortString();
+   LauncherMap.Item item=p.objects.get(id);if(item==null){item=new LauncherMap.Item(v.get(3),kind,bounds);p.objects.put(id,item);}
+   if(kind!=LauncherMap.WIDGET&&!item.cells.isEmpty())throw new IllegalArgumentException("App or folder occupies more than one cell.");
+   item.cells.add(cell);p.occupied.put(cell,item);
+  }
+  if(byPage.isEmpty())throw new IllegalArgumentException("CSV has no workspace pages.");
+  Loaded out=new Loaded();int count=grid.columns*grid.rows;
+  for(int pg=0;pg<byPage.size();pg++){
+   SavedPage p=byPage.get(pg);if(p==null||p.cells.cardinality()!=count)throw new IllegalArgumentException("Page "+(pg+1)+" is incomplete in saved CSV.");
+   for(LauncherMap.Item item:p.objects.values())if(item.type==LauncherMap.WIDGET){
+    int minr=grid.rows,maxr=0,minc=grid.columns,maxc=0;
+    for(int cell:item.cells){minr=Math.min(minr,grid.row(cell));maxr=Math.max(maxr,grid.row(cell));minc=Math.min(minc,grid.col(cell));maxc=Math.max(maxc,grid.col(cell));}
+    if(item.cells.size()!=(maxr-minr+1)*(maxc-minc+1))throw new IllegalArgumentException("Invalid widget footprint.");
+   }
+   out.pages.add(new LauncherMap.Screen("Workspace",new ArrayList<>(p.objects.values()),grid,new Rect(0,0,grid.width,grid.height)));
+  }
+  Map<String,TreeMap<Integer,SavedFolderPage>> panels=new LinkedHashMap<>();
+  for(List<String> v:children){
+   int pg=Integer.parseInt(v.get(0))-1,cell=CsvRows.cellIndex(v.get(1),grid.rows,grid.columns);SavedPage p=byPage.get(pg);
+   LauncherMap.Item owner=p==null?null:p.occupied.get(cell);if(owner==null||owner.type!=LauncherMap.FOLDER)throw new IllegalArgumentException("Folder member without matching folder.");
+   String folder=key(pg,owner);FolderInfo info=out.folders.computeIfAbsent(folder,k->new FolderInfo());
+   if(v.get(2).equals("Folder status")){info.status=v.get(9);continue;}
+   int index=Integer.parseInt(v.get(6))-1;if(index<0||index>=64)throw new IllegalArgumentException("Invalid folder page.");
+   SavedFolderPage panel=panels.computeIfAbsent(folder,k->new TreeMap<>()).computeIfAbsent(index,k->new SavedFolderPage());
+   if(v.get(2).equals("Folder grid"))panel.region=rect(v.get(8));
+   else if(v.get(2).equals("Folder member")){panel.members.add(new LauncherMap.Item(v.get(3),LauncherMap.APP,rect(v.get(8))));info.status=v.get(9);}
+   else throw new IllegalArgumentException("Unknown folder CSV record.");
+  }
+  for(Map.Entry<String,TreeMap<Integer,SavedFolderPage>> entry:panels.entrySet()){
+   FolderInfo info=out.folders.get(entry.getKey());
+   for(int i=0;i<entry.getValue().size();i++){SavedFolderPage p=entry.getValue().get(i);if(p==null||p.region==null)throw new IllegalArgumentException("Incomplete folder page.");info.screens.add(new LauncherMap.Screen("Folder",p.members,grid,p.region));}
+  }
+  return out;
+ }
  static String render(List<LauncherMap.Screen> pages,Map<String,FolderInfo> folders){
   StringBuilder b=new StringBuilder();line(b,"Page","Cell","Type","Label","RowSpan","ColumnSpan","FolderPage","FolderMemberCell","Bounds","Status");
   for(int pg=0;pg<pages.size();pg++){
