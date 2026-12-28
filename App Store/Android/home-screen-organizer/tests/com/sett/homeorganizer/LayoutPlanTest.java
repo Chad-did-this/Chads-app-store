@@ -70,7 +70,13 @@ class LayoutPlanTest {
  // One unread/new folder must not invalidate the other cached folder identities.
  Map<Integer,Integer> partial=LayoutPlan.remapKnownFolders(new String[]{"Folder: Google",null,"Folder: Unnamed folder",null},new String[]{null,"Folder: Google","Folder: New",null},2);
  check(partial.size()==1&&partial.get(0)==1);
- check(LayoutPlan.folderIdentity(new String[]{"Folder: Unnamed folder",null},0,Collections.emptyList()).equals(LayoutPlan.folderIdentity(new String[]{"Folder: Unnamed folder",null},0,Arrays.asList("Docs"))));
+ String[] unnamed={"Folder: Unnamed folder",null,"Folder: Unnamed folder","Folder: Tools"};
+ String[] unnamedIds=LayoutPlan.stableIdentities(unnamed);
+ check(unnamedIds[0].equals("folder:folder: unnamed folder#1"));
+ check(unnamedIds[2].equals("folder:folder: unnamed folder#2"));
+ check(!unnamedIds[0].equals(unnamedIds[2]));
+ check(LayoutPlan.stableIdentities(new String[]{null,unnamed[0],unnamed[2],unnamed[3]})[1].equals(unnamedIds[0]));
+ check(LayoutPlan.duplicateRemovals(unnamed,Collections.emptyList(),2,1,Collections.singleton(LayoutPlan.key("Folder: Unnamed folder")),Collections.emptySet()).isEmpty());
  check(LayoutPlan.onStagingPage(new String[]{"A",null,"Drive",null},2,"Drive",Collections.emptyList()));
  check(LayoutPlan.onStagingPage(new String[]{"Unrelated",null,"Drive","Chrome"},2,"Chrome",Arrays.asList("Drive")));
  check(!LayoutPlan.onStagingPage(new String[]{"Unrelated","Drive","Chrome",null},2,"Drive",Arrays.asList("Chrome")));
