@@ -262,7 +262,7 @@
   {
     "id": "home-organizer-lab",
     "platform": "android",
-    "name": "Home Organizer Lab",
+    "name": "Home Screen Organizer V2",
     "description": "Independent Pixel gesture-test lab, batch page planner, widget footprint and page inventory, versioned local plans. One test at a time; no AI credits.",
     "category": "App Management",
     "releasePrefix": "home-organizer-lab-v",
