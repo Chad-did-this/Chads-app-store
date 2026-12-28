@@ -49,5 +49,9 @@ jobs:
         run: |
           version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "App Store/Android/home-organizer-lab/AndroidManifest.xml")
           test -n "$version"
+          code=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "App Store/Android/home-organizer-lab/AndroidManifest.xml")
+          test "$code" = "${version##*.}"
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/home-organizer-lab.apk)
+          grep -F "package: name='com.sett.homeorganizerlab' versionCode='$code' versionName='$version'" <<< "$badging"
           tag="home-organizer-lab-v$version"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-organizer-lab.apk dist/home-organizer-lab.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer V2 $version" --notes "Separate one-gesture test app, batch plan preview, page map and local text logs. Unattended build not armed until physical gestures are verified."
