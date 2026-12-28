@@ -29,5 +29,20 @@ final class LocalRecords {
    prefs.edit().putString("currentCsvUri",uri.toString()).apply();
   }else save(c,"Current Layout.csv",value);
  }
+ // Read the same editable CSV that the scanner writes, rather than
+ // depending on the accessibility service's process-local page list.
+ static String readCurrentCsv(Context c,SharedPreferences prefs)throws IOException{
+  InputStream in;
+  if(Build.VERSION.SDK_INT>=29){
+   String stored=prefs.getString("currentCsvUri","");
+   if(stored.isEmpty())throw new FileNotFoundException("No saved layout CSV.");
+   in=c.getContentResolver().openInputStream(Uri.parse(stored));
+  }else in=new FileInputStream(new File(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),FOLDER),"Current Layout.csv"));
+  if(in==null)throw new IOException("Layout CSV unavailable.");
+  try(InputStream src=in;ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+   byte[] buffer=new byte[8192];int n;while((n=src.read(buffer))!=-1){if(bytes.size()+n>2*1024*1024)throw new IOException("Layout CSV exceeds two megabytes.");bytes.write(buffer,0,n);}
+   return new String(bytes.toByteArray(),StandardCharsets.UTF_8);
+  }
+ }
  static void save(Context c,String name,String value)throws IOException{try(OutputStream o=create(c,name)){o.write(value.getBytes(StandardCharsets.UTF_8));}}
 }
