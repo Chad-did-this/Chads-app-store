@@ -17,6 +17,6 @@ The batch executor is intentionally not armed in this first test edition until t
 
 Build uses SDK 35, Java 17 and the existing app store signing workflow. Runs locally without network or AI API.\n\nThe scanner writes an editable Current Layout.csv in Downloads/Home Screen Organizer V2 with page, A1–F4 cell, item type, label, widget span, folder page/member cell, bounds and status. It opens known folders and reads their visible contents. Unchanged cached folder locations are reused during the same service session. Verified moves update observed source/destination pages; ambiguous page collapse requires a new scan rather than inventing locations.\n
 
-1.0.4: Scan begins with Home. A previous-page swipe that opens Google Discover is treated as a left boundary only after Home returns to the matching launcher page. The feed is never recorded as a workspace page.
+1.0.3: Scan begins with Home. A previous-page swipe that opens Google Discover is treated as a left boundary only after Home returns to the matching launcher page. The feed is never recorded as a workspace page.
 
 1.0.4: compute folder pickup exit from visible folder bounds; verify that the folder closes before routing. Widget verification closes resize mode once and rereads the same workspace if the target is temporarily inaccessible. Reload the editable CSV on arm, preserving distinct widget footprints and scanned folder members. Invalid or stale maps require a scan before cross-page tests. Affected folder caches are invalidated by page rather than clearing unrelated folders.
