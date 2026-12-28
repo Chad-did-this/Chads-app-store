@@ -51,7 +51,7 @@ public class OrganizerService extends AccessibilityService {
  float x(int cell){return l+(r-l)*(cell%cols)/(cols-1);}
  float y(int cell){return t+(b-t)*(cell/cols)/(rows-1);}
  int cellAt(float cx,float cy){float dx=(r-l)/(cols-1),dy=(b-t)/(rows-1);int c=Math.round((cx-l)/dx),rr=Math.round((cy-t)/dy);if(c<0||c>=cols||rr<0||rr>=rows||Math.abs(cx-x(rr*cols+c))>dx*.49f||Math.abs(cy-y(rr*cols+c))>dy*.49f)return -1;return rr*cols+c;}
- void scan(){if(!armed||busy)return;if(history==null){fail("Run history unavailable");return;}busy=true;go.setEnabled(false);publishStatus("Creating public run log…");final int run=++historySession;history.begin("Home Screen Organizer 3.0.36; device="+Build.MODEL,new RunHistory.Listener(){public void ready(String path){if(armed&&historySession==run){trace("CONFIG","Public log: "+path);scanNow();}}public void failed(String error){if(armed&&historySession==run){fail("Cannot save public run log: "+error);}}});}
+ void scan(){if(!armed||busy)return;if(history==null){fail("Run history unavailable");return;}busy=true;go.setEnabled(false);publishStatus("Creating public run log…");final int run=++historySession;history.begin("Home Screen Organizer 3.0.37; device="+Build.MODEL,new RunHistory.Listener(){public void ready(String path){if(armed&&historySession==run){trace("CONFIG","Public log: "+path);scanNow();}}public void failed(String error){if(armed&&historySession==run){fail("Cannot save public run log: "+error);}}});}
  void scanNow(){try{if(!armed)return;if(!"com.google.android.apps.nexuslauncher".equals(home))throw new IllegalArgumentException("Version 3 requires Pixel Launcher.");cols=p.getInt("cols",4);rows=p.getInt("rows",6);limit=p.getInt("pages",16);cells=cols*rows;trace("CONFIG","Grid "+cols+" x "+rows+"; max pages="+limit+"; scanOnly="+p.getBoolean("scanOnly",false)+"; commandMode="+p.getBoolean("commandMode",false));trace("PLAN",p.getBoolean("scanOnly",false)?"Scan only":p.getString("plan",""));commands=null;targets=null;rebuild=null;finalVerification=false;fullScans=0;quickScans=0;workspaceQuick=false;quickBefore=null;quickPending=null;fullPending=null;cachedUpdates=0;autoRun=!p.getBoolean("scanOnly",false);skippedCommands.clear();externalFailures.clear();excludedExternal.clear();activeExternalSource=null;stagedGroups.clear();failedFolderReads.clear();dropAdjustments.clear();dropFailures.clear();recoveryAttempts=0;activeMove=null;gestureRetries=0;removedCopies=0;activeRemovalName=null;cleanupSkipped.clear();removalFailures.clear();pendingRemovalGrid=null;pendingRemovalPage=-1;if(p.getBoolean("scanOnly",false))raw=Collections.emptyMap();else if(p.getBoolean("commandMode",false)){commands=LayoutPlan.parseCommands(p.getString("plan",""),cols,rows,limit);raw=Collections.emptyMap();}else raw=LayoutPlan.parse(p.getString("plan",""),cols,rows,limit);android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);w=dm.widthPixels;hh=dm.heightPixels;l=w*p.getInt("left",15)/100f;r=w*p.getInt("right",85)/100f;t=hh*p.getInt("top",12)/100f;b=hh*p.getInt("bottom",67)/100f;installed.clear();duplicateInstalled.clear();
  Intent intent=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);for(ResolveInfo ri:getPackageManager().queryIntentActivities(intent,0)){String k=LayoutPlan.key(str(ri.loadLabel(getPackageManager())));if(!installed.add(k))duplicateInstalled.add(k);}
  busy=true;applying=false;moved=0;states.clear();go.setEnabled(false);publishStatus("Starting layout scan");grid=null;external.clear();if(autoRun)loadSavedInventory();resetScan(true);
@@ -569,14 +569,16 @@ public class OrganizerService extends AccessibilityService {
   if(!launcherActive()){fail("Launcher not active.");return;}
   final float ax=src.x,ay=src.y;
   int attempt=removalFailures.getOrDefault(LayoutPlan.key(name),0);
-  float lift=Math.max(hh*.19f,ay-dp(75));if(Math.abs(lift-ay)<dp(30))lift=Math.min(hh*.7f,ay+dp(95));
-  final float ly=lift;
-  long hold=Math.max(ViewConfiguration.getLongPressTimeout()+100,attempt==0?710:attempt==1?880:950);
-  float travel=Math.abs(ly-ay);long liftMs=Math.max(250,Math.min(650,Math.round(travel/1.5f)));
+  // First use the measured path that verified real shortcut removals.
+  // Only vary the pickup after Android cancels or the target is absent.
+  float lift=ay<hh*.65f?Math.min(hh*.70f,ay+dp(85)):ay-dp(85);
+  final float lx=attempt>=2?w*.5f:ax,ly=attempt>=2?hh*.49f:lift;
+  long hold=Math.max(ViewConfiguration.getLongPressTimeout()+120,attempt==1?710:880);
+  long liftMs=attempt>=2?500:400,settleMs=180;
   dragging=true;overlayTouch(false);
-  trace("REMOVE PICKUP","Using normal workspace pickup for "+name+"; hold="+hold+"ms; attempt="+(attempt+1));
-  GestureDescription.StrokeDescription first=pickupStroke(ax,ay,ax,ly,hold,liftMs,150);
-  dispatch(first,()->awaitRemoveTarget(first,ax,ly,src,from,0));
+  trace("REMOVE PICKUP","Measured removal pickup for "+name+"; hold="+hold+"ms; lift="+liftMs+"ms; attempt="+(attempt+1));
+  GestureDescription.StrokeDescription first=pickupStroke(ax,ay,lx,ly,hold,liftMs,settleMs);
+  dispatch(first,()->awaitRemoveTarget(first,lx,ly,src,from,0));
  }));
  }
  Rect findRemoveTarget(AccessibilityNodeInfo node,int depth){
@@ -636,12 +638,37 @@ public class OrganizerService extends AccessibilityService {
  nav(Math.min(m.to/cells,scanned.size()-1),()->gesture(w*.5f,hh*.73f,w*.5f,hh*.22f,360,()->later(450,()->findExternal("apps_list_view",m,page,0,new HashSet<>()))));
  }
  Icon unique(List<Icon> icons,String name){List<Icon> hits=new ArrayList<>();for(Icon i:icons)if(LayoutPlan.eq(i.name,name))hits.add(i);if(hits.isEmpty())return null;if(hits.size()>1&&commandFor(name)==null)throw new IllegalArgumentException("Ambiguous visible label "+name);hits.sort(Comparator.comparingDouble((Icon i)->i.y).thenComparingDouble(i->i.x));if(hits.size()>1)trace("COPY SOURCE","Found "+hits.size()+" visible copies of "+name+"; picking one by position, then verifying the remaining source.");return hits.get(0);}
- void findExternal(String container,LayoutPlan.Move m,int pg,int tries,Set<String> seen){AccessibilityNodeInfo rt=root(),list=id(rt,container);if(rt!=null)rt.recycle();if(list==null)throw new IllegalStateException("Source list not available.");List<Icon> icons=listIcons(list,false);Icon icon=unique(icons,m.name);if(icon!=null){list.recycle();beginDrag(icon,pg,m,"apps_list_view".equals(container));return;}StringBuilder key=new StringBuilder();for(Icon i:icons)key.append(i.name).append('|');boolean more=seen.add(key.toString())&&tries<80&&list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);list.recycle();if(!more){skipExternalCopy(m.name,"not found in "+("apps_list_view".equals(container)?"app drawer":"scanned folder"));scheduleRescan("Skipped "+m.name+": shortcut unavailable");return;}later(350,()->findExternal(container,m,pg,tries+1,seen));}
+ void findExternal(String container,LayoutPlan.Move m,int pg,int tries,Set<String> seen){
+  findExternal(container,m,pg,tries,seen,false);
+ }
+ void findExternal(String container,LayoutPlan.Move m,int pg,int tries,Set<String> seen,boolean repositioned){
+  AccessibilityNodeInfo rt=root(),list=id(rt,container);if(rt!=null)rt.recycle();if(list==null)throw new IllegalStateException("Source list not available.");
+  List<Icon> icons=listIcons(list,false);Icon icon=unique(icons,m.name);
+  boolean drawer="apps_list_view".equals(container);
+  if(icon!=null){
+   list.recycle();
+   // Successful bottom drawer pickups used the lower row. If this label
+   // already failed at mid-screen, scroll back gently, then re-read its
+   // actual bounds. Never use the old coordinates after scrolling.
+   if(drawer&&gestureRetries>0&&!repositioned&&icon.y>hh*.50f&&icon.y<hh*.80f){
+    float amount=Math.min(hh*.23f,hh*.88f-icon.y);
+    trace("DRAWER REPOSITION","Retry "+m.name+" at y="+Math.round(icon.y)+"; scroll toward upper inventory to bring its icon lower.");
+    gesture(w*.5f,hh*.40f,w*.5f,hh*.40f+amount,550,()->later(550,()->findExternal(container,m,pg,0,new HashSet<>(),true)));
+    return;
+   }
+   beginDrag(icon,pg,m,drawer);return;
+  }
+  StringBuilder key=new StringBuilder();for(Icon i:icons)key.append(i.name).append('|');
+  boolean more=seen.add(key.toString())&&tries<80&&list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);list.recycle();
+  if(!more){skipExternalCopy(m.name,"not found in "+(drawer?"app drawer":"scanned folder"));scheduleRescan("Skipped "+m.name+": shortcut unavailable");return;}
+  later(350,()->findExternal(container,m,pg,tries+1,seen,repositioned));
+ }
  GestureDescription.StrokeDescription seg(GestureDescription.StrokeDescription prev,float ax,float ay,float bx,float by,long ms,boolean keep){Path p=new Path();p.moveTo(ax,ay);if(ax!=bx||ay!=by)p.lineTo(bx,by);else{p.lineTo(ax+1,ay);p.lineTo(ax,ay);}return prev==null?new GestureDescription.StrokeDescription(p,0,ms,keep):prev.continueStroke(p,0,ms,keep);}
  void beginDrag(Icon src,int pg,LayoutPlan.Move m,boolean fromDrawer){
  if(!launcherActive()){fail("Launcher not active before pickup.");return;}
  final boolean fromFolder=folderOpen();
- final float liftX=fromDrawer&&gestureRetries==0?w*.5f:src.x;
+ final boolean bottomDrawer=fromDrawer&&src.y>=hh*.82f;
+ final float liftX=fromDrawer&&(gestureRetries==0||bottomDrawer)?w*.5f:src.x;
  float liftY=Math.max(hh*.19f,src.y-dp(75));
  if(fromFolder){
  AccessibilityNodeInfo rt=root(),content=id(rt,"folder_content"),title=id(rt,"folder_name");
@@ -649,12 +676,12 @@ public class OrganizerService extends AccessibilityService {
  if(title!=null){area.union(bounds(title));title.recycle();}if(content!=null)content.recycle();if(rt!=null)rt.recycle();
  float down=area.bottom+dp(65),up=area.top-dp(65);
  liftY=down<hh*.75f?down:Math.max(hh*.13f,up);
- }else if(m.from<0)liftY=fromDrawer&&gestureRetries>=2?hh*.38f:hh*.49f;
+ }else if(m.from<0)liftY=fromDrawer&&gestureRetries>=2&&!bottomDrawer?hh*.38f:hh*.49f;
  if(Math.hypot(liftX-src.x,liftY-src.y)<dp(30))liftY=Math.min(hh*.7f,src.y+dp(95));
  final float yy=liftY;
  dragging=true;dragGrid=null;overlayTouch(false);
  log("Pickup "+m.name+" at "+Math.round(src.x)+","+Math.round(src.y)+"; source="+(fromDrawer?"drawer":fromFolder?"folder":"workspace/dock")+"; exit="+Math.round(liftX)+","+Math.round(yy));
- long holdMs=Math.max(ViewConfiguration.getLongPressTimeout()+100,gestureRetries==0?(fromDrawer?680:710):gestureRetries==1?(fromDrawer?850:650):950);
+ long holdMs=Math.max(ViewConfiguration.getLongPressTimeout()+100,gestureRetries==0||bottomDrawer?(fromDrawer?680:710):gestureRetries==1?(fromDrawer?850:650):950);
  float travel=(float)Math.hypot(liftX-src.x,yy-src.y);
  long liftMs=Math.max(250,Math.min(650,Math.round(travel/1.5f))),waitMs=fromFolder?650:fromDrawer?250:150;
  log("Continuous pickup path: "+holdMs+"ms hold, "+liftMs+"ms lift, "+waitMs+"ms settle; retry "+gestureRetries);
