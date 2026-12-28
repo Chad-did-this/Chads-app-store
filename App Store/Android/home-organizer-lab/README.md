@@ -1,11 +1,11 @@
-# Home Organizer Lab 1.0.0
+# Home Screen Organizer V2 1.0.1
 
 A new, independent Android app (com.sett.homeorganizerlab). It does not update or reuse the former organizer's run state. The first release is a physical gesture laboratory, not an unattended organizer. Each attempt is separately armed and run once; no automatic retries or background movement. Confirm pass/fail after seeing the result.
 
 ## Gesture lab
 1. Enable only the Lab's Accessibility service, stop any active old organizer. Enable the optional Stop notification.
 2. Choose a gesture, exact source label or source row/column, target row/column, page offset, and timing. For cross-page tests, scan the page map first and choose an empty cell. For drawer/folder extraction, first inspect the destination workspace, open the desired panel and make the icon visible. The small Run once control is hidden during the test.
-3. Review actual landing, mark PASS or FAIL; public text logs in Downloads/Home Organizer Lab contain dispatch, callback, positions, verification and outcome. Not verified is not counted as a successful gesture. Never release a removal gesture unless the explicit left Remove control is visible. This does not uninstall apps.
+3. Review actual landing, mark PASS or FAIL; public text logs in Downloads/Home Screen Organizer V2 contain dispatch, callback, positions, verification and outcome. Not verified is not counted as a successful gesture. Never release a removal gesture unless the explicit left Remove control is visible. This does not uninstall apps.
 4. Teach each gesture on the actual Pixel and tune hold/lift/edge/settle independently. No raw screen/touch monitoring occurs.
 
 Tests: inspect visible screen, scan pages, left/right, open drawer, open folder, move app, move widget (with footprint), extract from open folder or drawer, remove shortcut. Accessible items may not expose all geometry; unknown or ambiguous locations need manual confirmation. Android controls the native launcher and may enforce widget placement constraints.
@@ -15,4 +15,4 @@ Select installed apps by package/label, arrange batches, preview consecutive pag
 
 The batch executor is intentionally not armed in this first test edition until the user demonstrates and confirms the gestures. Physical gesture correctness is not implied by compiled APKs or planner tests.
 
-Build uses SDK 35, Java 17 and the existing app store signing workflow. Runs locally without network or AI API.\n\nThe scanner writes an editable Current Layout.csv in Downloads/Home Organizer Lab with page, A1–F4 cell, item type, label, widget span, folder page/member cell, bounds and status. It opens known folders and reads their visible contents. Unchanged cached folder locations are reused during the same service session. Verified moves update observed source/destination pages; ambiguous page collapse requires a new scan rather than inventing locations.\n
+Build uses SDK 35, Java 17 and the existing app store signing workflow. Runs locally without network or AI API.\n\nThe scanner writes an editable Current Layout.csv in Downloads/Home Screen Organizer V2 with page, A1–F4 cell, item type, label, widget span, folder page/member cell, bounds and status. It opens known folders and reads their visible contents. Unchanged cached folder locations are reused during the same service session. Verified moves update observed source/destination pages; ambiguous page collapse requires a new scan rather than inventing locations.\n
