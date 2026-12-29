@@ -211,8 +211,10 @@ public final class GestureLabService extends AccessibilityService {
   }
   if(spec.kind!=TestSpec.EXTRACT_FOLDER&&Math.hypot(lx-ax,ly-ay)<dp(28))ly=Math.min(grid.height*.72f,ay+dp(95));
   final float x=lx,y=ly;Path path=new Path();path.moveTo(ax,ay);float speed=Math.max(.5f,(float)Math.hypot(lx-ax,ly-ay)/spec.lift);
-  dwell(path,ax,ay,speed*spec.hold);path.lineTo(x,y);dwell(path,x,y,speed*spec.settle);
-  GestureDescription.StrokeDescription pick=new GestureDescription.StrokeDescription(path,0,spec.hold+spec.lift+spec.settle,true);
+  long pickupSettle=spec.settle+(removal?1400:0);
+  if(removal)trace("REMOVE PICKUP: 1400 ms extra settle within the original held stroke");
+  dwell(path,ax,ay,speed*spec.hold);path.lineTo(x,y);dwell(path,x,y,speed*pickupSettle);
+  GestureDescription.StrokeDescription pick=new GestureDescription.StrokeDescription(path,0,spec.hold+spec.lift+pickupSettle,true);
   attemptedDrag=true;send(pick,()->{if(removal){remove(pick,x,y,item,source);return;}if(spec.kind==TestSpec.EXTRACT_FOLDER){awaitFolderExit(pick,x,y,item,spanR,spanC,0);return;}if(external&&panelStillOpen(expected)){abortHeld(pick,x,y,"Source panel did not close; pickup not verified.");return;}route(pick,x,y,item,spec.delta,spanR,spanC);});
  }
  void awaitFolderExit(GestureDescription.StrokeDescription st,float x,float y,LauncherMap.Item item,int rs,int cs,int attempt){
@@ -315,16 +317,7 @@ public final class GestureLabService extends AccessibilityService {
  }
  Rect removeTarget(){AccessibilityNodeInfo rt=launcherRoot();try{return removeTarget(rt,0);}finally{rt.recycle();}}
  void remove(GestureDescription.StrokeDescription st,float ax,float ay,LauncherMap.Item item,LauncherMap.Screen source){
-  awaitRemoveTarget(st,ax,ay,item,source,0);
- }
- void awaitRemoveTarget(GestureDescription.StrokeDescription st,float ax,float ay,LauncherMap.Item item,LauncherMap.Screen source,int waits){
-  Rect r=removeTarget();
-  if(r==null){
-   if(waits>=4){abortHeld(st,ax,ay,"Left Remove control not visible after 1400 ms extra hold; no release on removal target.");return;}
-   trace("WAIT Remove control: keeping contact held for 350 ms ("+(waits+1)+"/4)");
-   GestureDescription.StrokeDescription pause=segment(st,ax,ay,ax,ay,350,true);
-   send(pause,()->awaitRemoveTarget(pause,ax,ay,item,source,waits+1));return;
-  }
+  Rect r=removeTarget();if(r==null){abortHeld(st,ax,ay,"Left Remove control not visible after extended pickup; no release on removal target.");return;}
   float tx=r.exactCenterX(),ty=r.exactCenterY();trace("Verified explicit Remove control "+r);
   GestureDescription.StrokeDescription hover=segment(st,ax,ay,tx,ty,650,true);send(hover,()->{
    Rect live=removeTarget();if(live==null||!live.contains((int)tx,(int)ty)){retreat(hover,tx,ty,ax,ay);return;}
