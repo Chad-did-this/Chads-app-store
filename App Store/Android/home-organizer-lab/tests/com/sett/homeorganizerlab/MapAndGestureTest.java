@@ -21,6 +21,11 @@ public class MapAndGestureTest {
   check(removeRight[0]==823&&removeRight[1]>=288);
   float[] removeBottom=GestureGeometry.removalPickup(923,1590,1080,2400,100);
   check(removeBottom[0]==823&&removeBottom[1]==1490);
-  System.out.println("Editable CSV, folder exit, and recorded diagonal removal geometry tests passed.");
+  check(GestureGeometry.isRemoveTarget("Remove","",139,232,491,407,1080,2400));
+  check(GestureGeometry.isRemoveTarget("Remove","",364,232,716,407,1080,2400));
+  check(GestureGeometry.isRemoveTarget("","Remove",502,300,668,340,1080,2400));
+  check(!GestureGeometry.isRemoveTarget("Uninstall","",364,232,716,407,1080,2400));
+  check(!GestureGeometry.isRemoveTarget("Remove","",364,1000,716,1100,1080,2400));
+  System.out.println("Editable CSV, folder exit, removal geometry and explicit target checks passed.");
  }
 }

@@ -312,13 +312,12 @@ public final class GestureLabService extends AccessibilityService {
  }
  Rect removeTarget(AccessibilityNodeInfo node,int depth){
   if(node==null||depth>24||!node.isVisibleToUser())return null;Rect r=new Rect();node.getBoundsInScreen(r);
-  boolean exact=LauncherMap.str(node.getText()).equalsIgnoreCase("Remove")||LauncherMap.str(node.getContentDescription()).equalsIgnoreCase("Remove");
-  if(exact&&!r.isEmpty()&&r.left>=0&&r.top>=0&&r.right<=grid.width&&r.bottom<=grid.height&&r.exactCenterX()<grid.width*.5f&&r.exactCenterY()<grid.height*.24f)return r;
+  if(GestureGeometry.isRemoveTarget(LauncherMap.str(node.getText()),LauncherMap.str(node.getContentDescription()),r.left,r.top,r.right,r.bottom,grid.width,grid.height))return r;
   for(int i=0;i<node.getChildCount();i++){AccessibilityNodeInfo c=node.getChild(i);if(c==null)continue;Rect hit=removeTarget(c,depth+1);c.recycle();if(hit!=null)return hit;}return null;
  }
  Rect removeTarget(){AccessibilityNodeInfo rt=launcherRoot();try{return removeTarget(rt,0);}finally{rt.recycle();}}
  void remove(GestureDescription.StrokeDescription st,float ax,float ay,LauncherMap.Item item,LauncherMap.Screen source){
-  Rect r=removeTarget();if(r==null){abortHeld(st,ax,ay,"Left Remove control not visible after recorded diagonal pickup; no release on removal target.");return;}
+  Rect r=removeTarget();if(r==null){abortHeld(st,ax,ay,"Explicit Remove control not visible after recorded diagonal pickup; no release on removal target.");return;}
   float tx=r.exactCenterX(),ty=r.exactCenterY();trace("Verified explicit Remove control "+r);
   GestureDescription.StrokeDescription hover=segment(st,ax,ay,tx,ty,650,true);send(hover,()->{
    Rect live=removeTarget();if(live==null||!live.contains((int)tx,(int)ty)){retreat(hover,tx,ty,ax,ay);return;}
