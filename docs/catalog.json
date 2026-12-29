@@ -268,5 +268,15 @@
     "releasePrefix": "home-organizer-lab-v",
     "asset": "home-organizer-lab.apk",
     "packageId": "com.sett.homeorganizerlab"
+  },
+  {
+    "id": "files-launcher",
+    "platform": "android",
+    "name": "Files",
+    "description": "A one-tap icon that opens the original Android system Files interface. No extra permissions, menus, or background services.",
+    "category": "Utilities",
+    "releasePrefix": "files-launcher-v",
+    "asset": "files-launcher.apk",
+    "packageId": "com.sett.fileslauncher"
   }
 ]

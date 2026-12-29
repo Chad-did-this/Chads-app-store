@@ -1,0 +1,51 @@
+name: Files Launcher APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/files-launcher/**'
+      - '.github/workflows/files-launcher.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: files-launcher
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build
+        run: bash "App Store/Android/files-launcher/build.sh" --unsigned
+      - name: Sign
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/files-launcher/build/aligned.apk" dist/files-launcher.apk
+      - name: Verify
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/files-launcher.apk
+          (cd dist && sha256sum files-launcher.apk > files-launcher.apk.sha256)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "App Store/Android/files-launcher/AndroidManifest.xml")
+          test -n "$version"
+          code=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "App Store/Android/files-launcher/AndroidManifest.xml")
+          test "$code" = "${version##*.}"
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/files-launcher.apk)
+          grep -F "package: name='com.sett.fileslauncher' versionCode='$code' versionName='$version'" <<< "$badging"
+          tag="files-launcher-v$version"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/files-launcher.apk dist/files-launcher.apk.sha256 --target "$GITHUB_SHA" --title "Files $version" --notes "One-tap launcher for the existing Android system Files interface, verified on Armor 33 with DocumentsUI version 17. No permissions or extra features."
