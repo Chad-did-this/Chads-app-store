@@ -1,4 +1,4 @@
-# Home Screen Organizer V2 1.0.7
+# Home Screen Organizer V2 1.0.8
 
 A new, independent Android app (com.sett.homeorganizerlab). It does not update or reuse the former organizer's run state. The gesture laboratory remains a separate one-shot test interface. The Batches tab houses the automatic executor. Each manual gesture attempt is separately armed and run once. Confirm pass/fail after seeing the result.
 
@@ -28,3 +28,5 @@ The scanner writes an editable Current Layout.csv in Downloads/Home Screen Organ
 1.0.6: Positive empty-cell preflight. Two settled workspace observations before scanning/placement, then a non-moving long press on the intended empty cell. Only the Pixel wallpaper container plus Wallpaper & style, Widgets, and Home settings menu proves an empty cell. Widget resize mode or any other result blocks the cell, which is recorded as Protected when no item is visible. Cached folder records and original drag gestures are preserved. The separate Verify cell occupancy lab test reports confirmed empty or occupied/unconfirmed without moving any shortcut.
 
 1.0.7: Organize all batches before removing any shortcuts. Treat any copy in the correct batch as satisfying placement. Move misplaced items and relocate blocking duplicates without deleting; only after all groups are placed, remove extras across the workspace and scanned folders. Verify the count decreases by exactly one, never remove the last copy, skip blocked removals and continue other eligible cleanup. No change to gesture timing or empty-cell verification.
+
+1.0.8: If the explicit left Remove control is not yet visible after pickup, keep the same contact held and recheck every 350 ms for up to 1400 ms. All original pickup, drag and release geometry and explicit Remove verification remain unchanged.

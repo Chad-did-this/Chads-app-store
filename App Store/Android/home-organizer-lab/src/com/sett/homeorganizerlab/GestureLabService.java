@@ -315,7 +315,16 @@ public final class GestureLabService extends AccessibilityService {
  }
  Rect removeTarget(){AccessibilityNodeInfo rt=launcherRoot();try{return removeTarget(rt,0);}finally{rt.recycle();}}
  void remove(GestureDescription.StrokeDescription st,float ax,float ay,LauncherMap.Item item,LauncherMap.Screen source){
-  Rect r=removeTarget();if(r==null){abortHeld(st,ax,ay,"Left Remove control not visible; no release on removal target.");return;}
+  awaitRemoveTarget(st,ax,ay,item,source,0);
+ }
+ void awaitRemoveTarget(GestureDescription.StrokeDescription st,float ax,float ay,LauncherMap.Item item,LauncherMap.Screen source,int waits){
+  Rect r=removeTarget();
+  if(r==null){
+   if(waits>=4){abortHeld(st,ax,ay,"Left Remove control not visible after 1400 ms extra hold; no release on removal target.");return;}
+   trace("WAIT Remove control: keeping contact held for 350 ms ("+(waits+1)+"/4)");
+   GestureDescription.StrokeDescription pause=segment(st,ax,ay,ax,ay,350,true);
+   send(pause,()->awaitRemoveTarget(pause,ax,ay,item,source,waits+1));return;
+  }
   float tx=r.exactCenterX(),ty=r.exactCenterY();trace("Verified explicit Remove control "+r);
   GestureDescription.StrokeDescription hover=segment(st,ax,ay,tx,ty,650,true);send(hover,()->{
    Rect live=removeTarget();if(live==null||!live.contains((int)tx,(int)ty)){retreat(hover,tx,ty,ax,ay);return;}
