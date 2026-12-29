@@ -13,7 +13,7 @@ final class AutomaticBuilder {
  final Set<String> blocked=new HashSet<>();
  final Map<String,Integer> attempts=new HashMap<>();
  AutomaticPlanner.Decision current;
- int moves,decisions,scans,removalBefore;
+ int moves,decisions,scans,removalBefore,recoveryAttempts;
  boolean scanning;
  List<String> topologyExpected;
  List<LauncherMap.Screen> oldPages;
@@ -39,8 +39,9 @@ final class AutomaticBuilder {
   s.auto=this;s.running=true;s.held=false;s.attemptedDrag=false;s.token++;s.hideControl();s.notification(true);
   s.trace("START AUTOMATIC BUILD: "+batches.size()+" batches.");scan("Initial workspace check");
  }
- void scan(String reason){
-  if(++scans>30){end(false,"Too many map recoveries; inspect the logs.");return;}
+ void scan(String reason){scan(reason,false);}
+ void scan(String reason,boolean recovery){
+  if(!recovery&&++scans>30){end(false,"Too many map recoveries; inspect the logs.");return;}
   oldPages=new ArrayList<>(s.pages);oldFolders=new LinkedHashMap<>(s.folders);
   s.trace("SCAN "+reason+"; reuse unchanged folder records.");scanning=true;
   s.spec=spec(TestSpec.SCAN,1,1,1,1,0,"");s.attemptedDrag=false;s.expectedLanding=null;s.mapStale=false;s.startTest();
@@ -59,13 +60,15 @@ final class AutomaticBuilder {
  void onResult(boolean passed,String reason){
   s.held=false;s.trace((passed?"OBSERVED PASS ":"NOT VERIFIED ")+reason);
   if(!passed){
+   String interruption=s.interruption();
+   if(RecoveryPolicy.shouldRecover(reason,interruption,scanning)){recover(reason);return;}
    if(scanning||current==null){end(false,reason);return;}
-   if(reason.contains("Pixel Launcher is not visible")){end(false,"Launcher changed; press Start Build to resume.");return;}
    int n=attempts.getOrDefault(current.key(),0)+1;attempts.put(current.key(),n);
    if(n>=2){blocked.add(current.key());s.trace("SKIP after two unsuccessful attempts: "+current.describe());}
    if(current.kind==AutomaticPlanner.EXTRACT&&current.source<s.pages.size())s.folders.remove(folderKey(current.source,current.sourceCell));
    s.markMapStale();scan("Reconcile unverified move before retrying");return;
   }
+  recoveryAttempts=0;
   if(scanning){
    scanning=false;
    if(topologyExpected!=null){
@@ -75,6 +78,34 @@ final class AutomaticBuilder {
    }
   }else if(current!=null){moves++;attempts.remove(current.key());s.trace("VERIFIED "+current.describe());}
   current=null;s.attemptedDrag=false;s.expectedLanding=null;s.later(400,this::next);
+ }
+ // Abandon the unverified decision, not the build. Keep the last complete
+ // map and unchanged folder records; never replay an uncertain removal.
+ void recover(String reason){
+  s.trace("RECOVERY "+reason+"; return Home and replan from observed layout.");
+  if(scanning&&oldPages!=null){
+   s.pages.clear();s.pages.addAll(oldPages);s.folders.clear();s.folders.putAll(oldFolders);
+  }
+  if(current!=null&&current.kind==AutomaticPlanner.EXTRACT&&current.source>=0&&current.source<s.pages.size())
+   s.folders.remove(folderKey(current.source,current.sourceCell));
+  current=null;topologyExpected=null;scanning=false;s.expectedLanding=null;s.attemptedDrag=false;s.markMapStale();
+  s.later(RecoveryPolicy.delay(++recoveryAttempts),this::recoverHome);
+ }
+ void recoverHome(){
+  if(s.locked()){
+   s.trace("RECOVERY waiting for an unlocked, interactive screen.");
+   s.later(RecoveryPolicy.delay(++recoveryAttempts),this::recoverHome);return;
+  }
+  s.goHome(()->{
+   if(!s.interruption().isEmpty()){
+    s.trace("RECOVERY Home not ready; wait and retry.");
+    s.later(RecoveryPolicy.delay(++recoveryAttempts),this::recoverHome);return;
+   }
+   EmptyCellVerifier.settled(s,home->{
+    s.trace("RECOVERY workspace verified; resume the same batches.");
+    scan("Interrupted build; reconcile actual pages and copy counts",true);
+   });
+  });
  }
  void next(){
   if(++decisions>400){end(false,"Decision limit reached; review or resume.");return;}

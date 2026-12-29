@@ -23,7 +23,7 @@ public final class GestureLabService extends AccessibilityService {
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
   if(spec!=null&&!running&&LauncherMap.HOME.equals(LauncherMap.str(event.getPackageName())))try{LauncherMap.Screen current=read();if(current.panel.equals("Workspace"))lastWorkspace=current;}catch(Exception ignored){}
  }
- @Override public void onInterrupt(){stop("Interrupted");}
+ @Override public void onInterrupt(){if(auto!=null&&running)finish(false,"Launcher interrupted: Android interrupted accessibility");else stop("Interrupted");}
  @Override public void onDestroy(){stop("Service disconnected");instance=null;super.onDestroy();}
  void arm(TestSpec test){
   if(running)throw new IllegalStateException("Stop the current test first.");
@@ -75,12 +75,39 @@ public final class GestureLabService extends AccessibilityService {
   if(auto!=null){prefs.edit().putString("buildResult","Stopped: "+why).putString("buildLog",logName).apply();auto=null;}if(running&&attemptedDrag)markMapStale();token++;if(held)performGlobalAction(GLOBAL_ACTION_BACK);held=false;running=false;hideControl();notification(false);trace("STOP "+why);closeLog();spec=null;
  }
  void finish(boolean passed,String detail){
-  if(!running)return;if(auto!=null){if(!passed&&attemptedDrag)markMapStale();if(!passed&&held)performGlobalAction(GLOBAL_ACTION_BACK);held=false;token++;auto.onResult(passed,detail==null?"Unknown error":detail);return;}if(!passed&&attemptedDrag)markMapStale();if(!passed&&held)performGlobalAction(GLOBAL_ACTION_BACK);trace((passed?"OBSERVED PASS ":"NOT VERIFIED ")+detail);closeLog();held=false;running=false;token++;notification(false);
+  if(!running)return;if(auto!=null){if(!passed&&attemptedDrag)markMapStale();if(!passed&&held&&interruption().isEmpty())performGlobalAction(GLOBAL_ACTION_BACK);held=false;token++;auto.onResult(passed,detail==null?"Unknown error":detail);return;}if(!passed&&attemptedDrag)markMapStale();if(!passed&&held)performGlobalAction(GLOBAL_ACTION_BACK);trace((passed?"OBSERVED PASS ":"NOT VERIFIED ")+detail);closeLog();held=false;running=false;token++;notification(false);
   prefs.edit().putString("lastResult",TestSpec.NAMES[spec.kind]+": "+detail).putString("lastLog",logName).putInt("lastKind",spec.kind).putBoolean("lastObserved",passed).apply();
   showControl(passed?"Observed: "+detail:"Not verified: "+detail,false);
  }
  void later(long delay,Next done){int t=token;h.postDelayed(()->{if(running&&t==token)try{done.run();}catch(Exception e){finish(false,e.getMessage()==null?"Test failed":e.getMessage());}},delay);}
+ boolean locked(){
+  KeyguardManager keyguard=getSystemService(KeyguardManager.class);
+  PowerManager power=getSystemService(PowerManager.class);
+  return (keyguard!=null&&keyguard.isKeyguardLocked())||(power!=null&&!power.isInteractive());
+ }
+ String interruption(){
+  if(locked())return "Screen locked or asleep";
+  AccessibilityNodeInfo root=getRootInActiveWindow();
+  String owner="";
+  if(root!=null){owner=LauncherMap.str(root.getPackageName());root.recycle();}
+  if(!LauncherMap.HOME.equals(owner))return owner.isEmpty()?"Active window unavailable":"Unexpected foreground: "+owner;
+  // A heads-up notification can cover launcher cells without taking focus.
+  for(AccessibilityWindowInfo window:getWindows()){
+   if(window.getType()!=AccessibilityWindowInfo.TYPE_SYSTEM)continue;
+   AccessibilityNodeInfo overlay=window.getRoot();if(overlay==null)continue;
+   try{
+    if(!"com.android.systemui".equals(LauncherMap.str(overlay.getPackageName())))continue;
+    for(String id:new String[]{"heads_up_status_bar_view","heads_up_notification"}){
+     List<AccessibilityNodeInfo> nodes=overlay.findAccessibilityNodeInfosByViewId("com.android.systemui:id/"+id);
+     boolean visible=false;for(AccessibilityNodeInfo node:nodes){visible|=node.isVisibleToUser();node.recycle();}
+     if(visible)return "Heads-up notification visible";
+    }
+   }finally{overlay.recycle();}
+  }
+  return "";
+ }
  AccessibilityNodeInfo launcherRoot(){
+  if(auto!=null){String obstruction=interruption();if(!obstruction.isEmpty())throw new IllegalStateException("Launcher interrupted: "+obstruction);}
   AccessibilityNodeInfo rt=getRootInActiveWindow();if(rt!=null&&LauncherMap.HOME.equals(LauncherMap.str(rt.getPackageName())))return rt;if(rt!=null)rt.recycle();
   if(auto!=null)throw new IllegalStateException("Pixel Launcher is not visible.");
   for(AccessibilityWindowInfo win:getWindows()){if(win.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)continue;rt=win.getRoot();if(rt!=null&&LauncherMap.HOME.equals(LauncherMap.str(rt.getPackageName())))return rt;if(rt!=null)rt.recycle();}
@@ -93,10 +120,11 @@ public final class GestureLabService extends AccessibilityService {
   return prior==null?new GestureDescription.StrokeDescription(p,0,ms,more):prior.continueStroke(p,0,ms,more);
  }
  void send(GestureDescription.StrokeDescription stroke,Next done){
+  if(auto!=null){String obstruction=interruption();if(!obstruction.isEmpty()){finish(false,"Launcher interrupted: "+obstruction);return;}}
   int t=token;held=stroke.willContinue(); PathMeasure pm=new PathMeasure(stroke.getPath(),false);float[] a=new float[2],b=new float[2];pm.getPosTan(0,a,null);pm.getPosTan(pm.getLength(),b,null);
   trace("GESTURE "+Math.round(a[0])+","+Math.round(a[1])+" -> "+Math.round(b[0])+","+Math.round(b[1])+" ms="+stroke.getDuration()+" held="+stroke.willContinue());
   if(!dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(),new GestureResultCallback(){
-   @Override public void onCompleted(GestureDescription g){if(!running||token!=t)return;trace("ANDROID completed stroke");try{done.run();}catch(Exception e){if(held)performGlobalAction(GLOBAL_ACTION_BACK);finish(false,e.getMessage());}}
+   @Override public void onCompleted(GestureDescription g){if(!running||token!=t)return;trace("ANDROID completed stroke");try{done.run();}catch(Exception e){if(auto==null&&held)performGlobalAction(GLOBAL_ACTION_BACK);finish(false,e.getMessage());}}
    @Override public void onCancelled(GestureDescription g){if(running&&token==t){trace("ANDROID cancelled stroke");held=false;finish(false,"Android cancelled the gesture.");}}
   },h)){finish(false,"Android rejected the gesture.");}
  }
