@@ -13,7 +13,7 @@ final class AutomaticBuilder {
  final Set<String> blocked=new HashSet<>();
  final Map<String,Integer> attempts=new HashMap<>();
  AutomaticPlanner.Decision current;
- int moves,decisions,scans;
+ int moves,decisions,scans,removalBefore;
  boolean scanning;
  List<String> topologyExpected;
  List<LauncherMap.Screen> oldPages;
@@ -71,7 +71,7 @@ final class AutomaticBuilder {
    if(topologyExpected!=null){
     List<String> got=new ArrayList<>();for(LauncherMap.Screen p:s.pages)got.add(p.signature());
     if(!got.equals(topologyExpected)){topologyExpected=null;end(false,"Page topology changed unexpectedly; inspect the saved map.");return;}
-    topologyExpected=null;moves++;s.trace("Both page count and moved item verified.");
+    topologyExpected=null;if(current!=null&&current.kind==AutomaticPlanner.REMOVE&&!verifyRemovalCount()){end(false,"Duplicate count did not verify after page collapse.");return;}moves++;s.trace("Both page count and moved item verified.");
    }
   }else if(current!=null){moves++;attempts.remove(current.key());s.trace("VERIFIED "+current.describe());}
   current=null;s.attemptedDrag=false;s.expectedLanding=null;s.later(400,this::next);
@@ -81,7 +81,7 @@ final class AutomaticBuilder {
   if(s.mapStale){scan("Map needs reconciliation");return;}
   AutomaticPlanner.Outcome o=AutomaticPlanner.next(batches,s.pages,s.folders,blocked);
   if(o.move==null){end(o.complete,o.message);return;}
-  current=o.move;s.trace("IF "+o.message+" THEN "+current.describe());
+  current=o.move;removalBefore=0;s.trace("IF "+o.message+" THEN "+current.describe());
   EmptyCellVerifier.settled(s,live->{
    int p=s.findPage(live);
    if(p<0){int found=-1;for(int j=0;j<s.pages.size();j++)if(EmptyCellVerifier.canEnrich(s.pages.get(j),live)){if(found>=0){found=-1;break;}found=j;}
@@ -127,6 +127,14 @@ final class AutomaticBuilder {
  void prepare(){
   LauncherMap.Screen live=s.workspace();if(!live.signature().equals(s.pages.get(current.source).signature()))throw new IllegalStateException("Source page changed before pickup.");
   s.lastWorkspace=live;
+  if(current.kind==AutomaticPlanner.REMOVE){
+   removalBefore=AutomaticPlanner.copies(current.label,s.pages,s.folders);
+   AutomaticPlanner.Layout layout=new AutomaticPlanner.Layout(batches,s.pages);
+   String n=AutomaticPlanner.norm(current.label);
+   int survivors=layout.placed.getOrDefault(n,0)-(layout.belongs(current.source,n)?1:0);
+   if(removalBefore<2||survivors<1){s.finish(false,"No confirmed surviving shortcut in its batch; removal cancelled.");return;}
+   s.trace("COPY COUNT BEFORE "+current.label+": "+removalBefore);
+  }
   int c=Math.max(0,current.sourceCell),t=Math.max(0,current.targetCell);
   int kind=current.kind==AutomaticPlanner.REMOVE?TestSpec.REMOVE:current.kind==AutomaticPlanner.EXTRACT?TestSpec.EXTRACT_FOLDER:current.kind==AutomaticPlanner.DRAWER?TestSpec.EXTRACT_DRAWER:TestSpec.APP;
   s.spec=spec(kind,s.grid.row(c),s.grid.col(c),s.grid.row(t),s.grid.col(t),current.target-current.source,current.label);
@@ -235,7 +243,12 @@ final class AutomaticBuilder {
  void removal(LauncherMap.Screen before,LauncherMap.Screen after,LauncherMap.Item item){
   if(before.items.size()==1&&before.protectedCells.isEmpty()){List<LauncherMap.Screen> expected=new ArrayList<>(s.pages);expected.remove(current.source);s.pages.clear();s.pages.addAll(expected);shiftFolderKeys(current.source);expectTopology(expected,"Duplicate-only page may have disappeared");return;}
   if(!sameExcept(before,after,current.sourceCell,-1)||!after.free(s.grid.row(current.sourceCell),s.grid.col(current.sourceCell),1,1,null)){s.finish(false,"Duplicate removal not verified at source.");return;}
-  after.preserveProtection(before);s.pages.set(current.source,after);commitStep();
+  after.preserveProtection(before);s.pages.set(current.source,after);if(!verifyRemovalCount()){s.finish(false,"Duplicate count did not decrease by exactly one.");return;}commitStep();
+ }
+ boolean verifyRemovalCount(){
+  int after=AutomaticPlanner.copies(current.label,s.pages,s.folders);
+  s.trace("COPY COUNT "+current.label+": "+removalBefore+" -> "+after);
+  return removalBefore>=2&&after==removalBefore-1&&after>=1;
  }
  void commitStep(){s.writeCurrentMap();s.finish(true,"Source and target verified; CSV updated");}
  void end(boolean complete,String reason){

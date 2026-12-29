@@ -60,4 +60,4 @@ jobs:
           badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/home-organizer-lab.apk)
           grep -F "package: name='com.sett.homeorganizerlab' versionCode='$code' versionName='$version'" <<< "$badging"
           tag="home-organizer-lab-v$version"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-organizer-lab.apk dist/home-organizer-lab.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer V2 $version" --notes "Positive empty-cell preflight, protected unknown occupancy in CSV, settled widget scanning, and separate no-move cell probe in Gesture lab. Existing drag timings remain unchanged."
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-organizer-lab.apk dist/home-organizer-lab.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer V2 $version" --notes "Organize every batch first, then clean up duplicate shortcuts. Confirm a surviving copy and verify the shortcut count decreases by one after each removal. Existing drag timings and empty-cell preflight remain unchanged."

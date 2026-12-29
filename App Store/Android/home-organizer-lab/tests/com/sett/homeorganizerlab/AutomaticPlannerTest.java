@@ -36,6 +36,28 @@ public class AutomaticPlannerTest {
   p=Arrays.asList(page(app("A",0),app("B",1)),page(app("X",0)));
   d=next(two,p,folders,blocked);check(d.kind==AutomaticPlanner.MOVE&&d.label.equals("B")&&d.target==1,"Second batch starts later");
   p=Arrays.asList(page(app("A",0)),page(app("B",0)));p.get(0).protectedCells.add(1);d=next(batch("A","B"),p,folders,blocked);check(d.targetCell==2,"Protected cell cannot be picked as empty");
-  System.out.println("Automatic planner: 11 cases passed.");
+  // A duplicate must never trigger deletion while any selected app is missing.
+  p=Arrays.asList(page(app("A",0),app("A",1),app("C",2),app("X",3)),page(app("B",0),app("A",1)));
+  d=next(batch("A","B","C"),p,folders,blocked);check(d.kind==AutomaticPlanner.MOVE&&d.label.equals("X"),"Organize before duplicate cleanup");
+  p=Arrays.asList(page(app("A",0),app("A",1),app("A",2),app("C",3)),page(app("B",0),app("A",1)));
+  d=next(batch("A","B","C"),p,folders,blocked);check(d.kind==AutomaticPlanner.MOVE&&d.label.equals("A")&&d.target==1,"Relocate duplicate; do not delete before placement");
+  p=Arrays.asList(page(app("A",0),app("B",1),app("C",2),app("A",3)),page(app("A",0),app("B",1)));
+  d=next(batch("A","B","C"),p,folders,blocked);check(d.kind==AutomaticPlanner.REMOVE&&d.source==1,"Remove outside batch first");
+  check(AutomaticPlanner.copies("A",p,folders)==3,"Count all home shortcuts");
+  blocked.add(d.key());other=next(batch("A","B","C"),p,folders,blocked);check(other.kind==AutomaticPlanner.REMOVE&&!other.key().equals(d.key()),"Blocked removal does not stop other duplicates");blocked.clear();
+  p=Arrays.asList(page(app("A",0)),page(app("B",0),app("C",1),app("D",2),app("E",3)));
+  check(AutomaticPlanner.next(batch("A","B","C","D","E"),p,folders,blocked).complete,"No assigned page within a batch");
+  p=Arrays.asList(page(app("A",0),app("B",1)),page(f));
+  folders.put(CsvMap.key(1,f),info);
+  check(AutomaticPlanner.copies("A",p,folders)==2,"Count folder member as shortcut");
+  d=next(batch("A","B"),p,folders,blocked);check(d.kind==AutomaticPlanner.EXTRACT&&d.label.equals("A"),"Extract duplicate only after organization");
+  folders.clear();
+  p=Arrays.asList(page(app("A",0),app("B",1)),page(app("A",0),app("A",1),app("A",2)));
+  check(AutomaticPlanner.copies("A",p,folders)==4,"Four copies counted");
+  p=Arrays.asList(page(app("A",0),app("B",1)),page(app("A",0),app("A",1)));
+  check(AutomaticPlanner.copies("A",p,folders)==3,"Observed removal reduces count exactly one");
+  p=Arrays.asList(page(app("A",0),app("B",1)),page(app("Other",0)));
+  check(AutomaticPlanner.copies("A",p,folders)==1&&AutomaticPlanner.next(batch("A","B"),p,folders,blocked).complete,"Never remove last copy");
+  System.out.println("Automatic planner: placement, cleanup, and copy-count cases passed.");
  }
 }
