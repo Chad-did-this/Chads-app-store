@@ -1,6 +1,6 @@
-# Home Screen Organizer V2 1.0.4
+# Home Screen Organizer V2 1.0.5
 
-A new, independent Android app (com.sett.homeorganizerlab). It does not update or reuse the former organizer's run state. The first release is a physical gesture laboratory, not an unattended organizer. Each attempt is separately armed and run once; no automatic retries or background movement. Confirm pass/fail after seeing the result.
+A new, independent Android app (com.sett.homeorganizerlab). It does not update or reuse the former organizer's run state. The gesture laboratory remains a separate one-shot test interface. The Batches tab houses the automatic executor. Each manual gesture attempt is separately armed and run once. Confirm pass/fail after seeing the result.
 
 ## Gesture lab
 1. Enable only the Lab's Accessibility service, stop any active old organizer. Enable the optional Stop notification.
@@ -13,7 +13,7 @@ Tests: inspect visible screen, scan pages, left/right, open drawer, open folder,
 ## Batches
 Select installed apps by package/label, arrange batches, preview consecutive pages based on grid and scanned widget reservation, and save versioned text plans. One-app batch gives a mostly blank page; truly empty pages collapse on Pixel. Each batch fills capacity in any order; no per-app row or column is selected. Keep unrelated objects behind the batches in the intended eventual organizer.
 
-The batch executor is intentionally not armed in this first test edition until the user demonstrates and confirms the gestures. Physical gesture correctness is not implied by compiled APKs or planner tests.
+The Batches tab now includes Start Build and Stop Build. Start requires all nine gesture assessments and notification permission. The executor selects the next necessary item based on the current page map; it verifies landing and source, updates the CSV, retains unchanged folder scans, and rescans on ambiguity or page collapse. Widgets remain reserved; duplicate selected shortcuts are removed only after a canonical front copy is confirmed. No automatic run occurs on installation. Automatic widget verification retries settled accessibility reads rather than issuing another drag. The integrated automatic path requires real-device validation.
 
 Build uses SDK 35, Java 17 and the existing app store signing workflow. Runs locally without network or AI API.\n\nThe scanner writes an editable Current Layout.csv in Downloads/Home Screen Organizer V2 with page, A1–F4 cell, item type, label, widget span, folder page/member cell, bounds and status. It opens known folders and reads their visible contents. Unchanged cached folder locations are reused during the same service session. Verified moves update observed source/destination pages; ambiguous page collapse requires a new scan rather than inventing locations.\n
 

@@ -17,7 +17,7 @@ public final class GestureLabService extends AccessibilityService {
  WindowManager wm; LinearLayout control; TestSpec spec; LauncherMap.Grid grid;
  LauncherMap.Screen lastWorkspace; final List<LauncherMap.Screen> pages=new ArrayList<>();final Map<String,CsvMap.FolderInfo> folders=new LinkedHashMap<>();int mappedSource=-1;boolean mapStale,attemptedDrag;String mapLoadStatus="";LauncherMap.Screen expectedLanding;
  boolean running,held; int token; PrintWriter log; String logName="";
- SharedPreferences prefs;
+ SharedPreferences prefs; AutomaticBuilder auto;
  interface Next {void run();}
  @Override public void onServiceConnected(){instance=this;wm=(WindowManager)getSystemService(WINDOW_SERVICE);prefs=getSharedPreferences("lab",0);}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
@@ -59,7 +59,7 @@ public final class GestureLabService extends AccessibilityService {
   if(!show){nm.cancel(6061);return;}if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
   nm.createNotificationChannel(new NotificationChannel("lab","Gesture test controls",NotificationManager.IMPORTANCE_LOW));
   PendingIntent stop=PendingIntent.getBroadcast(this,0,new Intent(this,StopReceiver.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-  nm.notify(6061,new Notification.Builder(this,"lab").setSmallIcon(R.drawable.icon).setContentTitle("One gesture test running").addAction(new Notification.Action.Builder(null,"Stop",stop).build()).setOngoing(true).build());
+  nm.notify(6061,new Notification.Builder(this,"lab").setSmallIcon(R.drawable.icon).setContentTitle(auto==null?"One gesture test running":"Automatic batch build running").addAction(new Notification.Action.Builder(null,"Stop",stop).build()).setOngoing(true).build());
  }
  void trace(String msg){if(log!=null){log.println(LocalRecords.timestamp()+" | "+msg);log.flush();}}
  void closeLog(){if(log!=null){log.close();log=null;}}
@@ -72,16 +72,17 @@ public final class GestureLabService extends AccessibilityService {
   }catch(Exception e){finish(false,"Cannot start log: "+e.getMessage());}
  }
  void stop(String why){
-  if(running&&attemptedDrag)markMapStale();token++;if(held)performGlobalAction(GLOBAL_ACTION_BACK);held=false;running=false;hideControl();notification(false);trace("STOP "+why);closeLog();spec=null;
+  if(auto!=null){prefs.edit().putString("buildResult","Stopped: "+why).putString("buildLog",logName).apply();auto=null;}if(running&&attemptedDrag)markMapStale();token++;if(held)performGlobalAction(GLOBAL_ACTION_BACK);held=false;running=false;hideControl();notification(false);trace("STOP "+why);closeLog();spec=null;
  }
  void finish(boolean passed,String detail){
-  if(!running)return;if(!passed&&attemptedDrag)markMapStale();if(!passed&&held)performGlobalAction(GLOBAL_ACTION_BACK);trace((passed?"OBSERVED PASS ":"NOT VERIFIED ")+detail);closeLog();held=false;running=false;token++;notification(false);
+  if(!running)return;if(auto!=null){if(!passed&&attemptedDrag)markMapStale();if(!passed&&held)performGlobalAction(GLOBAL_ACTION_BACK);held=false;token++;auto.onResult(passed,detail==null?"Unknown error":detail);return;}if(!passed&&attemptedDrag)markMapStale();if(!passed&&held)performGlobalAction(GLOBAL_ACTION_BACK);trace((passed?"OBSERVED PASS ":"NOT VERIFIED ")+detail);closeLog();held=false;running=false;token++;notification(false);
   prefs.edit().putString("lastResult",TestSpec.NAMES[spec.kind]+": "+detail).putString("lastLog",logName).putInt("lastKind",spec.kind).putBoolean("lastObserved",passed).apply();
   showControl(passed?"Observed: "+detail:"Not verified: "+detail,false);
  }
  void later(long delay,Next done){int t=token;h.postDelayed(()->{if(running&&t==token)try{done.run();}catch(Exception e){finish(false,e.getMessage()==null?"Test failed":e.getMessage());}},delay);}
  AccessibilityNodeInfo launcherRoot(){
   AccessibilityNodeInfo rt=getRootInActiveWindow();if(rt!=null&&LauncherMap.HOME.equals(LauncherMap.str(rt.getPackageName())))return rt;if(rt!=null)rt.recycle();
+  if(auto!=null)throw new IllegalStateException("Pixel Launcher is not visible.");
   for(AccessibilityWindowInfo win:getWindows()){if(win.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)continue;rt=win.getRoot();if(rt!=null&&LauncherMap.HOME.equals(LauncherMap.str(rt.getPackageName())))return rt;if(rt!=null)rt.recycle();}
   throw new IllegalStateException("Pixel Launcher is not visible.");
  }
@@ -147,7 +148,7 @@ public final class GestureLabService extends AccessibilityService {
  }
  void scanForward(int swipes,int repeats){
   if(swipes>=24)throw new IllegalStateException("Could not establish right edge.");String before=workspace().signature();
-  swipe(true,()->{LauncherMap.Screen now=workspace();if(now.signature().equals(before)){if(repeats+1>=3){scanPageFolders(pages.size()-1,0);return;}scanForward(swipes+1,repeats+1);}else{pages.add(now);scanForward(swipes+1,0);}});
+  swipe(true,()->{LauncherMap.Screen now=workspace();if(now.signature().equals(before)){if(repeats+1>=3){if(auto!=null)auto.reuseFolders();scanPageFolders(pages.size()-1,0);return;}scanForward(swipes+1,repeats+1);}else{pages.add(now);scanForward(swipes+1,0);}});
  }
  void scanPageFolders(int pg,int index){
   LauncherMap.Screen expected=pages.get(pg),live=workspace();
@@ -186,17 +187,18 @@ public final class GestureLabService extends AccessibilityService {
   writeCurrentMap();String value=prefs.getString("inventory","");trace("PAGE MAP\n"+value);try{LocalRecords.save(this,"Inventory "+LocalRecords.timestamp()+".txt",value);}catch(Exception e){trace("Inventory export failed: "+e.getMessage());}finish(true,pages.size()+" pages recorded to CSV");
  }
  int findPage(LauncherMap.Screen current){int found=-1;for(int i=0;i<pages.size();i++)if(pages.get(i).signature().equals(current.signature())){if(found>=0)return -1;found=i;}return found;}
- void dragTest(LauncherMap.Screen from){
+ void dragTest(LauncherMap.Screen from){dragTest(from,null);}
+ void dragTest(LauncherMap.Screen from,LauncherMap.Item chosen){
   boolean removal=spec.kind==TestSpec.REMOVE,widget=spec.kind==TestSpec.WIDGET,external=spec.kind==TestSpec.EXTRACT_FOLDER||spec.kind==TestSpec.EXTRACT_DRAWER;
   String expected=spec.kind==TestSpec.EXTRACT_FOLDER?"Folder":spec.kind==TestSpec.EXTRACT_DRAWER?"Drawer":"Workspace";
   if(!from.panel.equals(expected))throw new IllegalStateException("Open "+expected+" before running the test.");
-  LauncherMap.Item item=from.pick(spec.label,widget?LauncherMap.WIDGET:LauncherMap.APP,spec.sourceRow,spec.sourceCol);
+  LauncherMap.Item item=chosen!=null?chosen:from.pick(spec.label,widget?LauncherMap.WIDGET:LauncherMap.APP,spec.sourceRow,spec.sourceCol);
   if(!external)lastWorkspace=from;
   LauncherMap.Screen source=external?lastWorkspace:from;
   if(source==null)throw new IllegalStateException("Inspect the home page before opening the source panel.");mappedSource=mapStale?-1:findPage(source);
   int rs=1,cs=1;if(widget){if(item.cells.isEmpty())throw new IllegalStateException("Widget footprint not visible.");int minr=grid.rows,maxr=0,minc=grid.columns,maxc=0;for(int cell:item.cells){minr=Math.min(minr,grid.row(cell));maxr=Math.max(maxr,grid.row(cell));minc=Math.min(minc,grid.col(cell));maxc=Math.max(maxc,grid.col(cell));}rs=maxr-minr+1;cs=maxc-minc+1;}
   final int spanR=rs,spanC=cs;
-  if(!removal){LauncherMap.Screen dest=source;if(spec.delta!=0){int pg=mappedSource;int requested=pg+spec.delta;if(pg<0||requested<0||requested>=pages.size())throw new IllegalStateException("Scan all pages first to verify the source and destination.");dest=pages.get(requested);}
+  if(!removal){LauncherMap.Screen dest=source;if(spec.delta!=0){int pg=mappedSource;int requested=pg+spec.delta;if(pg<0||requested<0||requested>pages.size()||(requested==pages.size()&&auto==null))throw new IllegalStateException("Scan all pages first to verify the source and destination.");dest=requested==pages.size()?auto.emptyPage():pages.get(requested);}
    if(!dest.free(spec.targetRow,spec.targetCol,rs,cs,external||spec.delta!=0?null:item))throw new IllegalStateException("Destination is occupied or widget will not fit. Choose an empty square.");expectedLanding=dest;
   }
   float ax=item.bounds.exactCenterX(),ay=widget?item.bounds.exactCenterY():item.bounds.top+item.bounds.height()*.40f;
@@ -236,22 +238,27 @@ public final class GestureLabService extends AccessibilityService {
    });
   });
  }
- void verifyLanding(LauncherMap.Item item,int rs,int cs){verifyLanding(item,rs,cs,false);}
+ void verifyLanding(LauncherMap.Item item,int rs,int cs){verifyLanding(item,rs,cs,0);}
  List<String> nonWidgetSignature(LauncherMap.Screen page){
   List<String> values=new ArrayList<>();for(LauncherMap.Item i:page.items)if(i.type!=LauncherMap.WIDGET)values.add(i.type+"|"+i.name+"|"+i.cells);Collections.sort(values);return values;
  }
- void verifyLanding(LauncherMap.Item item,int rs,int cs,boolean dismissed){
+ void verifyLanding(LauncherMap.Item item,int rs,int cs,int tries){
+  boolean dismissed=tries>0;
   LauncherMap.Screen after;
   try{after=workspace();}catch(IllegalStateException ex){
-   if(item.type==LauncherMap.WIDGET&&!dismissed){dismissWidgetResize(item,rs,cs);return;}throw ex;
+   if(item.type==LauncherMap.WIDGET&&!dismissed){dismissWidgetResize(item,rs,cs);return;}if(item.type==LauncherMap.WIDGET&&tries<4){later(1400,()->verifyLanding(item,rs,cs,tries+1));return;}throw ex;
   }
   trace("AFTER "+after.describe());int target=(spec.targetRow-1)*grid.columns+spec.targetCol-1;
   boolean context=item.type!=LauncherMap.WIDGET||expectedLanding==null||nonWidgetSignature(expectedLanding).equals(nonWidgetSignature(after));
-  if(!context&&dismissed){finish(false,"Destination page or surrounding apps changed; widget needs manual inspection.");return;}
+  if(!context&&dismissed){if(item.type==LauncherMap.WIDGET&&tries<4){later(1200,()->verifyLanding(item,rs,cs,tries+1));return;}finish(false,"Destination page or surrounding apps changed; widget needs manual inspection.");return;}
   for(LauncherMap.Item i:after.items)if(i.type==item.type&&i.name.equalsIgnoreCase(item.name)&&i.cells.contains(target)){
-   boolean exact=true;if(item.type==LauncherMap.WIDGET)for(int r=0;r<rs;r++)for(int c=0;c<cs;c++)if(!i.cells.contains(target+r*grid.columns+c))exact=false;
-   if(exact&&context){updateLandingMap(after,item,rs,cs);return;}
-   if(item.type!=LauncherMap.WIDGET||dismissed){finish(false,"Widget footprint differs");return;}
+   boolean exact=true;if(item.type==LauncherMap.WIDGET){
+     Set<Integer> footprint=new HashSet<>();for(int r=0;r<rs;r++)for(int c=0;c<cs;c++)footprint.add(target+r*grid.columns+c);
+     exact=i.cells.equals(footprint);
+     if(spec.delta==0)for(int sourceCell:item.cells)if(!footprint.contains(sourceCell))for(LauncherMap.Item other:after.items)if(other.cells.contains(sourceCell))exact=false;
+    }
+   if(exact&&context){if(auto!=null){auto.landing(after,item);return;}updateLandingMap(after,item,rs,cs);return;}
+   if(item.type!=LauncherMap.WIDGET){finish(false,"Target footprint differs");return;}if(dismissed&&tries>=4){finish(false,"Widget footprint differs");return;}
   }
   if(item.type==LauncherMap.WIDGET&&!dismissed){
    // Pixel keeps a widget in edit/resize mode after a successful drag;
@@ -259,12 +266,13 @@ public final class GestureLabService extends AccessibilityService {
    // read the actual cells again; never issue a second drag automatically.
    dismissWidgetResize(item,rs,cs);return;
   }
+  if(item.type==LauncherMap.WIDGET&&tries<4){trace("WIDGET VERIFY host temporarily absent; wait for settled launcher tree, no additional drag.");later(1500,()->verifyLanding(item,rs,cs,tries+1));return;}
   finish(false,"Target not observed; inspect actual landing.");
  }
  void dismissWidgetResize(LauncherMap.Item item,int rs,int cs){
   AccessibilityNodeInfo root=launcherRoot();root.recycle();
   trace("WIDGET VERIFY dismiss resize mode and verify the same page again.");
-  performGlobalAction(GLOBAL_ACTION_BACK);later(750,()->verifyLanding(item,rs,cs,true));
+  performGlobalAction(GLOBAL_ACTION_BACK);later(1500,()->verifyLanding(item,rs,cs,1));
  }
  void invalidateFolderPage(int page){folders.keySet().removeIf(key->key.startsWith(page+"|"));}
  void updateLandingMap(LauncherMap.Screen after,LauncherMap.Item item,int rs,int cs){
@@ -308,7 +316,7 @@ public final class GestureLabService extends AccessibilityService {
    GestureDescription.StrokeDescription pause=segment(hover,tx,ty,tx,ty,300,true);send(pause,()->{
     Rect check=removeTarget();if(check==null||!check.contains((int)tx,(int)ty)){retreat(pause,tx,ty,ax,ay);return;}
     send(segment(pause,tx,ty,tx,ty,120,false),()->later(850,()->{
-     LauncherMap.Screen after=workspace();trace("AFTER "+after.describe());long before=source.items.stream().filter(i->i.name.equalsIgnoreCase(item.name)).count(),now=after.items.stream().filter(i->i.name.equalsIgnoreCase(item.name)).count();if(now==before-1&&mappedSource>=0&&after.items.size()>0){pages.set(mappedSource,after);writeCurrentMap();}else if(now==before-1){markMapStale();}finish(now==before-1,now==before-1?"One shortcut removed, not uninstalled":"Removal needs manual verification");
+     LauncherMap.Screen after=workspace();trace("AFTER "+after.describe());if(auto!=null){auto.removal(source,after,item);return;}long before=source.items.stream().filter(i->i.name.equalsIgnoreCase(item.name)).count(),now=after.items.stream().filter(i->i.name.equalsIgnoreCase(item.name)).count();if(now==before-1&&mappedSource>=0&&after.items.size()>0){pages.set(mappedSource,after);writeCurrentMap();}else if(now==before-1){markMapStale();}finish(now==before-1,now==before-1?"One shortcut removed, not uninstalled":"Removal needs manual verification");
     }));
    });
   });
