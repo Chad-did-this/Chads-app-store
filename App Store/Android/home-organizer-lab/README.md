@@ -1,4 +1,4 @@
-# Home Screen Organizer V2 1.0.9
+# Home Screen Organizer V2 1.0.10
 
 A new, independent Android app (com.sett.homeorganizerlab). It does not update or reuse the former organizer's run state. The gesture laboratory remains a separate one-shot test interface. The Batches tab houses the automatic executor. Each manual gesture attempt is separately armed and run once. Confirm pass/fail after seeing the result.
 
@@ -32,3 +32,5 @@ The scanner writes an editable Current Layout.csv in Downloads/Home Screen Organ
 1.0.8: If the explicit left Remove control is not yet visible after pickup, keep the same contact held and recheck every 350 ms for up to 1400 ms. All original pickup, drag and release geometry and explicit Remove verification remain unchanged.
 
 1.0.9: Android cancelled the extra continued hold on the device. Put the extra 1400 ms settle into the original removal pickup stroke so there is no new wait-stroke dispatch. Keep the original explicit Remove check and do not change normal app moves.
+
+1.0.10: Restore original pickup timing and use the diagonal removal lift measured from the user's saved touch-stroke recording, mirrored toward the screen center near right/bottom edges. Keep the exact explicit Remove verification and original drag/drop gestures for all other operations.

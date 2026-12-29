@@ -32,7 +32,7 @@ public final class MainActivity extends Activity {
  int num(EditText e){return Integer.parseInt(e.getText().toString().trim());}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);p=getSharedPreferences("lab",0);loadBatches();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(14),dp(10),dp(14),dp(10));setContentView(root);
-  root.addView(text("Home Screen Organizer V2",26,INK));TextView badge=text("1.0.9 • Extended removal pickup",13,ACCENT);root.addView(badge);
+  root.addView(text("Home Screen Organizer V2",26,INK));TextView badge=text("1.0.10 • Recorded diagonal removal",13,ACCENT);root.addView(badge);
   top=new LinearLayout(this);root.addView(top);String[] tabs={"Gesture lab","Batches","Inventory"};
   for(int i=0;i<tabs.length;i++){final int tab=i;top.addView(button(tabs[i],v->switchTab(tab)),new LinearLayout.LayoutParams(0,-2,1));}
   ScrollView scroll=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));switchTab(0);

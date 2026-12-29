@@ -15,6 +15,12 @@ public class MapAndGestureTest {
   float[] upper=GestureGeometry.folderExit(400,1700,30,1000,1050,2050,1080,2400,297);
   check(upper[1]<1000&&upper[1]>=2400*.19f);
   try{GestureGeometry.folderExit(540,1200,0,0,1080,2400,1080,2400,297);throw new AssertionError();}catch(IllegalStateException expected){}
-  System.out.println("Editable CSV and folder exit geometry tests passed.");
+  float[] removeLeft=GestureGeometry.removalPickup(153,795,1080,2400,100);
+  check(removeLeft[0]==253&&removeLeft[1]==895);
+  float[] removeRight=GestureGeometry.removalPickup(923,255,1080,2400,100);
+  check(removeRight[0]==823&&removeRight[1]>=288);
+  float[] removeBottom=GestureGeometry.removalPickup(923,1590,1080,2400,100);
+  check(removeBottom[0]==823&&removeBottom[1]==1490);
+  System.out.println("Editable CSV, folder exit, and recorded diagonal removal geometry tests passed.");
  }
 }

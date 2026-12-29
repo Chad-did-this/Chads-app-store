@@ -204,17 +204,18 @@ public final class GestureLabService extends AccessibilityService {
    if(!dest.free(spec.targetRow,spec.targetCol,rs,cs,external||spec.delta!=0?null:item))throw new IllegalStateException("Destination is occupied or widget will not fit. Choose an empty square.");expectedLanding=dest;
   }
   float ax=item.bounds.exactCenterX(),ay=widget?item.bounds.exactCenterY():item.bounds.top+item.bounds.height()*.40f;
-  float lx=external?grid.width*.5f:ax,ly=external?grid.height*.49f:Math.max(grid.height*.19f,ay-dp(75));if(removal){lx=ax;ly=ay<grid.height*.65f?Math.min(grid.height*.70f,ay+dp(85)):ay-dp(85);}
+  float lx=external?grid.width*.5f:ax,ly=external?grid.height*.49f:Math.max(grid.height*.19f,ay-dp(75));if(removal){
+   float[] waypoint=GestureGeometry.removalPickup(ax,ay,grid.width,grid.height,dp(34));
+   lx=waypoint[0];ly=waypoint[1];trace("REMOVE PICKUP: recorded diagonal lift to "+Math.round(lx)+","+Math.round(ly));
+  }
   if(spec.kind==TestSpec.EXTRACT_FOLDER){
    float[] exit=GestureGeometry.folderExit(ax,ay,from.region.left,from.region.top,from.region.right,from.region.bottom,grid.width,grid.height,dp(95));
    lx=exit[0];ly=exit[1];trace("FOLDER EXIT actual panel="+from.region+" waypoint="+Math.round(lx)+","+Math.round(ly));
   }
   if(spec.kind!=TestSpec.EXTRACT_FOLDER&&Math.hypot(lx-ax,ly-ay)<dp(28))ly=Math.min(grid.height*.72f,ay+dp(95));
   final float x=lx,y=ly;Path path=new Path();path.moveTo(ax,ay);float speed=Math.max(.5f,(float)Math.hypot(lx-ax,ly-ay)/spec.lift);
-  long pickupSettle=spec.settle+(removal?1400:0);
-  if(removal)trace("REMOVE PICKUP: 1400 ms extra settle within the original held stroke");
-  dwell(path,ax,ay,speed*spec.hold);path.lineTo(x,y);dwell(path,x,y,speed*pickupSettle);
-  GestureDescription.StrokeDescription pick=new GestureDescription.StrokeDescription(path,0,spec.hold+spec.lift+pickupSettle,true);
+  dwell(path,ax,ay,speed*spec.hold);path.lineTo(x,y);dwell(path,x,y,speed*spec.settle);
+  GestureDescription.StrokeDescription pick=new GestureDescription.StrokeDescription(path,0,spec.hold+spec.lift+spec.settle,true);
   attemptedDrag=true;send(pick,()->{if(removal){remove(pick,x,y,item,source);return;}if(spec.kind==TestSpec.EXTRACT_FOLDER){awaitFolderExit(pick,x,y,item,spanR,spanC,0);return;}if(external&&panelStillOpen(expected)){abortHeld(pick,x,y,"Source panel did not close; pickup not verified.");return;}route(pick,x,y,item,spec.delta,spanR,spanC);});
  }
  void awaitFolderExit(GestureDescription.StrokeDescription st,float x,float y,LauncherMap.Item item,int rs,int cs,int attempt){
@@ -317,7 +318,7 @@ public final class GestureLabService extends AccessibilityService {
  }
  Rect removeTarget(){AccessibilityNodeInfo rt=launcherRoot();try{return removeTarget(rt,0);}finally{rt.recycle();}}
  void remove(GestureDescription.StrokeDescription st,float ax,float ay,LauncherMap.Item item,LauncherMap.Screen source){
-  Rect r=removeTarget();if(r==null){abortHeld(st,ax,ay,"Left Remove control not visible after extended pickup; no release on removal target.");return;}
+  Rect r=removeTarget();if(r==null){abortHeld(st,ax,ay,"Left Remove control not visible after recorded diagonal pickup; no release on removal target.");return;}
   float tx=r.exactCenterX(),ty=r.exactCenterY();trace("Verified explicit Remove control "+r);
   GestureDescription.StrokeDescription hover=segment(st,ax,ay,tx,ty,650,true);send(hover,()->{
    Rect live=removeTarget();if(live==null||!live.contains((int)tx,(int)ty)){retreat(hover,tx,ty,ax,ay);return;}
