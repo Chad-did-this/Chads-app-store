@@ -278,5 +278,15 @@
     "releasePrefix": "files-launcher-v",
     "asset": "files-launcher.apk",
     "packageId": "com.sett.fileslauncher"
+  },
+  {
+    "id": "home-organizer-v3",
+    "platform": "android",
+    "name": "Home Screen Organizer V3",
+    "description": "Independent streamlined Pixel organizer using the tested V2 gesture mechanics. Import versioned plans, organize app batches, verify each move and recover after interruptions. No Gesture Lab interface.",
+    "category": "App Management",
+    "releasePrefix": "home-organizer-v3-v",
+    "asset": "home-organizer-v3.apk",
+    "packageId": "com.sett.homeorganizerv3"
   }
 ]

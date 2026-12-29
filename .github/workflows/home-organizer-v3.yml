@@ -1,0 +1,67 @@
+name: Home Screen Organizer V3 APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/home-organizer-v3/**'
+      - '.github/workflows/home-organizer-v3.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: home-organizer-v3
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Check batch planning
+        run: |
+          cd "App Store/Android/home-organizer-v3"
+          mkdir -p build/test
+          javac -d build/test src/com/sett/homeorganizerlab/BatchPlanner.java src/com/sett/homeorganizerlab/CsvRows.java src/com/sett/homeorganizerlab/GestureGeometry.java src/com/sett/homeorganizerlab/EmptyCellRules.java tests/com/sett/homeorganizerlab/EmptyCellRulesTest.java tests/com/sett/homeorganizerlab/BatchPlannerTest.java tests/com/sett/homeorganizerlab/MapAndGestureTest.java
+          java -cp build/test com.sett.homeorganizerlab.BatchPlannerTest
+          java -cp build/test com.sett.homeorganizerlab.MapAndGestureTest
+          java -cp build/test com.sett.homeorganizerlab.EmptyCellRulesTest
+          javac -d build/test src/com/sett/homeorganizerlab/RecoveryPolicy.java tests/com/sett/homeorganizerlab/RecoveryPolicyTest.java
+          java -cp build/test com.sett.homeorganizerlab.RecoveryPolicyTest
+          javac -d build/test src/com/sett/homeorganizerlab/PlanImporter.java tests/com/sett/homeorganizerlab/PlanImporterTest.java
+          java -cp build/test com.sett.homeorganizerlab.PlanImporterTest
+          JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -cp "$JAR:build/test" -d build/test tests/stubs/android/graphics/Rect.java src/com/sett/homeorganizerlab/LauncherMap.java src/com/sett/homeorganizerlab/CsvMap.java src/com/sett/homeorganizerlab/AutomaticPlanner.java tests/com/sett/homeorganizerlab/CsvMapRoundTripTest.java tests/com/sett/homeorganizerlab/AutomaticPlannerTest.java
+          java -cp "build/test:$JAR" com.sett.homeorganizerlab.CsvMapRoundTripTest
+          java -cp "build/test:$JAR" com.sett.homeorganizerlab.AutomaticPlannerTest
+      - name: Build
+        run: bash "App Store/Android/home-organizer-v3/build.sh" --unsigned
+      - name: Sign
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/home-organizer-v3/build/aligned.apk" dist/home-organizer-v3.apk
+      - name: Verify
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/home-organizer-v3.apk
+          (cd dist && sha256sum home-organizer-v3.apk > home-organizer-v3.apk.sha256)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "App Store/Android/home-organizer-v3/AndroidManifest.xml")
+          test -n "$version"
+          code=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "App Store/Android/home-organizer-v3/AndroidManifest.xml")
+          test "$code" = "${version##*.}"
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/home-organizer-v3.apk)
+          grep -F "package: name='com.sett.homeorganizerv3' versionCode='$code' versionName='$version'" <<< "$badging"
+          tag="home-organizer-v3-v$version"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/home-organizer-v3.apk dist/home-organizer-v3.apk.sha256 --target "$GITHUB_SHA" --title "Home Screen Organizer V3 $version" --notes "Separate V3 app with simplified batch interface, V2/V3 plan import, unchanged gesture mechanics, local logs and independent app data."
