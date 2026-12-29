@@ -27,7 +27,7 @@ final class AutomaticBuilder {
  void start() throws Exception {
   if(s.running)throw new IllegalStateException("Stop the previous test first.");
   if(batches.isEmpty())throw new IllegalArgumentException("Add a batch first.");
-  for(int i=2;i<TestSpec.NAMES.length;i++)if(!"PASS".equals(s.prefs.getString("test."+i,"")))throw new IllegalStateException("Confirm "+TestSpec.NAMES[i]+" in Gesture lab first.");
+  for(int i=2;i<=TestSpec.REMOVE;i++)if(!"PASS".equals(s.prefs.getString("test."+i,"")))throw new IllegalStateException("Confirm "+TestSpec.NAMES[i]+" in Gesture lab first.");
   if(Build.VERSION.SDK_INT>=33&&s.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)throw new IllegalStateException("Allow the Stop notification first.");
   android.util.DisplayMetrics m=new android.util.DisplayMetrics();s.wm.getDefaultDisplay().getRealMetrics(m);
   if(m.widthPixels>=m.heightPixels)throw new IllegalStateException("Hold the phone upright before starting.");
@@ -50,8 +50,8 @@ final class AutomaticBuilder {
   if(oldPages==null)return;s.folders.clear();
   for(int p=0;p<s.pages.size();p++){
    LauncherMap.Screen now=s.pages.get(p);int old=-1;
-   for(int j=0;j<oldPages.size();j++)if(oldPages.get(j).signature().equals(now.signature())){if(old>=0){old=-1;break;}old=j;}
-   if(old<0)continue;for(LauncherMap.Item f:now.items)if(f.type==LauncherMap.FOLDER){
+   for(int j=0;j<oldPages.size();j++)if(oldPages.get(j).signature().equals(now.signature())||EmptyCellVerifier.canEnrich(oldPages.get(j),now)){if(old>=0){old=-1;break;}old=j;}
+   if(old<0)continue;now.preserveProtection(oldPages.get(old));for(LauncherMap.Item f:now.items)if(f.type==LauncherMap.FOLDER){
     CsvMap.FolderInfo info=oldFolders.get(CsvMap.key(old,f));if(info!=null&&!info.screens.isEmpty())s.folders.put(CsvMap.key(p,f),info);
    }
   }
@@ -82,16 +82,45 @@ final class AutomaticBuilder {
   AutomaticPlanner.Outcome o=AutomaticPlanner.next(batches,s.pages,s.folders,blocked);
   if(o.move==null){end(o.complete,o.message);return;}
   current=o.move;s.trace("IF "+o.message+" THEN "+current.describe());
-  int p=s.findPage(s.workspace());if(p<0){s.finish(false,"Current page does not match the saved map.");return;}
-  navigate(p,current.source,this::prepare);
+  EmptyCellVerifier.settled(s,live->{
+   int p=s.findPage(live);
+   if(p<0){int found=-1;for(int j=0;j<s.pages.size();j++)if(EmptyCellVerifier.canEnrich(s.pages.get(j),live)){if(found>=0){found=-1;break;}found=j;}
+    if(found<0){s.finish(false,"Current page does not match the saved map.");return;}
+    updateObserved(found,live);replan("Newly observed objects on current page");return;
+   }
+   if(current.kind==AutomaticPlanner.REMOVE||current.target==s.pages.size()){navigate(p,current.source,this::prepare);return;}
+   navigate(p,current.target,this::verifyDestination);
+  });
+ }
+ void replan(String why){s.trace("REPLAN "+why);current=null;s.attemptedDrag=false;s.expectedLanding=null;s.later(200,this::next);}
+ void updateObserved(int p,LauncherMap.Screen page){
+  LauncherMap.Screen old=s.pages.get(p);page.preserveProtection(old);if(!old.signature().equals(page.signature()))s.trace("Observed additional objects on P"+(p+1)+"; updating map.");
+  s.pages.set(p,page);
+ }
+ void verifyDestination(){
+  final int p=current.target,c=current.targetCell;final int row=s.grid.row(c),col=s.grid.col(c);
+  EmptyCellVerifier.probe(s,row,col,false,(empty,live,reason)->{
+   LauncherMap.Screen old=s.pages.get(p);
+   if(!old.signature().equals(live.signature())&&!EmptyCellVerifier.canEnrich(old,live))throw new IllegalStateException("Destination page changed during preflight.");
+   updateObserved(p,live);
+   if(!empty){
+    if(live.free(row,col,1,1,null))live.protectedCells.add(c);
+    s.trace("BLOCK P"+(p+1)+" "+CsvMap.cell(row,col)+": "+reason+"; choose another destination without dragging.");
+    s.writeCurrentMap();replan("Target not proven empty");return;
+   }
+   if(!live.free(row,col,1,1,null)){s.writeCurrentMap();replan("Destination remains protected");return;}
+   s.trace("PRE-FLIGHT PASS P"+(p+1)+" "+CsvMap.cell(row,col));if(!old.signature().equals(live.signature()))s.writeCurrentMap();
+   navigate(p,current.source,this::prepare);
+  });
  }
  void navigate(int from,int to,GestureLabService.Next ready){
   if(from==to){ready.run();return;}int p=from+(to>from?1:-1);
   if(p<0||p>=s.pages.size())throw new IllegalStateException("Requested page outside map.");
-  s.swipe(to>from,()->{
-   if(!s.workspace().signature().equals(s.pages.get(p).signature()))throw new IllegalStateException("Page mismatch while navigating to source.");
+  s.swipe(to>from,()->EmptyCellVerifier.settled(s,live->{
+   LauncherMap.Screen old=s.pages.get(p);
+   if(!live.signature().equals(old.signature())){if(!EmptyCellVerifier.canEnrich(old,live))throw new IllegalStateException("Page mismatch while navigating.");updateObserved(p,live);s.writeCurrentMap();}
    navigate(p,to,ready);
-  });
+  }));
  }
  String folderKey(int p,int c){for(LauncherMap.Item f:s.pages.get(p).items)if(f.type==LauncherMap.FOLDER&&f.cells.contains(c))return CsvMap.key(p,f);return "";}
  LauncherMap.Item at(LauncherMap.Screen page,int c,int type){for(LauncherMap.Item i:page.items)if(i.cells.contains(c)&&i.type==type)return i;throw new IllegalStateException("Saved source cell not observed.");}
@@ -137,10 +166,10 @@ final class AutomaticBuilder {
    reconcile(source,after,after,item);return;
   }
   if(!sameExcept(target,after,-1,d.targetCell)){s.finish(false,"Wrong destination page or surrounding items changed.");return;}
-  boolean collapse=(d.kind==AutomaticPlanner.MOVE||d.kind==AutomaticPlanner.FOLDER)&&source.items.size()==1;
+  boolean collapse=(d.kind==AutomaticPlanner.MOVE||d.kind==AutomaticPlanner.FOLDER)&&source.items.size()==1&&source.protectedCells.isEmpty();
   if(collapse){
    List<LauncherMap.Screen> expected=new ArrayList<>(s.pages);
-   if(d.target==expected.size())expected.add(after);else expected.set(d.target,after);
+   after.preserveProtection(target);if(d.target==expected.size())expected.add(after);else expected.set(d.target,after);
    expected.remove(d.source);migrateFolder(item,after);s.pages.clear();s.pages.addAll(expected);shiftFolderKeys(d.source);
    expectTopology(expected,"Source page may have disappeared");return;
   }
@@ -148,8 +177,11 @@ final class AutomaticBuilder {
  }
  void backToSource(LauncherMap.Screen dest,LauncherMap.Item item,int at){
   int target=current.source;
-  if(at!=target){int p=at+(target>at?1:-1);s.swipe(target>at,()->{if(p!=target&&!s.workspace().signature().equals(s.pages.get(p).signature()))throw new IllegalStateException("Unexpected page during source verification.");backToSource(dest,item,p);});return;}
-  LauncherMap.Screen old=s.pages.get(target),now=s.workspace();
+  if(at!=target){int p=at+(target>at?1:-1);s.swipe(target>at,()->EmptyCellVerifier.settled(s,live->{if(p!=target&&!live.signature().equals(s.pages.get(p).signature()))throw new IllegalStateException("Unexpected page during source verification.");backToSource(dest,item,p);}));return;}
+  EmptyCellVerifier.settled(s,now->sourceObserved(dest,item,target,now));
+ }
+ void sourceObserved(LauncherMap.Screen dest,LauncherMap.Item item,int target,LauncherMap.Screen now){
+  LauncherMap.Screen old=s.pages.get(target);
   int skip=current.kind==AutomaticPlanner.DRAWER?-1:current.sourceCell;
   if(!sameExcept(old,now,skip,current.kind==AutomaticPlanner.EXTRACT?skip:-1)){s.finish(false,"Unexpected source changes.");return;}
   if((current.kind==AutomaticPlanner.MOVE||current.kind==AutomaticPlanner.FOLDER)&&!now.free(s.grid.row(skip),s.grid.col(skip),1,1,null)){s.finish(false,"Source cell not empty.");return;}
@@ -172,7 +204,7 @@ final class AutomaticBuilder {
  void reconcile(LauncherMap.Screen old,LauncherMap.Screen now,LauncherMap.Screen dest,LauncherMap.Item item){
   AutomaticPlanner.Decision d=current;migrateFolder(item,dest);
   CsvMap.FolderInfo previous=null;if(d.kind==AutomaticPlanner.EXTRACT)previous=s.folders.remove(folderKey(d.source,d.sourceCell));
-  s.pages.set(d.source,now);if(d.target==s.pages.size())s.pages.add(dest);else s.pages.set(d.target,dest);
+  now.preserveProtection(old);if(d.target<s.pages.size()&&d.target!=d.source)dest.preserveProtection(s.pages.get(d.target));s.pages.set(d.source,now);if(d.target==s.pages.size())s.pages.add(dest);else s.pages.set(d.target,dest);
   if(d.kind==AutomaticPlanner.EXTRACT){
    final CsvMap.FolderInfo before=previous;LauncherMap.Item f=null;
    for(LauncherMap.Item i:now.items)if(i.type==LauncherMap.FOLDER&&i.cells.contains(d.sourceCell))f=i;
@@ -201,9 +233,9 @@ final class AutomaticBuilder {
   s.send(s.segment(null,x,y,r.left+r.width()*.2f,y,350,false),()->s.later(500,()->readChangedFolder(folder,before,fresh,n+1,seen)));
  }
  void removal(LauncherMap.Screen before,LauncherMap.Screen after,LauncherMap.Item item){
-  if(before.items.size()==1){List<LauncherMap.Screen> expected=new ArrayList<>(s.pages);expected.remove(current.source);s.pages.clear();s.pages.addAll(expected);shiftFolderKeys(current.source);expectTopology(expected,"Duplicate-only page may have disappeared");return;}
+  if(before.items.size()==1&&before.protectedCells.isEmpty()){List<LauncherMap.Screen> expected=new ArrayList<>(s.pages);expected.remove(current.source);s.pages.clear();s.pages.addAll(expected);shiftFolderKeys(current.source);expectTopology(expected,"Duplicate-only page may have disappeared");return;}
   if(!sameExcept(before,after,current.sourceCell,-1)||!after.free(s.grid.row(current.sourceCell),s.grid.col(current.sourceCell),1,1,null)){s.finish(false,"Duplicate removal not verified at source.");return;}
-  s.pages.set(current.source,after);commitStep();
+  after.preserveProtection(before);s.pages.set(current.source,after);commitStep();
  }
  void commitStep(){s.writeCurrentMap();s.finish(true,"Source and target verified; CSV updated");}
  void end(boolean complete,String reason){

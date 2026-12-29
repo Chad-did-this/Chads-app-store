@@ -1,4 +1,4 @@
-# Home Screen Organizer V2 1.0.5
+# Home Screen Organizer V2 1.0.6
 
 A new, independent Android app (com.sett.homeorganizerlab). It does not update or reuse the former organizer's run state. The gesture laboratory remains a separate one-shot test interface. The Batches tab houses the automatic executor. Each manual gesture attempt is separately armed and run once. Confirm pass/fail after seeing the result.
 
@@ -15,8 +15,14 @@ Select installed apps by package/label, arrange batches, preview consecutive pag
 
 The Batches tab now includes Start Build and Stop Build. Start requires all nine gesture assessments and notification permission. The executor selects the next necessary item based on the current page map; it verifies landing and source, updates the CSV, retains unchanged folder scans, and rescans on ambiguity or page collapse. Widgets remain reserved; duplicate selected shortcuts are removed only after a canonical front copy is confirmed. No automatic run occurs on installation. Automatic widget verification retries settled accessibility reads rather than issuing another drag. The integrated automatic path requires real-device validation.
 
-Build uses SDK 35, Java 17 and the existing app store signing workflow. Runs locally without network or AI API.\n\nThe scanner writes an editable Current Layout.csv in Downloads/Home Screen Organizer V2 with page, A1–F4 cell, item type, label, widget span, folder page/member cell, bounds and status. It opens known folders and reads their visible contents. Unchanged cached folder locations are reused during the same service session. Verified moves update observed source/destination pages; ambiguous page collapse requires a new scan rather than inventing locations.\n
+Build uses SDK 35, Java 17 and the existing app store signing workflow. Runs locally without network or AI API.
+
+The scanner writes an editable Current Layout.csv in Downloads/Home Screen Organizer V2 with page, A1–F4 cell, item type, label, widget span, folder page/member cell, bounds and status. It opens known folders and reads their visible contents. Unchanged cached folder locations are reused during the same service session. Verified moves update observed source/destination pages; ambiguous page collapse requires a new scan rather than inventing locations.
+
 
 1.0.3: Scan begins with Home. A previous-page swipe that opens Google Discover is treated as a left boundary only after Home returns to the matching launcher page. The feed is never recorded as a workspace page.
 
 1.0.4: compute folder pickup exit from visible folder bounds; verify that the folder closes before routing. Widget verification closes resize mode once and rereads the same workspace if the target is temporarily inaccessible. Reload the editable CSV on arm, preserving distinct widget footprints and scanned folder members. Invalid or stale maps require a scan before cross-page tests. Affected folder caches are invalidated by page rather than clearing unrelated folders.
+
+
+1.0.6: Positive empty-cell preflight. Two settled workspace observations before scanning/placement, then a non-moving long press on the intended empty cell. Only the Pixel wallpaper container plus Wallpaper & style, Widgets, and Home settings menu proves an empty cell. Widget resize mode or any other result blocks the cell, which is recorded as Protected when no item is visible. Cached folder records and original drag gestures are preserved. The separate Verify cell occupancy lab test reports confirmed empty or occupied/unconfirmed without moving any shortcut.

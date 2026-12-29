@@ -103,11 +103,12 @@ public final class GestureLabService extends AccessibilityService {
  void tap(float x,float y,Next done){send(segment(null,x,y,x,y,70,false),()->later(500,done));}
  void swipe(boolean next,Next done){float x=grid.width*(next?.85f:.15f);send(segment(null,x,grid.height*.54f,grid.width-x,grid.height*.54f,350,false),()->later(500,done));}
  void startTest(){
-  if(spec.kind==TestSpec.SCAN){pages.clear();if(mapStale)folders.clear();mapStale=false;trace("SCAN Return to Home before looking for page boundaries.");goHome(()->{workspace();seekBeginning(0,0);});return;}
+  if(spec.kind==TestSpec.SCAN){pages.clear();if(mapStale)folders.clear();mapStale=false;trace("SCAN Return to Home before looking for page boundaries.");goHome(()->EmptyCellVerifier.settled(this,home->seekBeginning(0,0)));return;}
   LauncherMap.Screen from=read();trace("BEFORE "+from.describe());
   switch(spec.kind){
    case TestSpec.INSPECT: prefs.edit().putString("visibleInventory",from.describe()).apply();if(from.panel.equals("Workspace"))lastWorkspace=from;finish(true,from.items.size()+" visible objects");return;
    case TestSpec.SCAN:return;
+   case TestSpec.EMPTY: workspace();EmptyCellVerifier.probe(this,spec.targetRow,spec.targetCol,true,(empty,page,reason)->{trace("CELL TEST "+reason);finish(true,empty?"CONFIRMED EMPTY":"OCCUPIED OR UNCONFIRMED — do not use");});return;
    case TestSpec.NEXT: workspace();swipe(true,()->{LauncherMap.Screen after=workspace();trace("AFTER "+after.describe());finish(!after.signature().equals(from.signature()),after.signature().equals(from.signature())?"Same page or launcher edge":"Page changed");});return;
    case TestSpec.PREV: workspace();swipe(false,()->readPrevious(from,0,(after,discover)->{trace("AFTER "+after.describe());if(discover){finish(false,"Left edge reached; returned to Home.");return;}finish(!after.signature().equals(from.signature()),after.signature().equals(from.signature())?"Same page or launcher edge":"Page changed");}));return;
    case TestSpec.DRAWER: workspace();send(segment(null,grid.width*.5f,grid.height*.78f,grid.width*.5f,grid.height*.20f,380,false),()->later(600,()->finish(read().panel.equals("Drawer"),"Drawer "+(read().panel.equals("Drawer")?"visible":"not visible"))));return;
@@ -142,17 +143,18 @@ public final class GestureLabService extends AccessibilityService {
   if(swipes>=20)throw new IllegalStateException("Could not establish left edge.");LauncherMap.Screen before=workspace();
   swipe(false,()->readPrevious(before,0,(after,leftPanel)->{
    int n=before.signature().equals(after.signature())?repeats+1:0;
-   if(leftPanel||n>=3){pages.add(after);trace("PAGE 1 verified; scan right.");scanForward(0,0);}
+   if(leftPanel||n>=3){EmptyCellVerifier.settled(this,settled->{pages.add(settled);trace("PAGE 1 verified; scan right.");scanForward(0,0);});}
    else seekBeginning(swipes+1,n);
   }));
  }
  void scanForward(int swipes,int repeats){
-  if(swipes>=24)throw new IllegalStateException("Could not establish right edge.");String before=workspace().signature();
-  swipe(true,()->{LauncherMap.Screen now=workspace();if(now.signature().equals(before)){if(repeats+1>=3){if(auto!=null)auto.reuseFolders();scanPageFolders(pages.size()-1,0);return;}scanForward(swipes+1,repeats+1);}else{pages.add(now);scanForward(swipes+1,0);}});
+  if(swipes>=24)throw new IllegalStateException("Could not establish right edge.");String before=pages.get(pages.size()-1).signature();
+  swipe(true,()->EmptyCellVerifier.settled(this,now->{if(now.signature().equals(before)){if(repeats+1>=3){if(auto!=null)auto.reuseFolders();scanPageFolders(pages.size()-1,0);return;}scanForward(swipes+1,repeats+1);}else{pages.add(now);scanForward(swipes+1,0);}}));
  }
- void scanPageFolders(int pg,int index){
-  LauncherMap.Screen expected=pages.get(pg),live=workspace();
-  if(!expected.signature().equals(live.signature()))throw new IllegalStateException("Page changed while reading folders; scan again.");
+ void scanPageFolders(int pg,int index){EmptyCellVerifier.settled(this,live->scanPageFoldersReady(pg,index,live));}
+ void scanPageFoldersReady(int pg,int index,LauncherMap.Screen live){
+  LauncherMap.Screen expected=pages.get(pg);
+  if(!expected.signature().equals(live.signature())){if(!EmptyCellVerifier.canEnrich(expected,live))throw new IllegalStateException("Page changed while reading folders; scan again.");live.preserveProtection(expected);pages.set(pg,live);expected=live;trace("SCAN additional objects revealed on P"+(pg+1));}
   List<LauncherMap.Item> list=new ArrayList<>();for(LauncherMap.Item i:expected.items)if(i.type==LauncherMap.FOLDER)list.add(i);
   if(index>=list.size()){if(pg==0){saveInventory();return;}swipe(false,()->scanPageFolders(pg-1,0));return;}
   LauncherMap.Item folder=list.get(index);String key=CsvMap.key(pg,folder);
@@ -238,7 +240,7 @@ public final class GestureLabService extends AccessibilityService {
    });
   });
  }
- void verifyLanding(LauncherMap.Item item,int rs,int cs){verifyLanding(item,rs,cs,0);}
+ void verifyLanding(LauncherMap.Item item,int rs,int cs){if(auto!=null){EmptyCellVerifier.settled(this,after->verifyLandingObserved(after,item,rs,cs,0));return;}verifyLanding(item,rs,cs,0);}
  List<String> nonWidgetSignature(LauncherMap.Screen page){
   List<String> values=new ArrayList<>();for(LauncherMap.Item i:page.items)if(i.type!=LauncherMap.WIDGET)values.add(i.type+"|"+i.name+"|"+i.cells);Collections.sort(values);return values;
  }
@@ -248,6 +250,10 @@ public final class GestureLabService extends AccessibilityService {
   try{after=workspace();}catch(IllegalStateException ex){
    if(item.type==LauncherMap.WIDGET&&!dismissed){dismissWidgetResize(item,rs,cs);return;}if(item.type==LauncherMap.WIDGET&&tries<4){later(1400,()->verifyLanding(item,rs,cs,tries+1));return;}throw ex;
   }
+  verifyLandingObserved(after,item,rs,cs,tries);
+ }
+ void verifyLandingObserved(LauncherMap.Screen after,LauncherMap.Item item,int rs,int cs,int tries){
+  boolean dismissed=tries>0;
   trace("AFTER "+after.describe());int target=(spec.targetRow-1)*grid.columns+spec.targetCol-1;
   boolean context=item.type!=LauncherMap.WIDGET||expectedLanding==null||nonWidgetSignature(expectedLanding).equals(nonWidgetSignature(after));
   if(!context&&dismissed){if(item.type==LauncherMap.WIDGET&&tries<4){later(1200,()->verifyLanding(item,rs,cs,tries+1));return;}finish(false,"Destination page or surrounding apps changed; widget needs manual inspection.");return;}
@@ -316,7 +322,7 @@ public final class GestureLabService extends AccessibilityService {
    GestureDescription.StrokeDescription pause=segment(hover,tx,ty,tx,ty,300,true);send(pause,()->{
     Rect check=removeTarget();if(check==null||!check.contains((int)tx,(int)ty)){retreat(pause,tx,ty,ax,ay);return;}
     send(segment(pause,tx,ty,tx,ty,120,false),()->later(850,()->{
-     LauncherMap.Screen after=workspace();trace("AFTER "+after.describe());if(auto!=null){auto.removal(source,after,item);return;}long before=source.items.stream().filter(i->i.name.equalsIgnoreCase(item.name)).count(),now=after.items.stream().filter(i->i.name.equalsIgnoreCase(item.name)).count();if(now==before-1&&mappedSource>=0&&after.items.size()>0){pages.set(mappedSource,after);writeCurrentMap();}else if(now==before-1){markMapStale();}finish(now==before-1,now==before-1?"One shortcut removed, not uninstalled":"Removal needs manual verification");
+     if(auto!=null){EmptyCellVerifier.settled(this,after->auto.removal(source,after,item));return;}LauncherMap.Screen after=workspace();trace("AFTER "+after.describe());long before=source.items.stream().filter(i->i.name.equalsIgnoreCase(item.name)).count(),now=after.items.stream().filter(i->i.name.equalsIgnoreCase(item.name)).count();if(now==before-1&&mappedSource>=0&&after.items.size()>0){pages.set(mappedSource,after);writeCurrentMap();}else if(now==before-1){markMapStale();}finish(now==before-1,now==before-1?"One shortcut removed, not uninstalled":"Removal needs manual verification");
     }));
    });
   });

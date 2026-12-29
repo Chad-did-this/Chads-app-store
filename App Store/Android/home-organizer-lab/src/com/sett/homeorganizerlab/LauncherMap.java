@@ -24,19 +24,21 @@ final class LauncherMap {
   int row(int i){return i/columns+1;}int col(int i){return i%columns+1;}
  }
  static final class Screen {
-  final String panel;final List<Item> items;final Grid grid;final Rect region;
+  final String panel;final List<Item> items;final Grid grid;final Rect region;final Set<Integer> protectedCells=new TreeSet<>();
   Screen(String p,List<Item> items,Grid g,Rect bounds){panel=p;this.items=items;grid=g;region=new Rect(bounds);}
   String signature(){List<String> entries=new ArrayList<>();for(Item i:items)entries.add(i.name+"|"+i.type+"|"+(panel.equals("Workspace")?i.cells:i.bounds));Collections.sort(entries);return panel+entries;}
-  int reserved(){Set<Integer> cells=new HashSet<>();for(Item i:items)if(i.type==WIDGET)cells.addAll(i.cells);return cells.size();}
-  String describe(){StringBuilder b=new StringBuilder(panel+" — "+items.size()+" visible objects\n");for(Item i:items){b.append(i.type==WIDGET?"Widget: ":i.type==FOLDER?"Folder: ":"App: ").append(i.name).append(" | ").append(i.bounds).append(" | ");for(int cell:i.cells)b.append(CsvMap.cell(grid.row(cell),grid.col(cell))).append(" ");if(i.type==WIDGET)b.append("reserved cells=").append(i.cells.size());b.append('\n');}return b.toString();}
+  int reserved(){Set<Integer> cells=new HashSet<>(protectedCells);for(Item i:items)if(i.type==WIDGET)cells.addAll(i.cells);return cells.size();}
+  String describe(){StringBuilder b=new StringBuilder(panel+" — "+items.size()+" visible objects\n");for(Item i:items){b.append(i.type==WIDGET?"Widget: ":i.type==FOLDER?"Folder: ":"App: ").append(i.name).append(" | ").append(i.bounds).append(" | ");for(int cell:i.cells)b.append(CsvMap.cell(grid.row(cell),grid.col(cell))).append(" ");if(i.type==WIDGET)b.append("reserved cells=").append(i.cells.size());b.append('\n');}for(int c:protectedCells)b.append("Protected: ").append(CsvMap.cell(grid.row(c),grid.col(c))).append(" (not confirmed empty)\n");return b.toString();}
   Item pick(String name,int desiredType,int row,int col){List<Item> hits=new ArrayList<>();int slot=(row-1)*grid.columns+col-1;
    for(Item item:items)if(item.type==desiredType&&(name.isEmpty()?item.cells.contains(slot):item.name.equalsIgnoreCase(name)||("Folder: "+item.name).equalsIgnoreCase(name)))hits.add(item);
    if(hits.size()>1&&panel.equals("Workspace"))hits.removeIf(i->!i.cells.contains(slot));
    if(hits.size()!=1)throw new IllegalStateException(hits.isEmpty()?"Source not visible: use exact label or source cell.":"More than one source: choose its row and column.");
    return hits.get(0);
   }
+  void preserveProtection(Screen prior){for(int cell:prior.protectedCells){boolean observed=false;for(Item i:items)if(i.cells.contains(cell))observed=true;if(!observed)protectedCells.add(cell);}}
   boolean free(int row,int col,int rs,int cs,Item ignore){
    if(row<1||col<1||row+rs-1>grid.rows||col+cs-1>grid.columns)return false;
+   for(int c:protectedCells)if(grid.row(c)>=row&&grid.row(c)<row+rs&&grid.col(c)>=col&&grid.col(c)<col+cs)return false;
    for(Item item:items)if(item!=ignore)for(int c:item.cells)if(grid.row(c)>=row&&grid.row(c)<row+rs&&grid.col(c)>=col&&grid.col(c)<col+cs)return false;
    return true;
   }

@@ -35,6 +35,7 @@ public class AutomaticPlannerTest {
   List<List<String>> two=Arrays.asList(Arrays.asList("A [a]"),Arrays.asList("B [b]"));
   p=Arrays.asList(page(app("A",0),app("B",1)),page(app("X",0)));
   d=next(two,p,folders,blocked);check(d.kind==AutomaticPlanner.MOVE&&d.label.equals("B")&&d.target==1,"Second batch starts later");
-  System.out.println("Automatic planner: 10 cases passed.");
+  p=Arrays.asList(page(app("A",0)),page(app("B",0)));p.get(0).protectedCells.add(1);d=next(batch("A","B"),p,folders,blocked);check(d.targetCell==2,"Protected cell cannot be picked as empty");
+  System.out.println("Automatic planner: 11 cases passed.");
  }
 }

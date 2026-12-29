@@ -29,7 +29,7 @@ final class CsvMap {
  private static final class SavedPage {
   final Map<Integer,LauncherMap.Item> occupied=new HashMap<>();
   final Map<String,LauncherMap.Item> objects=new LinkedHashMap<>();
-  final BitSet cells=new BitSet();
+  final BitSet cells=new BitSet();final Set<Integer> protectedCells=new TreeSet<>();
  }
  private static final class SavedFolderPage {
   Rect region;final List<LauncherMap.Item> members=new ArrayList<>();
@@ -46,7 +46,7 @@ final class CsvMap {
    if(type.startsWith("Folder ")){children.add(v);continue;}
    SavedPage p=byPage.computeIfAbsent(pg,k->new SavedPage());
    if(p.cells.get(cell))throw new IllegalArgumentException("Two objects at page "+(pg+1)+" "+v.get(1));
-   p.cells.set(cell);if(type.equals("Empty"))continue;
+   p.cells.set(cell);if(type.equals("Empty"))continue;if(type.equals("Protected")){p.protectedCells.add(cell);continue;}
    int kind=type.equals("App")?LauncherMap.APP:type.equals("Folder")?LauncherMap.FOLDER:type.equals("Widget")?LauncherMap.WIDGET:-1;
    if(kind<0||v.get(3).isEmpty())throw new IllegalArgumentException("Unknown CSV object type or label.");
    Rect bounds=rect(v.get(8));if(bounds.right<0||bounds.bottom<0||bounds.left>=grid.width||bounds.top>=grid.height)throw new IllegalArgumentException("Saved object outside screen.");
@@ -64,7 +64,7 @@ final class CsvMap {
     for(int cell:item.cells){minr=Math.min(minr,grid.row(cell));maxr=Math.max(maxr,grid.row(cell));minc=Math.min(minc,grid.col(cell));maxc=Math.max(maxc,grid.col(cell));}
     if(item.cells.size()!=(maxr-minr+1)*(maxc-minc+1))throw new IllegalArgumentException("Invalid widget footprint.");
    }
-   out.pages.add(new LauncherMap.Screen("Workspace",new ArrayList<>(p.objects.values()),grid,new Rect(0,0,grid.width,grid.height)));
+   LauncherMap.Screen screen=new LauncherMap.Screen("Workspace",new ArrayList<>(p.objects.values()),grid,new Rect(0,0,grid.width,grid.height));screen.protectedCells.addAll(p.protectedCells);out.pages.add(screen);
   }
   Map<String,TreeMap<Integer,SavedFolderPage>> panels=new LinkedHashMap<>();
   for(List<String> v:children){
@@ -91,7 +91,7 @@ final class CsvMap {
    for(int c=0;c<page.grid.columns*page.grid.rows;c++){
     LauncherMap.Item found=null;for(LauncherMap.Item i:page.items)if(i.cells.contains(c)){found=i;break;}
     String coordinate=cell(page.grid.row(c),page.grid.col(c));
-    if(found==null){line(b,pageNo,coordinate,"Empty","","","","","","","Observed");continue;}
+    if(found==null){if(page.protectedCells.contains(c))line(b,pageNo,coordinate,"Protected","Unknown occupancy","1","1","","","","Not confirmed empty");else line(b,pageNo,coordinate,"Empty","","","","","","","Observed");continue;}
     int minr=page.grid.rows,maxr=0,minc=page.grid.columns,maxc=0;for(int slot:found.cells){minr=Math.min(minr,page.grid.row(slot));maxr=Math.max(maxr,page.grid.row(slot));minc=Math.min(minc,page.grid.col(slot));maxc=Math.max(maxc,page.grid.col(slot));}
     String type=found.type==LauncherMap.WIDGET?"Widget":found.type==LauncherMap.FOLDER?"Folder":"App";
     line(b,pageNo,coordinate,type,found.name,String.valueOf(maxr-minr+1),String.valueOf(maxc-minc+1),"","",found.bounds.toShortString(),"Observed");

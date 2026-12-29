@@ -32,7 +32,7 @@ public final class MainActivity extends Activity {
  int num(EditText e){return Integer.parseInt(e.getText().toString().trim());}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);p=getSharedPreferences("lab",0);loadBatches();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(14),dp(10),dp(14),dp(10));setContentView(root);
-  root.addView(text("Home Screen Organizer V2",26,INK));TextView badge=text("1.0.5 • Gesture lab and automatic batch build",13,ACCENT);root.addView(badge);
+  root.addView(text("Home Screen Organizer V2",26,INK));TextView badge=text("1.0.6 • Verified empty-cell build",13,ACCENT);root.addView(badge);
   top=new LinearLayout(this);root.addView(top);String[] tabs={"Gesture lab","Batches","Inventory"};
   for(int i=0;i<tabs.length;i++){final int tab=i;top.addView(button(tabs[i],v->switchTab(tab)),new LinearLayout.LayoutParams(0,-2,1));}
   ScrollView scroll=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));switchTab(0);
@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
   heading("Step 1 • Gesture lab");access=text(GestureLabService.instance==null?"Accessibility: off":"Accessibility: enabled",15,INK);body.addView(access);
   action("Enable lab accessibility",v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
   action("Allow Stop notification",v->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);else Toast.makeText(this,"Notification permission ready",Toast.LENGTH_SHORT).show();});
-  paragraph("Choose ONE test. The lab opens Pixel Launcher; prepare the source, then tap Run once in the small control. It disappears during the gesture. The lab stops after the attempt, even if it fails. Automatic building is separate under Batches.");
+  paragraph("Choose ONE test. Verify cell occupancy uses the target row and column without moving anything. The lab opens Pixel Launcher; prepare the source, then tap Run once in the small control. It disappears during the gesture. The lab stops after the attempt, even if it fails. Automatic building is separate under Batches.");
   testKind=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,TestSpec.NAMES);testKind.setAdapter(adapter);testKind.setSelection(p.getInt("kind",0));body.addView(testKind,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout z=row();sourceLabel=field(z,"Exact source label (blank = source cell)","sourceLabel","",false);
   LinearLayout g=row();cols=field(g,"Columns","cols","4",true);rows=field(g,"Rows","rows","6",true);
@@ -85,7 +85,7 @@ public final class MainActivity extends Activity {
   action("Add app batch",v->choose(-1));
   action("Preview page batches",v->{try{dialog(preview());}catch(Exception e){dialog(e.getMessage());}});
   action("Save versioned plan TXT",v->{try{int version=p.getInt("planVersion",0)+1;String result=preview();LocalRecords.save(this,"Current Plan V"+version+".txt",result);p.edit().putInt("planVersion",version).apply();dialog("Saved to Downloads / Home Screen Organizer V2 / Current Plan V"+version+".txt");}catch(Exception e){dialog(e.getMessage());}});
-  heading("Automatic build");paragraph("Build the saved batches using the tested gestures. Apps fill available cells in any order. Other shortcuts and folders follow; widgets stay reserved. Each verified move updates Current Layout.csv. Stop from the notification or this screen.");
+  heading("Automatic build");paragraph("Build the saved batches using the tested gestures. Apps fill available cells in any order. Other shortcuts and folders follow; widgets stay reserved. Each destination is positively checked before pickup; unconfirmed cells are protected and avoided. Each verified move updates Current Layout.csv. Stop from the notification or this screen.");
   paragraph(p.getString("buildResult","No automatic build yet.")+"\n"+p.getString("buildLog",""));
   action("Start Build",v->confirmBuild());action("Stop Build",v->{if(GestureLabService.instance!=null)GestureLabService.instance.stop("Stopped by you");body.removeAllViews();batchesTab();});
   StringBuilder status=new StringBuilder();for(int i=2;i<TestSpec.NAMES.length;i++)status.append(TestSpec.NAMES[i]).append(": ").append(p.getString("test."+i,"not confirmed")).append('\n');paragraph(status.toString());

@@ -20,12 +20,13 @@ public class CsvMapRoundTripTest {
   LauncherMap.Item child1=item("A \"quoted\" app",LauncherMap.APP,new Rect(100,600,300,800));
   LauncherMap.Item child2=item("With, commas",LauncherMap.APP,new Rect(400,600,600,800));
   info.screens.add(new LauncherMap.Screen("Folder",Arrays.asList(child1,child2),grid,new Rect(60,420,900,1200)));
-  Map<String,CsvMap.FolderInfo> folders=new HashMap<>();folders.put(CsvMap.key(0,f),info);
+  p2.protectedCells.add(9);Map<String,CsvMap.FolderInfo> folders=new HashMap<>();folders.put(CsvMap.key(0,f),info);
   String csv=CsvMap.render(Arrays.asList(p1,p2),folders);
   CsvMap.Loaded loaded=CsvMap.load(csv,grid);
   check(loaded.pages.size()==2&&loaded.pages.get(0).signature().equals(p1.signature())&&loaded.pages.get(1).signature().equals(p2.signature()));
   check(loaded.pages.get(0).reserved()==4&&loaded.folders.size()==1&&loaded.folders.get(CsvMap.key(0,f)).screens.get(0).items.size()==2);
   check(CsvMap.render(loaded.pages,loaded.folders).equals(csv));
+  check(loaded.pages.get(1).protectedCells.contains(9)&&!loaded.pages.get(1).free(3,2,1,1,null)&&loaded.pages.get(1).reserved()==1);
   try{CsvMap.load(csv.replaceFirst("\"1\",\"A1\"","\"1\",\"A2\""),grid);throw new AssertionError();}catch(IllegalArgumentException expected){}
   System.out.println("Editable workspace CSV round-trip passed.");
  }
