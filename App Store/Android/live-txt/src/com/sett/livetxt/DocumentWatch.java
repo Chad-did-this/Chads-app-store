@@ -1,6 +1,7 @@
 package com.sett.livetxt;
 
 import android.content.ContentResolver;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Handler;
@@ -9,9 +10,10 @@ import android.provider.OpenableColumns;
 import java.io.InputStream;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
-/** One sequential reader for one URI. Reopen every time so replacing the file also works. */
+/** Listen for saves, and reopen the URI even when a local editor sends no notifications. */
 final class DocumentWatch implements Runnable {
     interface Listener {
         void display(String name, String text, String error);
@@ -23,6 +25,11 @@ final class DocumentWatch implements Runnable {
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
+    private ScheduledFuture<?> pending;
+    private final ContentObserver observer = new ContentObserver(main) {
+        @Override public void onChange(boolean self) { schedule(85); }
+    };
+    private boolean registered;
     private String name;
     private volatile boolean closed;
     private boolean first = true, recovering;
@@ -34,11 +41,35 @@ final class DocumentWatch implements Runnable {
         samples = new TextFile.Samples(previous);
     }
 
-    void start() { worker.execute(this); }
+    void start() {
+        try {
+            files.registerContentObserver(uri,false,observer);
+            registered = true;
+        } catch (RuntimeException unsupported) { /* Reads still work without notifications. */ }
+        refresh();
+    }
 
-    void close() {
+    void refresh() { schedule(0); }
+
+    // One worker and at most one pending read. Notifications can advance, never
+    // postpone, the next poll. A burst of notifications cannot build a backlog.
+    private synchronized void schedule(long delay) {
+        if (closed) return;
+        if (pending != null && !pending.isDone()) {
+            if (pending.getDelay(TimeUnit.MILLISECONDS) <= delay) return;
+            pending.cancel(false);
+        }
+        pending = worker.schedule(this,delay,TimeUnit.MILLISECONDS);
+    }
+
+    synchronized void close() {
         closed = true;
         worker.shutdownNow();
+        if (registered) {
+            try { files.unregisterContentObserver(observer); }
+            catch (RuntimeException ignored) { /* Provider already gone. */ }
+            registered = false;
+        }
         main.removeCallbacksAndMessages(null);
     }
 
@@ -57,7 +88,10 @@ final class DocumentWatch implements Runnable {
     }
 
     @Override public void run() {
-        if (closed) return;
+        synchronized (this) {
+            pending = null;
+            if (closed) return;
+        }
         if (name == null) name = title();
         long delay;
         try (InputStream in = files.openInputStream(uri)) {
@@ -67,7 +101,7 @@ final class DocumentWatch implements Runnable {
                 first = recovering = false;
             }
             int size = samples.shown == null ? 0 : samples.shown.length();
-            delay = samples.confirming() ? 160 : size > 512000 ? 2300 : 850;
+            delay = samples.confirming() ? 120 : size > 512000 ? 2300 : 600;
         } catch (Exception e) {
             samples.reset();
             boolean invalid = e instanceof TextFile.TooLarge || e instanceof TextFile.NotText;
@@ -80,9 +114,6 @@ final class DocumentWatch implements Runnable {
             recovering = true;
             delay = invalid ? 12000 : 2800;
         }
-        if (!closed) {
-            try { worker.schedule(this, delay, TimeUnit.MILLISECONDS); }
-            catch (java.util.concurrent.RejectedExecutionException ended) { /* onStop */ }
-        }
+        schedule(delay);
     }
 }

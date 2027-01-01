@@ -293,7 +293,7 @@
     "id": "live-txt",
     "platform": "android",
     "name": "Live TXT",
-    "description": "Keep a text file open as edits arrive. Follow the latest change or hold your reading position, swipe across full-size headings or wrap lines for reading. Read-only, no uploads.",
+    "description": "See each save automatically. Scroll anywhere and the next edit comes into view. Full-size headings, optional line wrapping and read-only access. No uploads.",
     "category": "Utilities",
     "releasePrefix": "live-txt-v",
     "asset": "live-txt.apk",

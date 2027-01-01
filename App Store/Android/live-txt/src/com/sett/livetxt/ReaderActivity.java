@@ -25,15 +25,18 @@ public final class ReaderActivity extends Activity {
     private DocumentWatch watch;
     private Uri uri;
     private String text;
-    private boolean visible, wrap, follow, canRestore;
+    private boolean visible, wrap, canRestore, editPending, touching;
     private int size, jump = -1, savedPosition, savedLeft, sequence, layoutWidth;
     private long lastEdit;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable clearMark = this::clearHighlight;
+    private final Runnable finishGesture = () -> {
+        if (editPending && !touching && visible && !isDestroyed()) showEdit();
+    };
     private BackgroundColorSpan mark;
 
     private LinearLayout root, controls;
-    private TextView title, status, body, hint, followButton, wrapButton, latest;
+    private TextView title, status, body, hint, wrapButton;
     private HorizontalScrollView wide;
     private ScrollView scroller;
     private View welcome, reader, header;
@@ -44,7 +47,6 @@ public final class ReaderActivity extends Activity {
         size = settings.getInt("size", 16);
         // The old Fit switch could shrink every line. Never migrate it to the new reader.
         wrap = settings.getBoolean("wrap", false);
-        follow = settings.getBoolean("follow", true);
         buildScreen();
         if (state != null && state.containsKey("file")) {
             choose(Uri.parse(state.getString("file")), false, state.getInt("position"));
@@ -109,6 +111,8 @@ public final class ReaderActivity extends Activity {
         canRestore = uri.toString().equals(settings.getString(KEY,null));
         savedPosition = position;
         text = null; jump = -1; lastEdit = 0; sequence++;
+        editPending = touching = false;
+        ui.removeCallbacks(finishGesture);
         ui.removeCallbacks(clearMark);
         mark = null;
         body.setText("");
@@ -124,7 +128,6 @@ public final class ReaderActivity extends Activity {
         controls.setVisibility(View.VISIBLE);
         hint.setText("Opening file…");
         hint.setVisibility(View.VISIBLE);
-        latest.setVisibility(View.GONE);
         updateButtons();
         if (visible) beginWatch();
         return true;
@@ -136,7 +139,15 @@ public final class ReaderActivity extends Activity {
         if (uri != null) beginWatch();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (watch != null) watch.refresh();
+        if (editPending) wide.postOnAnimation(finishGesture);
+    }
+
     @Override protected void onStop() {
+        touching = false;
+        ui.removeCallbacks(finishGesture);
         visible = false;
         stopWatch();
         if (canRestore && text != null) settings.edit().putInt("position",anchor())
@@ -188,7 +199,7 @@ public final class ReaderActivity extends Activity {
                 lastEdit = System.currentTimeMillis();
                 position = edit.move(position);
                 jump = edit.target(fresh);
-                latest.setVisibility(follow || fresh.isEmpty() ? View.GONE : View.VISIBLE);
+                editPending = !fresh.isEmpty();
             }
             render(position,offset,initial ? savedLeft : wide.getScrollX(),edit);
         }
@@ -239,17 +250,16 @@ public final class ReaderActivity extends Activity {
             }
         }
         body.setText(shown, TextView.BufferType.SPANNABLE);
-        final boolean chase = edit != null && follow;
-        body.postOnAnimation(() -> restore(token,position,offset,left,chase));
+        body.postOnAnimation(() -> restore(token,position,offset,left));
     }
 
-    private void restore(int token, int pos, int offset, int left, boolean chase) {
+    private void restore(int token, int pos, int offset, int left) {
         if (token != sequence || isDestroyed()) return;
         if (body.getLayout() == null || body.isLayoutRequested()) {
-            body.postOnAnimation(() -> restore(token,pos,offset,left,chase));
+            body.postOnAnimation(() -> restore(token,pos,offset,left));
             return;
         }
-        if (chase && follow) goToEdit();
+        if (editPending) showEdit();
         else {
             wide.scrollTo(wrap ? 0 : left,0);
             scroller.scrollTo(0, pos == 0 && offset<=0 ? 0 : topOf(pos) + offset);
@@ -269,13 +279,13 @@ public final class ReaderActivity extends Activity {
         mark = null;
     }
 
-    private void goToEdit() {
-        if (text == null || body.getLayout() == null) return;
-        int p = jump;
-        if (p<0) {
-            p=text.length();
-            while (p>0 && Character.isWhitespace(text.charAt(p-1))) p--;
-        }
+    // A swipe moves the page; it never disables following. If an edit arrives
+    // while a finger is down, show the newest change just after release.
+    private void showEdit() {
+        if (!editPending || touching || !visible || text == null) return;
+        if (body.getLayout() == null || body.isLayoutRequested() || wide.getWidth()==0) return;
+        editPending = false;
+        int p = Math.max(0,Math.min(jump,text.length()));
         int y = topOf(p), from = scroller.getScrollY(), height = scroller.getHeight();
         if (y < from || y+body.getLineHeight()+dp(24) > from+height)
             scroller.scrollTo(0,Math.max(0,y-height*2/3));
@@ -287,14 +297,6 @@ public final class ReaderActivity extends Activity {
             if (x < left+margin || x > left+width-margin)
                 wide.scrollTo(Math.max(0,x-width*2/3),0);
         }
-        latest.setVisibility(View.GONE);
-    }
-
-    private void setFollow(boolean enabled) {
-        follow = enabled;
-        settings.edit().putBoolean("follow",follow).apply();
-        updateButtons();
-        if (follow) goToEdit();
     }
 
     private void changeType(int delta) {
@@ -309,7 +311,6 @@ public final class ReaderActivity extends Activity {
     }
 
     private void updateButtons() {
-        toggle(followButton,follow);
         toggle(wrapButton,wrap);
     }
 
@@ -367,7 +368,7 @@ public final class ReaderActivity extends Activity {
         body = label("",size,WHITE,false);
         body.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         body.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
-        body.setPadding(dp(12),dp(14),dp(12),dp(72));
+        body.setPadding(dp(12),dp(14),dp(12),dp(32));
         body.setTextIsSelectable(true);
         body.setSaveEnabled(false);
         scroller.addView(body,WRAP_CONTENT,WRAP_CONTENT);
@@ -383,12 +384,6 @@ public final class ReaderActivity extends Activity {
         hint = label("",16,SOFT,false);
         hint.setGravity(Gravity.CENTER);
         page.addView(hint,new FrameLayout.LayoutParams(MATCH_PARENT,WRAP_CONTENT,Gravity.CENTER));
-        latest = button("Go to latest edit",MINT,INK,v->goToEdit());
-        latest.setPadding(dp(20),0,dp(20),0);
-        FrameLayout.LayoutParams bubble =
-                new FrameLayout.LayoutParams(WRAP_CONTENT,dp(48),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-        bubble.bottomMargin=dp(10);
-        page.addView(latest,bubble);
         root.addView(page,new LinearLayout.LayoutParams(MATCH_PARENT,0,1));
 
         controls=bar();
@@ -396,15 +391,10 @@ public final class ReaderActivity extends Activity {
         minus.setContentDescription("Smaller text");
         TextView plus=button("A+",PANEL,WHITE,v->changeType(1));
         plus.setContentDescription("Larger text");
-        controls.addView(minus,dp(48),dp(48));
-        controls.addView(plus,dp(48),dp(48));
+        controls.addView(minus,new LinearLayout.LayoutParams(0,dp(48),1));
+        controls.addView(plus,new LinearLayout.LayoutParams(0,dp(48),1));
         wrapButton=button("Wrap",LINE,WHITE,v->changeType(0));
-        followButton=button("Follow edits",LINE,WHITE,v->setFollow(!follow));
-        for (TextView v : new TextView[]{wrapButton,followButton}) {
-            LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,dp(48), v==wrapButton?1:1.85f);
-            slot.leftMargin=dp(6);
-            controls.addView(v,slot);
-        }
+        controls.addView(wrapButton,new LinearLayout.LayoutParams(0,dp(48),1.4f));
         root.addView(controls,MATCH_PARENT,WRAP_CONTENT);
         reader.setVisibility(View.GONE);
         header.setVisibility(View.GONE);
@@ -425,19 +415,25 @@ public final class ReaderActivity extends Activity {
 
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             if (e.getActionMasked()==MotionEvent.ACTION_DOWN) {
+                touching=true;
+                ui.removeCallbacks(finishGesture);
                 downX=e.getX(); downY=e.getY();
                 locked=sideways=false;
             } else if (e.getActionMasked()==MotionEvent.ACTION_MOVE && !locked) {
                 float dx=Math.abs(e.getX()-downX), dy=Math.abs(e.getY()-downY);
                 if (Math.max(dx,dy)>slop) {
                     boolean canPan=!wrap && (canScrollHorizontally(1)||canScrollHorizontally(-1));
-                    boolean canRead=scroller.canScrollVertically(1)||scroller.canScrollVertically(-1);
                     locked=true;
                     sideways=dx>dy && canPan;
-                    if (follow && (sideways || (dy>slop && canRead))) setFollow(false);
                 }
             }
-            return super.dispatchTouchEvent(e);
+            boolean handled=super.dispatchTouchEvent(e);
+            if (e.getActionMasked()==MotionEvent.ACTION_UP ||
+                    e.getActionMasked()==MotionEvent.ACTION_CANCEL || !handled) {
+                touching=false;
+                if (editPending) ui.postDelayed(finishGesture,120);
+            }
+            return handled;
         }
 
         @Override public boolean onInterceptTouchEvent(MotionEvent e) {

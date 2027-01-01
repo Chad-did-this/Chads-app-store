@@ -1,6 +1,7 @@
 """Black box test. Only run on a disposable Android emulator."""
 import pathlib
 import re
+import struct
 import subprocess
 import tempfile
 import time
@@ -65,6 +66,17 @@ def height(node):
     x,y,r,b = bounds(node)
     return b-y
 
+def ink_in_reader(area):
+    # Android exposes off-screen text in a TextView to accessibility. Measure
+    # actual pixels in this emulator's page (never the toolbar) to prove scrolling.
+    raw = subprocess.check_output(["adb","-e","exec-out","screencap"],timeout=25)
+    w,h,fmt = struct.unpack_from("<III",raw)
+    header = len(raw)-w*h*4
+    assert header in (12,16) and fmt in (1,2), (header,w,h,fmt)
+    l,t,r,b=area
+    return sum(1 for y in range(max(0,t)+5,min(h,b)-5,2)
+               for p in raw[header+4*(w*y+l+20):header+4*(w*y+min(w,r)-20):8] if p>180)
+
 def has_wide_page():
     tree = ET.fromstring(shell("cat","/data/local/tmp/ui.xml"))
     print([(n.get("class"), n.get("scrollable"), n.get("bounds"))
@@ -110,7 +122,7 @@ try:
     assert has_wide_page(), "95 columns should pan rather than wrap or shrink"
     x,y,r,b = bounds(line)
     shell("input","swipe",x+(r-x)//5,(y+b)//2,x+4*(r-x)//5,(y+b)//2,450)
-    find("Follow edits, off")
+    assert find("Follow edits",1,True) is None
     print("PASS: 95-column banner, full text height, horizontal swipe",flush=True)
     write("Second line " + "word "*22)
     long_row = height(find("Second line"))
@@ -125,19 +137,35 @@ try:
     launch()
     find("Second line")
     tap(find("Wrap, on"))
-    tap(find("Follow edits, off"))
-    find("Follow edits, on")
+    find("Wrap, off")
     print("PASS: persisted access and relaunch",flush=True)
     write("")
     find("This file is empty")
     write("Ready again")
     find("Ready again")
     print("PASS: empty file and recovery",flush=True)
-    tap(find("Follow edits"))
-    write("Ready again\n" + "Row\n"*44 + "New bottom line")
-    tap(find("Go to latest edit"))
-    find("New bottom line")
-    print("PASS: jump to latest edit",flush=True)
+    space="\n"*85
+    write(space+"New bottom line")
+    area=bounds(find("New bottom line"))
+    assert ink_in_reader(area)>40, ("bottom line not visible",area)
+    l,t,r,b=area
+    def scroll_away():
+        shell("input","swipe",(l+r)//2,t+(b-t)//5,(l+r)//2,b-(b-t)//5,500)
+        time.sleep(1.2)
+        assert ink_in_reader(area)<20, "swipe did not move away from the only visible line"
+    scroll_away()
+    write(space+"New bottom line\nSecond save visible")
+    find("Second save visible")
+    assert ink_in_reader(area)>40, "did not follow the save after a vertical swipe"
+    print("PASS: after scrolling away, the next save came into view with zero taps",flush=True)
+    scroll_away()
+    shell("input","keyevent","KEYCODE_HOME")
+    time.sleep(.9)
+    write(space+"Back from background")
+    launch()
+    find("Back from background")
+    assert ink_in_reader(area)>40, "missed an edit while switched to another app"
+    print("PASS: saved while hidden, visible on return with no refresh",flush=True)
     write("Replacement document",replace=True)
     if find("Replacement document", 3, True) is not None:
         print("PASS: replacement kept the permission",flush=True)

@@ -5,16 +5,18 @@ A read-only, offline Android reader for watching another app save changes to a t
 1. Tap **Open TXT file** and pick the original document in Android Files, not a copy.
 2. Leave Live TXT visible, full screen or in split screen. Small local documents usually
    refresh about a second after the editor saves. The reader cannot see unsaved keystrokes.
-3. **Follow edits** brings changes into view. Drag the page to stop following. A **Go to latest
-   edit** button appears when the next change comes in. Use it once or turn Follow back on.
+3. Scroll to read anywhere. The next save automatically brings the edit into view and
+   highlights it briefly. If you're swiping, the reader waits until you lift your finger.
+   No Follow button, refresh, or file reselection is needed for normal saves.
 4. The default view preserves spacing, line breaks, and wide headings at the same text
    size. Swipe sideways for the rest of a line. Turn **Wrap** on to use Android's regular
    reading font and flow long lines onto the next row. Turn it off for ASCII artwork.
    **A− / A+** work in either view. None of these controls changes the file.
 5. The folder button switches files. Live TXT also appears as a viewer for text/plain files.
 
-The reader reopens the selected content URI, not a cached copy. Repeated samples reduce
-flicker during saves. When hidden it stops polling. It remembers a picker-granted URI and
+The reader listens for changes and also reopens the file on a timer for editors that
+don't notify Android. Repeated samples reduce flicker during saves. When hidden it stops
+polling and checks immediately upon return. It remembers a picker-granted URI and
 reading position, not the document contents. No internet or broad storage permissions.
 UTF-8 or BOM-marked UTF-16; up to 4 MiB. Large files refresh less often. Cloud providers
 may sync late. If a move, rename or replacement invalidates the URI, use the folder button
