@@ -765,7 +765,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <input type="range" id="aimSpeed" min="0.1" max="3" value="1" step="0.1">
       <button type="button" id="faster" aria-label="Increase sensitivity">+</button>
     </div>
-    <p id="speedHint">Adjust on the phone you aim with. Applies to Player and Solo.</p>
+    <p id="speedHint">At 1×, a 5° turn moves your aim 15°. Adjust on the aiming phone.</p>
     <div class="nav">
       <button id="resetSpeed" type="button">Reset to 1×</button>
       <button id="doneSettings" type="button" class="action">Done</button>
@@ -2962,11 +2962,12 @@ setInterval(() =>
 // SETTINGS / AIM SENSITIVITY
 // 1. Store one multiplier on the device that reads motion.
 // 2. Apply it once to both axes. Never scale keyboard movement.
-// 3. Preserve the old response at 1×.
+// 3. At 1×, each degree of phone rotation turns the game three degrees.
 // ======================================================
 const aimSpeedKey = 'fangRun.aimSpeed';
 let aimSpeed = 1;
 let phoneYaw = 0;
+const baseAimSpeed = 3;
 function setAimSpeed(value, save = true)
 {
   if (!Number.isFinite(value) || value <= 0) value = 1;
@@ -3183,10 +3184,19 @@ function motionEvent(event)
   // sensitivity must not jump when the phone crosses 180 degrees.
   const change = pose.yaw - previousPose.yaw;
   phoneYaw += Math.atan2(sin(change), cos(change));
-  const heading = turnOrigin + phoneYaw * aimSpeed;
+  const response = baseAimSpeed * aimSpeed;
+  const heading = turnOrigin + phoneYaw * response;
   const delta = heading - turn;
-  turn += Math.atan2(sin(delta), cos(delta)) * 0.65;
-  elevation = clamp(elevation + (pitchOrigin + (pose.pitch - neutral.pitch) * aimSpeed - elevation) * 0.65, -0.65, 0.8);
+  // The input has already been unwrapped. Follow the turn even
+  // when a fast movement spans more than half of a full circle.
+  turn += delta * 0.65;
+  const verticalMovement = (pose.pitch - neutral.pitch) * response;
+  const requestedPitch = pitchOrigin + verticalMovement;
+  const limitedPitch = clamp(requestedPitch, -0.65, 0.8);
+  // At high sensitivity, discard excess travel at the edge so
+  // a tiny reverse tilt immediately pulls the view back.
+  pitchOrigin += limitedPitch - requestedPitch;
+  elevation = clamp(elevation + (limitedPitch - elevation) * 0.65, -0.65, 0.8);
   if (view === 'controller') queueInput();
   else
   {
