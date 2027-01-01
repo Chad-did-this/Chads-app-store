@@ -288,5 +288,15 @@
     "releasePrefix": "home-organizer-v3-v",
     "asset": "home-organizer-v3.apk",
     "packageId": "com.sett.homeorganizerv3"
+  },
+  {
+    "id": "live-txt",
+    "platform": "android",
+    "name": "Live TXT",
+    "description": "Keep a text file open as edits arrive. Follow the latest change or hold your reading position, adjust the type and fit wide ASCII headings. Read-only, no uploads.",
+    "category": "Utilities",
+    "releasePrefix": "live-txt-v",
+    "asset": "live-txt.apk",
+    "packageId": "com.sett.livetxt"
   }
 ]
