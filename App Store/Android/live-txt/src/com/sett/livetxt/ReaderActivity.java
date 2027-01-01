@@ -26,7 +26,7 @@ public final class ReaderActivity extends Activity {
     private DocumentWatch watch;
     private Uri uri;
     private String text;
-    private boolean visible, wrap, canRestore, editPending, touching;
+    private boolean visible, canRestore, editPending, touching;
     private int size, jump = -1, savedPosition, savedLeft, sequence, layoutWidth;
     private long lastEdit;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -37,7 +37,8 @@ public final class ReaderActivity extends Activity {
     private BackgroundColorSpan mark;
 
     private LinearLayout root, controls;
-    private TextView title, status, body, hint, wrapButton;
+    private TextView title, status, body, hint;
+    private Typography plane;
     private HorizontalScrollView wide;
     private ScrollView scroller;
     private View welcome, reader, header;
@@ -46,8 +47,6 @@ public final class ReaderActivity extends Activity {
         super.onCreate(state);
         settings = getSharedPreferences("reading", MODE_PRIVATE);
         size = settings.getInt("size", 16);
-        // The old Fit switch could shrink every line. Never migrate it to the new reader.
-        wrap = settings.getBoolean("wrap", false);
         buildScreen();
         if (state != null && state.containsKey("file")) {
             choose(Uri.parse(state.getString("file")), false, state.getInt("position"));
@@ -120,6 +119,7 @@ public final class ReaderActivity extends Activity {
         ui.removeCallbacks(finishGesture);
         ui.removeCallbacks(clearMark);
         mark = null;
+        plane.newPage();
         body.setText("");
         savedLeft = 0;
         wide.scrollTo(0,0);
@@ -133,7 +133,6 @@ public final class ReaderActivity extends Activity {
         controls.setVisibility(View.VISIBLE);
         hint.setText("Opening file…");
         hint.setVisibility(View.VISIBLE);
-        updateButtons();
         if (visible) beginWatch();
         return true;
     }
@@ -223,14 +222,14 @@ public final class ReaderActivity extends Activity {
     private int anchor() {
         Layout l = body.getLayout();
         if (l == null) return 0;
-        int y = Math.max(0,scroller.getScrollY()-body.getTotalPaddingTop());
+        int y = Math.max(0,plane.page(scroller.getScrollY())-body.getTotalPaddingTop());
         return l.getLineStart(l.getLineForVertical(y));
     }
 
     private int offsetInLine() {
         Layout l = body.getLayout();
         if (l == null) return 0;
-        int y = scroller.getScrollY()-body.getTotalPaddingTop();
+        int y = plane.page(scroller.getScrollY())-body.getTotalPaddingTop();
         return y - l.getLineTop(l.getLineForVertical(Math.max(0,y)));
     }
 
@@ -239,8 +238,9 @@ public final class ReaderActivity extends Activity {
         int token = ++sequence;
         layoutWidth = wide.getWidth();
         clearHighlight();
-        Typography.apply(body,layoutWidth,size,wrap);
+        plane.viewport(layoutWidth);
         SpannableString shown = new SpannableString(text);
+        Typography.borders(text,shown);
         if (edit != null && !text.isEmpty()) {
             int start = edit.start, end = edit.after;
             if (start == end) {
@@ -269,8 +269,8 @@ public final class ReaderActivity extends Activity {
                 }
                 body.getViewTreeObserver().removeOnPreDrawListener(this);
                 int y = position==0 && offset<=0 ? 0 : topOf(position)+offset;
-                wide.scrollTo(wrap ? 0 : left,0);
-                scroller.scrollTo(0,Math.max(0,y));
+                wide.scrollTo(left,0);
+                scroller.scrollTo(0,Math.max(0,plane.screen(y)));
                 if (editPending) showEdit();
                 return true;
             }
@@ -302,41 +302,41 @@ public final class ReaderActivity extends Activity {
         int p = Math.max(0,Math.min(jump,text.length()));
         Layout lines = body.getLayout();
         int row = lines.getLineForOffset(p);
-        int y = body.getTotalPaddingTop()+lines.getLineTop(row);
-        int bottom = body.getTotalPaddingTop()+lines.getLineBottom(row);
+        int y = plane.screen(body.getTotalPaddingTop()+lines.getLineTop(row));
+        int bottom = plane.screen(body.getTotalPaddingTop()+lines.getLineBottom(row));
         int from = scroller.getScrollY(), height = scroller.getHeight();
         if (y < from) scroller.scrollTo(0,Math.max(0,y-dp(8)));
         else if (bottom > from+height) scroller.scrollTo(0,bottom-height+dp(8));
-        if (!wrap && wide.getWidth() > 0) {
-            int x = body.getTotalPaddingLeft() + Math.round(
-                    lines.getPrimaryHorizontal(Math.min(p,lines.getText().length())));
+        if (wide.getWidth() > 0) {
+            int x = plane.screen(body.getTotalPaddingLeft() + Math.round(
+                    lines.getPrimaryHorizontal(Math.min(p,lines.getText().length()))));
+            int advance=plane.screen((int)Math.ceil(body.getTextSize()));
             int width = wide.getWidth(), left = wide.getScrollX();
             if (x < left) wide.scrollTo(Math.max(0,x-dp(12)),0);
-            else if (x+body.getTextSize()>left+width)
-                wide.scrollTo(x+(int)Math.ceil(body.getTextSize())-width+dp(12),0);
+            else if (x+advance>left+width)
+                wide.scrollTo(x+advance-width+dp(12),0);
         }
     }
 
     private void changeType(int delta) {
-        int pos = anchor();
-        int oldSize = size;
-        if (delta == 0) wrap = !wrap;
-        else size = Math.max(8,Math.min(32,size+delta));
-        int left = delta == 0 ? 0 : Math.round(wide.getScrollX()*(float)size/oldSize);
-        settings.edit().putInt("size",size).putBoolean("wrap",wrap).apply();
-        updateButtons();
-        render(pos,0,left,null);
-    }
-
-    private void updateButtons() {
-        toggle(wrapButton,wrap);
-    }
-
-    private void toggle(TextView v, boolean on) {
-        v.setSelected(on);
-        v.setBackground(surface(on ? MINT : LINE,15));
-        v.setTextColor(on ? INK : WHITE);
-        v.setContentDescription(v.getText() + (on ? ", on" : ", off"));
+        int next = Math.max(8,Math.min(32,size+delta));
+        if (next==size) return;
+        // Scale a single canvas. Do not replace the text, selection, or edit highlight.
+        int x=plane.page(wide.getScrollX()), y=plane.page(scroller.getScrollY());
+        size=next;
+        settings.edit().putInt("size",size).apply();
+        plane.setZoom(size);
+        int current=sequence;
+        plane.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+            @Override public boolean onPreDraw(){
+                plane.getViewTreeObserver().removeOnPreDrawListener(this);
+                if (sequence==current && !isDestroyed()) {
+                    wide.scrollTo(plane.screen(x),0);
+                    scroller.scrollTo(0,plane.screen(y));
+                }
+                return true;
+            }
+        });
     }
 
     private void buildScreen() {
@@ -391,14 +391,14 @@ public final class ReaderActivity extends Activity {
                 return super.requestRectangleOnScreen(rect,immediate);
             }
         };
-        body.setTextSize(size);
         body.setTextColor(WHITE);
         body.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         body.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
         body.setPadding(dp(12),dp(14),dp(12),dp(32));
         body.setTextIsSelectable(true);
         body.setSaveEnabled(false);
-        scroller.addView(body,WRAP_CONTENT,WRAP_CONTENT);
+        plane=new Typography(this,body,size);
+        scroller.addView(plane,WRAP_CONTENT,WRAP_CONTENT);
         wide.addView(scroller,WRAP_CONTENT,MATCH_PARENT);
         wide.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
             if (r-l>0 && layoutWidth!=r-l && text!=null) {
@@ -420,8 +420,6 @@ public final class ReaderActivity extends Activity {
         plus.setContentDescription("Larger text");
         controls.addView(minus,new LinearLayout.LayoutParams(0,dp(48),1));
         controls.addView(plus,new LinearLayout.LayoutParams(0,dp(48),1));
-        wrapButton=button("Wrap",LINE,WHITE,v->changeType(0));
-        controls.addView(wrapButton,new LinearLayout.LayoutParams(0,dp(48),1.4f));
         root.addView(controls,MATCH_PARENT,WRAP_CONTENT);
         reader.setVisibility(View.GONE);
         header.setVisibility(View.GONE);
@@ -449,7 +447,7 @@ public final class ReaderActivity extends Activity {
             } else if (e.getActionMasked()==MotionEvent.ACTION_MOVE && !locked) {
                 float dx=Math.abs(e.getX()-downX), dy=Math.abs(e.getY()-downY);
                 if (Math.max(dx,dy)>slop) {
-                    boolean canPan=!wrap && (canScrollHorizontally(1)||canScrollHorizontally(-1));
+                    boolean canPan=canScrollHorizontally(1)||canScrollHorizontally(-1);
                     locked=true;
                     sideways=dx>dy && canPan;
                 }

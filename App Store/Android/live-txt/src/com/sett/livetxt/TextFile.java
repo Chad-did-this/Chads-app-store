@@ -34,6 +34,29 @@ final class TextFile {
         return s.indexOf('\r') == -1 ? s : s.replace("\r\n","\n").replace('\r','\n');
     }
 
+    // Earlier readers used wider fallback strokes. A full border drawn short
+    // to compensate should reach the walls of its adjacent row in the viewer.
+    static int borderColumns(String s, int start, int end) {
+        int n=end-start;
+        if (n<3 || (start>0 && s.charAt(start-1)!='\n') ||
+                (end<s.length() && s.charAt(end)!='\n')) return n;
+        int kind="┌├└".indexOf(s.charAt(start));
+        if (kind<0 || s.charAt(end-1)!="┐┤┘".charAt(kind)) return n;
+        for (int i=start+1;i<end-1;i++) if (s.charAt(i)!='─') return n;
+        int a,b;
+        if(kind==2) {
+            if(start==0) return n;
+            b=start-1; a=s.lastIndexOf('\n',b-1)+1;
+        } else {
+            if(end==s.length()) return n;
+            a=end+1; b=s.indexOf('\n',a);
+            if(b<0) b=s.length();
+        }
+        if (b-a<=n || b-a>n+n/4 || s.charAt(a)!='│' || s.charAt(b-1)!='│') return n;
+        for (int i=a+1;i<b-1;i++) if (s.charAt(i)=='\t'||s.charAt(i)=='│') return n;
+        return b-a;
+    }
+
     // The unchanged prefix and suffix let us keep the paragraph at the top in view.
     static final class Edit {
         final int start, before, after;

@@ -9,6 +9,17 @@ public final class TextFileTest {
         try (InputStream in=Files.newInputStream(p)) { return TextFile.read(in); }
     }
     public static void main(String[] args) throws Exception {
+        String wall="│"+" ".repeat(52)+"│";
+        for (int width : new int[]{45,52}) {
+            for(String edges:new String[]{"┌┐","├┤","└┘"}){
+                String border=edges.charAt(0)+"─".repeat(width)+edges.charAt(1);
+                String grid=wall+"\n"+border+"\n"+wall;
+                assert TextFile.borderColumns(grid,55,55+border.length())==54;
+                assert TextFile.borderColumns(border,0,border.length())==width+2;
+            }
+        }
+        assert TextFile.borderColumns("┌───┐\nHello!",0,5)==5;
+        System.out.println("PASS: fixed-grid regular, short, standalone and unrelated rules");
         TextFile.Samples s = new TextFile.Samples(null);
         Path dir=Files.createTempDirectory("live-txt");
         Path f=dir.resolve("test file.txt"), replacement=dir.resolve("replaced");

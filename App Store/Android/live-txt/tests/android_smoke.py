@@ -89,6 +89,29 @@ def ink_in_reader(area, check_mark=False, first_row=False):
     return sum(1 for y in range(max(0,t)+5,min(h,b)-5,2)
                for p in raw[header+4*(w*y+l+20):header+4*(w*y+min(w,r)-20):8] if p>180)
 
+def measure_grid(area):
+    # Compare the rightmost lit pixel of the border with those of the side walls.
+    raw = subprocess.check_output(["adb","-e","exec-out","screencap"],timeout=25)
+    w,h,fmt=struct.unpack_from("<III",raw)
+    offset=len(raw)-w*h*4
+    assert fmt in (1,2) and offset in (12,16)
+    l,t,r,b=area
+    scans=[]
+    for y in range(max(0,t)+3,min(b,h)-3):
+        line=raw[offset+4*(w*y+max(0,l)):offset+4*(w*y+min(r,w)):4]
+        xs=[x for x,v in enumerate(line) if v>115]
+        if len(xs)>=2:
+            scans.append((len(xs),xs[0],xs[-1]))
+    full=[row for row in scans if row[0]>w*.2]
+    assert full, ('missing horizontal box borders',area,scans[:5])
+    sides=[x for pixels,_,x in scans if pixels < w*.18]
+    assert len(sides)>10, ('missing walls',area)
+    sides.sort()
+    edge=sides[len(sides)//2]
+    borders=[e for _,_,e in full]
+    assert max(abs(x-edge) for x in borders)<=4, ('misaligned walls',edge,borders)
+    return edge
+
 def has_wide_page():
     tree = ET.fromstring(shell("cat","/data/local/tmp/ui.xml"))
     print([(n.get("class"), n.get("scrollable"), n.get("bounds"))
@@ -166,20 +189,38 @@ try:
     write("Second line " + "word "*22)
     long_row = height(find("Second line"))
     assert long_row == one_row and has_wide_page(), "normal text must also stay full size"
-    tap(find("Wrap, off"))
-    wrapped = height(find("Second line"))
-    assert wrapped > long_row and not has_wide_page(), ("wrap failed",wrapped,long_row)
+    assert find("Wrap",1,True) is None, "wrap must not be present"
     tap(find("Larger text"))
-    assert height(find("Second line")) > wrapped, "A+ must work with Wrap"
-    print("PASS: Wrap reflows lines, no horizontal overflow, A+ grows text",flush=True)
+    bigger=height(find("Second line"))
+    assert bigger>long_row and has_wide_page(), (long_row,bigger)
+    tap(find("Smaller text"))
+    assert abs(height(find("Second line"))-long_row)<=1
+    print("PASS: no wrap and stable height after zoom cycle",flush=True)
     shell("am","force-stop",pkg)
     launch()
     find("Second line")
-    tap(find("Wrap, on"))
-    find("Wrap, off")
+    assert find("Wrap",1,True) is None
     print("PASS: persisted access and relaunch",flush=True)
+    # Use the same full-height walls with standard and shortened borders.
+    for strokes in (22,19):
+        wall="│"+" "*22+"│"
+        label="│"+" Grid test".ljust(22)+"│"
+        write("\n".join(["┌"+"─"*strokes+"┐",label,"├"+"─"*strokes+"┤",wall,
+                         "└"+"─"*strokes+"┘"]))
+        grid=bounds(find("Grid test"))
+        time.sleep(2.15)
+        left,top,right,bottom=grid
+        shell("input","swipe",left+40,(top+bottom)//2,right-40,(top+bottom)//2,240)
+        x0=measure_grid(bounds(find("Grid test")))
+        tap(find("Larger text"))
+        x1=measure_grid(bounds(find("Grid test")))
+        tap(find("Smaller text"))
+        x2=measure_grid(bounds(find("Grid test")))
+        assert x1>x0 and abs(x0-x2)<=2, (x0,x1,x2)
+        print("PASS: box edges align at two scales and restore",strokes,x0,x1,x2,flush=True)
     write("")
     find("This file is empty")
+    assert has_wide_page(), "empty save collapsed the page"
     write("Ready again")
     find("Ready again")
     print("PASS: empty file and recovery",flush=True)

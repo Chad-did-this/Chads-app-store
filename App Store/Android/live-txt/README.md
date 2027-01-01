@@ -9,10 +9,12 @@ A read-only, offline Android reader for watching another app save changes to a t
    just far enough to reveal it. The highlight clears after two seconds.
    If you're swiping, the reader waits until you lift your finger.
    No Follow button, refresh, or file reselection is needed for normal saves.
-4. The default view preserves spacing, line breaks, and wide headings at the same text
-   size. Swipe sideways for the rest of a line. Turn **Wrap** on to use Android's regular
-   reading font and flow long lines onto the next row. Turn it off for ASCII artwork.
-   **A− / A+** work in either view. None of these controls changes the file.
+4. Swipe sideways for wide lines. A− and A+ scale one fixed page without reflow.
+   The page starts at least as wide as the viewport and grows to its widest line
+   while the file is open. Emptying the file doesn't collapse the page.
+   To keep the edges of text boxes aligned, the reader draws border characters on
+   the same grid as the text. A short rule next to wider walls can extend to meet
+   them for display. Selecting and copying uses the original text. No file is edited.
 5. The folder button switches files. Live TXT also appears as a viewer for text/plain files.
 
 The reader listens for changes and also reopens the file on a timer for editors that
