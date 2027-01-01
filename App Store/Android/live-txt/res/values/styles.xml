@@ -1,0 +1,13 @@
+<resources>
+    <color name="ink">#0C161C</color>
+    <style name="Reader" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorAccent">#6BEAC7</item>
+        <item name="android:colorControlActivated">#6BEAC7</item>
+        <item name="android:textColorHighlight">#5970DACA</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

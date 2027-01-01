@@ -1,0 +1,70 @@
+name: Live TXT APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App Store/Android/live-txt/**'
+      - '.github/workflows/live-txt.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: live-txt
+  cancel-in-progress: false
+jobs:
+  android-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Test opening a local file and editing it on Android 15
+        run: |
+          sudo chown "$USER" /dev/kvm
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          cd "App Store/Android/live-txt"
+          bash build.sh
+          bash tests/emulator.sh
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build
+        run: bash "App Store/Android/live-txt/build.sh" --unsigned
+      - name: Sign
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: python3 distribution/sign_android_apk.py "App Store/Android/live-txt/build/aligned.apk" dist/live-txt.apk
+      - name: Verify
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/live-txt.apk
+          (cd dist && sha256sum live-txt.apk > live-txt.apk.sha256)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "App Store/Android/live-txt/AndroidManifest.xml")
+          test -n "$version"
+          code=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "App Store/Android/live-txt/AndroidManifest.xml")
+          test "$code" = "${version##*.}"
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/live-txt.apk)
+          grep -F "package: name='com.sett.livetxt' versionCode='$code' versionName='$version'" <<< "$badging"
+          tag="live-txt-v$version"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/live-txt.apk dist/live-txt.apk.sha256 --target "$GITHUB_SHA" --title "Live TXT $version" --notes "Open a text file once and watch saved changes appear. Follow the latest edit or scroll to read at your own pace. Adjustable type, wide-line fit and read-only file access. Android 8 or newer."
