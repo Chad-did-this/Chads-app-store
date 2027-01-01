@@ -690,6 +690,97 @@ body {
   }
 }
 
+#front #phoneTest {
+  width: 100%;
+  justify-content: space-between;
+  padding: 10px 15px;
+  margin: 8px 0 14px;
+  font-size: 19px;
+}
+#phoneTest span {
+  color: var(--gold);
+}
+#sensor {
+  width: min(94vw, 480px);
+  padding: 16px 20px;
+  max-height: 95vh;
+  max-height: 95dvh;
+}
+#front #testBack {
+  padding: 8px 12px;
+  font-size: 17px;
+}
+#sensor .roomTop small {
+  letter-spacing: 0.08em;
+}
+#replica {
+  position: static;
+  width: 100%;
+  height: min(42vh, 345px);
+  object-fit: contain;
+  pointer-events: none;
+}
+.testTools {
+  text-align: center;
+  min-width: 0;
+}
+#front #reference {
+  color: #8ce9d4;
+  letter-spacing: 0.09em;
+}
+.angles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font: 600 12px system-ui;
+  color: #c1c4d1;
+  gap: 6px;
+  margin-top: 10px;
+}
+.angles div {
+  background: #1a2135;
+  padding: 7px 0;
+}
+.angles b {
+  display: block;
+  font:
+    900 26px Fang,
+    sans-serif;
+  color: #fff3d8;
+}
+#front #testStatus {
+  margin: 10px auto;
+  font-size: 14px;
+  min-height: 2.8em;
+}
+#front .testTools button {
+  width: 100%;
+}
+#zeroNorth:disabled {
+  opacity: 0.4;
+}
+@media (orientation: landscape) and (max-height: 650px) {
+  #sensor {
+    width: min(95vw, 800px);
+    padding: 10px 16px;
+  }
+  .testGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 14px;
+  }
+  #replica {
+    height: min(95vh - 78px, 345px);
+  }
+  #front #testStatus {
+    font-size: 13px;
+    margin: 6px auto;
+  }
+  #tuning #phoneTest {
+    margin: 4px 0;
+  }
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -766,9 +857,32 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <button type="button" id="faster" aria-label="Increase sensitivity">+</button>
     </div>
     <p id="speedHint">At 1×, a 5° turn moves your aim 15°. Adjust on the aiming phone.</p>
+    <button id="phoneTest" type="button">Phone Test <span>1:1 ▸</span></button>
     <div class="nav">
       <button id="resetSpeed" type="button">Reset to 1×</button>
       <button id="doneSettings" type="button" class="action">Done</button>
+    </div>
+  </section>
+
+  <!-- PHONE TEST / 1:1 RAW ORIENTATION -->
+  <section id="sensor" class="panel" aria-label="Phone test" hidden>
+    <div class="roomTop">
+      <button id="testBack">‹ Settings</button>
+      <small>Phone Test · 1:1</small>
+    </div>
+    <div class="testGrid">
+      <canvas id="replica" width="800" height="640" aria-label="Phone orientation · orange arrow points to top"></canvas>
+      <div class="testTools">
+        <small id="reference"></small>
+        <div class="angles">
+          <div>Turn<b id="bearing">—</b></div>
+          <div>Tilt<b id="incline">—</b></div>
+          <div>Roll<b id="rollAngle">—</b></div>
+        </div>
+        <p id="testStatus" role="status"></p>
+        <button id="zeroNorth" class="action">Set north · 0°</button>
+        <button id="testRetry" class="action" hidden>Try again</button>
+      </div>
     </div>
   </section>
 
@@ -2771,10 +2885,11 @@ function screen(name)
     }
   }
 
+  if (view === 'sensor' && name !== 'sensor') stopTest();
   view = name;
   front.dataset.screen = name;
   front.hidden = game;
-  for (const id of ['home', 'tuning', 'lobby', 'pair', 'controller']) $(id).hidden = id !== name;
+  for (const id of ['home', 'tuning', 'sensor', 'lobby', 'pair', 'controller']) $(id).hidden = id !== name;
   $('tiltState').hidden = !game;
   document.querySelector('main').hidden = !game;
   cv.hidden = !game;
@@ -2906,6 +3021,12 @@ function gameKey(event)
 
 function controllerKeys(event)
 {
+  if (view === 'sensor' && event.key === 'Escape' && event.type === 'keydown')
+  {
+    event.preventDefault();
+    exitTest();
+    return;
+  }
   if (view === 'tuning' && event.key === 'Escape' && event.type === 'keydown')
   {
     event.preventDefault();
@@ -2942,7 +3063,8 @@ function controllerKeys(event)
 // The device Back gesture also cancels a pending Host or Player.
 window.addEventListener('popstate', () =>
 {
-  if (view === 'tuning') screen('home');
+  if (view === 'sensor') screen('tuning');
+  else if (view === 'tuning') screen('home');
   else if (inGame() || view === 'pair') leave();
 });
 $('return').onclick = () => leave();
@@ -3275,6 +3397,269 @@ document.addEventListener('visibilitychange', () =>
     keepAwake();
   }
 });
+
+// ======================================================
+// PHONE TEST / ONE TO ONE
+// 1. Read the phone axes, independent of gameplay sensitivity.
+// 2. Use compass north when available, or label a relative zero.
+// 3. Draw the same phone pose in a fixed world. No continuous spin.
+// ======================================================
+let testTicket = 0,
+  testTimeout,
+  testFrame = 0,
+  testPose = null,
+  testZero = null,
+  firstTurn = null;
+const radiansPerDegree = PI / 180;
+function phoneAxes(alpha, beta, gamma)
+{
+  const a = alpha * radiansPerDegree,
+    b = beta * radiansPerDegree,
+    c = gamma * radiansPerDegree;
+  const A = cos(a),
+    B = cos(b),
+    C = cos(c),
+    s = sin(a),
+    t = sin(b),
+    u = sin(c);
+  // Right, top and glass vectors in east, north, up coordinates.
+  return [
+    [A * C - s * t * u, s * C + A * t * u, -B * u],
+    [-s * B, A * B, t],
+    [A * u + s * t * C, s * u - A * t * C, B * C]
+  ];
+}
+function drawReplica(axes, compass)
+{
+  const pen = $('replica').getContext('2d');
+  pen.setTransform(2, 0, 0, 2, 400, 320);
+  pen.clearRect(-200, -160, 400, 320);
+  pen.lineJoin = 'round';
+  const point = ([x, y, z]) => [x, -0.77 * y - 0.638 * z, 0.77 * z - 0.638 * y];
+  const [right, top, glass] = axes.map(point);
+  function projectPhone([x, y, z])
+  {
+    return [0, 1].map(i => x * right[i] + y * top[i] + z * glass[i]);
+  }
+  function path(points, fill, line, width = 1)
+  {
+    pen.beginPath();
+    for (const [x, y] of points) pen.lineTo(x, y);
+    if (fill)
+    {
+      pen.closePath();
+      pen.fillStyle = fill;
+      pen.fill();
+    }
+    if (line)
+    {
+      pen.lineWidth = width;
+      pen.strokeStyle = line;
+      pen.stroke();
+    }
+  }
+  const face = (points, fill, stroke) => path(points.map(projectPhone), fill, stroke, 1.5);
+  // The compass stays fixed while the phone moves.
+  for (const radius of [68, 135, 143])
+  {
+    pen.beginPath();
+    pen.ellipse(0, 0, radius, radius * 0.77, 0, 0, PI * 2);
+    pen.strokeStyle = '#3a445e';
+    pen.lineWidth = 1;
+    pen.stroke();
+  }
+  for (let n = 0; n < 72; n++)
+  {
+    const a = (n * PI) / 36;
+    path(
+      [n % 3 ? 137 : 130, 143].map(r => [sin(a) * r, -cos(a) * r * 0.77]),
+      null,
+      n % 3 ? '#52617b' : '#8a97ad',
+      n % 3 ? 1 : 2
+    );
+  }
+  pen.font = 'bold 17px monospace';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  const marks = compass ? ['N', 'E', 'S', 'W'] : ['0°', '90°', '180°', '270°'];
+  marks.forEach((m, i) =>
+  {
+    pen.fillStyle = i ? '#b5c1d4' : '#ffad47';
+    pen.fillText(m, [0, 169, 0, -169][i], [-132, 0, 132, 0][i]);
+  });
+  const outline = [
+    [-39, 91],
+    [39, 91],
+    [46, 84],
+    [46, -84],
+    [39, -91],
+    [-39, -91],
+    [-46, -84],
+    [-46, 84]
+  ];
+  const edge = (i, z) => [...outline[i % 8], z];
+  for (let i = 0; i < 8; i++)
+  {
+    const [x, y] = outline[i],
+      [xx, yy] = outline[(i + 1) % 8];
+    if ((y - yy) * right[2] + (xx - x) * top[2] > 0) face([edge(i, 8), edge(i + 1, 8), edge(i + 1, -8), edge(i, -8)], i === 0 ? '#fd8b33' : '#5b6c86', '#a3b4c9');
+  }
+  const frontVisible = glass[2] >= 0;
+  const z = frontVisible ? 8 : -8;
+  face(
+    outline.map(([x, y]) => [x, y, z]),
+    frontVisible ? '#131b2c' : '#374867',
+    '#e6efff'
+  );
+  function plate(x, y, w, h, color)
+  {
+    face(
+      [
+        [x, y, z],
+        [x + w, y, z],
+        [x + w, y + h, z],
+        [x, y + h, z]
+      ],
+      color
+    );
+  }
+  if (frontVisible)
+  {
+    plate(-40, -83, 80, 166, '#16465b');
+    for (let k = -60; k <= 60; k += 20) plate(-40, k, 80, 1, '#28657b');
+    plate(-11, 76, 22, 3, '#091323');
+    plate(-14, -78, 28, 2, '#e5f8ff');
+    plate(-23, -3, 46, 2, '#98ebdb');
+    plate(-1, -25, 2, 46, '#98ebdb');
+  } else
+  {
+    plate(-38, 43, 29, 39, '#151e31');
+    for (const y of [53, 71])
+      face(
+        Array.from({ length: 24 }, (_, i) => [-24 + 7 * cos((i * PI) / 12), y + 7 * sin((i * PI) / 12), z]),
+        '#070d1e',
+        '#9daec6'
+      );
+  }
+  face(
+    [
+      [0, 63, z],
+      [-16, 34, z],
+      [0, 41, z],
+      [16, 34, z]
+    ],
+    '#ffab44',
+    '#ffe1aa'
+  );
+  plate(-36, 86, 72, 4, '#ffad47');
+}
+function renderTest()
+{
+  testFrame = 0;
+  if (view !== 'sensor' || !testPose) return;
+  const { a, b, c, source } = testPose;
+  const manual = testZero !== null;
+  const north = source >= 2 || manual;
+  const angle = a - (testZero ?? (source >= 2 ? 0 : (firstTurn ?? 0)));
+  const axes = phoneAxes(angle, b, c);
+  drawReplica(axes, north);
+  const upright = abs(cos(b * radiansPerDegree)) < 0.025;
+  const flat = axes[2][2] > 0.985;
+  const heading = (round(Math.atan2(axes[1][0], axes[1][1]) / radiansPerDegree) + 360) % 360;
+  $('bearing').textContent = source === 0 || upright ? '—' : heading + '°';
+  $('incline').textContent = round(b) + '°';
+  $('rollAngle').textContent = round(c) + '°';
+  $('reference').textContent = source === 0 ? 'Tilt only' : manual ? 'Manual north' : north ? 'Compass north' : 'Relative to start';
+  $('testStatus').textContent =
+    source === 0 ? 'No heading signal. Tilt and roll are available.' : !flat ? 'Orange marks the top. Lay flat to set north.' : north ? 'Orange marks the top. Hold still to check drift.' : 'Point the top north, then tap Set north.';
+  $('zeroNorth').disabled = !flat || source === 0;
+  $('zeroNorth').hidden = false;
+  $('testRetry').hidden = true;
+}
+function testReading(event)
+{
+  if (view !== 'sensor' || document.hidden || !Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
+  let a = event.alpha,
+    b = event.beta,
+    c = event.gamma;
+  const absolute = event.absolute === true || event.type === 'deviceorientationabsolute';
+  let source = Number.isFinite(a) ? (absolute ? 3 : 1) : 0;
+  if (!absolute && Number.isFinite(event.webkitCompassHeading) && event.webkitCompassHeading >= 0 && event.webkitCompassHeading < 360 && !(event.webkitCompassAccuracy < 0))
+  {
+    a = -event.webkitCompassHeading;
+    source = 2;
+  }
+  if (testPose && source < testPose.source) return;
+  if (testPose && source > testPose.source && testZero !== null) testZero += a - testPose.a;
+  if (source && firstTurn === null) firstTurn = a;
+  testPose = { a: source ? a : 0, b, c, source };
+  clearTimeout(testTimeout);
+  if (!testFrame) testFrame = requestAnimationFrame(renderTest);
+}
+function stopTest()
+{
+  testTicket++;
+  clearTimeout(testTimeout);
+  if (testFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(testFrame);
+  testFrame = 0;
+  removeEventListener('deviceorientationabsolute', testReading);
+  removeEventListener('deviceorientation', testReading);
+  testPose = testZero = firstTurn = null;
+}
+function testUnavailable(message)
+{
+  $('reference').textContent = 'No reading';
+  $('testStatus').textContent = message;
+  $('zeroNorth').hidden = true;
+  $('testRetry').hidden = false;
+}
+async function beginTest()
+{
+  stopTest();
+  const ticket = testTicket;
+  $('reference').textContent = 'Waiting for motion';
+  for (const id of ['bearing', 'incline', 'rollAngle']) $(id).textContent = '—';
+  $('zeroNorth').disabled = true;
+  $('zeroNorth').hidden = false;
+  $('testRetry').hidden = true;
+  $('testStatus').textContent = 'Keep the phone flat, screen up.';
+  drawReplica(phoneAxes(0, 0, 0), false);
+  const allowed = await motionPermission();
+  if (ticket !== testTicket || view !== 'sensor') return;
+  if (!allowed) return testUnavailable('Open the HTTPS game on a phone and allow motion access.');
+  addEventListener('deviceorientationabsolute', testReading);
+  addEventListener('deviceorientation', testReading);
+  testTimeout = setTimeout(() =>
+  {
+    if (ticket === testTicket && !testPose) testUnavailable('No motion signal. Check the browser’s motion permission.');
+  }, 3200);
+}
+function exitTest()
+{
+  if (typeof history !== 'undefined' && history.state?.phoneTest) history.back();
+  else screen('tuning');
+}
+$('phoneTest').onclick = () =>
+{
+  if (typeof history !== 'undefined')
+  {
+    try
+    {
+      history.pushState({ phoneTest: true }, '');
+    } catch
+    {}
+  }
+  screen('sensor');
+  beginTest();
+};
+$('testBack').onclick = exitTest;
+$('zeroNorth').onclick = () =>
+{
+  if (!testPose || $('zeroNorth').disabled) return;
+  testZero = testPose.a;
+  renderTest();
+};
+$('testRetry').onclick = beginTest;
 
 // ======================================================
 // ONE HOST AND ONE PLAYER
