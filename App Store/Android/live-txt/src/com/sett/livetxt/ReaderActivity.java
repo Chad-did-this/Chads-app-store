@@ -18,6 +18,7 @@ import static android.view.ViewGroup.LayoutParams.*;
 
 public final class ReaderActivity extends Activity {
     private static final int PICK = 41;
+    private static final long HIGHLIGHT_MS = 2000L;
     private static final int INK = 0xff0c161c, PANEL = 0xff111f27, LINE = 0xff25353e;
     private static final int WHITE = 0xffeef6f6, SOFT = 0xffa9bec8, MINT = 0xff8af2d0;
     private static final String KEY = "last";
@@ -246,7 +247,7 @@ public final class ReaderActivity extends Activity {
             if (end>start) {
                 mark = new BackgroundColorSpan(0x6636ab8f);
                 shown.setSpan(mark,start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                ui.postDelayed(clearMark,3200);
+                ui.postDelayed(clearMark,HIGHLIGHT_MS);
             }
         }
         body.setText(shown, TextView.BufferType.SPANNABLE);
@@ -274,9 +275,12 @@ public final class ReaderActivity extends Activity {
 
     private void clearHighlight() {
         ui.removeCallbacks(clearMark);
-        if (mark != null && body.getText() instanceof Spannable)
+        if (mark == null) return;
+        if (body.getText() instanceof Spannable)
             ((Spannable)body.getText()).removeSpan(mark);
         mark = null;
+        // Repaint even if no scroll, keypress or touch follows this save.
+        body.invalidate();
     }
 
     // A swipe moves the page; it never disables following. If an edit arrives

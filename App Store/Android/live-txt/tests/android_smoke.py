@@ -67,7 +67,7 @@ def height(node):
     x,y,r,b = bounds(node)
     return b-y
 
-def ink_in_reader(area):
+def ink_in_reader(area, check_mark=False):
     # Android exposes off-screen text in a TextView to accessibility. Measure
     # actual pixels in this emulator's page (never the toolbar) to prove scrolling.
     raw = subprocess.check_output(["adb","-e","exec-out","screencap"],timeout=25)
@@ -75,6 +75,11 @@ def ink_in_reader(area):
     header = len(raw)-w*h*4
     assert header in (12,16) and fmt in (1,2), (header,w,h,fmt)
     l,t,r,b=area
+    if check_mark:
+        # Look for the teal background, not the white glyphs or the Live indicator.
+        return sum(1 for y in range(max(0,t)+4,min(h,b)-4,4)
+                   for i in range(header+4*(w*y+l+8),header+4*(w*y+min(w,r)-8),16)
+                   if 18<=raw[i]<=42 and 62<=raw[i+1]<=96 and 55<=raw[i+2]<=92)
     return sum(1 for y in range(max(0,t)+5,min(h,b)-5,2)
                for p in raw[header+4*(w*y+l+20):header+4*(w*y+min(w,r)-20):8] if p>180)
 
@@ -123,9 +128,21 @@ write("Original line")
 shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file://"+path)
 try:
     launch()
-    one_row = height(pick_file())
+    original = pick_file()
+    one_row = height(original)
+    area = bounds(original)
     print("PASS: system file picker -> text reader",flush=True)
+    assert ink_in_reader(area,True) < 15
     write("Modified line")
+    start = time.monotonic()
+    while ink_in_reader(area,True) < 60:
+        assert time.monotonic()-start < 4, "no visible edit highlight"
+        time.sleep(.12)
+    seen = time.monotonic()
+    time.sleep(2.18)
+    assert ink_in_reader(area,True) < 15, "edit stayed highlighted without touch input"
+    print("PASS: edit appeared and cleared without a tap; checked %.2fs after first seeing it" %
+          (time.monotonic()-seen),flush=True)
     find("Modified line")
     print("PASS: same-length rewrite while open",flush=True)
     write("Modified line\nSecond line")
