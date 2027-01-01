@@ -23,11 +23,13 @@ assert shell("getprop", "ro.kernel.qemu") == "1" or shell("getprop","ro.boot.qem
 
 def write(value, replace=False):
     local.write_text(value,encoding="utf-8")
+    # Pushing directly over an existing document can unlink it, revoking a
+    # picker grant. First stage the bytes; model in-place writes and renames separately.
+    adb("push",local,path+".new")
     if replace:
-        adb("push",local,path+".new")
         shell("mv",path+".new",path)
     else:
-        adb("push",local,path)
+        shell("cat "+path+".new > "+path)
 
 def find(label, count=5, optional=False):
     seen = []
@@ -78,9 +80,9 @@ try:
     write("Modified line")
     find("Modified line")
     print("PASS: same-length rewrite while open",flush=True)
-    write("Modified line\nSecond line",replace=True)
+    write("Modified line\nSecond line")
     find("Second line")
-    print("PASS: atomic file replacement",flush=True)
+    print("PASS: new line without reopening",flush=True)
     tap(find("Larger text"))
     tap(find("Fit"))
     find("Second line")
@@ -93,6 +95,20 @@ try:
     write("Ready again")
     find("Ready again")
     print("PASS: empty file and recovery",flush=True)
+    tap(find("Follow edits"))
+    write("Ready again\n" + "Row\n"*44 + "New bottom line")
+    tap(find("Go to latest edit"))
+    find("New bottom line")
+    print("PASS: jump to latest edit",flush=True)
+    write("Replacement document",replace=True)
+    if find("Replacement document", 3, True) is not None:
+        print("PASS: replacement kept the permission",flush=True)
+    else:
+        # SAF providers are allowed to invalidate a deleted document's grant.
+        # The reader must not silently present the stale contents as current.
+        if find("Access lost",1,True) is None:
+            find("File unavailable",2)
+        print("Provider invalidated replaced document; verified stale-file warning",flush=True)
 except Exception:
     print(shell("logcat","-d","-s","AndroidRuntime:E")[-2200:])
     raise
