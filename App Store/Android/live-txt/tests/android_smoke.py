@@ -39,7 +39,8 @@ def find(label, count=5, optional=False):
     for _ in range(count):
         time.sleep(.55)
         try:
-            shell("uiautomator", "dump", "/data/local/tmp/ui.xml")
+            if "error:" in shell("uiautomator", "dump", "/data/local/tmp/ui.xml").lower():
+                continue
             tree = ET.fromstring(shell("cat","/data/local/tmp/ui.xml"))
         except (ET.ParseError,subprocess.SubprocessError):
             continue
@@ -90,6 +91,30 @@ def launch():
     shell("am","start","-W","-a","android.intent.action.MAIN","-c",
           "android.intent.category.LAUNCHER","-n",activity)
 
+def pick_file():
+    # A newly booted image may still be finishing setup. Only advance after
+    # observing the next screen; a lost first tap must not skip the picker.
+    for attempt in range(4):
+        start=find("Open TXT file",1,True)
+        if start is not None:
+            tap(start)
+            time.sleep(.7)
+        entry=find(probe,2,True)
+        if entry is None:
+            drawer=find("Show roots",1,True)
+            if drawer is not None:
+                tap(drawer)
+            downloads=find("Downloads",1,True)
+            if downloads is not None:
+                tap(downloads)
+            entry=find(probe,2,True)
+        if entry is not None:
+            tap(entry)
+            line=find("Original line",3,True)
+            if line is not None: return line
+        print("Waiting for picker on boot; attempt",attempt+1,flush=True)
+    return find("Original line",1)
+
 shell("input","keyevent","KEYCODE_WAKEUP")
 shell("wm","dismiss-keyguard")
 shell("input","keyevent","KEYCODE_HOME")
@@ -98,16 +123,7 @@ write("Original line")
 shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file://"+path)
 try:
     launch()
-    tap(find("Open TXT file"))
-    entry=find(probe,2,True)
-    if entry is None:
-        drawer=find("Show roots",1,True)
-        if drawer is not None: tap(drawer)
-        elif not find("Downloads",1,True): shell("input","keyevent",82)
-        tap(find("Downloads"))
-        entry=find(probe)
-    tap(entry)
-    one_row = height(find("Original line"))
+    one_row = height(pick_file())
     print("PASS: system file picker -> text reader",flush=True)
     write("Modified line")
     find("Modified line")
