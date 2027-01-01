@@ -10,6 +10,7 @@ pkg = 'com.sett.livetxt'
 activity = pkg + '/.ReaderActivity'
 probe = "LiveTxtProbe.txt"
 path = "/sdcard/Download/" + probe
+stage = "/data/local/tmp/live-txt-stage"
 tmp = tempfile.TemporaryDirectory()
 local = pathlib.Path(tmp.name) / probe
 
@@ -25,11 +26,12 @@ def write(value, replace=False):
     local.write_text(value,encoding="utf-8")
     # Pushing directly over an existing document can unlink it, revoking a
     # picker grant. First stage the bytes; model in-place writes and renames separately.
-    adb("push",local,path+".new")
     if replace:
+        adb("push",local,path+".new")
         shell("mv",path+".new",path)
     else:
-        shell("cat "+path+".new > "+path)
+        adb("push",local,stage)
+        shell("cat "+stage+" > "+path)
 
 def find(label, count=5, optional=False):
     seen = []
@@ -45,6 +47,8 @@ def find(label, count=5, optional=False):
             for key in ("text","content-desc"):
                 v = node.get(key,"")
                 if v: seen.append(v[:110])
+                if label == probe and (key != "text" or v != probe):
+                    continue
                 if label.lower() in v.lower():
                     return node
     if optional: return None
@@ -63,6 +67,9 @@ def height(node):
 
 def has_wide_page():
     tree = ET.fromstring(shell("cat","/data/local/tmp/ui.xml"))
+    print([(n.get("class"), n.get("scrollable"), n.get("bounds"))
+           for n in tree.iter("node") if n.get("scrollable")=="true" or
+           n.get("class","").endswith(("HorizontalScrollView","PageScroller"))],flush=True)
     return any(n.get("scrollable")=="true" and
                n.get("class","").endswith(("HorizontalScrollView","PageScroller"))
                for n in tree.iter("node"))
