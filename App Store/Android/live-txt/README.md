@@ -5,8 +5,9 @@ A read-only, offline Android reader for watching another app save changes to a t
 1. Tap **Open TXT file** and pick the original document in Android Files, not a copy.
 2. Leave Live TXT visible, full screen or in split screen. Small local documents usually
    refresh about a second after the editor saves. The reader cannot see unsaved keystrokes.
-3. Scroll to read anywhere. The next save automatically brings the edit into view and
-   highlights it for two seconds, then clears the highlight automatically. If you're swiping, the reader waits until you lift your finger.
+3. Saved edits already in view stay in place. For an offscreen edit the reader scrolls
+   just far enough to reveal it. The highlight clears after two seconds.
+   If you're swiping, the reader waits until you lift your finger.
    No Follow button, refresh, or file reselection is needed for normal saves.
 4. The default view preserves spacing, line breaks, and wide headings at the same text
    size. Swipe sideways for the rest of a line. Turn **Wrap** on to use Android's regular

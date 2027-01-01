@@ -68,4 +68,4 @@ jobs:
           badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging dist/live-txt.apk)
           grep -F "package: name='com.sett.livetxt' versionCode='$code' versionName='$version'" <<< "$badging"
           tag="live-txt-v$version"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/live-txt.apk dist/live-txt.apk.sha256 --target "$GITHUB_SHA" --title "Live TXT $version" --notes "Edits are highlighted for two seconds and then clear automatically. No tapping required. Automatic scrolling and full-size text are unchanged."
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" dist/live-txt.apk dist/live-txt.apk.sha256 --target "$GITHUB_SHA" --title "Live TXT $version" --notes "Keep your place on refresh. Edits already visible stay put, and offscreen edits move the page just enough to show the change. Two-second highlights and automatic updates remain on."

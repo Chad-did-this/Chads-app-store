@@ -67,7 +67,7 @@ def height(node):
     x,y,r,b = bounds(node)
     return b-y
 
-def ink_in_reader(area, check_mark=False):
+def ink_in_reader(area, check_mark=False, first_row=False):
     # Android exposes off-screen text in a TextView to accessibility. Measure
     # actual pixels in this emulator's page (never the toolbar) to prove scrolling.
     raw = subprocess.check_output(["adb","-e","exec-out","screencap"],timeout=25)
@@ -75,6 +75,12 @@ def ink_in_reader(area, check_mark=False):
     header = len(raw)-w*h*4
     assert header in (12,16) and fmt in (1,2), (header,w,h,fmt)
     l,t,r,b=area
+    if first_row:
+        for y in range(max(0,t)+5,min(h,b)-5):
+            row=raw[header+4*(w*y+l+20):header+4*(w*y+min(w,r)-20):4]
+            if sum(p>180 for p in row)>5:
+                return y
+        raise AssertionError("last line is offscreen")
     if check_mark:
         # Look for the teal background, not the white glyphs or the Live indicator.
         return sum(1 for y in range(max(0,t)+4,min(h,b)-4,4)
@@ -199,6 +205,27 @@ try:
     find("Back from background")
     assert ink_in_reader(area)>40, "missed an edit while switched to another app"
     print("PASS: saved while hidden, visible on return with no refresh",flush=True)
+    # Focus the selectable text. A reset selection must not pull the viewport to
+    # line one on a save. Leave all earlier rows blank so only the tail has ink.
+    tap_y=ink_in_reader(area,first_row=True)
+    shell("input","tap",l+90,tap_y+10)
+    tail="1. Account settings"
+    write(space+tail)
+    find(tail)
+    base_row=ink_in_reader(area,first_row=True)
+    assert base_row>t+(b-t)//2, "document ended away from the bottom"
+    for row in ("2. Save the details","3. Access granted"):
+        tail+="\n"+row
+        write(space+tail)
+        find(row)
+        now = ink_in_reader(area,first_row=True)
+        assert base_row-one_row <= now <= base_row+5, ("unexpected shift",base_row,now)
+        base_row=now
+    write(space+tail.replace("granted","enabled"))
+    find("Access enabled")
+    final_row=ink_in_reader(area,first_row=True)
+    assert abs(final_row-base_row)<=3, ("visible edit moved the page",base_row,final_row)
+    print("PASS: focused reader, two appends at bottom and an in-view edit without jumping",flush=True)
     write("Replacement document",replace=True)
     if find("Replacement document", 3, True) is not None:
         print("PASS: replacement kept the permission",flush=True)

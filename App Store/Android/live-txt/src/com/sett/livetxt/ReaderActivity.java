@@ -68,6 +68,10 @@ public final class ReaderActivity extends Activity {
 
     private boolean fromFiles(Intent i) {
         if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return false;
+        if (i.getData().equals(uri) && text != null) {
+            if (watch != null) watch.refresh();
+            return true;
+        }
         return choose(i.getData(), false, 0);
     }
 
@@ -251,20 +255,26 @@ public final class ReaderActivity extends Activity {
             }
         }
         body.setText(shown, TextView.BufferType.SPANNABLE);
-        body.postOnAnimation(() -> restore(token,position,offset,left));
-    }
-
-    private void restore(int token, int pos, int offset, int left) {
-        if (token != sequence || isDestroyed()) return;
-        if (body.getLayout() == null || body.isLayoutRequested()) {
-            body.postOnAnimation(() -> restore(token,pos,offset,left));
-            return;
-        }
-        if (editPending) showEdit();
-        else {
-            wide.scrollTo(wrap ? 0 : left,0);
-            scroller.scrollTo(0, pos == 0 && offset<=0 ? 0 : topOf(pos) + offset);
-        }
+        // Restore before the new page is painted. A frame callback can run before
+        // layout and a second callback can leave a frame at the top in between.
+        body.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                if (token != sequence || isDestroyed()) {
+                    body.getViewTreeObserver().removeOnPreDrawListener(this);
+                    return true;
+                }
+                if (body.getLayout()==null || body.isLayoutRequested()) {
+                    body.postInvalidateOnAnimation();
+                    return true;
+                }
+                body.getViewTreeObserver().removeOnPreDrawListener(this);
+                int y = position==0 && offset<=0 ? 0 : topOf(position)+offset;
+                wide.scrollTo(wrap ? 0 : left,0);
+                scroller.scrollTo(0,Math.max(0,y));
+                if (editPending) showEdit();
+                return true;
+            }
+        });
     }
 
     private int topOf(int pos) {
@@ -290,16 +300,20 @@ public final class ReaderActivity extends Activity {
         if (body.getLayout() == null || body.isLayoutRequested() || wide.getWidth()==0) return;
         editPending = false;
         int p = Math.max(0,Math.min(jump,text.length()));
-        int y = topOf(p), from = scroller.getScrollY(), height = scroller.getHeight();
-        if (y < from || y+body.getLineHeight()+dp(24) > from+height)
-            scroller.scrollTo(0,Math.max(0,y-height*2/3));
+        Layout lines = body.getLayout();
+        int row = lines.getLineForOffset(p);
+        int y = body.getTotalPaddingTop()+lines.getLineTop(row);
+        int bottom = body.getTotalPaddingTop()+lines.getLineBottom(row);
+        int from = scroller.getScrollY(), height = scroller.getHeight();
+        if (y < from) scroller.scrollTo(0,Math.max(0,y-dp(8)));
+        else if (bottom > from+height) scroller.scrollTo(0,bottom-height+dp(8));
         if (!wrap && wide.getWidth() > 0) {
-            Layout lines = body.getLayout();
             int x = body.getTotalPaddingLeft() + Math.round(
                     lines.getPrimaryHorizontal(Math.min(p,lines.getText().length())));
-            int margin = dp(25), width = wide.getWidth(), left = wide.getScrollX();
-            if (x < left+margin || x > left+width-margin)
-                wide.scrollTo(Math.max(0,x-width*2/3),0);
+            int width = wide.getWidth(), left = wide.getScrollX();
+            if (x < left) wide.scrollTo(Math.max(0,x-dp(12)),0);
+            else if (x+body.getTextSize()>left+width)
+                wide.scrollTo(x+(int)Math.ceil(body.getTextSize())-width+dp(12),0);
         }
     }
 
@@ -369,7 +383,16 @@ public final class ReaderActivity extends Activity {
         scroller = new ScrollView(this);
         scroller.setVerticalScrollBarEnabled(true);
         scroller.setSaveEnabled(false);
-        body = label("",size,WHITE,false);
+        body = new TextView(this) {
+            // A focused selectable TextView can request the first character
+            // after setText(). The reader, not the reset caret, owns the viewport.
+            @Override public boolean requestRectangleOnScreen(Rect rect, boolean immediate) {
+                if (!hasSelection() && !touching) return false;
+                return super.requestRectangleOnScreen(rect,immediate);
+            }
+        };
+        body.setTextSize(size);
+        body.setTextColor(WHITE);
         body.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         body.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
         body.setPadding(dp(12),dp(14),dp(12),dp(32));
