@@ -9,7 +9,6 @@ import android.net.Uri;
 import android.os.*;
 import android.text.*;
 import android.text.style.BackgroundColorSpan;
-import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
 import java.text.DateFormat;
@@ -26,31 +25,36 @@ public final class ReaderActivity extends Activity {
     private DocumentWatch watch;
     private Uri uri;
     private String text;
-    private boolean visible, fit, follow, canRestore;
-    private int size, jump = -1, savedPosition, sequence, layoutWidth;
+    private boolean visible, wrap, follow, canRestore;
+    private int size, jump = -1, savedPosition, savedLeft, sequence, layoutWidth;
     private long lastEdit;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable clearMark = this::clearHighlight;
     private BackgroundColorSpan mark;
 
     private LinearLayout root, controls;
-    private TextView title, status, body, hint, followButton, fitButton, latest;
+    private TextView title, status, body, hint, followButton, wrapButton, latest;
+    private HorizontalScrollView wide;
     private ScrollView scroller;
     private View welcome, reader, header;
-    private int touchY;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         settings = getSharedPreferences("reading", MODE_PRIVATE);
         size = settings.getInt("size", 16);
-        fit = settings.getBoolean("fit", false);
+        // The old Fit switch could shrink every line. Never migrate it to the new reader.
+        wrap = settings.getBoolean("wrap", false);
         follow = settings.getBoolean("follow", true);
         buildScreen();
         if (state != null && state.containsKey("file")) {
             choose(Uri.parse(state.getString("file")), false, state.getInt("position"));
+            savedLeft = state.getInt("left");
         } else if (!fromFiles(getIntent())) {
             String last = settings.getString(KEY, null);
-            if (last != null) choose(Uri.parse(last), false, settings.getInt("position",0));
+            if (last != null) {
+                choose(Uri.parse(last), false, settings.getInt("position",0));
+                savedLeft = settings.getInt("left",0);
+            }
         }
     }
 
@@ -90,7 +94,8 @@ public final class ReaderActivity extends Activity {
             try {
                 getContentResolver().takePersistableUriPermission(requested,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                settings.edit().putString(KEY, requested.toString()).putInt("position",0).apply();
+                settings.edit().putString(KEY, requested.toString())
+                        .putInt("position",0).putInt("left",0).apply();
                 if (last != null && !last.equals(requested.toString())) {
                     try { getContentResolver().releasePersistableUriPermission(Uri.parse(last),
                             Intent.FLAG_GRANT_READ_URI_PERMISSION); }
@@ -107,6 +112,8 @@ public final class ReaderActivity extends Activity {
         ui.removeCallbacks(clearMark);
         mark = null;
         body.setText("");
+        savedLeft = 0;
+        wide.scrollTo(0,0);
         scroller.scrollTo(0,0);
         title.setText("Live TXT");
         status.setText("Opening…");
@@ -132,7 +139,8 @@ public final class ReaderActivity extends Activity {
     @Override protected void onStop() {
         visible = false;
         stopWatch();
-        if (canRestore && text != null) settings.edit().putInt("position",anchor()).apply();
+        if (canRestore && text != null) settings.edit().putInt("position",anchor())
+                .putInt("left",wide.getScrollX()).apply();
         super.onStop();
     }
 
@@ -140,6 +148,7 @@ public final class ReaderActivity extends Activity {
         if (uri != null) {
             out.putString("file",uri.toString());
             out.putInt("position",text == null ? savedPosition : anchor());
+            out.putInt("left",text == null ? savedLeft : wide.getScrollX());
         }
         super.onSaveInstanceState(out);
     }
@@ -181,7 +190,7 @@ public final class ReaderActivity extends Activity {
                 jump = edit.target(fresh);
                 latest.setVisibility(follow || fresh.isEmpty() ? View.GONE : View.VISIBLE);
             }
-            render(position,offset,edit);
+            render(position,offset,initial ? savedLeft : wide.getScrollX(),edit);
         }
         hint.setText("This file is empty.\nNew text will appear here.");
         hint.setVisibility(fresh.isEmpty() ? View.VISIBLE : View.GONE);
@@ -209,17 +218,13 @@ public final class ReaderActivity extends Activity {
         return y - l.getLineTop(l.getLineForVertical(Math.max(0,y)));
     }
 
-    private void render(int position, int offset, TextFile.Edit edit) {
-        if (text == null || scroller.getWidth()==0) return;
+    private void render(int position, int offset, int left, TextFile.Edit edit) {
+        if (text == null || wide.getWidth()==0) return;
         int token = ++sequence;
-        layoutWidth = scroller.getWidth();
+        layoutWidth = wide.getWidth();
         clearHighlight();
-        float pixels = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,size,
-                getResources().getDisplayMetrics());
-        int room = Math.max(1,layoutWidth-body.getPaddingLeft()-body.getPaddingRight()-dp(3));
+        Typography.apply(body,layoutWidth,size,wrap);
         SpannableString shown = new SpannableString(text);
-        float font = Typography.format(shown, room, pixels, fit);
-        body.setTextSize(TypedValue.COMPLEX_UNIT_PX,font);
         if (edit != null && !text.isEmpty()) {
             int start = edit.start, end = edit.after;
             if (start == end) {
@@ -235,17 +240,20 @@ public final class ReaderActivity extends Activity {
         }
         body.setText(shown, TextView.BufferType.SPANNABLE);
         final boolean chase = edit != null && follow;
-        body.postOnAnimation(() -> restore(token,position,offset,chase));
+        body.postOnAnimation(() -> restore(token,position,offset,left,chase));
     }
 
-    private void restore(int token, int pos, int offset, boolean chase) {
+    private void restore(int token, int pos, int offset, int left, boolean chase) {
         if (token != sequence || isDestroyed()) return;
         if (body.getLayout() == null || body.isLayoutRequested()) {
-            body.postOnAnimation(() -> restore(token,pos,offset,chase));
+            body.postOnAnimation(() -> restore(token,pos,offset,left,chase));
             return;
         }
         if (chase && follow) goToEdit();
-        else scroller.scrollTo(0, pos == 0 && offset<=0 ? 0 : topOf(pos) + offset);
+        else {
+            wide.scrollTo(wrap ? 0 : left,0);
+            scroller.scrollTo(0, pos == 0 && offset<=0 ? 0 : topOf(pos) + offset);
+        }
     }
 
     private int topOf(int pos) {
@@ -271,6 +279,14 @@ public final class ReaderActivity extends Activity {
         int y = topOf(p), from = scroller.getScrollY(), height = scroller.getHeight();
         if (y < from || y+body.getLineHeight()+dp(24) > from+height)
             scroller.scrollTo(0,Math.max(0,y-height*2/3));
+        if (!wrap && wide.getWidth() > 0) {
+            Layout lines = body.getLayout();
+            int x = body.getTotalPaddingLeft() + Math.round(
+                    lines.getPrimaryHorizontal(Math.min(p,lines.getText().length())));
+            int margin = dp(25), width = wide.getWidth(), left = wide.getScrollX();
+            if (x < left+margin || x > left+width-margin)
+                wide.scrollTo(Math.max(0,x-width*2/3),0);
+        }
         latest.setVisibility(View.GONE);
     }
 
@@ -283,19 +299,18 @@ public final class ReaderActivity extends Activity {
 
     private void changeType(int delta) {
         int pos = anchor();
-        if (delta == 0) fit = !fit;
-        else {
-            fit = false;
-            size = Math.max(10,Math.min(28,size+delta));
-        }
-        settings.edit().putInt("size",size).putBoolean("fit",fit).apply();
+        int oldSize = size;
+        if (delta == 0) wrap = !wrap;
+        else size = Math.max(8,Math.min(32,size+delta));
+        int left = delta == 0 ? 0 : Math.round(wide.getScrollX()*(float)size/oldSize);
+        settings.edit().putInt("size",size).putBoolean("wrap",wrap).apply();
         updateButtons();
-        render(pos,0,null);
+        render(pos,0,left,null);
     }
 
     private void updateButtons() {
         toggle(followButton,follow);
-        toggle(fitButton,fit);
+        toggle(wrapButton,wrap);
     }
 
     private void toggle(TextView v, boolean on) {
@@ -342,33 +357,29 @@ public final class ReaderActivity extends Activity {
 
         FrameLayout page = new FrameLayout(this);
         reader = page;
+        wide = new PageScroller();
+        wide.setFillViewport(true);
+        wide.setHorizontalScrollBarEnabled(true);
+        wide.setSaveEnabled(false);
         scroller = new ScrollView(this);
         scroller.setVerticalScrollBarEnabled(true);
         scroller.setSaveEnabled(false);
-        scroller.setOnTouchListener((v,e) -> {
-            if (e.getActionMasked()==MotionEvent.ACTION_DOWN) touchY=(int)e.getY();
-            if (e.getActionMasked()==MotionEvent.ACTION_MOVE && follow &&
-                    Math.abs(touchY-e.getY())>ViewConfiguration.get(this).getScaledTouchSlop()
-                    && (scroller.canScrollVertically(-1)||scroller.canScrollVertically(1)))
-                setFollow(false);
-            return false;
-        });
         body = label("",size,WHITE,false);
-        body.setTypeface(Typeface.MONOSPACE);
         body.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         body.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
-        body.setLineSpacing(0f,1.19f);
-        body.setPadding(dp(17),dp(17),dp(17),dp(72));
+        body.setPadding(dp(12),dp(14),dp(12),dp(72));
         body.setTextIsSelectable(true);
         body.setSaveEnabled(false);
-        scroller.addView(body,MATCH_PARENT,WRAP_CONTENT);
-        scroller.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+        scroller.addView(body,WRAP_CONTENT,WRAP_CONTENT);
+        wide.addView(scroller,WRAP_CONTENT,MATCH_PARENT);
+        wide.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
             if (r-l>0 && layoutWidth!=r-l && text!=null) {
                 int pos = layoutWidth==0 ? savedPosition : anchor();
-                scroller.post(() -> { if (layoutWidth!=scroller.getWidth()) render(pos,0,null); });
+                int left = layoutWidth==0 ? savedLeft : wide.getScrollX();
+                wide.post(() -> { if (layoutWidth!=wide.getWidth()) render(pos,0,left,null); });
             }
         });
-        page.addView(scroller,MATCH_PARENT,MATCH_PARENT);
+        page.addView(wide,MATCH_PARENT,MATCH_PARENT);
         hint = label("",16,SOFT,false);
         hint.setGravity(Gravity.CENTER);
         page.addView(hint,new FrameLayout.LayoutParams(MATCH_PARENT,WRAP_CONTENT,Gravity.CENTER));
@@ -387,10 +398,10 @@ public final class ReaderActivity extends Activity {
         plus.setContentDescription("Larger text");
         controls.addView(minus,dp(48),dp(48));
         controls.addView(plus,dp(48),dp(48));
-        fitButton=button("Fit",LINE,WHITE,v->changeType(0));
+        wrapButton=button("Wrap",LINE,WHITE,v->changeType(0));
         followButton=button("Follow edits",LINE,WHITE,v->setFollow(!follow));
-        for (TextView v : new TextView[]{fitButton,followButton}) {
-            LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,dp(48), v==fitButton?1:1.85f);
+        for (TextView v : new TextView[]{wrapButton,followButton}) {
+            LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,dp(48), v==wrapButton?1:1.85f);
             slot.leftMargin=dp(6);
             controls.addView(v,slot);
         }
@@ -398,6 +409,41 @@ public final class ReaderActivity extends Activity {
         reader.setVisibility(View.GONE);
         header.setVisibility(View.GONE);
         controls.setVisibility(View.GONE);
+    }
+
+    // Decide direction once per swipe so a slightly diagonal motion doesn't
+    // jump sideways while a reader is scrolling down a long document.
+    private final class PageScroller extends HorizontalScrollView {
+        private final int slop;
+        private float downX, downY;
+        private boolean locked, sideways;
+
+        PageScroller() {
+            super(ReaderActivity.this);
+            slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked()==MotionEvent.ACTION_DOWN) {
+                downX=e.getX(); downY=e.getY();
+                locked=sideways=false;
+            } else if (e.getActionMasked()==MotionEvent.ACTION_MOVE && !locked) {
+                float dx=Math.abs(e.getX()-downX), dy=Math.abs(e.getY()-downY);
+                if (Math.max(dx,dy)>slop) {
+                    boolean canPan=!wrap && (canScrollHorizontally(1)||canScrollHorizontally(-1));
+                    boolean canRead=scroller.canScrollVertically(1)||scroller.canScrollVertically(-1);
+                    locked=true;
+                    sideways=dx>dy && canPan;
+                    if (follow && (sideways || (dy>slop && canRead))) setFollow(false);
+                }
+            }
+            return super.dispatchTouchEvent(e);
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+            if (e.getActionMasked()==MotionEvent.ACTION_MOVE && !sideways) return false;
+            return super.onInterceptTouchEvent(e);
+        }
     }
 
     private View landing() {

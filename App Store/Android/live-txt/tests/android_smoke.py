@@ -54,6 +54,19 @@ def tap(node):
     x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
     shell("input","tap",(x+r)//2,(y+b)//2)
 
+def bounds(node):
+    return tuple(map(int,re.findall(r"-?\d+",node.get("bounds"))))
+
+def height(node):
+    x,y,r,b = bounds(node)
+    return b-y
+
+def has_wide_page():
+    tree = ET.fromstring(shell("cat","/data/local/tmp/ui.xml"))
+    return any(n.get("scrollable")=="true" and
+               n.get("class","").endswith(("HorizontalScrollView","PageScroller"))
+               for n in tree.iter("node"))
+
 def launch():
     shell("am","start","-W","-a","android.intent.action.MAIN","-c",
           "android.intent.category.LAUNCHER","-n",activity)
@@ -75,7 +88,7 @@ try:
         tap(find("Downloads"))
         entry=find(probe)
     tap(entry)
-    find("Original line")
+    one_row = height(find("Original line"))
     print("PASS: system file picker -> text reader",flush=True)
     write("Modified line")
     find("Modified line")
@@ -83,12 +96,30 @@ try:
     write("Modified line\nSecond line")
     find("Second line")
     print("PASS: new line without reopening",flush=True)
+    divider = "-"*95
+    write(divider)
+    line = find(divider[:40])
+    assert height(line) == one_row, ("divider must stay full size",height(line),one_row)
+    assert has_wide_page(), "95 columns should pan rather than wrap or shrink"
+    x,y,r,b = bounds(line)
+    shell("input","swipe",x+(r-x)//5,(y+b)//2,x+4*(r-x)//5,(y+b)//2,450)
+    find("Follow edits, off")
+    print("PASS: 95-column banner, full text height, horizontal swipe",flush=True)
+    write("Second line " + "word "*22)
+    long_row = height(find("Second line"))
+    assert long_row == one_row and has_wide_page(), "normal text must also stay full size"
+    tap(find("Wrap, off"))
+    wrapped = height(find("Second line"))
+    assert wrapped > long_row and not has_wide_page(), ("wrap failed",wrapped,long_row)
     tap(find("Larger text"))
-    tap(find("Fit"))
-    find("Second line")
+    assert height(find("Second line")) > wrapped, "A+ must work with Wrap"
+    print("PASS: Wrap reflows lines, no horizontal overflow, A+ grows text",flush=True)
     shell("am","force-stop",pkg)
     launch()
     find("Second line")
+    tap(find("Wrap, on"))
+    tap(find("Follow edits, off"))
+    find("Follow edits, on")
     print("PASS: persisted access and relaunch",flush=True)
     write("")
     find("This file is empty")

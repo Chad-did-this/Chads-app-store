@@ -7,8 +7,10 @@ A read-only, offline Android reader for watching another app save changes to a t
    refresh about a second after the editor saves. The reader cannot see unsaved keystrokes.
 3. **Follow edits** brings changes into view. Drag the page to stop following. A **Go to latest
    edit** button appears when the next change comes in. Use it once or turn Follow back on.
-4. **A− / A+** adjust the text. **Fit** fits ordinary wide lines to the screen. Monospaced
-   diagrams and ASCII banners also scale down together in normal mode.
+4. The default view preserves spacing, line breaks, and wide headings at the same text
+   size. Swipe sideways for the rest of a line. Turn **Wrap** on to use Android's regular
+   reading font and flow long lines onto the next row. Turn it off for ASCII artwork.
+   **A− / A+** work in either view. None of these controls changes the file.
 5. The folder button switches files. Live TXT also appears as a viewer for text/plain files.
 
 The reader reopens the selected content URI, not a cached copy. Repeated samples reduce
