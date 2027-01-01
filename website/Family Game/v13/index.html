@@ -781,6 +781,29 @@ body {
   }
 }
 
+#motionInfo {
+  max-width: 94vw;
+  text-wrap: balance;
+}
+#tiltState {
+  max-width: 94vw;
+  white-space: normal;
+  text-align: center;
+  bottom: max(7px, env(safe-area-inset-bottom));
+  padding: 5px 10px;
+}
+@media (max-height: 470px) {
+  #gripText {
+    font-size: clamp(28px, 8vmin, 57px);
+  }
+  #controller em {
+    margin: 0 10px;
+  }
+  #controller svg {
+    width: 17vmin;
+  }
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -856,7 +879,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <input type="range" id="aimSpeed" min="0.1" max="3" value="1" step="0.1">
       <button type="button" id="faster" aria-label="Increase sensitivity">+</button>
     </div>
-    <p id="speedHint">At 1×, a 5° turn moves your aim 15°. Adjust on the aiming phone.</p>
+    <p id="speedHint">Higher sensitivity needs less tilt. Aim with the top edge of the phone.</p>
     <button id="phoneTest" type="button">Phone Test <span>1:1 ▸</span></button>
     <div class="nav">
       <button id="resetSpeed" type="button">Reset to 1×</button>
@@ -944,8 +967,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <path d="M40 1V24M40 56V79M1 40H24M56 40H79"/>
       <circle cx="40" cy="40" r="3"/>
     </svg>
-    <strong id="gripText">Hold anywhere</strong>
-    <span id="motionInfo">Tilt to aim</span>
+    <strong id="gripText">Tap to center</strong>
+    <span id="motionInfo">Point the top edge at screen center.</span>
     <em>Host keyboard · WASD move · E aim in/out · Space fire</em>
   </section>
   <output id="info" hidden></output>
@@ -2275,7 +2298,7 @@ function toggle()
   target=1-target;
   pitch=0;
   yaw=Math.atan2(sin(yaw),cos(yaw));
-  newRestingPosition();
+
 }
 function clearAt(u, v)
 {
@@ -2284,6 +2307,7 @@ function clearAt(u, v)
 
 function update(dt)
 {
+  advanceHeading(dt);
   amount = clamp(amount+(target?1:-1)*dt*1.45, 0, 1);
   if (!fingers.size && !hasSignal) yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*2*dt;
   let a = (keys.KeyD?1:0)-(keys.KeyA?1:0), b = (keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0), n = hypot(a, b);
@@ -2549,7 +2573,9 @@ function sight()
   let t = (q-.68)/.32;
   ctx.save();
   ctx.globalAlpha = t;
-  ctx.translate(w/2, h*.5);
+  const aimX = aimAcross*w*.44;
+  const aimY = -aimUp*h*.40;
+  ctx.translate(w/2+aimX, h*.5+aimY);
   let sc = min(w, h)/260;
   ctx.strokeStyle = '#182e31';
   ctx.lineWidth = 4;
@@ -2562,11 +2588,12 @@ function sight()
   }
 
   ctx.stroke();
-  ctx.strokeStyle = 'white';
+  ctx.strokeStyle = edgeRate ? '#ffb049' : 'white';
   ctx.lineWidth = 2;
   ctx.stroke();
   ellipse(ctx, '#ff642d', 0, 0, sc*2, sc*2);
-  ctx.translate((moving?sin(clock)*3:0)*sc, h*(.5+.4*(1-t))+(moving?abs(cos(clock))*4:0)*sc);
+  ctx.translate(-aimX*.73+(moving?sin(clock)*3:0)*sc, -aimY+h*(.5+.4*(1-t))+(moving?abs(cos(clock))*4:0)*sc);
+  ctx.rotate(aimAcross*.20);
   ctx.scale(sc, sc);
 
   function band(c, l, b, r, a)
@@ -2645,7 +2672,7 @@ function tick(ms)
   if (view !== 'game') return;
   update(min(.042, (ms-last)/1000));
   last = ms;
-  let v = [x, y, yaw, pitch, amount, w, h, moving?clock:0].join(',');
+  let v = [x, y, yaw, pitch, amount, w, h, aimAcross, aimUp, edgeRate, moving?clock:0].join(',');
   if (v!==state)
   {
     draw();
@@ -2857,8 +2884,6 @@ let turn = 0,
 let pose = null,
   neutral = null,
   useGyro = false,
-  turnOrigin = 0,
-  pitchOrigin = 0,
   modeTimer;
 function toast(message)
 {
@@ -2912,6 +2937,7 @@ function screen(name)
   if (inGame())
   {
     $('gripText').textContent = 'Hold anywhere';
+    resetPointer();
     switchSensor();
     keepAwake();
   }
@@ -2975,23 +3001,18 @@ function accepted(event)
     return;
   }
   if (!Array.isArray(data)) return;
-  if (data.length !== 3 || !data.every(Number.isFinite)) return;
-  const [heading, up, hidden] = data;
-  if (abs(heading) > 10000 || abs(up) > 1 || ![0, 1].includes(hidden)) return;
-
-  playerHidden = Boolean(hidden);
-  if (!fingers.size && !playerHidden)
-  {
-    yaw = heading;
-    pitch = target ? clamp(up, -0.65, 0.8) : 0;
-  }
+  if (data.length !== 4 || !data.every(Number.isFinite)) return;
+  const [horizontal, vertical, mode, locked] = data;
+  if (abs(horizontal) > 1.51 || abs(vertical) > 1 || ![0, 1, 2, 3].includes(mode) || ![0, 1].includes(locked)) return;
+  playerHidden = mode === 3;
+  applyPointer(horizontal, vertical, mode, locked === 1);
 }
 
-// Only send the phone orientation and visibility to the Host.
+// Send the tip offset, not the character's heading. Host owns the turn.
 function sendInput()
 {
   if (view !== 'controller' || wire?.readyState !== 'open' || wire.bufferedAmount > 2048) return;
-  wire.send(JSON.stringify([round(turn * 10000) / 10000, round(elevation * 10000) / 10000, Number(!!document.hidden)]));
+  wire.send(JSON.stringify([round(turn * 10000) / 10000, round(elevation * 10000) / 10000, pointerMode(), Number(edgeLocked)]));
 }
 
 function queueInput()
@@ -3073,7 +3094,11 @@ addEventListener('keyup', controllerKeys);
 addEventListener('blur', () =>
 {
   releaseInput();
-  if (fingers.size) resumeAim();
+  if (fingers.size)
+  {
+    if (needsCenter) fingers.clear();
+    else resumeAim();
+  }
 });
 setInterval(() =>
 {
@@ -3084,11 +3109,11 @@ setInterval(() =>
 // SETTINGS / AIM SENSITIVITY
 // 1. Store one multiplier on the device that reads motion.
 // 2. Apply it once to both axes. Never scale keyboard movement.
-// 3. At 1×, each degree of phone rotation turns the game three degrees.
+// 3. Scale the sight offset before checking the turn zone.
 // ======================================================
 const aimSpeedKey = 'fangRun.aimSpeed';
 let aimSpeed = 1;
-let phoneYaw = 0;
+
 const baseAimSpeed = 3;
 function setAimSpeed(value, save = true)
 {
@@ -3139,27 +3164,141 @@ try
   setAimSpeed(1, false);
 }
 
-function viewDirection(event)
+// ======================================================
+// TIP AIM / SCREEN CENTER / EDGE TURN
+// 1. Calibrate the phone's physical top edge, never the glass.
+// 2. Move the reticle within the current view.
+// 3. Steer only beyond the side threshold. Keep the new heading.
+// 4. Stop edge motion on pause, hidden tab or stale connection.
+// ======================================================
+let needsCenter = true,
+  centerOnSample = false,
+  gripOffset = null;
+let aimAcross = 0,
+  aimUp = 0,
+  edgeRate = 0,
+  lastInputTime = 0;
+let edgeLocked = false,
+  lastHostStatus = '';
+
+function tipDirection(event)
 {
-  if (!Number.isFinite(event.beta)) return null;
-  const alpha = ((Number.isFinite(event.alpha) ? event.alpha : 0) * PI) / 180;
-  const beta = (event.beta * PI) / 180,
-    gamma = ((event.gamma || 0) * PI) / 180;
-  // Choose an axis once per grip. A landscape screen faces the
-  // user; a phone held on its edge points along its short end.
-  if (!sensorKind)
+  if (!Number.isFinite(event.beta) || !Number.isFinite(event.alpha)) return null;
+  const [east, north, up] = phoneAxes(event.alpha, event.beta, event.gamma || 0)[1];
+  return { yaw: Math.atan2(east, north), pitch: Math.asin(clamp(up, -1, 1)) };
+}
+function wrapTurn(value)
+{
+  return Math.atan2(sin(value), cos(value));
+}
+function resetPointer()
+{
+  needsCenter = true;
+  centerOnSample = false;
+  pose = neutral = gripOffset = null;
+  turn = elevation = aimAcross = aimUp = edgeRate = lastInputTime = 0;
+  edgeLocked = false;
+  lastHostStatus = '';
+}
+function applyPointer(horizontal, vertical, mode, locked = false)
+{
+  lastInputTime = performance.now();
+  edgeRate = 0;
+  const status = mode === 2 ? 'Point the phone at center · Tap the phone' : mode === 1 ? 'Aim paused' : mode === 3 ? 'Player motion unavailable' : 'Player controls aim';
+  if (role === 'host' && lastHostStatus !== status)
   {
-    const landscape = Math.abs(window.screen?.orientation?.angle || 0) === 90 || innerWidth > innerHeight;
-    sensorKind = landscape && abs(cos(beta) * cos(gamma)) < 0.55 ? 'screen' : 'edge';
-    if (abs(cos(beta)) < 0.24) sensorKind = 'screen';
+    lastHostStatus = status;
+    writeStatus(status);
   }
-  if (sensorKind === 'screen')
+  if (fingers.size || mode !== 0) return;
+  aimAcross = clamp(horizontal, -1, 1);
+  aimUp = clamp(vertical, -1, 1);
+  if (locked) return;
+  const push = clamp((abs(horizontal) - 0.78) / 0.68, 0, 1);
+  edgeRate = Math.sign(horizontal) * push * push * (3 - 2 * push) * PI;
+}
+function advanceHeading(dt)
+{
+  if (document.hidden || fingers.size || (performance.now() - lastInputTime > 650 && role === 'host')) edgeRate = 0;
+  if (edgeRate !== 0) yaw += edgeRate * clamp(dt, 0, 0.06);
+}
+function pointerMode()
+{
+  if (document.hidden || motionDenied) return 3;
+  if (needsCenter) return 2;
+  if (fingers.size || !useGyro || !neutral) return 1;
+  return 0;
+}
+function publishPointer()
+{
+  if (view === 'game' && role === 'solo') applyPointer(turn, elevation, pointerMode(), edgeLocked);
+  else if (view === 'controller') queueInput();
+}
+function calibrateTip()
+{
+  if (!pose)
   {
-    const east = -cos(alpha) * sin(gamma) - sin(alpha) * sin(beta) * cos(gamma);
-    const north = -sin(alpha) * sin(gamma) + cos(alpha) * sin(beta) * cos(gamma);
-    return { yaw: Math.atan2(east, north), pitch: Math.asin(clamp(cos(beta) * cos(gamma), -1, 1)) };
+    centerOnSample = true;
+    writeStatus('Point at center · Waiting for motion');
+    return;
   }
-  return { yaw: Math.atan2(-sin(alpha) * cos(beta), cos(alpha) * cos(beta)), pitch: -Math.asin(sin(beta)) };
+  if (abs(pose.pitch) > 1.4)
+  {
+    writeStatus('Point the top edge toward the screen and tap');
+    return;
+  }
+  neutral = pose;
+  gripOffset = null;
+  needsCenter = centerOnSample = edgeLocked = false;
+  turn = elevation = 0;
+  $('gripText').textContent = 'Hold anywhere';
+  writeStatus('Aim with the tip · Hold at either side to turn');
+  publishPointer();
+}
+function motionEvent(event)
+{
+  if (!useGyro || !mayAim()) return;
+  const sample = tipDirection(event);
+  if (!sample) return;
+  pose = sample;
+  if (!hasSignal)
+  {
+    hasSignal = true;
+    clearTimeout(modeTimer);
+  }
+  if (fingers.size) return;
+  if (needsCenter)
+  {
+    if (centerOnSample) calibrateTip();
+    return;
+  }
+  const response = baseAimSpeed * aimSpeed;
+  const widthAngle = (36 * radiansPerDegree) / response;
+  const heightAngle = (24 * radiansPerDegree) / response;
+  if (gripOffset)
+  {
+    neutral = { yaw: pose.yaw - gripOffset.x * widthAngle, pitch: pose.pitch - gripOffset.y * heightAngle };
+    gripOffset = null;
+    publishPointer();
+    return;
+  }
+  if (!neutral) return;
+  const horizontalAngle = wrapTurn(pose.yaw - neutral.yaw);
+  const verticalAngle = pose.pitch - neutral.pitch;
+  const across = horizontalAngle / widthAngle;
+  const up = verticalAngle / heightAngle;
+  // Avoid a heading flip if the tip points at the ceiling.
+  if (abs(pose.pitch) > 1.48 || abs(horizontalAngle) > PI * 0.6)
+  {
+    edgeLocked = true;
+    turn = clamp(turn, -0.78, 0.78);
+  } else
+  {
+    if (abs(across) < 0.72) edgeLocked = false;
+    turn = abs(across) * widthAngle < 0.002 ? 0 : clamp(across, -1.5, 1.5);
+  }
+  elevation = abs(up) * heightAngle < 0.002 ? 0 : clamp(up, -1, 1);
+  publishPointer();
 }
 
 // ======================================================
@@ -3172,7 +3311,6 @@ function viewDirection(event)
 
 const fingers = new Set();
 let motionTicket = 0,
-  sensorKind = '',
   playerHidden = false,
   signal = '',
   motionGranted = false;
@@ -3192,14 +3330,6 @@ function writeStatus(message)
   $('tiltState').textContent = message;
 }
 
-function newRestingPosition()
-{
-  neutral = pose = null;
-  sensorKind = '';
-  turnOrigin = turn = view === 'game' ? yaw : turn;
-  pitchOrigin = elevation = view === 'game' ? pitch : elevation;
-}
-
 function pressAnywhere(event)
 {
   if (!inGame() || document.hidden) return;
@@ -3214,6 +3344,8 @@ function pressAnywhere(event)
     } catch
     {}
   }
+  edgeRate = 0;
+  if (mayAim() && needsCenter) return;
   document.body.classList.add('holding');
   $('gripText').textContent = 'Aim paused';
   $('motionInfo').textContent = $('tiltState').textContent = 'Lift to resume';
@@ -3230,7 +3362,19 @@ function resumeAim()
 {
   fingers.clear();
   document.body.classList.remove('holding');
-  newRestingPosition();
+  if (mayAim() && needsCenter)
+  {
+    if (useGyro) calibrateTip();
+    else enableMotion();
+    return;
+  }
+  if (mayAim())
+  {
+    // Preserve the exact paused crosshair through a regrip.
+    turn = clamp(turn, -1, 1);
+    gripOffset = { x: turn, y: elevation };
+    edgeLocked = abs(turn) > 0.78;
+  }
   $('gripText').textContent = 'Hold anywhere';
   writeStatus(signal);
   sendInput();
@@ -3279,52 +3423,11 @@ function stopMotion()
 {
   motionTicket++;
   useGyro = false;
+  edgeRate = 0;
   hasSignal = false;
   clearTimeout(modeTimer);
   removeEventListener('deviceorientation', motionEvent);
   neutral = pose = null;
-  sensorKind = '';
-}
-
-function motionEvent(event)
-{
-  if (!useGyro || !mayAim() || fingers.size) return;
-  const sample = viewDirection(event);
-  if (!sample) return;
-  const previousPose = pose;
-  pose = sample;
-  if (!neutral)
-  {
-    neutral = pose;
-    phoneYaw = 0;
-    hasSignal = true;
-    clearTimeout(modeTimer);
-    writeStatus('Tilt on · Hold anywhere to pause');
-    return;
-  }
-  // Accumulate short turns across north before scaling. A slow
-  // sensitivity must not jump when the phone crosses 180 degrees.
-  const change = pose.yaw - previousPose.yaw;
-  phoneYaw += Math.atan2(sin(change), cos(change));
-  const response = baseAimSpeed * aimSpeed;
-  const heading = turnOrigin + phoneYaw * response;
-  const delta = heading - turn;
-  // The input has already been unwrapped. Follow the turn even
-  // when a fast movement spans more than half of a full circle.
-  turn += delta * 0.65;
-  const verticalMovement = (pose.pitch - neutral.pitch) * response;
-  const requestedPitch = pitchOrigin + verticalMovement;
-  const limitedPitch = clamp(requestedPitch, -0.65, 0.8);
-  // At high sensitivity, discard excess travel at the edge so
-  // a tiny reverse tilt immediately pulls the view back.
-  pitchOrigin += limitedPitch - requestedPitch;
-  elevation = clamp(elevation + (limitedPitch - elevation) * 0.65, -0.65, 0.8);
-  if (view === 'controller') queueInput();
-  else
-  {
-    yaw = turn;
-    pitch = target ? elevation : 0;
-  }
 }
 
 async function enableMotion()
@@ -3335,16 +3438,22 @@ async function enableMotion()
   if (ticket !== motionTicket || !mayAim()) return;
   if (!allowed)
   {
+    $('gripText').textContent = 'Check motion';
     writeStatus(motionDenied ? 'Allow motion in browser settings' : 'Motion unavailable · Check browser settings');
     return;
   }
-  newRestingPosition();
+  resetPointer();
   useGyro = true;
-  writeStatus('Hold still to center');
+  $('gripText').textContent = 'Tap to center';
+  writeStatus('Point the top edge at screen center · Tap anywhere');
   addEventListener('deviceorientation', motionEvent);
   modeTimer = setTimeout(() =>
   {
-    if (!hasSignal && ticket === motionTicket) writeStatus('No motion signal · Check motion settings');
+    if (!hasSignal && ticket === motionTicket)
+    {
+      $('gripText').textContent = 'No motion signal';
+      writeStatus('Check motion access on the phone');
+    }
   }, 3500);
 }
 
@@ -3352,7 +3461,7 @@ function switchSensor()
 {
   stopMotion();
   if (mayAim()) enableMotion();
-  else writeStatus('Player controls aim');
+  else writeStatus('Point the phone at center · Tap the phone');
 }
 
 $('play').onclick = () => screen('lobby');
@@ -3812,7 +3921,7 @@ screen('home');
 // 4. Lock the room after one Player connects.
 // ======================================================
 
-const channelName = 'family-game-13';
+const channelName = 'family-game-13-tip';
 let socket = null,
   playerLink = null,
   joiningTimer = 0;
@@ -3941,7 +4050,7 @@ function linkToGame(attempt = 0)
     if (!current()) return;
     if (host && e.type === 'unavailable-id' && attempt < 4 && waiting()) return linkToGame(attempt + 1);
     if (!waiting() && playerLink?.open) return;
-    if (e.type === 'peer-unavailable') return fail('No V13 room found. Check both versions and the six digits.');
+    if (e.type === 'peer-unavailable') return fail('No V13 room found. Reload V13 on both devices and check the digits.');
     fail('Unable to open the connection. Check Wi-Fi and retry.');
   });
   peer.on('disconnected', () =>
