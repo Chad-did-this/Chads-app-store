@@ -208,8 +208,8 @@
   margin-top: 1.7vh;
   font-size: clamp(16px, calc(var(--scale) * 2.4), 32px);
   height: calc(6.25 * var(--scale));
-  color: #f6ebdbc9;
-  cursor: default;
+  color: var(--ivory);
+  cursor: pointer;
 }
 #front:not([data-screen="home"]) #shade {
   background: #090b1cb0;
@@ -584,6 +584,112 @@ body {
   }
 }
 
+.roomTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#front #pair #return {
+  color: var(--gold);
+  background: #2a2635;
+  padding: 6px 14px;
+  border: 1px solid #ffac4855;
+  min-height: 42px;
+}
+#front #pair .roomTop small {
+  text-align: right;
+  font-size: 11px;
+}
+#pair {
+  max-height: 94vh;
+  max-height: 94dvh;
+}
+@media (max-width: 570px) and (orientation: portrait) {
+  #pair.hostLayout #codePanel {
+    grid-row: 1;
+  }
+  #pair.hostLayout #websiteQR {
+    height: auto;
+    width: min(61vw, 34vh, 250px);
+  }
+}
+@media (max-height: 425px) {
+  #pair.hostLayout #copyCode {
+    margin-top: 6px;
+  }
+}
+
+/* SETTINGS / AIM SENSITIVITY */
+#tuning {
+  max-height: 94vh;
+  max-height: 94dvh;
+}
+.speedHeading,
+.speedTrack,
+#tuning .nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.speedHeading {
+  margin: clamp(9px, 3vh, 26px) 0 8px;
+  font-size: clamp(17px, 4vmin, 21px);
+}
+#speedValue {
+  color: var(--gold);
+  font:
+    900 clamp(31px, 6vmin, 46px) / 1 Fang,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#front .speedTrack button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: 700 25px/1 system-ui;
+  touch-action: manipulation;
+}
+#front .speedTrack button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#aimSpeed {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+  touch-action: none;
+}
+#aimSpeed:focus-visible {
+  outline: 2px solid var(--gold);
+}
+#front #speedHint {
+  margin: 12px 0 21px;
+  font-size: 14px;
+}
+#tuning .nav button {
+  padding: 10px 16px;
+  font-size: 18px;
+}
+#tuning .nav #doneSettings {
+  min-width: 36%;
+}
+@media (max-height: 410px) {
+  #tuning {
+    padding: 12px 18px;
+  }
+  #front #speedHint {
+    margin: 6px 0 10px;
+  }
+  .speedHeading {
+    margin: 6px 0;
+  }
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -640,15 +746,35 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <svg viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z"/></svg>
       Play
     </button>
-    <button disabled id="settings">
+    <button id="settings">
       <svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 1H14L15 4L18 5L21 5L23 9L20 11V13L23 15L21 19L18 18L15 20L14 23H10L9 20L6 18L3 19L1 15L4 13V11L1 9L3 5L6 5L9 4ZM12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z"/></svg>
       Settings
     </button>
   </section>
 
+  <!-- SETTINGS / PHONE MOTION -->
+  <section id="tuning" class="panel" aria-labelledby="settingsTitle" hidden>
+    <small>Fang Run &nbsp; / &nbsp; V13</small>
+    <h2 id="settingsTitle">Settings</h2>
+    <div class="speedHeading">
+      <label for="aimSpeed">Aim sensitivity</label>
+      <output id="speedValue" for="aimSpeed">1×</output>
+    </div>
+    <div class="speedTrack">
+      <button type="button" id="slower" aria-label="Decrease sensitivity">−</button>
+      <input type="range" id="aimSpeed" min="0.1" max="3" value="1" step="0.1">
+      <button type="button" id="faster" aria-label="Increase sensitivity">+</button>
+    </div>
+    <p id="speedHint">Adjust on the phone you aim with. Applies to Player and Solo.</p>
+    <div class="nav">
+      <button id="resetSpeed" type="button">Reset to 1×</button>
+      <button id="doneSettings" type="button" class="action">Done</button>
+    </div>
+  </section>
+
   <!-- LOBBY / ROLE SELECTION -->
   <section id="lobby" class="panel" hidden>
-    <small>Fang Run &nbsp; / &nbsp; Online lobby</small>
+    <small>Fang Run &nbsp; / &nbsp; V13 lobby</small>
     <h2>Lobby</h2>
     <p>Same Wi-Fi. Keyboard on Host. Aim with Player.</p>
     <div class="roles">
@@ -660,7 +786,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <button id="join">
         <svg viewBox="0 0 32 32"><rect x="8" y="2" height="28" width="16" rx="3"/><path d="M14 25H18M13 6H19"/></svg>
         <span>Player</span>
-        <em>Move and aim</em>
+        <em>Aim with phone</em>
       </button>
     </div>
     <div class="nav">
@@ -675,10 +801,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     <!-- HOST ONLY: the QR opens the website, not a live session. -->
     <figure id="websiteQR" hidden>
       <img alt="Scan to open Family Game V13" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA4QAAAOECAYAAAD5Tv87AAAABHNCSVQICAgIfAhkiAAAAAFzUkdCAK7OHOkAABpESURBVHic7dkxjuNKskDRXx9yZMnX/tcmX5ZMjvn6GdNAj6KLobrnLIAIZiYpXfDrOI7j/wAAAMj5/7MHAAAA4ByCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAEDU5ewBPt31dj97BD7I6/kYvd70+avNV1N7X20/z9M8H+/Zvr/b1Z43dvH+e48vhAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARF3OHoB/ez0fZ4/AL663+9kj/Nb0edl+v9Om73f7fphvl+3v++3rt5393WX7ftTUzt92vhACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABB1OXsA/q7r7X72CN/q9XycPQK/2L4f0/Ntf96m59u+ftvP37Tt58952aV2v9O2P2/TnJefzRdCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiLmcPAPzvrrf72SP81vb5Xs/H6uttN72/0+u3fb5p2+fbbvt5qb1Pge/jCyEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGXswcA9ng9H6PXu97uo9ebtn2+6f2YVjsvvGd6f7efP+cZ+BS+EAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAEHU5ewD+rtfzcfYIfJDr7T56PeePM02fP8/He2r3O237ea5xnvlJfCEEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACDqcvYA/Nv1dj97BMJez8fo9abPs/neY773mO895uNM9gP+O18IAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACI+jqO4zh7COB/c73dR6/3ej5Grzc937Tt9zs9H+/Zvr/m22X7+2/a9v0A/jtfCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiLqcPcCnu97uo9d7PR+j19tu+/pNz1djP3bZvn7ef++xfu+ZXr/t77/t8/Ge7e+D7ee5xhdCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACivo7jOM4egs9xvd1Hr/d6PkavZ76fzfrxJ6bPy7Tt75dp2+/XfO+pvU+3P2/b1c7Ldr4QAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQ9XUcx3H2EPzjerufPQJ/0ev5GL3e9vMyfb/bTe/H9vNivvdsn6/GfuyyfT9qv2/8bL4QAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQ9XUcx3H2EPzjerufPcJHez0fZ4/w0Zy/XabPs/3lTNvP8/b5trN+76mtn/9ru/hCCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABA1NdxHMfZQ3yy6+0+er3X8zF6ve3zTZu+32nb93fa9vOynef3PbX75T3bz8t2tfNc+z3fzvP7Hl8IAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACI+jqO4zh7CP5xvd3PHuFbvZ6P0etNr9/2+babXr/taudv+/5uf9627+9228/ftO37az92qe0H7/GFEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAqK/jOI6zh+Af19t99Hqv52P0etPzTdt+v9Pz8bNtf9622/681d4v28/z9t8PONP29wvv8YUQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAICor+M4jrOHoOt6u49e7/V8jF5vu+n1q5k+L9vPs/Pys20/L+bbxe/lLs4fZ/KFEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAqMvZA/B3XW/30eu9no/R602bvt+a2v7Wno/t802r7S+7bD8vfi/fM72/tf3wft7FF0IAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKK+juM4zh7ik11v99HrvZ6P0etNq93vtNr61e532vb12z7ftOn7nWb9+BPbz8t23n/v2X6/Nb4QAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQdTl7ANqut/vZI/CL6f14PR+j15u2/fxtX79ptf2Yvt/a8ztt+/5O2z7fdtvPy/R8tfdBjS+EAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABEfR3HcZw9xCe73u5nj/CtXs/H6PWm1296vprt53n7/lq/93gfvMf68Se8r342+8uf8IUQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAICor+M4jrOH+GTX2330eq/nY/R6NdP7MW16f52/n237ed5u+/NWs30/vP/eU3s+tp8Xzwd/whdCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACivo7jOM4e4pNdb/ezR/hWr+fj7BF+a3o/avc7zfpxptr5c7/v8T54T+38Taut3/b7rfGFEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAqMvZA/BZrrf72SN8q+n7fT0fo9fjZ5s+L9uf3+33u/353b6/220/f9Oc51223+/288J7fCEEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACDqcvYA/Nvr+Th7hG91vd3PHuG3pvejdr/Tptevdr81ted3Wu352H6/223fj+3Pb+1+t5+XGl8IAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIupw9wKd7PR+j17ve7qPXm55v2vb5tu/H9HzbWb/3WL/3bF8/71P+xPbnd/t8298H8Cd8IQQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIOrrOI7j7CE+2fV2P3sEfvF6Ps4egQ8y/fxOn7/t8223/f28fT+2r9+07c/vtO336/l4z/b1YxdfCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiLqcPcCnez0fZ4/wW9fbffR62+93mvV7z/T6Tdu+H9Pz1c7z9vXjZ3P++BPbz8v29z3v8YUQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAICor+M4jrOH4O+53u5nj/Bbr+fj7BH4xfbzst3282x/+Um2P2/Tpp9f6/ee6fXzfn5P7TxP84UQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAICor+M4jrOH+GTX2/3sEb7V6/kYvd70+m2fb7vp9ZtWOy+1/dhu+3mZVjt/2+932vbzV7P9/VKbr8YXQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAoi5nD/DpXs/H2SN8tO3rt32+6+1+9gi/NT3f9H5sn2/a9vOyfX+n1e53+3zTau+X7fNN236et79faudlO18IAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIupw9wKe73u5nj8AHeT0fZ4/wW87ze6bXb/t5mZ6vtn61+93O+28Xz8cu1u9n84UQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAICoy9kD8G+v5+PsEfjF9XY/e4Tfmj4v2++XXbafl+n5pp+37e/77eu33fT6bX/epjkvu9T2o8YXQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAoi5nD8Dfdb3dzx7hW72ej7NH+FbT+7t9/Wrnedr2/Z3mvHCm7c/b9PPhefvZav83anwhBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAg6nL2AMD/7vV8nD0Cv5jej+vtPnq97fNNq93vtNr61d6ntf2dVlu/7fdbe36n+UIIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAECUIAQAAIgShAAAAFGCEAAAIEoQAgAARAlCAACAKEEIAAAQJQgBAACiBCEAAEDU5ewBgJ/rerufPcJvvZ6Ps0fgL5o+f9PnZft829Xud9r29/O07edl+3zTave7nS+EAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABEXc4egL/r9XycPQKMmT7P19t99Hq15237fmxXW7/t97t9vmm1+53m/L2n9nu5nS+EAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABECUIAAIAoQQgAABAlCAEAAKIEIQAAQJQgBAAAiBKEAAAAUYIQAAAgShACAABEXc4egH+73u5nj8AHmT4vr+dj9fV4z/bzMm16Pu/nXWrnj/d4/71nev1q+7GdL4QAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAER9HcdxnD0EAAAA388XQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACBKEAIAAEQJQgAAgChBCAAAECUIAQAAogQhAABAlCAEAACIEoQAAABRghAAACDqP2Il4ecbVNocAAAAAElFTkSuQmCC">
-      <figcaption>Scan to open the game</figcaption>
+      <figcaption>Scan to open V13</figcaption>
     </figure>
     <div id="codePanel">
-    <small id="who"></small>
+    <div class="roomTop">
+      <button id="return" type="button">‹ Lobby</button>
+      <small id="who"></small>
+    </div>
     <h2 id="phase"></h2>
     <p id="brief" role="status"></p>
     <div id="digits" hidden></div>
@@ -689,14 +818,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     </form>
     <p id="notice" role="status"></p>
     <button id="newPin" hidden class="action">New code</button>
-    <button id="return">‹ Lobby</button>
     </div>
   </section>
 
 
   <!-- The entire display pauses gyro input. There are no touch buttons here. -->
   <section id="controller" hidden>
-    <small>● Player linked</small>
+    <small>● V13 · Player linked</small>
     <svg viewBox="0 0 80 80" aria-hidden="true">
       <circle cx="40" cy="40" r="28"/>
       <path d="M40 1V24M40 56V79M1 40H24M56 40H79"/>
@@ -1143,6 +1271,15 @@ function getHouseDoorRect(house)
 
 // Build a stack of horizontal silhouette layers, feet first, in an X/Z grid.
 // Four directional palettes come from the same character turnaround.
+function lastPixel(row)
+{
+  for (let i = row.length - 1; i >= 0; i--)
+  {
+    if (row[i]) return i;
+  }
+  return -1;
+}
+
 function build(S)
 {
   const layers = [];
@@ -1158,7 +1295,7 @@ function build(S)
     }
 
     // 2. FIND THE EDGES OF EACH SLICE
-    const x1 = f.findIndex(Boolean)-48, x2 = f.findLastIndex(Boolean)-48, z1 = r.findIndex(Boolean)-48, z2 = r.findLastIndex(Boolean)-48;
+    const x1 = f.findIndex(Boolean)-48, x2 = lastPixel(f)-48, z1 = r.findIndex(Boolean)-48, z2 = lastPixel(r)-48;
     if (x1===-49||z1===-49)
     {
       layers.push(plane);
@@ -1798,11 +1935,6 @@ function surface(w, h)
   return a
 }
 
-generateMap(147);
-const houses = mapObjects.filter(o => o.type==='house'), solids = [...walls], scenery = [], blocks = [];
-const W = WORLD.w, H = WORLD.h;
-const ground = surface(W, H).getContext('2d');
-
 function rect(g, c, x, y, w, h)
 {
   g.fillStyle = c;
@@ -1817,173 +1949,201 @@ function ellipse(g, c, x, y, w, h)
   g.fill()
 }
 
-function trail(x, y, u, v, r)
+// ======================================================
+// BUILD THE WORLD ONLY FOR THE DISPLAY
+// Controllers and menus never allocate the map texture.
+// Keep the full collision map even with a lighter texture.
+// ======================================================
+
+const W = WORLD.w, H = WORLD.h;
+const lightweight = (navigator.deviceMemory || 8) <= 4 || Math.min(innerWidth, innerHeight) < 600;
+const textureShift = lightweight ? 1 : 0;
+const textureWidth = W >> textureShift, textureHeight = H >> textureShift;
+let solids, scenery, blocks, pixels, stack;
+
+function prepareWorld()
 {
-  let len = hypot(u-x, v-y);
-  for (let k = 0; k < len+1; k+=3)
+  if (pixels) return;
+  generateMap(147);
+  const houses = mapObjects.filter(o => o.type==='house');
+  solids = [...walls];
+  scenery = [];
+  blocks = [];
+
+  const ground = surface(textureWidth, textureHeight).getContext('2d', {willReadFrequently:true});
+  if (lightweight) ground.scale(0.5, 0.5);
+
+  function trail(x, y, u, v, r)
   {
-    let t = k/max(1, len), a = x+(u-x)*t, b = y+(v-y)*t;
-    ellipse(ground, '#ba995f', a, b, r+4*rng(), r+4*rng())
-  }
-
-  for (let k = 0; k < len+1; k+=3)
-  {
-    let t = k/max(1, len);
-    ellipse(ground, '#e3c484', x+(u-x)*t, y+(v-y)*t, r-2+rng()*4, r-2+rng()*4)
-  }
-}
-
-rect(ground, '#85ae58', 0, 0, W, H);
-for (let i = 0; i < 7200; i++)rect(ground, ['#569d5550', '#acd25870', '#669c5640'][i%3], rng()*W, rng()*H, 12+rng()*74, 8+rng()*48);
-for (let a of houses)
-{
-  let p = getHouseDoorRect(a);
-  a.entry = [p.x+8, p.y+8];
-  if (p.w===40)a.entry[0]+=12;
-  else a.entry[1]+=12
-}
-
-let roads = houses.map((o, i) =>
-{
-  let [x, y] = o.entry;
-  x+=[0, 70, 0, -70][o.doorSide];
-  y+=[-70, 0, 70, 0][o.doorSide];
-  trail(...o.entry, x, y, 22);
-  return[x, y]
-});
-for (let i = 1; i < roads.length; i++)
-{
-  let a = roads[i], b = roads.slice(0, i).sort(([x, y], [u, v]) => hypot(x-a[0], y-a[1])-hypot(u-a[0], v-a[1]))[0];
-  trail(...a, ...b, 17)
-}
-
-trail(2243, 350, 2243, 755, 23);
-trail(2243, 430, 2690, 690, 19);
-for (let i = 0; i < 90000; i++)
-{
-  let x = rng()*W, y = rng()*H;
-  rect(ground, i%2?'#fbef9950':'#4f641f45', x, y, 1+rng()*6, 1+rng()*2)
-}
-
-for (let i = 0; i < 5000; i++)
-{
-  let x = rng()*W, y = rng()*H;
-  for (let j = 0; j < 3; j++)rect(ground, j===0?'#39572855':'#fff2b458', x+rng()*8, y+rng()*5, 2, 2)
-}
-
-function shadow(o, dx, dy)
-{
-  rect(ground, '#17363945', o.x+dx, o.y+dy, o.w, o.h)
-}
-
-function block(x, y, w, h, z, c, type, house)
-{
-  let ob = {x, y, w, h, z, c, type, house};
-  blocks.push(ob);
-  if (type==='wall')solids.push(ob);
-  return ob
-}
-
-houses.forEach((o, i) =>
-{
-  const {x, y, w, h} = o, paint = ['#a25141', '#426c7a', '#b45235', '#408780', '#667490'][i%5];
-  shadow(o, 19, 14);
-  rect(ground, '#805337', x, y, w, h);
-  for (let a = 1; a < h-12; a+=10)
-  {
-    rect(ground, a%3?'#bd8854':'#ce9960', x+1, y+a, w-2, 9);
-    for (let k = rng()*42; k < w; k+=48)rect(ground, '#875334', x+k, y+a, 1, 9)
-  }
-
-  rect(ground, '#2d5b63', x+w/2-30, y+h/2-21, 60, 42);
-  rect(ground, '#e5c67f', x+w/2-27, y+h/2-18, 54, 36);
-  rect(ground, '#45817e', x+w/2-25, y+h/2-16, 50, 32);
-  for (let d = 0; d < 4; d++)
-  {
-    let vert = d%2, len = vert?h:w, door = d===o.doorSide;
-    for (let [a, b] of door?[[0, len/2-20], [len/2+20, len]]:[[0, len]])
+    let len = hypot(u-x, v-y);
+    for (let k = 0; k < len+1; k+=3)
     {
-      let m = block(x+(vert?d===1?w-12:0:a), y+(vert?a:d===2?h-12:0), vert?12:b-a, vert?b-a:12, 69, paint, 'wall', o);
-      m.d = d;
-      m.edge = door?(a?0:1):-1
+      let t = k/max(1, len), a = x+(u-x)*t, b = y+(v-y)*t;
+      ellipse(ground, '#ba995f', a, b, r+4*rng(), r+4*rng())
+    }
+
+    for (let k = 0; k < len+1; k+=3)
+    {
+      let t = k/max(1, len);
+      ellipse(ground, '#e3c484', x+(u-x)*t, y+(v-y)*t, r-2+rng()*4, r-2+rng()*4)
     }
   }
 
-  block(x-4, y-4, w+8, h+8, 72, paint, 'roof', o)
-});
-for (let o of walls)
-{
-  shadow(o, 11, 9);
-  block(o.x, o.y, o.w, o.h, 42, '#57666a', 'cover')
-}
-
-for (let i = 0; i < W; i+=100)for (let py of [-12, H])block(i, py, 100, 12, 24, '#596958', 'cover');
-for (let i = 0; i < H; i+=100)for (let px of [-12, W])block(px, i, 12, 100, 24, '#596958', 'cover');
-
-function tree(n)
-{
-  let a = surface(64, 88), g = a.getContext('2d');
-  rect(g, '#56372b', 28, 36, 9, 52);
-  rect(g, '#93603b', 29, 36, 3, 51);
-  const colors = n?['#194844', '#21644f', '#368153', '#64a446', '#a0c948']:['#204c42', '#246047', '#377e4a', '#529444', '#91b947'];
-  for (let [x, y, r] of [[32, 38, 26], [17, 42, 15], [46, 43, 16], [32, 50, 17], [20, 26, 16], [45, 25, 15], [32, 16, 15]])
+  rect(ground, '#85ae58', 0, 0, W, H);
+  for (let i = 0; i < 7200; i++)rect(ground, ['#569d5550', '#acd25870', '#669c5640'][i%3], rng()*W, rng()*H, 12+rng()*74, 8+rng()*48);
+  for (let a of houses)
   {
-    for (let j = 0; j < 5; j++)for (let b = -r+j*2; b < r-j*2; b+=3)
+    let p = getHouseDoorRect(a);
+    a.entry = [p.x+8, p.y+8];
+    if (p.w===40)a.entry[0]+=12;
+    else a.entry[1]+=12
+  }
+
+  let roads = houses.map((o, i) =>
+  {
+    let [x, y] = o.entry;
+    x+=[0, 70, 0, -70][o.doorSide];
+    y+=[-70, 0, 70, 0][o.doorSide];
+    trail(...o.entry, x, y, 22);
+    return[x, y]
+  });
+  for (let i = 1; i < roads.length; i++)
+  {
+    let a = roads[i], b = roads.slice(0, i).sort(([x, y], [u, v]) => hypot(x-a[0], y-a[1])-hypot(u-a[0], v-a[1]))[0];
+    trail(...a, ...b, 17)
+  }
+
+  trail(2243, 350, 2243, 755, 23);
+  trail(2243, 430, 2690, 690, 19);
+  for (let i = 0; i < 90000; i++)
+  {
+    let x = rng()*W, y = rng()*H;
+    if (lightweight && i%8!==0) { rng(); rng(); continue; }
+    rect(ground, i%2?'#fbef9950':'#4f641f45', x, y, 1+rng()*6, 1+rng()*2)
+  }
+
+  for (let i = 0; i < 5000; i++)
+  {
+    let x = rng()*W, y = rng()*H;
+    if (lightweight && i%4!==0) { for(let j=0;j<6;j++)rng(); continue; }
+    for (let j = 0; j < 3; j++)rect(ground, j===0?'#39572855':'#fff2b458', x+rng()*8, y+rng()*5, 2, 2)
+  }
+
+  function shadow(o, dx, dy)
+  {
+    rect(ground, '#17363945', o.x+dx, o.y+dy, o.w, o.h)
+  }
+
+  function block(x, y, w, h, z, c, type, house)
+  {
+    let ob = {x, y, w, h, z, c, type, house};
+    blocks.push(ob);
+    if (type==='wall')solids.push(ob);
+    return ob
+  }
+
+  houses.forEach((o, i) =>
+  {
+    const {x, y, w, h} = o, paint = ['#a25141', '#426c7a', '#b45235', '#408780', '#667490'][i%5];
+    shadow(o, 19, 14);
+    rect(ground, '#805337', x, y, w, h);
+    for (let a = 1; a < h-12; a+=10)
     {
-      let w = round(Math.sqrt((r-j*2)**2-b*b)+rng()*2);
-      rect(g, colors[j], x-w-j, y+b-j*2, w*2, 4)
+      rect(ground, a%3?'#bd8854':'#ce9960', x+1, y+a, w-2, 9);
+      for (let k = rng()*42; k < w; k+=48)rect(ground, '#875334', x+k, y+a, 1, 9)
     }
-  }
 
-  return a
-}
+    rect(ground, '#2d5b63', x+w/2-30, y+h/2-21, 60, 42);
+    rect(ground, '#e5c67f', x+w/2-27, y+h/2-18, 54, 36);
+    rect(ground, '#45817e', x+w/2-25, y+h/2-16, 50, 32);
+    for (let d = 0; d < 4; d++)
+    {
+      let vert = d%2, len = vert?h:w, door = d===o.doorSide;
+      for (let [a, b] of door?[[0, len/2-20], [len/2+20, len]]:[[0, len]])
+      {
+        let m = block(x+(vert?d===1?w-12:0:a), y+(vert?a:d===2?h-12:0), vert?12:b-a, vert?b-a:12, 69, paint, 'wall', o);
+        m.d = d;
+        m.edge = door?(a?0:1):-1
+      }
+    }
 
-const trees = [tree(0), tree(1)];
-
-function addTree(x, y, w, h)
-{
-  ellipse(ground, '#12383450', x+9, y+6, w*.45, w*.29);
-  scenery.push({x, y, w, h, img:trees[round(rng())]})
-}
-
-for (let o of mapObjects)
-{
-  let {x, y, w, h, type} = o;
-  if (type==='house')continue;
-  if (o.collidable)solids.push(o);
-  if (type==='trash')
+    block(x-4, y-4, w+8, h+8, 72, paint, 'roof', o)
+  });
+  for (let o of walls)
   {
-    block(x, y, w, h, 31, '#236667', 'cover');
-    continue
+    shadow(o, 11, 9);
+    block(o.x, o.y, o.w, o.h, 42, '#57666a', 'cover')
   }
 
-  if (type==='tree'||type==='bush')addTree(x+w/2, y+h/2, w*1.32, type==='tree'?117:34);
-  else for (let j = 0; j < 16; j++)rect(ground, j%3?'#377349':'#fff4ab', x+w*rng(), y+h*rng(), 3, 4)
-}
+  for (let i = 0; i < W; i+=100)for (let py of [-12, H])block(i, py, 100, 12, 24, '#596958', 'cover');
+  for (let i = 0; i < H; i+=100)for (let px of [-12, W])block(px, i, 12, 100, 24, '#596958', 'cover');
 
-for (let i = -30; i <= W+100; i+=55)
-{
-  addTree(i, -38, 96, 95+rng()*82);
-  addTree(i, H+36, 104, 100+rng()*60)
-}
+  function tree(n)
+  {
+    let a = surface(64, 88), g = a.getContext('2d');
+    rect(g, '#56372b', 28, 36, 9, 52);
+    rect(g, '#93603b', 29, 36, 3, 51);
+    const colors = n?['#194844', '#21644f', '#368153', '#64a446', '#a0c948']:['#204c42', '#246047', '#377e4a', '#529444', '#91b947'];
+    for (let [x, y, r] of [[32, 38, 26], [17, 42, 15], [46, 43, 16], [32, 50, 17], [20, 26, 16], [45, 25, 15], [32, 16, 15]])
+    {
+      for (let j = 0; j < 5; j++)for (let b = -r+j*2; b < r-j*2; b+=3)
+      {
+        let w = round(Math.sqrt((r-j*2)**2-b*b)+rng()*2);
+        rect(g, colors[j], x-w-j, y+b-j*2, w*2, 4)
+      }
+    }
 
-for (let i = 0; i <= H; i+=53)
-{
-  addTree(-40, i, 104, 100+rng()*65);
-  addTree(W+40, i, 98, 110+rng()*45)
-}
+    return a
+  }
 
-const pixels = new Uint32Array(ground.getImageData(0, 0, W, H).data.buffer);
-ground.canvas.width = 1;
+  const trees = [tree(0), tree(1)];
+
+  function addTree(x, y, w, h)
+  {
+    ellipse(ground, '#12383450', x+9, y+6, w*.45, w*.29);
+    scenery.push({x, y, w, h, img:trees[round(rng())]})
+  }
+
+  for (let o of mapObjects)
+  {
+    let {x, y, w, h, type} = o;
+    if (type==='house')continue;
+    if (o.collidable)solids.push(o);
+    if (type==='trash')
+    {
+      block(x, y, w, h, 31, '#236667', 'cover');
+      continue
+    }
+
+    if (type==='tree'||type==='bush')addTree(x+w/2, y+h/2, w*1.32, type==='tree'?117:34);
+    else for (let j = 0; j < 16; j++)rect(ground, j%3?'#377349':'#fff4ab', x+w*rng(), y+h*rng(), 3, 4)
+  }
+
+  for (let i = -30; i <= W+100; i+=55)
+  {
+    addTree(i, -38, 96, 95+rng()*82);
+    addTree(i, H+36, 104, 100+rng()*60)
+  }
+
+  for (let i = 0; i <= H; i+=53)
+  {
+    addTree(-40, i, 104, 100+rng()*65);
+    addTree(W+40, i, 98, 110+rng()*45)
+  }
+
+  pixels = new Uint32Array(ground.getImageData(0, 0, textureWidth, textureHeight).data.buffer);
+  ground.canvas.width = 1;
+}
 
 // ======================================================
 // BUILD THE SOLDIER ONCE AND REUSE DRAWN FRAMES
 // ======================================================
 
-const stack = build(source), frames = {};
+const frames = {};
 
 function soldier(deg, step)
 {
+  if (!stack) stack = build(source);
   const k = deg+':'+step;
   if (frames[k])return frames[k];
   let out = surface(176, 218);
@@ -2026,7 +2186,7 @@ let w, h, out, buf, f, dist, eye, mid, ca, sa, cp, sp, q;
 
 function resize()
 {
-  let scale = min(1.65, 1150/innerWidth, 900/innerHeight);
+  let scale = lightweight ? min(1, 840/innerWidth, 580/innerHeight) : min(1.65, 1150/innerWidth, 900/innerHeight);
   w = cv.width = round(innerWidth*scale);
   h = cv.height = round(innerHeight*scale);
   out = ctx.createImageData(w, h);
@@ -2036,10 +2196,10 @@ function resize()
 
 window.onresize = () =>
 {
+  if (view !== 'game') return;
   state = '';
   resize()
 };
-resize();
 
 function project(a, b, z = 0)
 {
@@ -2205,7 +2365,7 @@ function floorSky()
     }
 
     let sc = (dist+u*cp+eye*sp)/f, dx = ca*sc, dy = sa*sc, X = x+sa*u-dx*.5*w, Y = y-ca*u-dy*.5*w;
-    for (let i = j*w, e = i+w; i < e; i++, X+=dx, Y+=dy)buf[i] = X >= 0&&X < W&&Y >= 0&&Y < H?pixels[(Y|0)*W+(X|0)]:0xff66845c;
+    for (let i = j*w, e = i+w; i < e; i++, X+=dx, Y+=dy)buf[i] = X >= 0&&X < W&&Y >= 0&&Y < H?pixels[(Y >> textureShift)*textureWidth + (X >> textureShift)]:0xff66845c;
   }
 
   ctx.putImageData(out, 0, 0);
@@ -2368,12 +2528,7 @@ let last = 0, state = '';
 
 function tick(ms)
 {
-  if (view !== 'game')
-  {
-    requestAnimationFrame(tick);
-    return;
-  }
-
+  if (view !== 'game') return;
   update(min(.042, (ms-last)/1000));
   last = ms;
   let v = [x, y, yaw, pitch, amount, w, h, moving?clock:0].join(',');
@@ -2383,10 +2538,10 @@ function tick(ms)
     state = v
   }
 
-  requestAnimationFrame(tick)
+  gameFrame = requestAnimationFrame(tick);
 }
 
-requestAnimationFrame(tick);
+let gameFrame = 0;
 
 // ======================================================
 // TITLE SCENE: SUNSET OVER THE VALLEY
@@ -2411,7 +2566,7 @@ function paintValley()
 {
   const random = seededRandom(919);
   portrait = innerWidth / innerHeight <= 0.8;
-  const H = (painting.height = portrait ? 404 : 280);
+  const H = (painting.height = portrait ? (lightweight ? 320 : 404) : lightweight ? 210 : 280);
   const W = (painting.width = Math.round((H * innerWidth) / innerHeight));
   scene = surface(W, H);
   const g = scene.getContext('2d');
@@ -2535,7 +2690,7 @@ function animateMenu(ms)
 {
   if ($('front').hidden || $('front').dataset.screen !== 'home' || document.hidden) return;
   if (!reduceMotion.matches) requestAnimationFrame(animateMenu);
-  if (ms - lastFrame < 41 && lastFrame >= 0) return;
+  if (ms - lastFrame < (lightweight ? 66 : 41) && lastFrame >= 0) return;
   lastFrame = ms;
   const t = ms / 1000,
     g = painting.getContext('2d'),
@@ -2602,31 +2757,45 @@ function toast(message)
 function screen(name)
 {
   const game = name === 'game';
+  if (gameFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(gameFrame);
+  gameFrame = 0;
+  if (name === 'pair' || game || name === 'controller')
+  {
+    if (typeof history !== 'undefined' && !history.state?.playing)
+    {
+      try
+      {
+        history.pushState({ playing: true }, '');
+      } catch
+      {}
+    }
+  }
 
   view = name;
   front.dataset.screen = name;
   front.hidden = game;
-  for (const id of ['home', 'lobby', 'pair', 'controller']) $(id).hidden = id !== name;
+  for (const id of ['home', 'tuning', 'lobby', 'pair', 'controller']) $(id).hidden = id !== name;
   $('tiltState').hidden = !game;
   document.querySelector('main').hidden = !game;
   cv.hidden = !game;
   if (!game && name !== 'controller')
   {
-    paintValley();
+    if (!scene) paintValley();
     lastFrame = -1;
     if (name === 'home') animateMenu(performance.now());
     else painting.getContext('2d').drawImage(scene, 0, 0);
   }
   if (game)
   {
+    prepareWorld();
     resize();
+    gameFrame = requestAnimationFrame(tick);
     state = '';
     last = performance.now();
   }
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   if (inGame())
   {
-    if (typeof history !== 'undefined' && !history.state?.playing) history.pushState({ playing: true }, '');
     $('gripText').textContent = 'Hold anywhere';
     switchSensor();
     keepAwake();
@@ -2737,6 +2906,18 @@ function gameKey(event)
 
 function controllerKeys(event)
 {
+  if (view === 'tuning' && event.key === 'Escape' && event.type === 'keydown')
+  {
+    event.preventDefault();
+    finishSettings();
+    return;
+  }
+  if (view === 'pair' && event.key === 'Escape')
+  {
+    event.preventDefault();
+    leave();
+    return;
+  }
   if (view !== 'game' || event.isComposing) return;
   const key = gameKey(event);
   const down = event.type === 'keydown';
@@ -2758,10 +2939,13 @@ function controllerKeys(event)
   applyKey(key, down);
 }
 
+// The device Back gesture also cancels a pending Host or Player.
 window.addEventListener('popstate', () =>
 {
-  if (inGame()) leave();
+  if (view === 'tuning') screen('home');
+  else if (inGame() || view === 'pair') leave();
 });
+$('return').onclick = () => leave();
 addEventListener('keydown', controllerKeys);
 addEventListener('keyup', controllerKeys);
 addEventListener('blur', () =>
@@ -2773,6 +2957,64 @@ setInterval(() =>
 {
   if (view === 'controller') sendInput();
 }, 180);
+
+// ======================================================
+// SETTINGS / AIM SENSITIVITY
+// 1. Store one multiplier on the device that reads motion.
+// 2. Apply it once to both axes. Never scale keyboard movement.
+// 3. Preserve the old response at 1×.
+// ======================================================
+const aimSpeedKey = 'fangRun.aimSpeed';
+let aimSpeed = 1;
+let phoneYaw = 0;
+function setAimSpeed(value, save = true)
+{
+  if (!Number.isFinite(value) || value <= 0) value = 1;
+  aimSpeed = clamp(round(value * 10), 1, 30) / 10;
+  $('aimSpeed').value = String(aimSpeed);
+  $('speedValue').textContent = aimSpeed + '×';
+  $('slower').disabled = aimSpeed <= 0.1;
+  $('faster').disabled = aimSpeed >= 3;
+  if (save)
+  {
+    try
+    {
+      localStorage.setItem(aimSpeedKey, String(aimSpeed));
+    } catch
+    {
+      $('speedHint').textContent = 'This browser can only keep your setting until you close or reload the page.';
+    }
+  }
+}
+function finishSettings()
+{
+  if (typeof history !== 'undefined' && history.state?.tuning) history.back();
+  else screen('home');
+}
+$('settings').onclick = () =>
+{
+  if (typeof history !== 'undefined' && !history.state?.tuning)
+  {
+    try
+    {
+      history.pushState({ tuning: true }, '');
+    } catch
+    {}
+  }
+  screen('tuning');
+};
+$('aimSpeed').oninput = () => setAimSpeed(Number($('aimSpeed').value));
+$('slower').onclick = () => setAimSpeed(aimSpeed - 0.1);
+$('faster').onclick = () => setAimSpeed(aimSpeed + 0.1);
+$('resetSpeed').onclick = () => setAimSpeed(1);
+$('doneSettings').onclick = finishSettings;
+try
+{
+  setAimSpeed(Number(localStorage.getItem(aimSpeedKey)), false);
+} catch
+{
+  setAimSpeed(1, false);
+}
 
 function viewDirection(event)
 {
@@ -2926,20 +3168,25 @@ function motionEvent(event)
   if (!useGyro || !mayAim() || fingers.size) return;
   const sample = viewDirection(event);
   if (!sample) return;
+  const previousPose = pose;
   pose = sample;
   if (!neutral)
   {
     neutral = pose;
+    phoneYaw = 0;
     hasSignal = true;
     clearTimeout(modeTimer);
     writeStatus('Tilt on · Hold anywhere to pause');
     return;
   }
-  const change = pose.yaw - neutral.yaw;
-  const heading = turnOrigin + Math.atan2(sin(change), cos(change));
+  // Accumulate short turns across north before scaling. A slow
+  // sensitivity must not jump when the phone crosses 180 degrees.
+  const change = pose.yaw - previousPose.yaw;
+  phoneYaw += Math.atan2(sin(change), cos(change));
+  const heading = turnOrigin + phoneYaw * aimSpeed;
   const delta = heading - turn;
   turn += Math.atan2(sin(delta), cos(delta)) * 0.65;
-  elevation = clamp(elevation + (pitchOrigin + pose.pitch - neutral.pitch - elevation) * 0.65, -0.65, 0.8);
+  elevation = clamp(elevation + (pitchOrigin + (pose.pitch - neutral.pitch) * aimSpeed - elevation) * 0.65, -0.65, 0.8);
   if (view === 'controller') queueInput();
   else
   {
@@ -2985,7 +3232,7 @@ $('solo').onclick = () =>
 };
 window.addEventListener('resize', () =>
 {
-  if (view === 'home' || view === 'lobby' || view === 'pair')
+  if (view === 'home' || view === 'tuning' || view === 'lobby' || view === 'pair')
   {
     paintValley();
     painting.getContext('2d').drawImage(scene, 0, 0);
@@ -3052,6 +3299,14 @@ function closeLink()
 function leave(message = '')
 {
   closeLink();
+  if (typeof history !== 'undefined' && history.state?.playing)
+  {
+    try
+    {
+      history.replaceState({ playing: false }, '');
+    } catch
+    {}
+  }
   screen('lobby');
   if (message) toast(message);
 }
@@ -3080,9 +3335,9 @@ function pickRole(choice)
   const isHost = role === 'host';
   $('websiteQR').hidden = !isHost;
   $('pair').classList.toggle('hostLayout', isHost);
-  $('who').textContent = isHost ? 'Host  /  Screen' : 'Player  /  Controller';
+  $('who').textContent = isHost ? 'V13 / Host' : 'V13 / Player';
   $('phase').textContent = isHost ? 'Game code' : 'Enter code';
-  $('brief').textContent = isHost ? 'Opening a room…' : 'Use the six digits on the Host screen.';
+  $('brief').textContent = isHost ? 'Opening a room…' : 'Use the six digits on the V13 Host screen.';
   $('notice').textContent = '';
   $('pinForm').hidden = isHost;
   $('copyCode').textContent = 'Copy code';
@@ -3253,7 +3508,7 @@ function linkToGame(attempt = 0)
     }
     playerLink = link;
     clearTimeout(joiningTimer);
-    joiningTimer = setTimeout(() => fail('Could not link. Check both devices are on the same Wi-Fi.'), 16000);
+    joiningTimer = setTimeout(() => fail('No direct connection. Check the network and retry.'), 16000);
     link.on('open', () =>
     {
       if (!waiting()) return;
@@ -3291,7 +3546,7 @@ function linkToGame(attempt = 0)
     if (!current()) return;
     if (host && e.type === 'unavailable-id' && attempt < 4 && waiting()) return linkToGame(attempt + 1);
     if (!waiting() && playerLink?.open) return;
-    if (e.type === 'peer-unavailable') return fail('No open game with that code. Check the digits.');
+    if (e.type === 'peer-unavailable') return fail('No V13 room found. Check both versions and the six digits.');
     fail('Unable to open the connection. Check Wi-Fi and retry.');
   });
   peer.on('disconnected', () =>
