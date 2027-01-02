@@ -1603,9 +1603,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         </div>
         <div class="touchRow">
           <label for="touchSpeed">Touch sensitivity</label>
-          <output id="touchValue" for="touchSpeed">100%</output>
+          <output id="touchValue" for="touchSpeed">300%</output>
         </div>
-        <input id="touchSpeed" type="range" min="5" max="300" step="5" value="100" aria-label="Touch sensitivity">
+        <input id="touchSpeed" type="range" min="5" max="300" step="5" value="300" aria-label="Touch sensitivity">
         <button id="soloFireOption" type="button">Phone Solo · Auto Fire On</button>
       </div>
       <button class="fireOption" type="button" id="fireChoice">Auto Fire · Off</button>
@@ -5200,10 +5200,11 @@ try
 // Keep this scale separate from tilt and the old slow swipe settings.
 const halfTurnFraction = 0.2;
 const swipeSetting = 'fangRun.swipeGainPercent';
-let touchSpeed = 1;
+const maxSwipePercent = 300;
+let touchSpeed = maxSwipePercent / 100;
 function setTouchSpeed(percent, save = true)
 {
-  if (!Number.isFinite(percent) || percent < 5 || percent > 300) percent = 100;
+  if (!Number.isFinite(percent) || percent < 5 || percent > maxSwipePercent) percent = maxSwipePercent;
   percent = round(percent / 5) * 5;
   touchSpeed = percent / 100;
   $('touchSpeed').value = String(percent);
@@ -5223,7 +5224,7 @@ try
   setTouchSpeed(Number(localStorage.getItem(swipeSetting)), false);
 } catch
 {
-  setTouchSpeed(100, false);
+  setTouchSpeed(maxSwipePercent, false);
 }
 
 function phoneLabels()
