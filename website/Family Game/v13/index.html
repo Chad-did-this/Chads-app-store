@@ -1603,9 +1603,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         </div>
         <div class="touchRow">
           <label for="touchSpeed">Touch sensitivity</label>
-          <output id="touchValue" for="touchSpeed">200%</output>
+          <output id="touchValue" for="touchSpeed">100%</output>
         </div>
-        <input id="touchSpeed" type="range" min="5" max="300" step="5" value="200" aria-label="Touch sensitivity">
+        <input id="touchSpeed" type="range" min="5" max="300" step="5" value="100" aria-label="Touch sensitivity">
         <button id="soloFireOption" type="button">Phone Solo · Auto Fire On</button>
       </div>
       <button class="fireOption" type="button" id="fireChoice">Auto Fire · Off</button>
@@ -5196,12 +5196,14 @@ try
 } catch
 {}
 
-// Finger swipes use a separate, lower speed.
-// A high tilt setting must not accelerate touch aiming.
-let touchSpeed = 2;
+// At 100%, a swipe across one fifth of the short side turns 180°.
+// Keep this scale separate from tilt and the old slow swipe settings.
+const halfTurnFraction = 0.2;
+const swipeSetting = 'fangRun.swipeGainPercent';
+let touchSpeed = 1;
 function setTouchSpeed(percent, save = true)
 {
-  if (!Number.isFinite(percent) || percent < 5 || percent > 300) percent = 200;
+  if (!Number.isFinite(percent) || percent < 5 || percent > 300) percent = 100;
   percent = round(percent / 5) * 5;
   touchSpeed = percent / 100;
   $('touchSpeed').value = String(percent);
@@ -5210,7 +5212,7 @@ function setTouchSpeed(percent, save = true)
   {
     try
     {
-      localStorage.setItem('fangRun.touchPercent', String(percent));
+      localStorage.setItem(swipeSetting, String(percent));
     } catch
     {}
   }
@@ -5218,10 +5220,10 @@ function setTouchSpeed(percent, save = true)
 $('touchSpeed').oninput = () => setTouchSpeed(Number($('touchSpeed').value));
 try
 {
-  setTouchSpeed(Number(localStorage.getItem('fangRun.touchPercent')), false);
+  setTouchSpeed(Number(localStorage.getItem(swipeSetting)), false);
 } catch
 {
-  setTouchSpeed(200, false);
+  setTouchSpeed(100, false);
 }
 
 function phoneLabels()
@@ -5444,7 +5446,8 @@ function dragPhone(event)
     dy = event.clientY - swipeTouch.y;
   swipeTouch.x = event.clientX;
   swipeTouch.y = event.clientY;
-  const rate = (touchSpeed * PI) / max(220, min(innerWidth, innerHeight));
+  const halfTurnPixels = halfTurnFraction * max(220, min(innerWidth, innerHeight));
+  const rate = (touchSpeed * PI) / halfTurnPixels;
   yaw = wrapTurn(yaw + dx * rate);
   pitch = clamp(pitch + dy * rate * 0.65, -0.88, 0.98);
 }
@@ -5461,7 +5464,12 @@ function releasePhone(event)
     walkTouch = null;
     $('phoneThumb').style.transform = '';
   }
-  if (swipeTouch?.id === id) swipeTouch = null;
+  if (swipeTouch?.id === id)
+  {
+    // A fast flick can end before the last pointermove reaches the game.
+    if (target && event.type === 'pointerup') dragPhone(event);
+    swipeTouch = null;
+  }
   return true;
 }
 
