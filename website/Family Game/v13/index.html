@@ -1603,9 +1603,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         </div>
         <div class="touchRow">
           <label for="touchSpeed">Touch sensitivity</label>
-          <output id="touchValue" for="touchSpeed">20%</output>
+          <output id="touchValue" for="touchSpeed">60%</output>
         </div>
-        <input id="touchSpeed" type="range" min="5" max="100" step="5" value="20" aria-label="Touch sensitivity">
+        <input id="touchSpeed" type="range" min="5" max="100" step="5" value="60" aria-label="Touch sensitivity">
         <button id="soloFireOption" type="button">Phone Solo · Auto Fire On</button>
       </div>
       <button class="fireOption" type="button" id="fireChoice">Auto Fire · Off</button>
@@ -5198,10 +5198,10 @@ try
 
 // Finger swipes use a separate, lower speed.
 // A high tilt setting must not accelerate touch aiming.
-let touchSpeed = 0.2;
+let touchSpeed = 0.6;
 function setTouchSpeed(percent, save = true)
 {
-  if (!Number.isFinite(percent) || percent < 5 || percent > 100) percent = 20;
+  if (!Number.isFinite(percent) || percent < 5 || percent > 100) percent = 60;
   percent = round(percent / 5) * 5;
   touchSpeed = percent / 100;
   $('touchSpeed').value = String(percent);
@@ -5221,7 +5221,7 @@ try
   setTouchSpeed(Number(localStorage.getItem('fangRun.touchPercent')), false);
 } catch
 {
-  setTouchSpeed(20, false);
+  setTouchSpeed(60, false);
 }
 
 function phoneLabels()
