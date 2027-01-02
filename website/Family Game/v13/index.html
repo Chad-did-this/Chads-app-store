@@ -873,6 +873,33 @@ body {
   }
 }
 
+/* Keep the heading beside the version tag and away from the radar. */
+#comp {
+  right: auto;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(51px, calc(env(safe-area-inset-top) + 38px));
+  padding: 5px 9px;
+  font-size: 12px;
+}
+header {
+  left: max(12px, env(safe-area-inset-left));
+}
+#tiltState {
+  max-width: min(44vw, 480px);
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+@media (max-width: 540px) {
+  #tiltState {
+    bottom: max(45px, calc(env(safe-area-inset-bottom) + 42px));
+    max-width: 88vw;
+    font-size: 11px;
+  }
+  #comp {
+    top: max(46px, calc(env(safe-area-inset-top) + 33px));
+    font-size: 10px;
+  }
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -2368,6 +2395,9 @@ let x = 2243, y = 411, yaw = 0, pitch = 0, amount = 0, target = 0, clock = 0, mo
 function toggle()
 {
   target=1-target;
+  // Returning to first person should start in the last walking direction.
+  edgeRate=0;
+  waitForCenter=Boolean(target&&abs(aimAcross)>.78);
   pitch=0;
   yaw=Math.atan2(sin(yaw),cos(yaw));
 
@@ -2383,16 +2413,30 @@ function update(dt)
   advanceSight(dt);
   soundFrame();
   moveMonsters(dt);
+  checkHealth();
+  if (!health) return;
   amount = clamp(amount+(target?1:-1)*dt*1.45, 0, 1);
-  if (!fingers.size && !hasSignal) yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*2*dt;
-  let a = (keys.KeyD?1:0)-(keys.KeyA?1:0), b = (keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0), n = hypot(a, b);
+  // OVERHEAD: movement determines facing, including diagonals.
+  // FIRST PERSON: keep walking relative to the camera.
+  if (target && !fingers.size && !hasSignal) yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*2*dt;
+  const right = keys.KeyD || (!target && keys.ArrowRight);
+  const left = keys.KeyA || (!target && keys.ArrowLeft);
+  const a = (right?1:0)-(left?1:0);
+  const b = (keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+  const n = hypot(a, b);
   moving = n > .075;
   if (!moving)return;
-  if (!target && !amount && !hasSignal && !fingers.size && role==='solo')yaw = Math.atan2(a, -b);
-  let t = target?yaw:0, r = dt*115/max(1, n), u = (a*cos(t)-b*sin(t))*r, v = (b*cos(t)+a*sin(t))*r;
+  const oldX = x, oldY = y;
+  let t = target?yaw:0, r = dt*126.5/max(1, n), u = (a*cos(t)-b*sin(t))*r, v = (b*cos(t)+a*sin(t))*r;
   clock+=dt*12;
   if (clearAt(x+u, y))x+=u;
-  if (clearAt(x, y+v))y+=v
+  if (clearAt(x, y+v))y+=v;
+  if (!target)
+  {
+    // Sliding along a wall should point along it, not into it.
+    moving = oldX!==x || oldY!==y;
+    if (moving) yaw = Math.atan2(x-oldX, oldY-y);
+  }
 }
 
 let w, h, out, buf, f, dist, eye, mid, ca, sa, cp, sp, q;
@@ -2627,10 +2671,10 @@ function drawSoldier(rel)
   ctx.fillStyle = '#ffbf47';
   ctx.strokeStyle = '#52381e';
   ctx.beginPath();
-  ctx.moveTo(0, -size*.86);
-  ctx.lineTo(size*.115, -size*.65);
-  ctx.lineTo(0, -size*.69);
-  ctx.lineTo(-size*.115, -size*.65);
+  ctx.moveTo(0, -size*.98);
+  ctx.lineTo(size*.16, -size*.66);
+  ctx.lineTo(0, -size*.73);
+  ctx.lineTo(-size*.16, -size*.66);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
@@ -2744,6 +2788,8 @@ function draw()
   sight();
   drawRounds();
   paintHit();
+  drawRadar(ctx);
+  drawHealth(ctx);
   let deg = (round(yaw*180/PI)%360+360)%360;
   $('comp').textContent = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][round(deg/45)%8]+'  '+String(deg).padStart(3, '0')+'°';
 }
@@ -2755,7 +2801,7 @@ function tick(ms)
   if (view !== 'game') return;
   update(min(.042, (ms-last)/1000));
   last = ms;
-  let v = [x, y, yaw, pitch, amount, w, h, aimAcross, aimUp, sightAcross, sightUp, rounds.length?monsterClock:0, edgeRate, monsterTick, moving?clock:0].join(',');
+  let v = [x, y, yaw, pitch, amount, w, h, aimAcross, aimUp, sightAcross, sightUp, rounds.length?monsterClock:0, edgeRate, health, monsterTick, moving?clock:0].join(',');
   if (v!==state)
   {
     draw();
@@ -3181,8 +3227,9 @@ function moveMonsters(dt)
     }
     if (range > 420 || range < 0.1 || !clearView(m)) continue;
     const bat = m.kind === 'bat';
-    const speed = bat ? 42 : 28;
-    const desired = bat ? 86 : 76;
+    const lunging = m === attacker && monsterClock - rushStart > 0.84;
+    const speed = lunging ? 155 : bat ? 42 : 28;
+    const desired = lunging ? 35 : bat ? 86 : 76;
     const step = clamp(range - desired, -speed * dt, speed * dt);
     const side = sin(monsterClock * 1.35 + m.phase) * (m.phase === 0 ? 2 : bat ? 14 : 6) * dt;
     const X = m.x + ((x - m.x) * step + (y - m.y) * side) / range;
@@ -3190,6 +3237,212 @@ function moveMonsters(dt)
     if (monsters.some(other => other !== m && other.life && hypot(X - other.x, Y - other.y) < 36)) continue;
     if (clearAt(X, m.y)) m.x = X;
     if (clearAt(m.x, Y)) m.y = Y;
+  }
+}
+
+// ======================================================
+// PLAYER HEALTH / WARN, LUNGE, RECOVER
+// 1. Give the player time to center the phone and get moving.
+// 2. One nearby monster signals a rush. Moving or shooting can stop it.
+// 3. After a knockout, respawn without closing the room.
+// ======================================================
+let health = 100,
+  nextRush = 0,
+  attacker = null,
+  rushStart = 0;
+let hurtUntil = 0,
+  respawnTime = 0;
+function resetHealth()
+{
+  health = 100;
+  nextRush = monsterClock + 6;
+  hurtUntil = respawnTime = 0;
+  attacker = null;
+}
+function checkHealth()
+{
+  if (health === 0)
+  {
+    if (monsterClock >= respawnTime)
+    {
+      x = 2243;
+      y = 411;
+      yaw = 0;
+      pitch = 0;
+      resetHealth();
+      waitForCenter = abs(aimAcross) > 0.78;
+      edgeRate = 0;
+      for (const m of monsters)
+      {
+        m.x = m.homeX;
+        m.y = m.homeY;
+      }
+    }
+    return;
+  }
+  if (!attacker)
+  {
+    if (monsterClock < nextRush) return;
+    // Don't ambush a new player while the controller is still calibrating.
+    if ((role === 'host' ? sightPaused : needsCenter) && !moving && !acceptedShots) return;
+    const choices = monsters.filter(m => m.life && hypot(m.x - x, m.y - y) < 121 && clearView(m));
+    if (!choices.length)
+    {
+      nextRush = monsterClock + 0.3;
+      return;
+    }
+    choices.sort((a, b) => hypot(a.x - x, a.y - y) - hypot(b.x - x, b.y - y));
+    attacker = choices[0];
+    rushStart = monsterClock;
+    soundCue(attacker.kind, 0.34, 0, 1.12);
+    return;
+  }
+  const m = attacker;
+  if (!m.life || !clearView(m) || hypot(m.x - x, m.y - y) > 150)
+  {
+    attacker = null;
+    nextRush = monsterClock + 2.5;
+    return;
+  }
+  if (monsterClock - rushStart < 1.42) return;
+  if (hypot(m.x - x, m.y - y) < 49)
+  {
+    health = max(0, health - (m.kind === 'bat' ? 8 : 12));
+    hurtUntil = monsterClock + 0.32;
+    soundCue('step', 0.6, 0, 0.55);
+    if (health === 0) respawnTime = monsterClock + 2;
+  }
+  attacker = null;
+  nextRush = monsterClock + 3;
+}
+
+// ======================================================
+// MINI MAP / NORTH STAYS AT THE TOP
+// 1. Center on the player. Show the same buildings and cover.
+// 2. Draw living monsters in red, including those behind you.
+// 3. The gold arrow matches the direction of the soldier.
+// ======================================================
+function drawRadar(g)
+{
+  const radius = 310,
+    scale = 56 / radius;
+  const side = clamp(min(w, h) * 0.27, 76, 170);
+  const inset = max(7, side * 0.085);
+  g.save();
+  g.translate(w - inset - side / 2, inset + side / 2);
+  g.scale(side / 120, side / 120);
+  ellipse(g, '#081a22ec', 0, 0, 60, 60);
+  ellipse(g, '#a8d2c2', 0, 0, 58, 58);
+  ellipse(g, '#183637', 0, 0, 56, 56);
+  g.save();
+  g.beginPath();
+  g.arc(0, 0, 56, 0, PI * 2);
+  g.clip();
+  rect(g, '#27504c', -x * scale, -y * scale, W * scale, H * scale);
+  g.strokeStyle = '#ffffff19';
+  g.lineWidth = 0.8;
+  g.beginPath();
+  for (let i = -3; i <= 3; i++)
+  {
+    const col = (100 * i - (x % 100)) * scale,
+      row = (100 * i - (y % 100)) * scale;
+    g.moveTo(col, -60);
+    g.lineTo(col, 60);
+    g.moveTo(-60, row);
+    g.lineTo(60, row);
+  }
+  g.stroke();
+  for (const obj of mapObjects)
+  {
+    const left = (obj.x - x) * scale,
+      top = (obj.y - y) * scale;
+    if (abs(left) > 97 || abs(top) > 97) continue;
+    if (obj.type === 'house') rect(g, '#96704f', left, top, obj.w * scale, obj.h * scale);
+    if (obj.type === 'tree' || obj.type === 'bush') ellipse(g, '#153732', left + (obj.w * scale) / 2, top + (obj.h * scale) / 2, (obj.w * scale) / 2, (obj.h * scale) / 2);
+  }
+  for (const o of solids)
+  {
+    if (o.type === 'tree' || o.type === 'bush') continue;
+    rect(g, o.type === 'wall' ? '#eed3a1' : '#829995', (o.x - x) * scale, (o.y - y) * scale, max(1, o.w * scale), max(1, o.h * scale));
+  }
+  g.save();
+  g.rotate(yaw);
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.arc(0, 0, 55, -2.32, -0.82);
+  g.closePath();
+  g.fillStyle = '#ffdf7c30';
+  g.fill();
+  g.restore();
+  for (const monster of monsters)
+  {
+    if (!monster.life) continue;
+    const dx = monster.x - x,
+      dy = monster.y - y;
+    if (hypot(dx, dy) > radius) continue;
+    const u = dx * scale,
+      v = dy * scale;
+    if (monster === attacker) ellipse(g, '#fff17d', u, v, 6 + sin(monsterClock * 17), 6 + sin(monsterClock * 17));
+    ellipse(g, '#420e23', u, v, 4.2, 4.2);
+    ellipse(g, '#ff5056', u, v, 3.1, 3.1);
+    ellipse(g, '#ffd3af', u - 0.7, v - 0.7, 1.25, 1.25);
+  }
+  g.restore();
+  g.save();
+  g.rotate(yaw);
+  g.beginPath();
+  g.moveTo(0, -9);
+  g.lineTo(6.1, 6);
+  g.lineTo(0, 3);
+  g.lineTo(-6.1, 6);
+  g.closePath();
+  g.strokeStyle = '#182328';
+  g.lineWidth = 2.4;
+  g.stroke();
+  g.fillStyle = '#ffcf5e';
+  g.fill();
+  g.restore();
+  ellipse(g, '#102729', 0, -52, 7.1, 7.1);
+  g.fillStyle = '#ffedc2';
+  g.font = 'bold 10px monospace';
+  g.textAlign = 'center';
+  g.fillText('N', 0, -49);
+  g.restore();
+}
+function drawHealth(g)
+{
+  const unit = clamp(min(w, h) / 410, 0.74, 1.55);
+  g.save();
+  if (hurtUntil > monsterClock)
+  {
+    g.strokeStyle = 'rgba(255,62,57,' + clamp((hurtUntil - monsterClock) * 2, 0, 0.7) + ')';
+    g.lineWidth = unit * 26;
+    g.strokeRect(0, 0, w, h);
+  }
+  g.translate(12 * unit, h - 34 * unit);
+  g.scale(unit, unit);
+  const width = min(148, (w * 0.36) / unit);
+  rect(g, '#102335ec', 0, 0, width, 23);
+  rect(g, '#ff6b5b', 6, 10, 11, 3);
+  rect(g, '#ff6b5b', 10, 6, 3, 11);
+  rect(g, '#3e4653', 23, 7, width - 56, 9);
+  rect(g, health > 50 ? '#7df1b0' : health > 25 ? '#ffbf55' : '#ff605d', 23, 7, ((width - 56) * health) / 100, 9);
+  for (let j = 1; j < 4; j++) rect(g, '#102335', 23 + ((width - 56) * j) / 4, 7, 1, 9);
+  g.fillStyle = '#fff';
+  g.textAlign = 'right';
+  g.font = 'bold 12px monospace';
+  g.fillText(String(health), width - 5, 16);
+  g.restore();
+  if (health === 0)
+  {
+    g.save();
+    g.fillStyle = '#090f24b8';
+    g.fillRect(0, 0, w, h);
+    g.textAlign = 'center';
+    g.fillStyle = '#ffe39c';
+    g.font = '900 ' + round(unit * 33) + 'px Fang,sans-serif';
+    g.fillText('RESPAWNING  ' + Math.ceil(max(0, respawnTime - monsterClock)), w / 2, h / 2);
+    g.restore();
   }
 }
 
@@ -3233,6 +3486,18 @@ function paintMonster(m)
   const frame = monsterFrames[m.kind][floor(t * (bat ? 18 : 9)) % 8];
   const box = { monster: m, frame, left: center - width / 2, top: level - height / 2, width, height };
   ctx.drawImage(frame.canvas, box.left, box.top, width, height);
+  if (m === attacker && monsterClock - rushStart < 0.84)
+  {
+    const marker = clamp(width * 0.16, 9, 24);
+    const above = max(marker + 3, box.top - marker * 0.85);
+    ellipse(ctx, '#5c1821', center, above, marker * 0.65, marker * 0.65);
+    ctx.save();
+    ctx.fillStyle = '#ffd071';
+    ctx.font = 'bold ' + round(marker) + 'px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', center, above + marker * 0.34);
+    ctx.restore();
+  }
   visibleMonsters.push(box);
 }
 function shootMonster(shot)
@@ -3355,6 +3620,7 @@ function screen(name)
   {
     prepareWorld();
     startMonsters();
+    resetHealth();
     updateMix();
     resize();
     gameFrame = requestAnimationFrame(tick);
@@ -3409,6 +3675,7 @@ function applyKey(key, down)
     delete keys[key];
     return;
   }
+  if (!health && (key === 'KeyE' || key === 'Space')) return;
   if (key === 'KeyE') toggle();
   else if (key === 'Space')
   {
@@ -3619,6 +3886,7 @@ let aimAcross = 0,
   edgeRate = 0,
   lastInputTime = 0;
 let edgeLocked = false,
+  waitForCenter = false,
   lastHostStatus = '';
 
 function tipDirection(event)
@@ -3638,6 +3906,7 @@ function resetPointer()
   pose = neutral = gripOffset = null;
   turn = elevation = aimAcross = aimUp = edgeRate = lastInputTime = 0;
   edgeLocked = false;
+  waitForCenter = false;
   lastHostStatus = '';
 }
 function applyPointer(horizontal, vertical, mode, locked = false)
@@ -3654,13 +3923,14 @@ function applyPointer(horizontal, vertical, mode, locked = false)
   if (fingers.size || mode !== 0) return;
   aimAcross = clamp(horizontal, -1, 1);
   aimUp = clamp(vertical, -1, 1);
-  if (locked) return;
+  if (abs(horizontal) <= 0.78) waitForCenter = false;
+  if (!target || waitForCenter || locked) return;
   const push = clamp((abs(horizontal) - 0.78) / 0.68, 0, 1);
   edgeRate = Math.sign(horizontal) * push * push * (3 - 2 * push) * PI;
 }
 function advanceHeading(dt)
 {
-  if (document.hidden || fingers.size || (performance.now() - lastInputTime > 650 && role === 'host')) edgeRate = 0;
+  if (!target || document.hidden || fingers.size || (performance.now() - lastInputTime > 650 && role === 'host')) edgeRate = 0;
   if (edgeRate !== 0) yaw += edgeRate * clamp(dt, 0, 0.06);
 }
 function pointerMode()
@@ -4200,16 +4470,17 @@ let sightAcross = 0,
   sightPaused = false;
 let rounds = [];
 const flightSeconds = 0.148;
-function nearMonster(ax, ay, bx, by)
+function firstMonsterContact(ax, ay, bx, by)
 {
+  let first = Infinity;
   for (const box of visibleMonsters)
   {
     if (!box.monster.life) continue;
-    const radius = max(4, min(box.width, box.height) * 0.075);
+    const radius = clamp(min(box.width, box.height) * 0.04, 2, 6);
     if (max(ax, bx) < box.left - radius || min(ax, bx) > box.left + box.width + radius || max(ay, by) < box.top - radius || min(ay, by) > box.top + box.height + radius) continue;
     const { canvas, mask } = box.frame;
-    const steps = clamp(Math.ceil(hypot(bx - ax, by - ay) / radius), 1, 18);
-    for (let i = 0; i <= steps; i++)
+    const steps = clamp(Math.ceil(hypot(bx - ax, by - ay) / radius), 1, 160);
+    for (let i = 0; i <= steps && i / steps < first; i++)
     {
       const screenX = ax + ((bx - ax) * i) / steps,
         screenY = ay + ((by - ay) * i) / steps;
@@ -4219,11 +4490,15 @@ function nearMonster(ax, ay, bx, by)
         const py = screenY + (j === 3 ? radius : j === 4 ? -radius : 0);
         const col = floor(((px - box.left) * canvas.width) / box.width),
           row = floor(((py - box.top) * canvas.height) / box.height);
-        if (col >= 0 && row >= 0 && col < canvas.width && row < canvas.height && mask[(row * canvas.width + col) * 4 + 3]) return true;
+        if (col >= 0 && row >= 0 && col < canvas.width && row < canvas.height && mask[(row * canvas.width + col) * 4 + 3])
+        {
+          first = i / steps;
+          break;
+        }
       }
     }
   }
-  return false;
+  return first;
 }
 function advanceSight(dt)
 {
@@ -4234,8 +4509,17 @@ function advanceSight(dt)
   const nextX = w * (0.5 + 0.44 * aimAcross),
     nextY = h * (0.5 - 0.4 * aimUp);
   if (px === nextX && py === nextY) return;
-  const slow = target && q > 0.9 && !reset && hypot(nextX - px, nextY - py) > 0.5 && nearMonster(px, py, nextX, nextY);
-  const blend = slow ? 1 - Math.exp(-dt / 0.065) : 1;
+  // Free travel up to the sprite. Strong resistance over it, with
+  // no pull toward its center and no effect on camera turn speed.
+  const distance = hypot(nextX - px, nextY - py);
+  const contact = target && q > 0.9 && !reset && distance > 0.5 ? firstMonsterContact(px, py, nextX, nextY) : Infinity;
+  let blend = 1;
+  if (contact < 1)
+  {
+    const drag = 1 - Math.exp(-dt / 0.24);
+    const maximumStep = min(w, h) * 0.53 * dt;
+    blend = contact + min((1 - contact) * drag, maximumStep / distance);
+  }
   sightAcross += (aimAcross - sightAcross) * blend;
   sightUp += (aimUp - sightUp) * blend;
 }
