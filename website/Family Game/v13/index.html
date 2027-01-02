@@ -1434,6 +1434,29 @@ body.phonePlay {
   }
 }
 
+#soloOptions .touchRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 16px;
+  margin-top: 10px;
+}
+#touchValue {
+  font:
+    900 23px/1 Fang,
+    sans-serif;
+  color: var(--gold);
+}
+#front #touchSpeed {
+  display: block;
+  width: 100%;
+  height: 40px;
+  touch-action: none;
+  accent-color: #ffb256;
+  cursor: pointer;
+  margin: 0 0 5px;
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -1501,7 +1524,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     <small>Fang Run &nbsp; / &nbsp; V13</small>
     <h2 id="settingsTitle">Settings</h2>
     <div class="speedHeading">
-      <label for="aimSpeed">Aim sensitivity</label>
+      <label for="aimSpeed">Tilt sensitivity</label>
       <output id="speedValue" for="aimSpeed">1×</output>
     </div>
     <div class="speedTrack">
@@ -1509,7 +1532,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <input type="range" id="aimSpeed" min="0.1" max="3" value="1" step="0.1">
       <button type="button" id="faster" aria-label="Increase sensitivity">+</button>
     </div>
-    <p id="speedHint">Higher sensitivity turns faster. For tilt, aim with the phone’s top edge.</p>
+    <p id="speedHint">Aim with the top edge of the phone. This setting only changes tilt.</p>
     <div class="matchOptions">
       <div id="soloOptions">
         <div class="spawnTitle">Phone Solo aim <small>One device</small></div>
@@ -1517,6 +1540,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
           <button id="soloSwipe" type="button">Twin sticks</button>
           <button id="soloTilt" type="button">Tilt</button>
         </div>
+        <div class="touchRow">
+          <label for="touchSpeed">Touch sensitivity</label>
+          <output id="touchValue" for="touchSpeed">20%</output>
+        </div>
+        <input id="touchSpeed" type="range" min="5" max="100" step="5" value="20" aria-label="Touch sensitivity">
         <button id="soloFireOption" type="button">Phone Solo · Auto Fire On</button>
       </div>
       <button class="fireOption" type="button" id="fireChoice">Auto Fire · Off</button>
@@ -5116,6 +5144,34 @@ try
 } catch
 {}
 
+// The right stick and finger swipes have their own lower speed.
+// A high tilt setting must not accelerate touch aiming.
+let touchSpeed = 0.2;
+function setTouchSpeed(percent, save = true)
+{
+  if (!Number.isFinite(percent) || percent < 5 || percent > 100) percent = 20;
+  percent = round(percent / 5) * 5;
+  touchSpeed = percent / 100;
+  $('touchSpeed').value = String(percent);
+  $('touchValue').textContent = percent + '%';
+  if (save)
+  {
+    try
+    {
+      localStorage.setItem('fangRun.touchPercent', String(percent));
+    } catch
+    {}
+  }
+}
+$('touchSpeed').oninput = () => setTouchSpeed(Number($('touchSpeed').value));
+try
+{
+  setTouchSpeed(Number(localStorage.getItem('fangRun.touchPercent')), false);
+} catch
+{
+  setTouchSpeed(20, false);
+}
+
 function phoneLabels()
 {
   $('soloSwipe').dataset.enabled = usePhoneTilt ? 'no' : 'yes';
@@ -5269,7 +5325,7 @@ function dragPhone(event)
     dy = event.clientY - swipeTouch.y;
   swipeTouch.x = event.clientX;
   swipeTouch.y = event.clientY;
-  const rate = (aimSpeed * PI) / max(220, min(innerWidth, innerHeight));
+  const rate = (touchSpeed * PI) / max(220, min(innerWidth, innerHeight));
   yaw = wrapTurn(yaw + dx * rate);
   pitch = clamp(pitch + dy * rate * 0.65, -0.88, 0.98);
 }
@@ -5287,7 +5343,7 @@ function turnByStick(dt)
     yaw = Math.atan2(dx, -dy);
     return true;
   }
-  const step = dt * aimSpeed * PI * (0.19 + 0.91 * power);
+  const step = dt * touchSpeed * PI * (0.19 + 0.91 * power);
   yaw = wrapTurn(yaw + dx * step);
   pitch = clamp(pitch + dy * step * 0.59, -0.88, 0.98);
   return true;
