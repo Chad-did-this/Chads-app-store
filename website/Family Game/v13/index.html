@@ -5196,13 +5196,13 @@ try
 } catch
 {}
 
-// Phone Solo: the slider increases swipe speed from 1.5 to 3.
+// Phone Solo: the slider doubles swipe speed from left to right.
 // Use a new scale so an old saved 300% starts at the left, not the right.
 const halfTurnFraction = 0.2;
 const swipeSetting = 'fangRun.soloSwipeRange';
 const minSwipePercent = 5,
   maxSwipePercent = 300;
-const baseSwipeSpeed = 1.5;
+const baseSwipeSpeed = 0.75;
 let touchSpeed = baseSwipeSpeed;
 function setTouchSpeed(percent, save = true)
 {
