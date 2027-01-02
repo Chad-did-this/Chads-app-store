@@ -3907,8 +3907,14 @@ function creatureFrame(kind, step)
 }
 
 // ======================================================
-// PLACE MONSTERS ON THE SAME MAP IN BOTH CAMERA VIEWS
+// MONSTER PLACEMENT / ONE WORLD FOR BOTH CAMERA VIEWS
+// The phone in Solo or the Host in paired play owns the positions.
+// Keep the map fixed, but roll new positions each round and respawn.
 // ======================================================
+const monsterMix = { bat: 16, brute: 10, spider: 3 };
+const monstersPerGroup = Object.values(monsterMix).reduce((sum, count) => sum + count, 0);
+let spawnObstacles = [];
+
 function startMonsters()
 {
   if (!monsterFrames)
@@ -3923,46 +3929,102 @@ function startMonsters()
   sightPaused = false;
   monsterClock = monsterTick = monsterScore = hitTime = 0;
   $('kills').textContent = '0';
-  function spawn(kind, X, Y)
+  spawnObstacles = walls.concat(mapObjects.filter(o => o.collidable || o.type === 'house'));
+  for (const [kind, count] of Object.entries(monsterMix))
   {
-    if (!clearAt(X, Y) || monsters.some(m => hypot(m.x - X, m.y - Y) < 46)) return false;
-    const bat = kind === 'bat';
-    monsters.push({
-      kind,
-      x: X,
-      y: Y,
-      homeX: X,
-      homeY: Y,
-      phase: monsters.length * 2.4,
-      life: hitsRequired[kind],
-      lift: 0,
-      crouch: 0,
-      returnAt: 0,
-      width: kind === 'spider' ? 86 : bat ? 43 : 36,
-      height: kind === 'spider' ? 43 : bat ? 27 : 40
-    });
+    const bat = kind === 'bat',
+      spider = kind === 'spider';
+    for (let i = 0; i < count * spawnAmount; i++)
+    {
+      monsters.push({ kind, life: hitsRequired[kind], returnAt: 0, width: spider ? 86 : bat ? 43 : 36, height: spider ? 43 : bat ? 27 : 40 });
+    }
+  }
+  scatterMonsters();
+}
+
+function scatterMonsters()
+{
+  // Shuffle who goes first so the nearby encounter isn't always a bat.
+  const alive = monsters.filter(m => m.life);
+  for (let i = alive.length - 1; i > 0; i--)
+  {
+    const j = floor(Math.random() * (i + 1));
+    [alive[i], alive[j]] = [alive[j], alive[i]];
+  }
+  const placed = [];
+  for (const m of alive)
+  {
+    if (placeMonster(m, placed, false)) placed.push(m);
+  }
+}
+
+function openSpawn(m, X, Y, placed)
+{
+  const margin = m.width / 2 + 6;
+  if (X < margin || X > W - margin || Y < margin || Y > H - margin) return false;
+  if (spawnObstacles.some(o => X > o.x - margin && X < o.x + o.w + margin && Y > o.y - margin && Y < o.y + o.h + margin)) return false;
+  let nearbyBats = 0;
+  const spacing = max(96, 180 / Math.sqrt(spawnAmount));
+  for (const other of placed)
+  {
+    const distance = hypot(other.x - X, other.y - Y);
+    if (distance < spacing) return false;
+    if (m.kind !== other.kind) continue;
+    if (m.kind === 'spider' && distance < 420) return false;
+    if (m.kind === 'bat' && distance < 250 && ++nearbyBats >= 2) return false;
+  }
+  return true;
+}
+
+function placeMonster(m, placed, returning)
+{
+  function land(X, Y)
+  {
+    m.x = m.homeX = X;
+    m.y = m.homeY = Y;
+    m.phase = Math.random() * 2 * PI;
+    m.crouch = m.lift = 0;
+    m.blocked = false;
     return true;
   }
-  spawn('bat', 2243, 309);
-  spawn('brute', 2179, 334);
-  spawn('brute', 2311, 322);
-  spawn('bat', 2195, 524);
-  spawn('brute', 2341, 445);
-  spawn('spider', 2243, 539);
-  const random = seededRandom(207);
-  for (const building of mapObjects.filter(o => o.type === 'house'))
+
+  // Start with a random enemy on the radar, outside attack range.
+  if (!returning && !placed.length)
   {
-    const [doorX, doorY] = building.entry;
-    const direction = (building.doorSide * PI) / 2;
-    spawn('bat', doorX + sin(direction) * 56, doorY - cos(direction) * 56);
+    for (let attempt = 0; attempt < 72; attempt++)
+    {
+      const angle = Math.random() * 2 * PI,
+        radius = 180 + Math.random() * 115;
+      const X = x + cos(angle) * radius,
+        Y = y + sin(angle) * radius;
+      if (openSpawn(m, X, Y, placed) && clearView({ x: X, y: Y })) return land(X, Y);
+    }
   }
-  for (let attempt = 0; attempt < 200 && monsters.length < 27; attempt++)
+
+  // Prefer quieter parts of the map, then spread out each species.
+  const zones = Array.from({ length: 12 }, (_, id) => ({ id, score: Math.random() }));
+  for (const other of placed)
   {
-    const X = 90 + random() * (W - 180),
-      Y = 90 + random() * (H - 180);
-    if (hypot(X - 2243, Y - 411) > 270 && !mapObjects.some(o => o.type === 'house' && X > o.x && X < o.x + o.w && Y > o.y && Y < o.y + o.h)) spawn(attempt % 2 ? 'bat' : 'brute', X, Y);
+    const id = floor((other.x * 4) / W) + 4 * floor((other.y * 3) / H);
+    zones[id].score += 20 + (other.kind === m.kind ? 1 : 0);
   }
-  addGroups(spawn, random);
+  zones.sort((a, b) => a.score - b.score);
+  for (const { id } of zones)
+  {
+    for (let attempt = 0; attempt < 36; attempt++)
+    {
+      const X = (((id % 4) + Math.random()) * W) / 4;
+      const Y = ((floor(id / 4) + Math.random()) * H) / 3;
+      if (hypot(X - x, Y - y) < (returning ? 670 : 300)) continue;
+      if (returning && (hypot(X - m.x, Y - m.y) < 350 || hypot(X - m.homeX, Y - m.homeY) < 350)) continue;
+      if (openSpawn(m, X, Y, placed)) return land(X, Y);
+    }
+  }
+  // Don't force an unsafe spawn if a crowded area has no free spot.
+  m.life = 0;
+  m.fadeAt = monsterClock;
+  m.returnAt = monsterClock + 0.5;
+  return false;
 }
 
 // A clear segment prevents both spotting and hits through solid cover.
@@ -3992,15 +4054,19 @@ function moveMonsters(dt)
   const activeBats = chooseBats();
   for (const m of monsters)
   {
-    const range = hypot(m.x - x, m.y - y);
     if (!m.life)
     {
-      if (monsterClock > m.returnAt && hypot(m.homeX - x, m.homeY - y) > 68)
+      if (
+        monsterClock >= m.returnAt &&
+        placeMonster(
+          m,
+          monsters.filter(other => other.life),
+          true
+        )
+      )
       {
-        m.x = m.homeX;
-        m.y = m.homeY;
         m.life = hitsRequired[m.kind];
-        m.lift = m.crouch = 0;
+        m.returnAt = 0;
       }
       continue;
     }
@@ -4013,6 +4079,7 @@ function moveMonsters(dt)
       }
       m.lift = m.crouch = 0;
     }
+    const range = hypot(m.x - x, m.y - y);
     if (range > 420 || !clearView(m)) continue;
     if (range < 0.1)
     {
@@ -4154,12 +4221,7 @@ function checkHealth()
       resetHealth();
       waitForCenter = abs(aimAcross) > 0.78;
       edgeRate = 0;
-      for (const m of monsters)
-      {
-        m.x = m.homeX;
-        m.y = m.homeY;
-        m.lift = m.crouch = 0;
-      }
+      scatterMonsters();
     }
     return;
   }
@@ -5556,7 +5618,7 @@ function paintOptions()
     $(id).dataset.enabled = autoChoice === 2 ? 'yes' : 'no';
   }
   for (let n = 1; n <= 4; n++) $('spawn' + n).dataset.enabled = (spawnChoice || 1) === n ? 'yes' : 'no';
-  $('population').textContent = 27 * (spawnChoice || 1) + ' monsters';
+  $('population').textContent = monstersPerGroup * (spawnChoice || 1) + ' monsters';
 }
 function saveOptions()
 {
@@ -5617,27 +5679,7 @@ function checkAutoFire()
   applyKey('Space', true);
 }
 
-// Each additional group repeats the original mix. Bats wait
-// outside the encounter if two are already in striking range.
-function addGroups(spawn, random)
-{
-  const original = monsters.map(m => m.kind);
-  for (let group = 1; group < spawnAmount; group++)
-  {
-    for (const kind of original)
-    {
-      for (let attempt = 0; attempt < 400; attempt++)
-      {
-        const X = 90 + random() * (W - 180),
-          Y = 90 + random() * (H - 180);
-        if (hypot(X - 2243, Y - 411) < 265) continue;
-        if (mapObjects.some(o => o.type === 'house' && X > o.x && X < o.x + o.w && Y > o.y && Y < o.y + o.h)) continue;
-        if (kind === 'bat' && monsters.filter(m => m.kind === 'bat' && hypot(m.x - X, m.y - Y) < 250).length >= 2) continue;
-        if (spawn(kind, X, Y)) break;
-      }
-    }
-  }
-}
+// Never let more than two bats chase the player at once.
 function chooseBats()
 {
   const nearby = monsters.filter(m => m.kind === 'bat' && m.life && hypot(m.x - x, m.y - y) < 420 && clearView(m));
