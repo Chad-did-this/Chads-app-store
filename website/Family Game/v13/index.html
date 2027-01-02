@@ -1417,6 +1417,30 @@ body.phonePlay {
   width: 44%;
   min-width: 25px;
 }
+#onePhone #phoneTurn {
+  position: absolute;
+  bottom: calc(var(--safe-bottom) + var(--side));
+  right: calc(var(--safe-right) + var(--side) + var(--fire) + 24px);
+  height: 44px;
+  width: clamp(60px, 18vmin, 76px);
+  gap: 4px;
+  padding: 0 5px;
+  color: #ffcf87;
+  border-color: #ffcf8788;
+  font-size: 16px;
+  background: #102333d9;
+}
+#phoneTurn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+@media (max-width: 300px) {
+  #onePhone #phoneTurn {
+    right: calc(var(--safe-right) + var(--side));
+    bottom: calc(var(--safe-bottom) + var(--side) + var(--fire) + 68px);
+  }
+}
 #onePhone #phoneSwitch {
   position: absolute;
   bottom: calc(var(--safe-bottom) + var(--side));
@@ -1739,6 +1763,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <circle cx="16" cy="16" r="11"/><path d="M16 1v8m0 14v8M1 16h8m14 0h8"/><circle cx="16" cy="16" r="2" fill="currentColor"/>
     </svg>
     Shoot
+  </button>
+  <button id="phoneTurn" type="button" aria-label="Turn around 180 degrees" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 19v-7a7 7 0 0 0-14 0v6m-4-4 4 4 4-4"/></svg>
+    180°
   </button>
   <button id="phoneSwitch" type="button"><span id="nextView">Top view</span></button>
   <div id="phoneTip" hidden></div>
@@ -3089,7 +3117,7 @@ function update(dt)
   if (phoneSolo && swipeTouch)
   {
     if (!health) stopLooking();
-    else if (target && !usePhoneTilt) advanceSwipeAim(dt);
+    else if (target && !usePhoneTilt) advanceSwipeAim();
   }
   if (!health) return;
   amount = clamp(amount+(target?1:-1)*dt*1.45, 0, 1);
@@ -5305,19 +5333,12 @@ try
 // Phone Solo: saved sensitivity sets a single rate for the entire drag.
 const swipeSetting = 'fangRun.soloScreenPercent';
 const defaultSwipePercent = 80;
-// Blend the faster 45% response into the rest of the slider. Preserve
-// fine control at 5–10% and keep each step faster up to the maximum.
-function swipeGain(percent)
-{
-  const weight = percent <= 45 ? (percent - 10) / 35 : (95 - percent) / 50;
-  return (percent + 37.5 * clamp(weight, 0, 1)) / 100;
-}
-let swipeScale = swipeGain(defaultSwipePercent);
+let swipeScale = defaultSwipePercent / 100;
 function setTouchSpeed(percent, save = true)
 {
   if (!Number.isFinite(percent) || percent < 5 || percent > 100) percent = defaultSwipePercent;
   percent = round(percent / 5) * 5;
-  swipeScale = swipeGain(percent);
+  swipeScale = percent / 100;
   $('touchSpeed').value = String(percent);
   $('touchValue').textContent = percent + '%';
   if (save)
@@ -5361,6 +5382,7 @@ function phoneLabels()
   $('soloSwipe').dataset.enabled = usePhoneTilt ? 'no' : 'yes';
   $('soloTilt').dataset.enabled = usePhoneTilt ? 'yes' : 'no';
   $('phoneAim').textContent = usePhoneTilt ? 'Tilt' : 'Swipe';
+  $('phoneTurn').hidden = !target || usePhoneTilt;
   $('nextView').textContent = target ? 'Top view' : 'First person';
   $('phoneTip').hidden = !usePhoneTilt || !target || !needsCenter;
   $('phoneTip').textContent = 'Tap the view to center';
@@ -5505,7 +5527,7 @@ function stopPhoneControls()
   stopLooking();
   walkTouch = null;
   localTouches.clear();
-  for (const id of ['phoneWalk', 'phoneShot', 'phoneSwitch']) $(id).classList.remove('pressed');
+  for (const id of ['phoneWalk', 'phoneShot', 'phoneTurn', 'phoneSwitch']) $(id).classList.remove('pressed');
   $('phoneThumb').style.transform = '';
 }
 
@@ -5531,10 +5553,10 @@ function updateStick(input, event)
 function pressPhone(event)
 {
   const id = event.pointerId;
-  const control = event.target?.closest?.('#phoneLobby,#phoneWalk,#phoneShot,#phoneSwitch,#phoneAim,#phoneAuto');
+  const control = event.target?.closest?.('#phoneLobby,#phoneWalk,#phoneShot,#phoneTurn,#phoneSwitch,#phoneAim,#phoneAuto');
   const part = control?.id || 'look';
   if (part === 'look' && target && usePhoneTilt) return false;
-  if (!['phoneWalk', 'look', 'phoneShot', 'phoneSwitch'].includes(part)) return true;
+  if (!['phoneWalk', 'look', 'phoneShot', 'phoneTurn', 'phoneSwitch'].includes(part)) return true;
   if ((part === 'phoneWalk' && walkTouch) || (part === 'look' && swipeTouch)) return true;
 
   try
@@ -5555,6 +5577,7 @@ function pressPhone(event)
     swipeTouch = { id, x: clientX, y: clientY, goalX: clientX, goalY: clientY, dragging: false, pointing: false };
     if (!target) pointOnMap(event);
   }
+  if (part === 'phoneTurn') turnAround();
   if (part === 'phoneShot') applyKey('Space', true);
   if (part === 'phoneSwitch') applyKey('KeyE', true);
   return true;
@@ -5586,29 +5609,34 @@ function dragPhone(event)
   finger.goalY = event.clientY;
 }
 
-// At 45%, three quarters of the screen turns 180 degrees. Use the same
-// degrees per pixel for every part of a swipe, even after a pause or reversal.
-const referenceTurnGain = swipeGain(45);
-function advanceSwipeAim(dt, finish = false)
+// Direct thumb input. Only distance and the sensitivity slider affect
+// the turn. No time, velocity, extra gain or residual motion on either axis.
+function advanceSwipeAim()
 {
   const finger = swipeTouch;
   if (!finger?.dragging || !target || usePhoneTilt || !health || document.hidden) return;
-  if (!finish && dt <= 0) return;
   const dx = finger.goalX - finger.x,
     dy = finger.goalY - finger.y;
   if (dx === 0 && dy === 0) return;
-
-  const horizontalRate = (PI * swipeScale) / (0.75 * innerWidth * referenceTurnGain);
   finger.x = finger.goalX;
-  yaw = wrapTurn(yaw + dx * horizontalRate);
+  finger.y = finger.goalY;
 
-  // Keep the existing vertical smoothing independent of horizontal turns.
-  const verticalRate = (swipeScale * (h / innerHeight)) / firstPersonLens;
-  const remaining = finish ? 0 : Math.exp(-dt / 0.022);
-  const limit = min(innerWidth, innerHeight) * 0.01;
-  const lagY = abs(dy) < 0.02 ? 0 : clamp(dy * remaining, -limit, limit);
-  finger.y = finger.goalY - lagY;
-  pitch = clamp(pitch + (dy - lagY) * verticalRate, -0.88, 0.98);
+  const rate = (PI * swipeScale) / innerWidth;
+  yaw = wrapTurn(yaw + dx * rate);
+  // Leave 10 degrees before the vertical poles so projection stays stable.
+  const pitchLimit = (80 * PI) / 180;
+  pitch = clamp(pitch + dy * rate, -pitchLimit, pitchLimit);
+}
+
+// A deliberate tap turns around without adding any boost to a swipe.
+function turnAround()
+{
+  if (!phoneSolo || view !== 'game' || !health || !target || usePhoneTilt || document.hidden) return;
+  advanceSwipeAim();
+  yaw = wrapTurn(yaw + PI);
+  watchedMonster = null;
+  visibleMonsters = [];
+  state = '';
 }
 
 function releasePhone(event)
@@ -5629,7 +5657,7 @@ function releasePhone(event)
     if (target && event.type === 'pointerup')
     {
       dragPhone(event);
-      advanceSwipeAim(0, true);
+      advanceSwipeAim();
     }
     swipeTouch = null;
   }
@@ -5643,6 +5671,10 @@ $('phoneLobby').onclick = () =>
   else leave();
 };
 $('phoneAim').onclick = () => choosePhoneAim(!usePhoneTilt);
+$('phoneTurn').onclick = event =>
+{
+  if (event.detail === 0) turnAround();
+};
 $('phoneShot').onclick = event =>
 {
   if (phoneSolo && event.detail === 0) applyKey('Space', true);
