@@ -842,6 +842,37 @@ body {
   }
 }
 
+#front #soundToggle {
+  font-size: 18px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 15px;
+  color: var(--gold);
+}
+#audioHint {
+  position: fixed;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  background: #0d172aea;
+  color: #ffe3a2;
+  pointer-events: none;
+  border-radius: 4px;
+  font: 700 16px system-ui;
+}
+@media (max-height: 425px) and (orientation: landscape) {
+  #front #tuning #soundToggle,
+  #front #tuning #phoneTest {
+    display: inline-flex;
+    width: 48%;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px;
+    font-size: 16px;
+  }
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -918,6 +949,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <button type="button" id="faster" aria-label="Increase sensitivity">+</button>
     </div>
     <p id="speedHint">Higher sensitivity needs less tilt. Aim with the top edge of the phone.</p>
+    <button id="soundToggle" type="button">Sound · On [M]</button>
     <button id="phoneTest" type="button">Phone Test <span>1:1 ▸</span></button>
     <div class="nav">
       <button id="resetSpeed" type="button">Reset to 1×</button>
@@ -1013,6 +1045,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 </div>
 <div id="tiltState" hidden></div>
 
+<div id="audioHint" hidden></div>
 <div id="hit" hidden></div>
   <canvas id="game"></canvas>
 
@@ -2347,6 +2380,8 @@ function clearAt(u, v)
 function update(dt)
 {
   advanceHeading(dt);
+  advanceSight(dt);
+  soundFrame();
   moveMonsters(dt);
   amount = clamp(amount+(target?1:-1)*dt*1.45, 0, 1);
   if (!fingers.size && !hasSignal) yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*2*dt;
@@ -2613,8 +2648,8 @@ function sight()
   let t = (q-.68)/.32;
   ctx.save();
   ctx.globalAlpha = t;
-  const aimX = aimAcross*w*.44;
-  const aimY = -aimUp*h*.40;
+  const aimX = sightAcross*w*.44;
+  const aimY = -sightUp*h*.40;
   ctx.translate(w/2+aimX, h*.5+aimY);
   let sc = min(w, h)/260;
   ctx.strokeStyle = '#182e31';
@@ -2633,7 +2668,7 @@ function sight()
   ctx.stroke();
   ellipse(ctx, '#ff642d', 0, 0, sc*2, sc*2);
   ctx.translate(-aimX*.73+(moving?sin(clock)*3:0)*sc, -aimY+h*(.5+.4*(1-t))+(moving?abs(cos(clock))*4:0)*sc);
-  ctx.rotate(aimAcross*.20);
+  ctx.rotate(sightAcross*.20);
   ctx.scale(sc, sc);
 
   function band(c, l, b, r, a)
@@ -2707,6 +2742,7 @@ function draw()
 
   if (q < .68)drawSoldier(yaw-a);
   sight();
+  drawRounds();
   paintHit();
   let deg = (round(yaw*180/PI)%360+360)%360;
   $('comp').textContent = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][round(deg/45)%8]+'  '+String(deg).padStart(3, '0')+'°';
@@ -2719,7 +2755,7 @@ function tick(ms)
   if (view !== 'game') return;
   update(min(.042, (ms-last)/1000));
   last = ms;
-  let v = [x, y, yaw, pitch, amount, w, h, aimAcross, aimUp, edgeRate, monsterTick, moving?clock:0].join(',');
+  let v = [x, y, yaw, pitch, amount, w, h, aimAcross, aimUp, sightAcross, sightUp, rounds.length?monsterClock:0, edgeRate, monsterTick, moving?clock:0].join(',');
   if (v!==state)
   {
     draw();
@@ -3073,6 +3109,10 @@ function startMonsters()
     for (const type of ['bat', 'brute']) monsterFrames[type] = Array.from({ length: 8 }, (_, i) => creatureFrame(type, i));
   }
   monsters = [];
+  rounds = [];
+  visibleMonsters = [];
+  sightAcross = sightUp = 0;
+  sightPaused = false;
   monsterClock = monsterTick = monsterScore = hitTime = 0;
   $('kills').textContent = '0';
   function spawn(kind, X, Y)
@@ -3167,7 +3207,7 @@ function addMonstersToScene(list)
   {
     const dx = monster.x - x,
       dy = monster.y - y;
-    if (!monster.life || hypot(dx, dy) > 650) continue;
+    if ((!monster.life && monsterClock >= monster.fadeAt) || hypot(dx, dy) > 650) continue;
     if (q > 0.9 && !clearView(monster)) continue;
     list.push({ monster, D: dx * sa - dy * ca });
   }
@@ -3195,11 +3235,11 @@ function paintMonster(m)
   ctx.drawImage(frame.canvas, box.left, box.top, width, height);
   visibleMonsters.push(box);
 }
-function shootMonster()
+function shootMonster(shot)
 {
   if (view !== 'game' || !target || q < 0.9) return;
-  const shotX = w * (0.5 + 0.44 * aimAcross),
-    shotY = h * (0.5 - 0.4 * aimUp);
+  const shotX = w * (0.5 + 0.44 * sightAcross),
+    shotY = h * (0.5 - 0.4 * sightUp);
   for (let i = visibleMonsters.length - 1; i >= 0; i--)
   {
     const box = visibleMonsters[i],
@@ -3212,18 +3252,21 @@ function shootMonster()
     if (mask[4 * (row * canvas.width + column) + 3] === 0 || !clearView(m)) continue;
     m.life = 0;
     m.returnAt = monsterClock + 9;
+    m.fadeAt = monsterClock + flightSeconds;
+    if (shot) shot.hit = true;
+    soundCue('hit', 0.48, sightAcross, 0.96 + Math.random() * 0.12, flightSeconds);
     monsterScore++;
     $('kills').textContent = String(monsterScore);
-    hitTime = monsterClock + 0.32;
-    hitAcross = aimAcross;
-    hitUp = aimUp;
+    hitTime = monsterClock + 0.32 + flightSeconds;
+    hitAcross = sightAcross;
+    hitUp = sightUp;
     state = '';
     break;
   }
 }
 function paintHit()
 {
-  if (hitTime <= monsterClock || q < 0.9) return;
+  if (hitTime <= monsterClock || hitTime - monsterClock > 0.32 || q < 0.9) return;
   const progress = 1 - (hitTime - monsterClock) / 0.32;
   ctx.save();
   ctx.translate(w * (0.5 + 0.44 * hitAcross), h * (0.5 - 0.4 * hitUp));
@@ -3290,6 +3333,11 @@ function screen(name)
 
   if (view === 'sensor' && name !== 'sensor') stopTest();
   view = name;
+  if (!game)
+  {
+    updateMix();
+    $('audioHint').hidden = true;
+  }
   front.dataset.screen = name;
   front.hidden = game;
   for (const id of ['home', 'tuning', 'sensor', 'lobby', 'pair', 'controller']) $(id).hidden = id !== name;
@@ -3307,6 +3355,7 @@ function screen(name)
   {
     prepareWorld();
     startMonsters();
+    updateMix();
     resize();
     gameFrame = requestAnimationFrame(tick);
     state = '';
@@ -3364,7 +3413,8 @@ function applyKey(key, down)
   else if (key === 'Space')
   {
     acceptedShots++;
-    shootMonster();
+    const shot = fireRound();
+    shootMonster(shot);
     flash();
   } else keys[key] = true;
 }
@@ -3451,7 +3501,17 @@ function controllerKeys(event)
     else leave();
     return;
   }
+  if (key === 'KeyM' || event.key?.toLowerCase() === 'm')
+  {
+    if (down && !event.repeat) changeSound();
+    return;
+  }
   if (!validKeys.includes(key)) return;
+  if (down && soundOn && soundEngine?.context.state !== 'running')
+  {
+    unlockSound();
+    updateMix();
+  }
   event.preventDefault();
   if (down)
   {
@@ -3590,6 +3650,7 @@ function applyPointer(horizontal, vertical, mode, locked = false)
     lastHostStatus = status;
     writeStatus(status);
   }
+  sightPaused = mode !== 0;
   if (fingers.size || mode !== 0) return;
   aimAcross = clamp(horizontal, -1, 1);
   aimUp = clamp(vertical, -1, 1);
@@ -3719,6 +3780,11 @@ function writeStatus(message)
 function pressAnywhere(event)
 {
   if (!inGame() || document.hidden) return;
+  if (view === 'game' && soundOn && soundEngine?.context.state !== 'running')
+  {
+    unlockSound();
+    updateMix();
+  }
   if (event.cancelable) event.preventDefault();
   // A short single-finger tap resets both axes. A hold only pauses.
   possibleTap = !fingers.size && mayAim() && useGyro && event.button !== 2 ? { id: event.pointerId, x: event.clientX, y: event.clientY, start: performance.now() } : null;
@@ -3868,6 +3934,7 @@ $('goHome').onclick = () => screen('home');
 $('solo').onclick = () =>
 {
   role = 'solo';
+  unlockSound();
   startSession();
 };
 window.addEventListener('resize', () =>
@@ -3892,6 +3959,7 @@ async function keepAwake()
 }
 document.addEventListener('visibilitychange', () =>
 {
+  updateMix();
   if (document.hidden)
   {
     if (fingers.size) resumeAim();
@@ -3905,6 +3973,341 @@ document.addEventListener('visibilitychange', () =>
     keepAwake();
   }
 });
+
+// ======================================================
+// SOUND / HOST AND SOLO ONLY
+// 1. Start Web Audio on a real tap, not on the joining phone.
+// 2. Build short, reusable sounds locally; nothing is downloaded.
+// 3. Keep wind and distant birds beneath nearby footsteps and monsters.
+// 4. M or Settings toggles the mix. Silence it on exit or tab switch.
+// ======================================================
+let soundOn = true,
+  soundEngine = null,
+  windSource = null;
+let stepDistance = 0,
+  nextCall = 0,
+  nextBird = 0,
+  audioX = 0,
+  audioY = 0;
+let soundHintTimer;
+try
+{
+  soundOn = localStorage.getItem('fangRun.sound') !== 'off';
+} catch
+{}
+function soundLabel()
+{
+  $('soundToggle').textContent = 'Sound · ' + (soundOn ? 'On' : 'Off') + '  [M]';
+}
+function changeSound()
+{
+  soundOn = !soundOn;
+  try
+  {
+    localStorage.setItem('fangRun.sound', soundOn ? 'on' : 'off');
+  } catch
+  {}
+  soundLabel();
+  if (view === 'game')
+  {
+    if (soundOn) unlockSound();
+    $('audioHint').hidden = false;
+    $('audioHint').textContent = soundOn ? 'Sound on' : 'Muted';
+    clearTimeout(soundHintTimer);
+    soundHintTimer = setTimeout(() => ($('audioHint').hidden = true), 1100);
+  }
+  updateMix();
+}
+$('soundToggle').onclick = changeSound;
+soundLabel();
+
+function makeEffect(context, name)
+{
+  const seconds = { wind: 6, step: 0.19, shot: 0.49, hit: 0.27, bat: 0.39, brute: 0.72, bird: 0.52 }[name];
+  const rate = 24000,
+    length = round(rate * seconds);
+  const wave = context.createBuffer(1, length, rate),
+    data = wave.getChannelData(0);
+  let low = 0,
+    midNoise = 0,
+    air = 0,
+    phase = 0;
+  const random = seededRandom(381 + name.charCodeAt(0) * 17 + length);
+  for (let i = 0; i < length; i++)
+  {
+    const t = i / rate,
+      noise = random() * 2 - 1;
+    low += (noise - low) * 0.035;
+    midNoise += (noise - midNoise) * 0.22;
+    air += (noise - air) * 0.004;
+    const tail = fall => Math.exp(-t * fall);
+    const pulse = (center, width) => Math.exp(-(((t - center) / width) ** 2));
+    let value = 0;
+    if (name === 'wind')
+    {
+      const swell = 0.7 + 0.22 * sin(PI * t) + 0.08 * sin(PI * t * 4.33);
+      value = ((low - air) * 1.35 + air * 1.7 + midNoise * 0.13) * swell * min(1, 24 * t, 24 * (seconds - t));
+    } else if (name === 'shot')
+    {
+      phase += (2 * PI * (68 + 190 * tail(55))) / rate;
+      value = 0.53 * sin(phase) * tail(18) + noise * 0.49 * tail(64) + midNoise * 0.87 * tail(15) + low * 1.1 * tail(9);
+      value += (noise - midNoise) * (0.12 * pulse(0.071, 0.007) + 0.08 * pulse(0.102, 0.005)) + midNoise * 0.21 * pulse(0.178, 0.055);
+    } else if (name === 'hit')
+    {
+      phase += (2 * PI * (230 + 1050 * tail(21))) / rate;
+      value = (sin(phase) * 0.46 + noise * 0.45) * tail(19) + midNoise * 0.58 * pulse(0.075, 0.028);
+    } else if (name === 'step')
+    {
+      value = (low * 3 + sin(2 * PI * 94 * t) * 0.36) * pulse(0.032, 0.027) + midNoise * 0.51 * pulse(0.091, 0.035);
+    } else if (name === 'bat')
+    {
+      phase += (2 * PI * (1400 + 1650 * pulse(0.15, 0.052) + 560 * sin(42 * t))) / rate;
+      value = midNoise * 1.4 * (pulse(0.042, 0.027) + pulse(0.238, 0.039)) + 0.29 * sin(phase) * pulse(0.172, 0.047);
+    } else if (name === 'brute')
+    {
+      phase += (2 * PI * (73 + 33 * pulse(0.18, 0.15) + 6 * sin(47 * t))) / rate;
+      value = (0.24 * sin(phase) + 0.14 * sin(phase * 2.02) + 0.24 * sin(phase * 3.08) + low * 2.3) * pulse(0.295, 0.195) * (0.72 + 0.28 * sin(93 * t));
+    } else
+    {
+      phase += (2 * PI * (2100 + 650 * sin(t * 27) + 80 * sin(99 * t))) / rate;
+      value = 0.48 * sin(phase) * (pulse(0.094, 0.035) + 0.65 * pulse(0.241, 0.041) + 0.45 * pulse(0.365, 0.025));
+    }
+    data[i] = clamp(value, -1, 1) * min(1, t * 1400, (seconds - t) * 120);
+  }
+  return wave;
+}
+function unlockSound()
+{
+  if (!soundOn || role === 'player') return;
+  try
+  {
+    if (!soundEngine)
+    {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      const context = new Audio();
+      const master = context.createGain();
+      master.gain.value = 0;
+      master.connect(context.destination);
+      soundEngine = { context, master, waves: {} };
+    }
+    const context = soundEngine.context;
+    if (context.state !== 'running') context.resume().catch(() =>
+    {});
+  } catch
+  {}
+}
+function soundCue(name, level, pan = 0, rate = 1, delay = 0)
+{
+  if (!soundEngine || !soundOn || document.hidden || view !== 'game' || role === 'player') return null;
+  try
+  {
+    const { context, master, waves } = soundEngine;
+    const voice = context.createBufferSource(),
+      volume = context.createGain();
+    if (!waves[name]) waves[name] = makeEffect(context, name);
+    voice.buffer = waves[name];
+    voice.playbackRate.value = rate;
+    voice.loop = name === 'wind';
+    volume.gain.value = level;
+    voice.connect(volume);
+    let stereo = null;
+    if (context.createStereoPanner && pan !== 0)
+    {
+      stereo = context.createStereoPanner();
+      stereo.pan.value = clamp(pan, -1, 1);
+      volume.connect(stereo);
+      stereo.connect(master);
+    } else volume.connect(master);
+    voice.onended = () =>
+    {
+      voice.disconnect();
+      volume.disconnect();
+      if (stereo) stereo.disconnect();
+    };
+    voice.start(context.currentTime + delay);
+    return voice;
+  } catch
+  {
+    return null;
+  }
+}
+function updateMix()
+{
+  if (!soundEngine) return;
+  const { context, master } = soundEngine;
+  const active = soundOn && !document.hidden && view === 'game' && role !== 'player';
+  master.gain.cancelScheduledValues(context.currentTime);
+  master.gain.setTargetAtTime(active ? 0.68 : 0, context.currentTime, 0.015);
+  if (!active)
+  {
+    if (windSource)
+    {
+      windSource.stop();
+      windSource = null;
+    }
+    return;
+  }
+  if (context.state !== 'running') context.resume().catch(() =>
+  {});
+  if (!windSource) windSource = soundCue('wind', 0.22);
+  stepDistance = 0;
+  audioX = x;
+  audioY = y;
+  nextCall = monsterClock + 1.2;
+  nextBird = monsterClock + 3.5;
+}
+function soundFrame()
+{
+  if (!soundEngine || !soundOn || view !== 'game' || document.hidden) return;
+  stepDistance += hypot(x - audioX, y - audioY);
+  audioX = x;
+  audioY = y;
+  if (stepDistance >= 34)
+  {
+    stepDistance %= 34;
+    soundCue('step', 0.3, 0, 0.88 + Math.random() * 0.22);
+  }
+  if (monsterClock >= nextCall)
+  {
+    nextCall = monsterClock + 2.4 + Math.random() * 2.2;
+    const nearby = monsters.filter(m => m.life && hypot(m.x - x, m.y - y) < 260 && clearView(m));
+    if (nearby.length)
+    {
+      const m = nearby[floor(Math.random() * nearby.length)];
+      const dx = m.x - x,
+        dy = m.y - y,
+        range = max(1, hypot(dx, dy));
+      const side = (dx * cos(yaw) + dy * sin(yaw)) / range;
+      soundCue(m.kind, 0.23 * (1 - range / 350), side * 0.78, 0.87 + Math.random() * 0.24);
+    }
+  }
+  if (monsterClock >= nextBird)
+  {
+    nextBird = monsterClock + 7 + Math.random() * 9;
+    soundCue('bird', 0.055, Math.random() * 1.6 - 0.8, 0.76 + Math.random() * 0.38);
+  }
+}
+
+// ======================================================
+// AIM FRICTION / ONLY THE RETICLE SLOWS NEAR VISIBLE MONSTERS
+// 1. Compare the path of the sight to the visible sprite masks.
+// 2. Ease toward the requested point without aiming for the player.
+// 3. Leave camera turning, physical calibration and touch pauses alone.
+// ======================================================
+let sightAcross = 0,
+  sightUp = 0,
+  sightPaused = false;
+let rounds = [];
+const flightSeconds = 0.148;
+function nearMonster(ax, ay, bx, by)
+{
+  for (const box of visibleMonsters)
+  {
+    if (!box.monster.life) continue;
+    const radius = max(4, min(box.width, box.height) * 0.075);
+    if (max(ax, bx) < box.left - radius || min(ax, bx) > box.left + box.width + radius || max(ay, by) < box.top - radius || min(ay, by) > box.top + box.height + radius) continue;
+    const { canvas, mask } = box.frame;
+    const steps = clamp(Math.ceil(hypot(bx - ax, by - ay) / radius), 1, 18);
+    for (let i = 0; i <= steps; i++)
+    {
+      const screenX = ax + ((bx - ax) * i) / steps,
+        screenY = ay + ((by - ay) * i) / steps;
+      for (let j = 0; j < 5; j++)
+      {
+        const px = screenX + (j === 1 ? radius : j === 2 ? -radius : 0);
+        const py = screenY + (j === 3 ? radius : j === 4 ? -radius : 0);
+        const col = floor(((px - box.left) * canvas.width) / box.width),
+          row = floor(((py - box.top) * canvas.height) / box.height);
+        if (col >= 0 && row >= 0 && col < canvas.width && row < canvas.height && mask[(row * canvas.width + col) * 4 + 3]) return true;
+      }
+    }
+  }
+  return false;
+}
+function advanceSight(dt)
+{
+  if (sightPaused || fingers.size) return;
+  const reset = aimAcross === 0 && aimUp === 0;
+  const px = w * (0.5 + 0.44 * sightAcross),
+    py = h * (0.5 - 0.4 * sightUp);
+  const nextX = w * (0.5 + 0.44 * aimAcross),
+    nextY = h * (0.5 - 0.4 * aimUp);
+  if (px === nextX && py === nextY) return;
+  const slow = target && q > 0.9 && !reset && hypot(nextX - px, nextY - py) > 0.5 && nearMonster(px, py, nextX, nextY);
+  const blend = slow ? 1 - Math.exp(-dt / 0.065) : 1;
+  sightAcross += (aimAcross - sightAcross) * blend;
+  sightUp += (aimUp - sightUp) * blend;
+}
+
+// ======================================================
+// VISIBLE ROUNDS / START AT THE MUZZLE, END AT THE FIRED POINT
+// ======================================================
+function fireRound()
+{
+  soundCue('shot', 0.74, 0, 0.96 + Math.random() * 0.08);
+  if (!target || q < 0.9) return;
+  const sc = min(w, h) / 260;
+  const across = sightAcross,
+    up = sightUp;
+  const originX = w * (0.5 + 0.44 * across * 0.27) + sc * ((moving ? sin(clock) * 3 : 0) + 76 * sin(across * 0.2));
+  const originY = h * (0.5 + (0.4 * (1 - q)) / 0.32) + h * 0.5 + sc * ((moving ? abs(cos(clock)) * 4 : 0) - 76 * cos(across * 0.2));
+  const shot = { start: monsterClock, ox: originX / w, oy: originY / h, tx: 0.5 + 0.44 * across, ty: 0.5 - 0.4 * up, hit: false };
+  rounds.push(shot);
+  if (rounds.length > 10) rounds.shift();
+  state = '';
+  return shot;
+}
+function drawRounds()
+{
+  while (rounds.length && monsterClock - rounds[0].start > 0.36) rounds.shift();
+  if (q < 0.9) return;
+  const unit = min(w, h) / 330;
+  for (const shot of rounds)
+  {
+    const age = monsterClock - shot.start,
+      progress = clamp(age / flightSeconds, 0, 1);
+    const dx = (shot.tx - shot.ox) * w,
+      dy = (shot.ty - shot.oy) * h,
+      length = hypot(dx, dy);
+    ctx.save();
+    ctx.translate(shot.ox * w, shot.oy * h);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.scale(unit, unit);
+    if (age < 0.06)
+    {
+      ctx.globalAlpha = 1 - age / 0.06;
+      for (let k = 0; k < 8; k++)
+      {
+        ctx.rotate(PI / 4);
+        rect(ctx, k % 2 ? '#fff6ae' : '#ff9836', -2, -2, k % 2 ? 12 : 18, 4);
+      }
+      rect(ctx, '#ffffef', -5, -5, 10, 10);
+    }
+    if (progress < 1)
+    {
+      ctx.globalAlpha = 1;
+      const lead = (length * progress) / unit;
+      const tail = min(lead, 32);
+      rect(ctx, '#ff721b65', lead - tail, -3, tail, 6);
+      rect(ctx, '#ffbd39', lead - tail * 0.7, -1, tail * 0.7, 2);
+      rect(ctx, '#ff7623', lead - 6, -3, 9, 6);
+      rect(ctx, '#ffe069', lead - 5, -2, 9, 4);
+      rect(ctx, '#fffde5', lead - 2, -1, 7, 2);
+    } else if (!shot.hit)
+    {
+      const t = (age - flightSeconds) / 0.19;
+      ctx.translate(length / unit, 0);
+      ctx.globalAlpha = clamp(1 - t, 0, 1);
+      for (let k = 0; k < 5; k++)
+      {
+        ctx.rotate(PI * 0.4);
+        rect(ctx, '#ffda83', 3 + 9 * t, 0, 2, 2);
+      }
+    }
+    ctx.restore();
+  }
+}
 
 // ======================================================
 // PHONE TEST / ONE TO ONE
@@ -4235,6 +4638,7 @@ function pickRole(choice)
 {
   closeLink();
   role = choice;
+  if (choice === 'host') unlockSound();
   const isHost = role === 'host';
   $('websiteQR').hidden = !isHost;
   $('pair').classList.toggle('hostLayout', isHost);
