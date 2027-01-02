@@ -5302,12 +5302,11 @@ try
 } catch
 {}
 
-// Phone Solo: 100% means one screen pixel per finger pixel at the crosshair.
-// Use a separate preference because the previous slider measured turn angles.
+// Phone Solo: saved sensitivity sets a single rate for the entire drag.
 const swipeSetting = 'fangRun.soloScreenPercent';
 const defaultSwipePercent = 80;
 // Blend the faster 45% response into the rest of the slider. Preserve
-// fine control at 5–10% and keep each step faster up to the 1:1 limit.
+// fine control at 5–10% and keep each step faster up to the maximum.
 function swipeGain(percent)
 {
   const weight = percent <= 45 ? (percent - 10) / 35 : (95 - percent) / 50;
@@ -5553,7 +5552,7 @@ function pressPhone(event)
   if (part === 'look' && health)
   {
     const { clientX, clientY } = event;
-    swipeTouch = { id, x: clientX, y: clientY, goalX: clientX, goalY: clientY, turnStartX: clientX, lastSlide: 0, dragging: false, pointing: false };
+    swipeTouch = { id, x: clientX, y: clientY, goalX: clientX, goalY: clientY, dragging: false, pointing: false };
     if (!target) pointOnMap(event);
   }
   if (part === 'phoneShot') applyKey('Space', true);
@@ -5583,31 +5582,13 @@ function dragPhone(event)
   const finger = swipeTouch;
   if (!finger.dragging && hypot(event.clientX - finger.x, event.clientY - finger.y) < 1) return;
   finger.dragging = true;
-  if (event.clientX !== finger.goalX)
-  {
-    // Pausing the thumb starts a fresh precision movement, even without lifting.
-    const now = event.timeStamp ?? performance.now();
-    if (now - finger.lastSlide > 140) finger.turnStartX = finger.x;
-    finger.lastSlide = now;
-  }
   finger.goalX = event.clientX;
   finger.goalY = event.clientY;
 }
 
-// Short horizontal drags keep the selected sensitivity. A wider sweep
-// takes three quarters of the screen to reach 180°, then returns to fine aim.
-// Measure displacement, not speed or frame count. No snapping or momentum.
-function wideTurnOffset(travel, rate)
-{
-  const turnDistance = innerWidth * 0.75;
-  const precision = min(innerWidth * 0.175, clamp(innerWidth * 0.11, 40, 64));
-  const fraction = clamp((abs(travel) - precision) / (turnDistance - precision), 0, 1);
-  const blend = fraction * fraction * (3 - 2 * fraction);
-  return Math.sign(travel) * blend * max(0, PI - turnDistance * rate);
-}
-
-// Sample the latest touch once per frame. Smooth each axis separately so a
-// quick sideways swipe cannot magnify vertical jitter.
+// At 45%, three quarters of the screen turns 180 degrees. Use the same
+// degrees per pixel for every part of a swipe, even after a pause or reversal.
+const referenceTurnGain = swipeGain(45);
 function advanceSwipeAim(dt, finish = false)
 {
   const finger = swipeTouch;
@@ -5617,21 +5598,16 @@ function advanceSwipeAim(dt, finish = false)
     dy = finger.goalY - finger.y;
   if (dx === 0 && dy === 0) return;
 
-  // Match the first-person projection in draw(), even during the opening zoom.
-  // Touch coordinates are CSS pixels; the canvas can render at a lower resolution.
-  const horizontalRate = (swipeScale * (w / innerWidth)) / firstPersonLens;
+  const horizontalRate = (PI * swipeScale) / (0.75 * innerWidth * referenceTurnGain);
+  finger.x = finger.goalX;
+  yaw = wrapTurn(yaw + dx * horizontalRate);
+
+  // Keep the existing vertical smoothing independent of horizontal turns.
   const verticalRate = (swipeScale * (h / innerHeight)) / firstPersonLens;
-  // A 22 ms filter softens small corrections. Keep fast turns within
-  // 1% of the screen of the finger, then stop outright on release.
   const remaining = finish ? 0 : Math.exp(-dt / 0.022);
   const limit = min(innerWidth, innerHeight) * 0.01;
-  const lagX = abs(dx) < 0.02 ? 0 : clamp(dx * remaining, -limit, limit);
   const lagY = abs(dy) < 0.02 ? 0 : clamp(dy * remaining, -limit, limit);
-  const previousX = finger.x;
-  finger.x = finger.goalX - lagX;
   finger.y = finger.goalY - lagY;
-  const turn = wideTurnOffset(finger.x - finger.turnStartX, horizontalRate) - wideTurnOffset(previousX - finger.turnStartX, horizontalRate);
-  yaw = wrapTurn(yaw + (dx - lagX) * horizontalRate + turn);
   pitch = clamp(pitch + (dy - lagY) * verticalRate, -0.88, 0.98);
 }
 
