@@ -3251,8 +3251,8 @@ function calibrateTip()
   gripOffset = null;
   needsCenter = centerOnSample = edgeLocked = false;
   turn = elevation = 0;
-  $('gripText').textContent = 'Hold anywhere';
-  writeStatus('Aim with the tip · Hold at either side to turn');
+  $('gripText').textContent = 'Tap to recenter';
+  writeStatus('Hold to pause · Aim near either side to turn');
   publishPointer();
 }
 function motionEvent(event)
@@ -3302,14 +3302,20 @@ function motionEvent(event)
 }
 
 // ======================================================
-// WHOLE SCREEN GYRO PAUSE
+// TAP TO CENTER / HOLD TO PAUSE
 // 1. Every point on the gameplay screen works, even corners.
 // 2. Stop aiming when the first finger touches the screen.
 // 3. Keep the aim still until the last finger lifts.
-// 4. Use the next sensor sample as the new resting position.
+// 4. Tap to set a new center. After a hold, keep the previous aim.
 // ======================================================
 
 const fingers = new Set();
+let possibleTap = null;
+function checkTapTravel(event)
+{
+  if (!possibleTap || possibleTap.id !== event.pointerId) return;
+  if (hypot(event.clientX - possibleTap.x, event.clientY - possibleTap.y) > 16) possibleTap = null;
+}
 let motionTicket = 0,
   playerHidden = false,
   signal = '',
@@ -3334,6 +3340,8 @@ function pressAnywhere(event)
 {
   if (!inGame() || document.hidden) return;
   if (event.cancelable) event.preventDefault();
+  // A short single-finger tap resets both axes. A hold only pauses.
+  possibleTap = !fingers.size && mayAim() && useGyro && event.button !== 2 ? { id: event.pointerId, x: event.clientX, y: event.clientY, start: performance.now() } : null;
   fingers.add(event.pointerId);
   if (fingers.size !== 1) return;
   if (event.target?.setPointerCapture)
@@ -3355,11 +3363,21 @@ function pressAnywhere(event)
 function releaseAnywhere(event)
 {
   if (!fingers.delete(event.pointerId) || fingers.size) return;
+  checkTapTravel(event);
+  const tapped = event.type === 'pointerup' && possibleTap?.id === event.pointerId && performance.now() - possibleTap.start <= 280;
+  possibleTap = null;
+  if (tapped && mayAim() && useGyro)
+  {
+    document.body.classList.remove('holding');
+    calibrateTip();
+    return;
+  }
   resumeAim();
 }
 
 function resumeAim()
 {
+  possibleTap = null;
   fingers.clear();
   document.body.classList.remove('holding');
   if (mayAim() && needsCenter)
@@ -3375,13 +3393,14 @@ function resumeAim()
     gripOffset = { x: turn, y: elevation };
     edgeLocked = abs(turn) > 0.78;
   }
-  $('gripText').textContent = 'Hold anywhere';
+  $('gripText').textContent = needsCenter ? 'Tap to center' : 'Tap to recenter';
   writeStatus(signal);
   sendInput();
 }
 
 // Capture on the document instead of a particular button.
 document.addEventListener('pointerdown', pressAnywhere, { capture: true, passive: false });
+document.addEventListener('pointermove', checkTapTravel, true);
 document.addEventListener('pointerup', releaseAnywhere, true);
 document.addEventListener('pointercancel', releaseAnywhere, true);
 document.addEventListener('lostpointercapture', releaseAnywhere, true);
