@@ -1115,6 +1115,315 @@ body.holding #controller #padCenter.ready #motionInfo {
   }
 }
 
+/* PHONE SOLO / keep the map above the thumb controls. */
+#front #onePhoneStart {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  margin-top: 12px;
+  gap: 12px;
+  padding: 14px 16px;
+  color: #fff2d6;
+  border-color: #62dcd882;
+  background: linear-gradient(100deg, #173539, #192436);
+  text-align: left;
+  font-size: 23px;
+}
+#onePhoneStart svg {
+  width: 26px;
+  height: 32px;
+  fill: none;
+  stroke: #7bf7da;
+  stroke-width: 2;
+}
+#onePhoneStart span {
+  flex: 1;
+}
+#onePhoneStart span small {
+  display: block;
+  letter-spacing: 0;
+  font: 500 13px/1.25 system-ui;
+  color: #c8d5dd;
+  text-transform: none;
+  margin-top: 4px;
+}
+#front #soloOptions {
+  margin: 12px 0 16px;
+}
+#front #soloOptions .spawnButtons button {
+  font-size: 18px;
+}
+#front #tuning button[data-enabled="yes"],
+#front #pair button[data-enabled="yes"] {
+  background: #ffb256;
+  color: #101726;
+  border-color: #ffcf87;
+}
+#front #soloOptions .spawnTitle {
+  font-size: 16px;
+}
+#front #soloOptions small {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+body.phonePlay {
+  --safeBottom: env(safe-area-inset-bottom, 0px);
+  --deckHeight: calc(clamp(162px, 29vh, 252px) + var(--safeBottom));
+  --deckHeight: calc(clamp(162px, 29dvh, 252px) + var(--safeBottom));
+  background: #0b101c;
+}
+.phonePlay #game,
+.phonePlay main,
+.phonePlay #hit {
+  height: calc(100% - var(--deckHeight));
+  bottom: auto;
+}
+.phonePlay header,
+.phonePlay #tiltState {
+  display: none;
+}
+.phonePlay #comp {
+  top: max(60px, calc(env(safe-area-inset-top) + 48px));
+  left: max(10px, env(safe-area-inset-left));
+  font-size: 11px;
+}
+.phonePlay #tally {
+  top: max(12px, env(safe-area-inset-top));
+  font-size: 10px;
+  padding: 7px;
+}
+.phonePlay #audioHint {
+  bottom: calc(var(--deckHeight) + 3em);
+  z-index: 6;
+}
+#onePhone {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  --deckInset: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --toolHeight: 42px;
+}
+#onePhone button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.44em;
+  border: 1px solid #7496a966;
+  color: #fff6de;
+  background: #1b2a3c;
+  font:
+    900 clamp(17px, 5.3vw, 24px) / 1 Fang,
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  cursor: pointer;
+  padding: 0 8px;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 10px;
+}
+#onePhone button:active,
+#onePhone button.pressed {
+  filter: brightness(1.3);
+  transform: translateY(2px);
+}
+#onePhone #phoneLobby {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left));
+  top: max(10px, env(safe-area-inset-top));
+  min-height: 42px;
+  font-size: 16px;
+  background: #0d2029db;
+  border-left: 3px solid #ffb451;
+}
+#phoneDeck,
+#phoneTools {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: auto;
+}
+#phoneDeck {
+  bottom: 0;
+  height: var(--deckHeight);
+  padding: var(--toolHeight) var(--deckInset) calc(10px + var(--safeBottom));
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  gap: 12px;
+  border-top: 1px solid #68909e;
+  background: linear-gradient(120deg, #101628, #0c1a29);
+}
+#phoneTools {
+  height: var(--toolHeight);
+  bottom: calc(var(--deckHeight) - var(--toolHeight));
+  padding: 0 var(--deckInset);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#onePhone #phoneAim {
+  border: 0;
+  background: none;
+  color: #ffbd6d;
+  font-size: 15px;
+  min-height: 100%;
+  padding: 0 2px;
+  white-space: nowrap;
+}
+#phoneAim::after {
+  content: "⇄";
+  font: 600 16px system-ui;
+}
+#phoneTip {
+  color: #d8e4ea;
+  font: 600 clamp(10px, 3vw, 13px) / 1.15 system-ui;
+  letter-spacing: 0.1px;
+  text-align: right;
+  flex: 1;
+}
+.phoneActions {
+  display: grid;
+  grid-template-rows: 1.35fr 1fr;
+  gap: 9px;
+}
+.phoneActions svg {
+  height: 1.12em;
+  width: 1.12em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+#onePhone #phoneShot {
+  color: #23162a;
+  background: linear-gradient(#ffbc64, #ff8d35);
+  border-color: #ffcf89;
+  box-shadow: inset 0 -3px #d46223;
+  font-size: clamp(22px, 6.6vw, 30px);
+}
+#onePhone #phoneSwitch {
+  font-size: clamp(16px, 4.6vw, 21px);
+}
+#phoneWalk {
+  position: relative;
+  border: 1px solid #52858e85;
+  background: radial-gradient(circle, #194651, #0c2431);
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+}
+#phoneWalk span {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font:
+    900 12px Fang,
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #96dfdc;
+}
+.moveRing {
+  position: absolute;
+  height: 92%;
+  aspect-ratio: 1;
+  max-width: 95%;
+  border: 1px solid #56b8b8aa;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 18px #081d2988;
+}
+.moveRing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #89e8de;
+  stroke-width: 2.3;
+  fill: none;
+}
+#phoneThumb {
+  position: absolute;
+  width: 39%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #8ff2df;
+  background: linear-gradient(155deg, #30c7bd, #107780);
+  box-shadow:
+    0 3px 6px #0007,
+    inset 0 -4px #072c4440;
+}
+#phoneWalk.pressed #phoneThumb {
+  background: #65edd6;
+  box-shadow: 0 0 16px #3cdccc80;
+}
+@media (orientation: landscape) {
+  body.phonePlay {
+    --deckHeight: 0px;
+  }
+  #phoneDeck {
+    height: clamp(100px, 37vh, 144px);
+    bottom: var(--safeBottom);
+    padding: 4px var(--deckInset);
+    background: none;
+    border: none;
+    grid-template-columns: clamp(99px, 24vw, 148px) clamp(126px, 25vw, 174px);
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #phoneWalk,
+  .phoneActions {
+    pointer-events: auto;
+    opacity: 0.87;
+  }
+  #phoneTools {
+    bottom: var(--safeBottom);
+    width: 40%;
+    margin: auto;
+    display: grid;
+    place-items: center;
+    gap: 0;
+    pointer-events: none;
+    height: auto;
+    padding-bottom: 4px;
+  }
+  #onePhone #phoneAim {
+    font-size: 14px;
+    min-height: 36px;
+    background: #101d2ed9;
+    padding: 0 8px;
+  }
+  #phoneTip {
+    font-size: 11px;
+    background: #101d2ed9;
+    text-align: center;
+    padding: 2px;
+  }
+  #onePhone #phoneShot {
+    font-size: 20px;
+  }
+  #onePhone #phoneSwitch {
+    font-size: 15px;
+  }
+  .phonePlay #tally {
+    top: 10px;
+  }
+}
+@media (max-height: 470px) {
+  #front #onePhoneStart {
+    padding: 8px 12px;
+    margin-top: 7px;
+    font-size: 19px;
+  }
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -1190,8 +1499,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <input type="range" id="aimSpeed" min="0.1" max="3" value="1" step="0.1">
       <button type="button" id="faster" aria-label="Increase sensitivity">+</button>
     </div>
-    <p id="speedHint">Higher sensitivity needs less tilt. Aim with the top edge of the phone.</p>
+    <p id="speedHint">Higher sensitivity needs a smaller swipe or tilt. For tilt, aim with the phone’s top edge.</p>
     <div class="matchOptions">
+      <div id="soloOptions">
+        <div class="spawnTitle">Phone Solo aim <small>One device</small></div>
+        <div class="spawnButtons" role="group" aria-label="Phone Solo aim">
+          <button id="soloSwipe" type="button">Swipe</button>
+          <button id="soloTilt" type="button">Tilt</button>
+        </div>
+      </div>
       <button class="fireOption" type="button" id="fireChoice">Auto Fire · Off</button>
       <p>Hold your aim on a monster to fire. No auto-aim.</p>
       <div class="spawnTitle">Spawn Amount <span id="population"></span></div>
@@ -1249,9 +1565,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         <em>Use phone controls</em>
       </button>
     </div>
+    <button id="onePhoneStart" type="button">
+      <svg viewBox="0 0 26 32" aria-hidden="true"><rect x="4" y="1" width="18" height="30" rx="4"/><path d="M10 26h6m-3-16v10M8 15h10"/></svg>
+      <span>Phone Solo<small>Play on this phone with touch controls</small></span>›
+    </button>
     <div class="nav">
       <button id="goHome">‹ Home</button>
-      <button id="solo">Play solo ▸</button>
+      <button id="solo">Keyboard solo ▸</button>
     </div>
   </section>
 
@@ -1300,7 +1620,37 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 <div id="tiltState" hidden></div>
 
 <div id="audioHint" hidden></div>
-<div id="hit" hidden></div>
+<div id="hit" hidden></div><!-- ONE PHONE / LOCAL CONTROLS ONLY -->
+<section id="onePhone" aria-label="Phone Solo controls" hidden>
+  <button id="phoneLobby" type="button" aria-label="Return to lobby">‹ Lobby</button>
+  <div id="phoneDeck">
+    <div class="phoneActions">
+      <button id="phoneShot" type="button">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="11"/><path d="M16 0v10m0 12v10M0 16h10m12 0h10"/>
+          <circle cx="16" cy="16" r="2"/>
+        </svg>
+        Shoot
+      </button>
+      <button id="phoneSwitch" type="button">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 16l14-8 14 8-14 8zm0 6 14 8 14-8M2 10l14-8 14 8"/></svg>
+        <span id="nextView">Top view</span>
+      </button>
+    </div>
+    <div id="phoneWalk" aria-label="Drag to move">
+      <div class="moveRing">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M44 10l6-5 6 5M44 90l6 5 6-5M10 44l-5 6 5 6M90 44l5 6-5 6"/></svg>
+        <div id="phoneThumb"></div>
+      </div>
+      <span>Move</span>
+    </div>
+  </div>
+  <div id="phoneTools">
+    <button id="phoneAim" type="button">Swipe aim</button>
+    <span id="phoneTip">Drag the view to aim</span>
+  </div>
+</section>
+
   <canvas id="game"></canvas>
 
   <main>
@@ -2622,6 +2972,7 @@ let x = 2243, y = 411, yaw = 0, pitch = 0, amount = 0, target = 0, clock = 0, mo
 function toggle()
 {
   target=1-target;
+  if(phoneSolo){lookTouch=null;phoneLabels()}
   // Returning to first person should start in the last walking direction.
   edgeRate=0;
   waitForCenter=Boolean(target&&abs(aimAcross)>.78);
@@ -2670,9 +3021,10 @@ let w, h, out, buf, f, dist, eye, mid, ca, sa, cp, sp, q;
 
 function resize()
 {
-  let scale = lightweight ? min(1, 840/innerWidth, 580/innerHeight) : min(1.65, 1150/innerWidth, 900/innerHeight);
+  const playHeight = phoneSolo ? cv.clientHeight || innerHeight : innerHeight;
+  let scale = lightweight ? min(1, 840/innerWidth, 580/playHeight) : min(1.65, 1150/innerWidth, 900/playHeight);
   w = cv.width = round(innerWidth*scale);
-  h = cv.height = round(innerHeight*scale);
+  h = cv.height = round(playHeight*scale);
   out = ctx.createImageData(w, h);
   buf = new Uint32Array(out.data.buffer);
   ctx.imageSmoothingEnabled = false
@@ -3026,7 +3378,8 @@ let last = 0, state = '';
 function tick(ms)
 {
   if (view !== 'game') return;
-  update(min(.042, (ms-last)/1000));
+  // A queued frame may predate the end of map setup. Never step backward.
+  update(clamp((ms-last)/1000, 0, .042));
   last = ms;
   let v = [x, y, yaw, pitch, amount, w, h, aimAcross, aimUp, sightAcross, sightUp, rounds.length?monsterClock:0, edgeRate, health, monsterTick, moving?clock:0].join(',');
   if (v!==state)
@@ -4027,6 +4380,11 @@ function toast(message)
 function screen(name)
 {
   const game = name === 'game';
+  if (!game && phoneSolo)
+  {
+    stopPhoneControls();
+    phoneControls(false);
+  }
   if (gameFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(gameFrame);
   gameFrame = 0;
   if (name === 'pair' || game || name === 'controller')
@@ -4173,6 +4531,7 @@ function queueInput()
 function releaseInput()
 {
   if (view === 'controller') clearPad();
+  if (phoneSolo) stopPhoneControls();
   held.clear();
   keys = {};
   sendInput();
@@ -4497,6 +4856,11 @@ function writeStatus(message)
   if (fingers.size) return;
   $('motionInfo').textContent = message;
   $('tiltState').textContent = message;
+  if (phoneSolo && usePhoneTilt)
+  {
+    phoneLabels();
+    if (motionDenied || !useGyro || message.includes('Check motion')) $('phoneTip').textContent = 'No motion · Tap Tilt aim to switch';
+  }
 }
 
 function pressAnywhere(event)
@@ -4509,6 +4873,7 @@ function pressAnywhere(event)
   }
   if (event.cancelable) event.preventDefault();
   if (view === 'controller' && playerDown(event)) return;
+  if (phoneSolo && pressPhone(event)) return;
   // A short single-finger tap resets both axes. A hold only pauses.
   possibleTap = !fingers.size && mayAim() && useGyro && event.button !== 2 ? { id: event.pointerId, x: event.clientX, y: event.clientY, start: performance.now() } : null;
   fingers.add(event.pointerId);
@@ -4532,6 +4897,7 @@ function pressAnywhere(event)
 function releaseAnywhere(event)
 {
   if (view === 'controller' && playerUp(event)) return;
+  if (phoneSolo && releasePhone(event)) return;
   if (!fingers.delete(event.pointerId) || fingers.size) return;
   checkTapTravel(event);
   const tapped = event.type === 'pointerup' && possibleTap?.id === event.pointerId && performance.now() - possibleTap.start <= 280;
@@ -4575,6 +4941,7 @@ document.addEventListener(
   event =>
   {
     playerDrag(event);
+    if (phoneSolo) dragPhone(event);
     checkTapTravel(event);
   },
   true
@@ -4594,7 +4961,7 @@ document.addEventListener(
 function mayAim()
 {
   if (!inGame() || document.hidden) return false;
-  return view === 'controller' || role === 'solo';
+  return view === 'controller' || (role === 'solo' && (!phoneSolo || usePhoneTilt));
 }
 
 async function motionPermission()
@@ -4657,7 +5024,13 @@ async function enableMotion()
 function switchSensor()
 {
   stopMotion();
-  if (mayAim()) enableMotion();
+  if (phoneSolo && !usePhoneTilt)
+  {
+    needsCenter = false;
+    sightPaused = false;
+    edgeRate = 0;
+    phoneLabels();
+  } else if (mayAim()) enableMotion();
   else writeStatus('Point the phone at center · Tap the phone');
 }
 
@@ -4672,6 +5045,7 @@ $('solo').onclick = () =>
 };
 window.addEventListener('resize', () =>
 {
+  if (phoneSolo) stopPhoneControls();
   if (view === 'controller')
   {
     clearPad();
@@ -4711,6 +5085,171 @@ document.addEventListener('visibilitychange', () =>
     keepAwake();
   }
 });
+
+// ======================================================
+// PHONE SOLO / ONE SCREEN, NO LOBBY CONNECTION
+// 1. Remember Swipe or Tilt independently from Host and Player.
+// 2. Keep the game visible above the controls in portrait.
+// 3. A thumb can move while another aims, fires or switches view.
+// ======================================================
+let phoneSolo = false;
+let usePhoneTilt = false;
+let walkTouch = null;
+let lookTouch = null;
+const localTouches = new Map();
+try
+{
+  usePhoneTilt = localStorage.getItem('fangRun.phoneSoloAim') === 'tilt';
+} catch
+{}
+
+function phoneLabels()
+{
+  $('soloSwipe').dataset.enabled = usePhoneTilt ? 'no' : 'yes';
+  $('soloTilt').dataset.enabled = usePhoneTilt ? 'yes' : 'no';
+  $('phoneAim').textContent = usePhoneTilt ? 'Tilt aim' : 'Swipe aim';
+  $('nextView').textContent = target ? 'Top view' : 'First person';
+  $('phoneTip').textContent = !target ? 'Move to face your shot' : usePhoneTilt ? (needsCenter ? 'Tap the view to center' : 'Tap the view to recenter') : 'Drag the view to aim';
+}
+
+function phoneControls(visible)
+{
+  phoneSolo = visible;
+  $('onePhone').hidden = !visible;
+  document.body.classList.toggle('phonePlay', visible);
+  if (visible) phoneLabels();
+}
+
+function choosePhoneAim(tilt)
+{
+  usePhoneTilt = tilt;
+  try
+  {
+    localStorage.setItem('fangRun.phoneSoloAim', tilt ? 'tilt' : 'swipe');
+  } catch
+  {}
+  if (phoneSolo)
+  {
+    fingers.clear();
+    possibleTap = null;
+    document.body.classList.remove('holding');
+    lookTouch = null;
+    for (const [id, name] of localTouches) if (name === 'look') localTouches.delete(id);
+    pitch = 0;
+    resetPointer();
+    sightAcross = sightUp = 0;
+    watchedMonster = null;
+    switchSensor();
+  }
+  phoneLabels();
+}
+
+$('soloSwipe').onclick = () => choosePhoneAim(false);
+$('soloTilt').onclick = () => choosePhoneAim(true);
+$('onePhoneStart').onclick = () =>
+{
+  role = 'solo';
+  configureMatch();
+  unlockSound();
+  phoneControls(true);
+  startSession();
+};
+phoneLabels();
+
+function stopPhoneControls()
+{
+  if (!phoneSolo) return;
+  walkTouch = lookTouch = null;
+  localTouches.clear();
+  for (const id of ['phoneWalk', 'phoneShot', 'phoneSwitch']) $(id).classList.remove('pressed');
+  $('phoneThumb').style.transform = '';
+  for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) if (!held.has(key)) delete keys[key];
+}
+
+function pressPhone(event)
+{
+  const id = event.pointerId;
+  const control = event.target?.closest?.('#phoneLobby,#phoneWalk,#phoneShot,#phoneSwitch,#phoneAim,#phoneTools');
+  const part = control?.id || 'look';
+  if (part === 'look' && usePhoneTilt) return false;
+  if (event.target?.setPointerCapture)
+  {
+    try
+    {
+      event.target.setPointerCapture(id);
+    } catch
+    {}
+  }
+  if (part === 'phoneLobby' || part === 'phoneAim' || part === 'phoneTools') return true;
+  if ((part === 'phoneWalk' && walkTouch) || (part === 'look' && lookTouch)) return true;
+  localTouches.set(id, part);
+  if (control) control.classList.add('pressed');
+  const start = { id, x: event.clientX, y: event.clientY };
+  if (part === 'phoneWalk') walkTouch = start;
+  if (part === 'look' && target) lookTouch = start;
+  if (part === 'phoneShot') applyKey('Space', true);
+  if (part === 'phoneSwitch') applyKey('KeyE', true);
+  return true;
+}
+
+function dragPhone(event)
+{
+  if (!phoneSolo || document.hidden) return;
+  if (lookTouch?.id === event.pointerId && target && health && !usePhoneTilt)
+  {
+    const dx = event.clientX - lookTouch.x;
+    const dy = event.clientY - lookTouch.y;
+    lookTouch.x = event.clientX;
+    lookTouch.y = event.clientY;
+    const rate = (aimSpeed * PI) / max(220, min(innerWidth, innerHeight));
+    yaw = wrapTurn(yaw + dx * rate);
+    pitch = clamp(pitch + dy * rate * 0.65, -0.88, 0.98);
+    return;
+  }
+  if (walkTouch?.id !== event.pointerId) return;
+  const dx = event.clientX - walkTouch.x,
+    dy = event.clientY - walkTouch.y;
+  const distance = hypot(dx, dy);
+  const radius = clamp($('phoneWalk').clientHeight * 0.25, 18, 52);
+  const scale = radius / max(radius, distance);
+  $('phoneThumb').style.transform = 'translate(' + round(dx * scale) + 'px,' + round(dy * scale) + 'px)';
+  const sector = (round((Math.atan2(dy, dx) * 4) / PI) + 8) % 8;
+  readPad(distance < max(6, radius * 0.17) ? 0 : [8, 10, 2, 6, 4, 5, 1, 9][sector], 0);
+}
+
+function releasePhone(event)
+{
+  const id = event.pointerId;
+  const part = localTouches.get(id);
+  if (!part) return false;
+  localTouches.delete(id);
+  if (part !== 'look' && !Array.from(localTouches.values()).includes(part)) $(part).classList.remove('pressed');
+  if (walkTouch?.id === id)
+  {
+    walkTouch = null;
+    $('phoneThumb').style.transform = '';
+    for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) keys[key] = held.has(key);
+  }
+  if (lookTouch?.id === id) lookTouch = null;
+  return true;
+}
+
+$('phoneLobby').onclick = () =>
+{
+  if (!phoneSolo) return;
+  if (typeof history !== 'undefined' && history.state?.playing) history.back();
+  else leave();
+};
+$('phoneAim').onclick = () => choosePhoneAim(!usePhoneTilt);
+// Pointer presses handle taps. Keyboard/accessibility clicks have no pointer press.
+$('phoneShot').onclick = event =>
+{
+  if (phoneSolo && event.detail === 0) applyKey('Space', true);
+};
+$('phoneSwitch').onclick = event =>
+{
+  if (phoneSolo && event.detail === 0) applyKey('KeyE', true);
+};
 
 // ======================================================
 // MATCH OPTIONS / THE PLAYER CHOOSES BEFORE JOINING
