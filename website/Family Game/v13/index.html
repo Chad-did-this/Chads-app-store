@@ -5306,15 +5306,19 @@ try
 // Use a separate preference because the previous slider measured turn angles.
 const swipeSetting = 'fangRun.soloScreenPercent';
 const defaultSwipePercent = 80;
-let swipeScale = defaultSwipePercent / 100;
+// Blend the faster 45% response into the rest of the slider. Preserve
+// fine control at 5–10% and keep each step faster up to the 1:1 limit.
+function swipeGain(percent)
+{
+  const weight = percent <= 45 ? (percent - 10) / 35 : (95 - percent) / 50;
+  return (percent + 37.5 * clamp(weight, 0, 1)) / 100;
+}
+let swipeScale = swipeGain(defaultSwipePercent);
 function setTouchSpeed(percent, save = true)
 {
   if (!Number.isFinite(percent) || percent < 5 || percent > 100) percent = defaultSwipePercent;
   percent = round(percent / 5) * 5;
-  // Boost midrange touch aiming. Taper the correction on both sides so
-  // each notch stays faster than the last, keeping 80% and above unchanged.
-  const boost = max(0, 21 - 0.6 * abs(percent - 45));
-  swipeScale = (percent + boost) / 100;
+  swipeScale = swipeGain(percent);
   $('touchSpeed').value = String(percent);
   $('touchValue').textContent = percent + '%';
   if (save)
