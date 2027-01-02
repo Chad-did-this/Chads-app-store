@@ -5595,15 +5595,15 @@ function dragPhone(event)
 }
 
 // Short horizontal drags keep the selected sensitivity. A wider sweep
-// eases into a half-turn at half the screen width, then returns to fine aim.
+// takes three quarters of the screen to reach 180°, then returns to fine aim.
 // Measure displacement, not speed or frame count. No snapping or momentum.
 function wideTurnOffset(travel, rate)
 {
-  const half = innerWidth * 0.5;
-  const precision = min(half * 0.35, clamp(innerWidth * 0.11, 40, 64));
-  const fraction = clamp((abs(travel) - precision) / (half - precision), 0, 1);
+  const turnDistance = innerWidth * 0.75;
+  const precision = min(innerWidth * 0.175, clamp(innerWidth * 0.11, 40, 64));
+  const fraction = clamp((abs(travel) - precision) / (turnDistance - precision), 0, 1);
   const blend = fraction * fraction * (3 - 2 * fraction);
-  return Math.sign(travel) * blend * max(0, PI - half * rate);
+  return Math.sign(travel) * blend * max(0, PI - turnDistance * rate);
 }
 
 // Sample the latest touch once per frame. Smooth each axis separately so a
