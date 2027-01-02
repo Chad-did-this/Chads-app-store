@@ -1603,9 +1603,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         </div>
         <div class="touchRow">
           <label for="touchSpeed">Touch sensitivity</label>
-          <output id="touchValue" for="touchSpeed">75%</output>
+          <output id="touchValue" for="touchSpeed">80%</output>
         </div>
-        <input id="touchSpeed" type="range" min="5" max="100" step="5" value="75" aria-label="Touch sensitivity">
+        <input id="touchSpeed" type="range" min="5" max="100" step="5" value="80" aria-label="Touch sensitivity">
         <button id="soloFireOption" type="button">Phone Solo · Auto Fire On</button>
       </div>
       <button class="fireOption" type="button" id="fireChoice">Auto Fire · Off</button>
@@ -5305,7 +5305,7 @@ try
 // Phone Solo: 100% means one screen pixel per finger pixel at the crosshair.
 // Use a separate preference because the previous slider measured turn angles.
 const swipeSetting = 'fangRun.soloScreenPercent';
-const defaultSwipePercent = 75;
+const defaultSwipePercent = 80;
 let swipeScale = defaultSwipePercent / 100;
 function setTouchSpeed(percent, save = true)
 {
