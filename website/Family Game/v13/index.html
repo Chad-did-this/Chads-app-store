@@ -3118,6 +3118,12 @@ function update(dt)
 
 let w, h, out, buf, f, dist, eye, mid, ca, sa, cp, sp, q;
 
+// Phone Solo looks through a window onto the same world as a 1152 x 648
+// display. Only the drawing resolution changes with the screen, not the zoom.
+// Keep HUD coordinates in the actual viewport (w, h).
+const phoneWorldHeight = 648;
+let sceneHeight, firstPersonLens, overheadLens, mapCenterY, gunScale;
+
 function resize()
 {
   const playHeight = innerHeight;
@@ -3125,6 +3131,12 @@ function resize()
   w = cv.width = round(innerWidth*scale);
   h = cv.height = round(playHeight*scale);
   if(phoneSolo)readPhoneInsets(scale);
+  sceneHeight = phoneSolo ? phoneWorldHeight * (h/playHeight) : h;
+  firstPersonLens = phoneSolo ? sceneHeight*.93 : min(w*.97,h*.93);
+  overheadLens = 1200*(phoneSolo ? sceneHeight/385 : min(w/349,h/385));
+  mapCenterY = h*.5 + .11*sceneHeight;
+  // Keep the weapon anchored below the sight even on a short landscape screen.
+  gunScale = (phoneSolo ? min(sceneHeight,h*1.12) : min(w,h))/260;
   out = ctx.createImageData(w, h);
   buf = new Uint32Array(out.data.buffer);
   ctx.imageSmoothingEnabled = false
@@ -3295,7 +3307,7 @@ function floorSky()
     let v = (j-mid)/f, den = sp+v*cp, u = (eye*cp-v*(dist+eye*sp))/den;
     if (den <= 0||u > 2200)
     {
-      let t = clamp((horizon-j)/h*2, 0, 1), c = (255<<24)|((221+10*t)<<16)|((234-55*t)<<8)|(244-176*t);
+      let t = clamp((horizon-j)/sceneHeight*2, 0, 1), c = (255<<24)|((221+10*t)<<16)|((234-55*t)<<8)|(244-176*t);
       buf.fill(c, j*w, (j+1)*w);
       continue
     }
@@ -3309,8 +3321,8 @@ function floorSky()
   {
     for (let i = -6; i <= 6; i++)
     {
-      let X = w*.5+f*(i*.72-Math.atan2(sa, ca)), Y = horizon-h*(.28+.12*sin(i*13));
-      for (let k = 0; k < 7; k++)rect(ctx, '#fff9de80', X+(k-3)*h*.039, Y-h*.02*(3-abs(k-3)), h*.07, h*(.04+.02*(3-abs(k-3))))
+      let X = w*.5+f*(i*.72-Math.atan2(sa, ca)), Y = horizon-sceneHeight*(.28+.12*sin(i*13));
+      for (let k = 0; k < 7; k++)rect(ctx, '#fff9de80', X+(k-3)*sceneHeight*.039, Y-sceneHeight*.02*(3-abs(k-3)), sceneHeight*.07, sceneHeight*(.04+.02*(3-abs(k-3))))
     }
 
     for (let k = 0; k < 2; k++)
@@ -3321,7 +3333,7 @@ function floorSky()
       for (let i = 0; i <= w+14; i+=12)
       {
         let n = (i-w*.5)/f+Math.atan2(sa, ca)+k*6;
-        ctx.lineTo(i, horizon-h*(.14-.05*k+.038*sin(n*14)+.025*cos(n*25)+.008*sin(n*85)))
+        ctx.lineTo(i, horizon-sceneHeight*(.14-.05*k+.038*sin(n*14)+.025*cos(n*25)+.008*sin(n*85)))
       }
 
       ctx.lineTo(w, horizon+2);
@@ -3390,6 +3402,7 @@ function sight()
   ctx.lineWidth = 2;
   ctx.stroke();
   ellipse(ctx, '#ff642d', 0, 0, sc*2, sc*2);
+  sc = gunScale;
   ctx.translate(-aimX*.73+(moving?sin(clock)*3:0)*sc, -aimY+h*(.5+.4*(1-t))+(moving?abs(cos(clock))*4:0)*sc);
   ctx.rotate(sightAcross*.20);
   ctx.scale(sc, sc);
@@ -3429,15 +3442,15 @@ function draw()
   sp = sin(p);
   dist = 1200*(1-q)**2;
   eye = 34*q;
-  mid = h*(.61-.11*q);
-  f = 1200*min(w/349, h/385)*(1-q)**2+min(w*.97, h*.93)*q;
+  mid = phoneSolo ? h*.5+(mapCenterY-h*.5)*(1-q) : h*(.61-.11*q);
+  f = overheadLens*(1-q)**2+firstPersonLens*q;
   floorSky();
   const camX = x-sa*dist*cp, camY = y+ca*dist*cp, list = [];
   for (let o of [...blocks, ...scenery])
   {
     let X = o.img?o.x:o.x+o.w*.5, Y = o.img?o.y:o.y+o.h*.5;
     let [r, u, d] = project(X, Y), m = o.w+o.h;
-    if (d < -m||abs(r) > w*.52*d/f+m||abs(u) > h*.7*d/f+m||hypot(X-x, Y-y) > 670+740*q)continue;
+    if (d < -m||abs(r) > w*.52*d/f+m||abs(u) > max(h*.7,mid)*d/f+m||hypot(X-x, Y-y) > 670+740*q)continue;
     let D = (X-x)*sa-(Y-y)*ca;
     list.push({o, D:D-(o.type==='roof'?(eye+dist*sp < o.z?-1:1)*(.5*(abs(sa)*o.w+abs(ca)*o.h)+1):0)})
   }
@@ -5492,13 +5505,13 @@ function pressPhone(event)
   return true;
 }
 
-// In top view the soldier's feet are at 50% across and 61% down.
+// Use the same ground point as the rendered soldier, including the camera offset.
 // Undo the vertical perspective so a touch on a monster lines up.
 function pointOnMap(event)
 {
-  const dx = event.clientX - innerWidth * 0.5;
-  const dy = (event.clientY - innerHeight * 0.61) / sin(1.235);
-  if (hypot(dx, dy) < 8) return;
+  const dx = ((event.clientX - innerWidth * 0.5) * w) / innerWidth;
+  const dy = ((event.clientY * h) / innerHeight - mapCenterY) / sin(1.235);
+  if (hypot(dx, dy) < (8 * h) / innerHeight) return;
   yaw = Math.atan2(dx, -dy);
   swipeTouch.pointing = true;
 }
@@ -5531,9 +5544,8 @@ function advanceSwipeAim(dt, finish = false)
 
   // Match the first-person projection in draw(), even during the opening zoom.
   // Touch coordinates are CSS pixels; the canvas can render at a lower resolution.
-  const focalLength = min(w * 0.97, h * 0.93);
-  const horizontalRate = (swipeScale * (w / innerWidth)) / focalLength;
-  const verticalRate = (swipeScale * (h / innerHeight)) / focalLength;
+  const horizontalRate = (swipeScale * (w / innerWidth)) / firstPersonLens;
+  const verticalRate = (swipeScale * (h / innerHeight)) / firstPersonLens;
   // A 22 ms filter softens small corrections. Keep fast turns within
   // 1% of the screen of the finger, then stop outright on release.
   const remaining = finish ? 0 : Math.exp(-dt / 0.022);
@@ -6080,7 +6092,7 @@ function fireRound()
 {
   soundCue('shot', 0.74, 0, 0.96 + Math.random() * 0.08);
   if (!target || q < 0.9) return;
-  const sc = min(w, h) / 260;
+  const sc = gunScale;
   const across = sightAcross,
     up = sightUp;
   const originX = w * (0.5 + 0.44 * across * 0.27) + sc * ((moving ? sin(clock) * 3 : 0) + 76 * sin(across * 0.2));
