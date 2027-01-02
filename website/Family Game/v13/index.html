@@ -2990,6 +2990,87 @@ function animateMenu(ms)
 }
 
 // ======================================================
+// GIANT SPIDER / SILENT CRAWLER
+// 1. Alternate four pairs of bent legs.
+// 2. Draw the striped body, eyes and fangs at pixel resolution.
+// 3. Cache eight frames and their collision masks.
+// ======================================================
+function spiderFrame(step)
+{
+  const canvas = surface(88, 44),
+    g = canvas.getContext('2d');
+  const wave = (step * PI) / 4,
+    bob = round(sin(wave * 2));
+  const ink = '#110e23';
+  function line(x1, y1, x2, y2, width, color)
+  {
+    const n = max(abs(x2 - x1), abs(y2 - y1), 1);
+    for (let i = 0; i <= n; i++) rect(g, color, x1 + ((x2 - x1) * i) / n - floor(width / 2), y1 + ((y2 - y1) * i) / n - floor(width / 2), width, width);
+  }
+  function shell(cx, cy, rx, ry, color)
+  {
+    for (let row = -ry; row <= ry; row++)
+    {
+      const span = round(rx * Math.sqrt(max(0, 1 - (row / ry) ** 2)));
+      rect(g, color, cx - span, cy + row, span * 2 + 1, 1);
+    }
+  }
+  for (const sign of [-1, 1])
+  {
+    for (let leg = 0; leg < 4; leg++)
+    {
+      const phase = wave + leg * PI * 0.91 + (sign < 0 ? PI : 0);
+      const rise = round(max(0, sin(phase)) * 4);
+      const hip = 44 + sign * 8,
+        base = 16 + leg * 4 + bob;
+      const knee = 44 + sign * ([17, 28, 33, 23][leg] + round(cos(phase) * 1.6));
+      const joint = [4, 8, 18, 23][leg] - round(rise * 0.4);
+      const tip = 44 + sign * ([28, 39, 41, 31][leg] + round(cos(phase) * 1.5));
+      const end = [21, 28, 37, 41][leg] - rise;
+      line(hip, base, knee, joint, 6, ink);
+      line(knee, joint, tip, end - 4, 5, ink);
+      line(tip, end - 4, tip - sign * 2, end, 3, ink);
+      line(hip, base - 1, knee, joint, 3, '#62518c');
+      line(knee, joint, tip, end - 5, 2, '#473960');
+      line(knee, joint, knee + sign * 2, joint + 3, 3, '#f58b3d');
+      rect(g, '#ffc857', knee - 1, joint - 1, 3, 2);
+    }
+  }
+  const y = 18 + bob;
+  shell(44, y, 15, 15, ink);
+  shell(44, y - 1, 13, 13, '#40325e');
+  shell(44, y - 4, 11, 9, '#69518e');
+  shell(44, y - 3, 8, 9, '#281f44');
+  for (let i = 0; i < 10; i++)
+  {
+    const width = 2 + abs(i - 5);
+    rect(g, i < 3 ? '#ffe38c' : '#ff5125', 44 - width, y - 12 + i, 2 * width + 1, 1);
+  }
+  shell(44, y + 8, 16, 11, ink);
+  shell(44, y + 7, 14, 9, '#372945');
+  shell(44, y + 10, 13, 7, '#201a39');
+  for (const sign of [-1, 1])
+  {
+    const eye = 44 + sign * 5;
+    shell(eye, y + 7, 4, 4, '#a91639');
+    shell(eye, y + 7, 3, 3, '#ff4824');
+    rect(g, '#fffb99', eye - 1, y + 5, 3, 3);
+    for (const [dx, dy] of [
+      [11, 6],
+      [9, 2],
+      [3, 1]
+    ])
+      rect(g, '#ff6432', 43 + sign * dx, y + dy, 3, 2);
+    const fang = 44 + sign * 7;
+    line(fang, y + 13, fang + sign * 2, y + 18, 6, ink);
+    line(fang + sign * 2, y + 18, fang - sign * 2, y + 22, 3, ink);
+    line(fang, y + 13, fang + sign * 2, y + 17, 3, '#fff4c7');
+    line(fang + sign * 2, y + 17, fang - sign * 2, y + 21, 2, '#ffc57f');
+  }
+  return { canvas, mask: g.getImageData(0, 0, canvas.width, canvas.height).data };
+}
+
+// ======================================================
 // MONSTERS / ORIGINAL PIXEL ART
 // 1. Paint both halves of each creature from a small palette.
 // 2. Cache the wing beats and footfalls on the display only.
@@ -3151,7 +3232,7 @@ function startMonsters()
 {
   if (!monsterFrames)
   {
-    monsterFrames = {};
+    monsterFrames = { spider: Array.from({ length: 8 }, (_, step) => spiderFrame(step)) };
     for (const type of ['bat', 'brute']) monsterFrames[type] = Array.from({ length: 8 }, (_, i) => creatureFrame(type, i));
   }
   monsters = [];
@@ -3165,7 +3246,7 @@ function startMonsters()
   {
     if (!clearAt(X, Y) || monsters.some(m => hypot(m.x - X, m.y - Y) < 46)) return false;
     const bat = kind === 'bat';
-    monsters.push({ kind, x: X, y: Y, homeX: X, homeY: Y, phase: monsters.length * 2.4, life: 1, returnAt: 0, width: bat ? 43 : 36, height: bat ? 27 : 40 });
+    monsters.push({ kind, x: X, y: Y, homeX: X, homeY: Y, phase: monsters.length * 2.4, life: 1, returnAt: 0, width: kind === 'spider' ? 86 : bat ? 43 : 36, height: kind === 'spider' ? 43 : bat ? 27 : 40 });
     return true;
   }
   spawn('bat', 2243, 309);
@@ -3173,6 +3254,7 @@ function startMonsters()
   spawn('brute', 2311, 322);
   spawn('bat', 2195, 524);
   spawn('brute', 2341, 445);
+  spawn('spider', 2243, 539);
   const random = seededRandom(207);
   for (const building of mapObjects.filter(o => o.type === 'house'))
   {
@@ -3180,7 +3262,7 @@ function startMonsters()
     const direction = (building.doorSide * PI) / 2;
     spawn('bat', doorX + sin(direction) * 56, doorY - cos(direction) * 56);
   }
-  for (let attempt = 0; attempt < 200 && monsters.length < 26; attempt++)
+  for (let attempt = 0; attempt < 200 && monsters.length < 27; attempt++)
   {
     const X = 90 + random() * (W - 180),
       Y = 90 + random() * (H - 180);
@@ -3227,11 +3309,12 @@ function moveMonsters(dt)
     }
     if (range > 420 || range < 0.1 || !clearView(m)) continue;
     const bat = m.kind === 'bat';
-    const lunging = m === attacker && monsterClock - rushStart > 0.84;
-    const speed = lunging ? 155 : bat ? 42 : 28;
-    const desired = lunging ? 35 : bat ? 86 : 76;
+    const lunging = m === attacker && monsterClock - rushStart >= rushWarning;
+    const spider = m.kind === 'spider';
+    const speed = lunging ? 200 : spider ? 36 : bat ? 42 : 28;
+    const desired = lunging ? (spider ? 43 : 35) : spider ? 72 : bat ? 86 : 76;
     const step = clamp(range - desired, -speed * dt, speed * dt);
-    const side = sin(monsterClock * 1.35 + m.phase) * (m.phase === 0 ? 2 : bat ? 14 : 6) * dt;
+    const side = sin(monsterClock * 1.35 + m.phase) * (spider ? 10 : m.phase === 0 ? 2 : bat ? 14 : 6) * dt;
     const X = m.x + ((x - m.x) * step + (y - m.y) * side) / range;
     const Y = m.y + ((y - m.y) * step - (x - m.x) * side) / range;
     if (monsters.some(other => other !== m && other.life && hypot(X - other.x, Y - other.y) < 36)) continue;
@@ -3241,11 +3324,79 @@ function moveMonsters(dt)
 }
 
 // ======================================================
+// OVERHEAD SHOTS / THE ARROW IS THE AIM
+// 1. Test the line in front of the soldier against visible creatures.
+// 2. Only the nearest unobstructed monster takes the hit.
+// 3. Keep the tracer aligned with the drawn arrow through impact.
+// ======================================================
+let overheadHit = false;
+function shootAlongArrow()
+{
+  const [r, u, d] = project(x, y);
+  const size = (55 * f) / d;
+  const originX = w / 2 + (f * r) / d,
+    originY = mid + (f * u) / d - size * 0.46;
+  const direction = yaw * (1 - q);
+  const dx = sin(direction),
+    dy = -cos(direction);
+  let nearest = null,
+    travel = hypot(w, h);
+  for (const box of visibleMonsters)
+  {
+    const m = box.monster;
+    if (!m.life || !clearView(m)) continue;
+    const across = m.x - x,
+      along = m.y - y;
+    const forward = across * sin(yaw) - along * cos(yaw);
+    if (forward <= 0) continue;
+    const cx = box.left + box.width * 0.5,
+      cy = box.top + box.height * 0.5;
+    if (box.left + box.width < 0 || box.left > w || box.top + box.height < 0 || box.top > h) continue;
+    const ahead = (cx - originX) * dx + (cy - originY) * dy;
+    if (ahead <= 0 || ahead >= travel) continue;
+    const side = abs(across * cos(yaw) + along * sin(yaw));
+    const halfWidth = m.width * (m.kind === 'bat' ? 0.43 : 0.46);
+    // A level shot can cross the head or wings in the overhead projection.
+    const pixelDistance = abs((cx - originX) * dy - (cy - originY) * dx);
+    const pixelRadius = hypot(box.width * dy, box.height * dx) * 0.46;
+    if (side > halfWidth && pixelDistance > pixelRadius) continue;
+    nearest = m;
+    travel = ahead;
+  }
+  const barrel = min(size * 0.58, travel * 0.42);
+  const shot = { start: monsterClock, overhead: true, ox: (originX + dx * barrel) / w, oy: (originY + dy * barrel) / h, tx: (originX + dx * travel) / w, ty: (originY + dy * travel) / h, hit: false };
+  rounds.push(shot);
+  if (rounds.length > 10) rounds.shift();
+  if (nearest) monsterHit(nearest, shot);
+  state = '';
+}
+function monsterHit(monster, shot)
+{
+  monster.life = 0;
+  monster.returnAt = monsterClock + 9;
+  monster.fadeAt = monsterClock + flightSeconds;
+  if (shot) shot.hit = true;
+  overheadHit = Boolean(shot?.overhead);
+  hitAcross = overheadHit ? (shot.tx - 0.5) / 0.44 : sightAcross;
+  hitUp = overheadHit ? (0.5 - shot.ty) / 0.4 : sightUp;
+  soundCue('hit', 0.48, clamp(hitAcross, -1, 1), 0.96 + Math.random() * 0.12, flightSeconds);
+  monsterScore++;
+  $('kills').textContent = String(monsterScore);
+  hitTime = monsterClock + 0.32 + flightSeconds;
+  state = '';
+}
+
+// ======================================================
 // PLAYER HEALTH / WARN, LUNGE, RECOVER
 // 1. Give the player time to center the phone and get moving.
 // 2. One nearby monster signals a rush. Moving or shooting can stop it.
 // 3. After a knockout, respawn without closing the room.
 // ======================================================
+// Attack timing in seconds. Share a single warning and rush clock.
+const rushWarning = 0.5;
+const rushImpact = 0.98;
+const rushRecovery = 1;
+const monsterDamage = { bat: 15, brute: 25, spider: 30 };
 let health = 100,
   nextRush = 0,
   attacker = null,
@@ -3255,7 +3406,7 @@ let hurtUntil = 0,
 function resetHealth()
 {
   health = 100;
-  nextRush = monsterClock + 6;
+  nextRush = monsterClock + 3.5;
   hurtUntil = respawnTime = 0;
   attacker = null;
 }
@@ -3294,26 +3445,26 @@ function checkHealth()
     choices.sort((a, b) => hypot(a.x - x, a.y - y) - hypot(b.x - x, b.y - y));
     attacker = choices[0];
     rushStart = monsterClock;
-    soundCue(attacker.kind, 0.34, 0, 1.12);
+    if (attacker.kind !== 'spider') soundCue(attacker.kind, 0.34, 0, 1.12);
     return;
   }
   const m = attacker;
   if (!m.life || !clearView(m) || hypot(m.x - x, m.y - y) > 150)
   {
     attacker = null;
-    nextRush = monsterClock + 2.5;
+    nextRush = monsterClock + rushRecovery;
     return;
   }
-  if (monsterClock - rushStart < 1.42) return;
+  if (monsterClock - rushStart < rushImpact) return;
   if (hypot(m.x - x, m.y - y) < 49)
   {
-    health = max(0, health - (m.kind === 'bat' ? 8 : 12));
+    health = max(0, health - monsterDamage[m.kind]);
     hurtUntil = monsterClock + 0.32;
     soundCue('step', 0.6, 0, 0.55);
     if (health === 0) respawnTime = monsterClock + 2;
   }
   attacker = null;
-  nextRush = monsterClock + 3;
+  nextRush = monsterClock + rushRecovery;
 }
 
 // ======================================================
@@ -3382,7 +3533,7 @@ function drawRadar(g)
     if (hypot(dx, dy) > radius) continue;
     const u = dx * scale,
       v = dy * scale;
-    if (monster === attacker) ellipse(g, '#fff17d', u, v, 6 + sin(monsterClock * 17), 6 + sin(monsterClock * 17));
+    if (monster === attacker && monster.kind !== 'spider') ellipse(g, '#fff17d', u, v, 6 + sin(monsterClock * 17), 6 + sin(monsterClock * 17));
     ellipse(g, '#420e23', u, v, 4.2, 4.2);
     ellipse(g, '#ff5056', u, v, 3.1, 3.1);
     ellipse(g, '#ffd3af', u - 0.7, v - 0.7, 1.25, 1.25);
@@ -3469,7 +3620,7 @@ function paintMonster(m)
 {
   const bat = m.kind === 'bat';
   const t = monsterClock + m.phase;
-  const [r, u, d] = project(m.x, m.y, bat ? 34 + sin(t * 3) * (m.phase === 0 ? 1.5 : 3) : 20);
+  const [r, u, d] = project(m.x, m.y, bat ? 34 + sin(t * 3) * (m.phase === 0 ? 1.5 : 3) : m.height / 2);
   if (d < 9) return;
   const scale = f / d;
   const width = scale * m.width,
@@ -3483,10 +3634,10 @@ function paintMonster(m)
     const radius = (m.width * 0.32 * f) / depth;
     ellipse(ctx, '#13162c60', w / 2 + (groundX * f) / depth, mid + (groundY * f) / depth, radius, radius * (0.14 + 0.26 * (1 - q)));
   }
-  const frame = monsterFrames[m.kind][floor(t * (bat ? 18 : 9)) % 8];
+  const frame = monsterFrames[m.kind][floor(t * (bat ? 18 : m.kind === 'spider' ? 13 : 9)) % 8];
   const box = { monster: m, frame, left: center - width / 2, top: level - height / 2, width, height };
   ctx.drawImage(frame.canvas, box.left, box.top, width, height);
-  if (m === attacker && monsterClock - rushStart < 0.84)
+  if (m.kind !== 'spider' && m === attacker && monsterClock - rushStart < rushWarning)
   {
     const marker = clamp(width * 0.16, 9, 24);
     const above = max(marker + 3, box.top - marker * 0.85);
@@ -3502,7 +3653,13 @@ function paintMonster(m)
 }
 function shootMonster(shot)
 {
-  if (view !== 'game' || !target || q < 0.9) return;
+  if (view !== 'game') return;
+  if (!target && q < 0.68)
+  {
+    shootAlongArrow();
+    return;
+  }
+  if (!target || q < 0.9) return;
   const shotX = w * (0.5 + 0.44 * sightAcross),
     shotY = h * (0.5 - 0.4 * sightUp);
   for (let i = visibleMonsters.length - 1; i >= 0; i--)
@@ -3515,23 +3672,13 @@ function shootMonster(shot)
     const row = floor(((shotY - box.top) * canvas.height) / box.height);
     if (column < 0 || column >= canvas.width || row < 0 || row >= canvas.height) continue;
     if (mask[4 * (row * canvas.width + column) + 3] === 0 || !clearView(m)) continue;
-    m.life = 0;
-    m.returnAt = monsterClock + 9;
-    m.fadeAt = monsterClock + flightSeconds;
-    if (shot) shot.hit = true;
-    soundCue('hit', 0.48, sightAcross, 0.96 + Math.random() * 0.12, flightSeconds);
-    monsterScore++;
-    $('kills').textContent = String(monsterScore);
-    hitTime = monsterClock + 0.32 + flightSeconds;
-    hitAcross = sightAcross;
-    hitUp = sightUp;
-    state = '';
+    monsterHit(m, shot);
     break;
   }
 }
 function paintHit()
 {
-  if (hitTime <= monsterClock || hitTime - monsterClock > 0.32 || q < 0.9) return;
+  if (hitTime <= monsterClock || hitTime - monsterClock > 0.32 || (overheadHit ? q >= 0.68 : q < 0.9)) return;
   const progress = 1 - (hitTime - monsterClock) / 0.32;
   ctx.save();
   ctx.translate(w * (0.5 + 0.44 * hitAcross), h * (0.5 - 0.4 * hitUp));
@@ -4441,7 +4588,7 @@ function soundFrame()
   if (monsterClock >= nextCall)
   {
     nextCall = monsterClock + 2.4 + Math.random() * 2.2;
-    const nearby = monsters.filter(m => m.life && hypot(m.x - x, m.y - y) < 260 && clearView(m));
+    const nearby = monsters.filter(m => m.life && m.kind !== 'spider' && hypot(m.x - x, m.y - y) < 260 && clearView(m));
     if (nearby.length)
     {
       const m = nearby[floor(Math.random() * nearby.length)];
@@ -4476,7 +4623,7 @@ function firstMonsterContact(ax, ay, bx, by)
   for (const box of visibleMonsters)
   {
     if (!box.monster.life) continue;
-    const radius = clamp(min(box.width, box.height) * 0.04, 2, 6);
+    const radius = clamp(min(box.width, box.height) * 0.03, 1.5, 4);
     if (max(ax, bx) < box.left - radius || min(ax, bx) > box.left + box.width + radius || max(ay, by) < box.top - radius || min(ay, by) > box.top + box.height + radius) continue;
     const { canvas, mask } = box.frame;
     const steps = clamp(Math.ceil(hypot(bx - ax, by - ay) / radius), 1, 160);
@@ -4484,17 +4631,12 @@ function firstMonsterContact(ax, ay, bx, by)
     {
       const screenX = ax + ((bx - ax) * i) / steps,
         screenY = ay + ((by - ay) * i) / steps;
-      for (let j = 0; j < 5; j++)
+      const col = floor(((screenX - box.left) * canvas.width) / box.width),
+        row = floor(((screenY - box.top) * canvas.height) / box.height);
+      if (col >= 0 && row >= 0 && col < canvas.width && row < canvas.height && mask[(row * canvas.width + col) * 4 + 3])
       {
-        const px = screenX + (j === 1 ? radius : j === 2 ? -radius : 0);
-        const py = screenY + (j === 3 ? radius : j === 4 ? -radius : 0);
-        const col = floor(((px - box.left) * canvas.width) / box.width),
-          row = floor(((py - box.top) * canvas.height) / box.height);
-        if (col >= 0 && row >= 0 && col < canvas.width && row < canvas.height && mask[(row * canvas.width + col) * 4 + 3])
-        {
-          first = i / steps;
-          break;
-        }
+        first = i / steps;
+        break;
       }
     }
   }
@@ -4516,8 +4658,8 @@ function advanceSight(dt)
   let blend = 1;
   if (contact < 1)
   {
-    const drag = 1 - Math.exp(-dt / 0.24);
-    const maximumStep = min(w, h) * 0.53 * dt;
+    const drag = 1 - Math.exp(-dt / 2.4);
+    const maximumStep = min(w, h) * 0.053 * dt;
     blend = contact + min((1 - contact) * drag, maximumStep / distance);
   }
   sightAcross += (aimAcross - sightAcross) * blend;
@@ -4545,10 +4687,10 @@ function fireRound()
 function drawRounds()
 {
   while (rounds.length && monsterClock - rounds[0].start > 0.36) rounds.shift();
-  if (q < 0.9) return;
   const unit = min(w, h) / 330;
   for (const shot of rounds)
   {
+    if (shot.overhead ? q >= 0.68 : q < 0.9) continue;
     const age = monsterClock - shot.start,
       progress = clamp(age / flightSeconds, 0, 1);
     const dx = (shot.tx - shot.ox) * w,
