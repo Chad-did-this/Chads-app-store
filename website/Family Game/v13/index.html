@@ -1603,9 +1603,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
         </div>
         <div class="touchRow">
           <label for="touchSpeed">Touch sensitivity</label>
-          <output id="touchValue" for="touchSpeed">5%</output>
+          <output id="touchValue" for="touchSpeed">100%</output>
         </div>
-        <input id="touchSpeed" type="range" min="5" max="300" step="5" value="5" aria-label="Touch sensitivity">
+        <input id="touchSpeed" type="range" min="5" max="300" step="5" value="100" aria-label="Touch sensitivity">
         <button id="soloFireOption" type="button">Phone Solo · Auto Fire On</button>
       </div>
       <button class="fireOption" type="button" id="fireChoice">Auto Fire · Off</button>
@@ -5201,19 +5201,16 @@ try
 } catch
 {}
 
-// Phone Solo: degrees of horizontal turn per screen width in portrait.
-// The right end of the slider doubles that distance, independent of tilt.
-const baseSwipeDegrees = 108;
-const swipeSetting = 'fangRun.soloSwipeRange';
-const minSwipePercent = 5,
-  maxSwipePercent = 300;
-let swipeDegrees = baseSwipeDegrees;
+// Phone Solo: 100% means one screen pixel per finger pixel at the crosshair.
+// Use a separate preference because the previous slider measured turn angles.
+const swipeSetting = 'fangRun.soloScreenPercent';
+const defaultSwipePercent = 100;
+let swipeScale = 1;
 function setTouchSpeed(percent, save = true)
 {
-  if (!Number.isFinite(percent) || percent < minSwipePercent || percent > maxSwipePercent) percent = minSwipePercent;
+  if (!Number.isFinite(percent) || percent < 5 || percent > 300) percent = defaultSwipePercent;
   percent = round(percent / 5) * 5;
-  const position = (percent - minSwipePercent) / (maxSwipePercent - minSwipePercent);
-  swipeDegrees = baseSwipeDegrees * (1 + position);
+  swipeScale = percent / 100;
   $('touchSpeed').value = String(percent);
   $('touchValue').textContent = percent + '%';
   if (save)
@@ -5231,7 +5228,7 @@ try
   setTouchSpeed(Number(localStorage.getItem(swipeSetting)), false);
 } catch
 {
-  setTouchSpeed(minSwipePercent, false);
+  setTouchSpeed(defaultSwipePercent, false);
 }
 
 function phoneLabels()
@@ -5470,18 +5467,21 @@ function advanceSwipeAim(dt, finish = false)
     dy = finger.goalY - finger.y;
   if (dx === 0 && dy === 0) return;
 
-  const span = max(220, min(innerWidth, innerHeight));
-  const rate = (swipeDegrees * PI) / (180 * span);
+  // Match the first-person projection in draw(), even during the opening zoom.
+  // Touch coordinates are CSS pixels; the canvas can render at a lower resolution.
+  const focalLength = min(w * 0.97, h * 0.93);
+  const horizontalRate = (swipeScale * (w / innerWidth)) / focalLength;
+  const verticalRate = (swipeScale * (h / innerHeight)) / focalLength;
   // A 22 ms filter softens small corrections. Keep fast turns within
   // 1% of the screen of the finger, then stop outright on release.
   const remaining = finish ? 0 : Math.exp(-dt / 0.022);
-  const limit = span * 0.01;
+  const limit = min(innerWidth, innerHeight) * 0.01;
   const lagX = abs(dx) < 0.02 ? 0 : clamp(dx * remaining, -limit, limit);
   const lagY = abs(dy) < 0.02 ? 0 : clamp(dy * remaining, -limit, limit);
   finger.x = finger.goalX - lagX;
   finger.y = finger.goalY - lagY;
-  yaw = wrapTurn(yaw + (dx - lagX) * rate);
-  pitch = clamp(pitch + (dy - lagY) * rate * 0.65, -0.88, 0.98);
+  yaw = wrapTurn(yaw + (dx - lagX) * horizontalRate);
+  pitch = clamp(pitch + (dy - lagY) * verticalRate, -0.88, 0.98);
 }
 
 function releasePhone(event)
