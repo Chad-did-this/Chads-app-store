@@ -3085,6 +3085,11 @@ function update(dt)
   soundFrame();
   moveMonsters(dt);
   checkHealth();
+  if (phoneSolo && swipeTouch)
+  {
+    if (!health) stopLooking();
+    else if (target && !usePhoneTilt) advanceSwipeAim(dt);
+  }
   if (!health) return;
   amount = clamp(amount+(target?1:-1)*dt*1.45, 0, 1);
   // A finger on the map can point independently of the walking stick.
@@ -5196,20 +5201,19 @@ try
 } catch
 {}
 
-// Phone Solo: the slider doubles swipe speed from left to right.
-// Use a new scale so an old saved 300% starts at the left, not the right.
-const halfTurnFraction = 0.2;
+// Phone Solo: degrees of horizontal turn per screen width in portrait.
+// The right end of the slider doubles that distance, independent of tilt.
+const baseSwipeDegrees = 108;
 const swipeSetting = 'fangRun.soloSwipeRange';
 const minSwipePercent = 5,
   maxSwipePercent = 300;
-const baseSwipeSpeed = 0.375;
-let touchSpeed = baseSwipeSpeed;
+let swipeDegrees = baseSwipeDegrees;
 function setTouchSpeed(percent, save = true)
 {
   if (!Number.isFinite(percent) || percent < minSwipePercent || percent > maxSwipePercent) percent = minSwipePercent;
   percent = round(percent / 5) * 5;
   const position = (percent - minSwipePercent) / (maxSwipePercent - minSwipePercent);
-  touchSpeed = baseSwipeSpeed * (1 + position);
+  swipeDegrees = baseSwipeDegrees * (1 + position);
   $('touchSpeed').value = String(percent);
   $('touchValue').textContent = percent + '%';
   if (save)
@@ -5418,10 +5422,11 @@ function pressPhone(event)
     walkTouch = beginStick(event, control, 'phoneThumb');
     updateStick(walkTouch, event);
   }
-  if (part === 'look')
+  if (part === 'look' && health)
   {
-    swipeTouch = { id, x: event.clientX, y: event.clientY, pointing: false };
-    if (!target && health) pointOnMap(event);
+    const { clientX, clientY } = event;
+    swipeTouch = { id, x: clientX, y: clientY, goalX: clientX, goalY: clientY, dragging: false, pointing: false };
+    if (!target) pointOnMap(event);
   }
   if (part === 'phoneShot') applyKey('Space', true);
   if (part === 'phoneSwitch') applyKey('KeyE', true);
@@ -5446,14 +5451,37 @@ function dragPhone(event)
   if (swipeTouch?.id !== event.pointerId || !health) return;
   if (!target) return pointOnMap(event);
   if (usePhoneTilt) return;
-  const dx = event.clientX - swipeTouch.x,
-    dy = event.clientY - swipeTouch.y;
-  swipeTouch.x = event.clientX;
-  swipeTouch.y = event.clientY;
-  const halfTurnPixels = halfTurnFraction * max(220, min(innerWidth, innerHeight));
-  const rate = (touchSpeed * PI) / halfTurnPixels;
-  yaw = wrapTurn(yaw + dx * rate);
-  pitch = clamp(pitch + dy * rate * 0.65, -0.88, 0.98);
+  // Ignore the slight wobble of a tap, then allow subpixel adjustments.
+  const finger = swipeTouch;
+  if (!finger.dragging && hypot(event.clientX - finger.x, event.clientY - finger.y) < 1) return;
+  finger.dragging = true;
+  finger.goalX = event.clientX;
+  finger.goalY = event.clientY;
+}
+
+// Sample the latest touch once per frame. Smooth each axis separately so a
+// quick sideways swipe cannot magnify vertical jitter. No swipe acceleration.
+function advanceSwipeAim(dt, finish = false)
+{
+  const finger = swipeTouch;
+  if (!finger?.dragging || !target || usePhoneTilt || !health || document.hidden) return;
+  if (!finish && dt <= 0) return;
+  const dx = finger.goalX - finger.x,
+    dy = finger.goalY - finger.y;
+  if (dx === 0 && dy === 0) return;
+
+  const span = max(220, min(innerWidth, innerHeight));
+  const rate = (swipeDegrees * PI) / (180 * span);
+  // A 22 ms filter softens small corrections. Keep fast turns within
+  // 1% of the screen of the finger, then stop outright on release.
+  const remaining = finish ? 0 : Math.exp(-dt / 0.022);
+  const limit = span * 0.01;
+  const lagX = abs(dx) < 0.02 ? 0 : clamp(dx * remaining, -limit, limit);
+  const lagY = abs(dy) < 0.02 ? 0 : clamp(dy * remaining, -limit, limit);
+  finger.x = finger.goalX - lagX;
+  finger.y = finger.goalY - lagY;
+  yaw = wrapTurn(yaw + (dx - lagX) * rate);
+  pitch = clamp(pitch + (dy - lagY) * rate * 0.65, -0.88, 0.98);
 }
 
 function releasePhone(event)
@@ -5471,7 +5499,11 @@ function releasePhone(event)
   if (swipeTouch?.id === id)
   {
     // A fast flick can end before the last pointermove reaches the game.
-    if (target && event.type === 'pointerup') dragPhone(event);
+    if (target && event.type === 'pointerup')
+    {
+      dragPhone(event);
+      advanceSwipeAim(0, true);
+    }
     swipeTouch = null;
   }
   return true;
