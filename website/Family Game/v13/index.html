@@ -804,6 +804,44 @@ body {
   }
 }
 
+#tally {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 11px/16px system-ui;
+  letter-spacing: 1px;
+  background: #0f2525de;
+  padding: 8px 12px;
+  border-radius: 6px;
+  box-shadow: 0 2px #001b1f55;
+}
+#tally b {
+  font: bold 16px/16px monospace;
+  color: #ffc571;
+}
+@media (max-width: 430px) {
+  #tally {
+    font-size: 10px;
+    padding: 7px;
+    gap: 5px;
+  }
+  header,
+  #comp {
+    padding: 7px;
+    font-size: 10px;
+  }
+  header {
+    left: 9px;
+  }
+  #comp {
+    right: 9px;
+  }
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -984,6 +1022,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     </header>
 
     <div id="comp"></div>
+    <div id="tally">KILLS <b id="kills">0</b></div>
   </main>
 
 <script>
@@ -2308,6 +2347,7 @@ function clearAt(u, v)
 function update(dt)
 {
   advanceHeading(dt);
+  moveMonsters(dt);
   amount = clamp(amount+(target?1:-1)*dt*1.45, 0, 1);
   if (!fingers.size && !hasSignal) yaw+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*2*dt;
   let a = (keys.KeyD?1:0)-(keys.KeyA?1:0), b = (keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0), n = hypot(a, b);
@@ -2644,9 +2684,15 @@ function draw()
     list.push({o, D:D-(o.type==='roof'?(eye+dist*sp < o.z?-1:1)*(.5*(abs(sa)*o.w+abs(ca)*o.h)+1):0)})
   }
 
+  addMonstersToScene(list);
   list.sort((a, b) => b.D-a.D);
-  for (let {o} of list)
+  for (let {o,monster} of list)
   {
+    if (monster)
+    {
+      paintMonster(monster);
+      continue;
+    }
     if (o.img)
     {
       let [r, u, d] = project(o.x, o.y);
@@ -2661,6 +2707,7 @@ function draw()
 
   if (q < .68)drawSoldier(yaw-a);
   sight();
+  paintHit();
   let deg = (round(yaw*180/PI)%360+360)%360;
   $('comp').textContent = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][round(deg/45)%8]+'  '+String(deg).padStart(3, '0')+'°';
 }
@@ -2672,7 +2719,7 @@ function tick(ms)
   if (view !== 'game') return;
   update(min(.042, (ms-last)/1000));
   last = ms;
-  let v = [x, y, yaw, pitch, amount, w, h, aimAcross, aimUp, edgeRate, moving?clock:0].join(',');
+  let v = [x, y, yaw, pitch, amount, w, h, aimAcross, aimUp, edgeRate, monsterTick, moving?clock:0].join(',');
   if (v!==state)
   {
     draw();
@@ -2861,6 +2908,337 @@ function animateMenu(ms)
 }
 
 // ======================================================
+// MONSTERS / ORIGINAL PIXEL ART
+// 1. Paint both halves of each creature from a small palette.
+// 2. Cache the wing beats and footfalls on the display only.
+// 3. Use each frame's opaque pixels for the crosshair check.
+// ======================================================
+let monsterFrames = null;
+let monsters = [],
+  monsterClock = 0,
+  monsterScore = 0,
+  monsterTick = 0;
+let hitTime = 0,
+  hitAcross = 0,
+  hitUp = 0;
+function creatureFrame(kind, step)
+{
+  const bat = kind === 'bat';
+  const canvas = surface(bat ? 54 : 38, bat ? 34 : 42);
+  const pen = canvas.getContext('2d'),
+    half = canvas.width / 2;
+  const colors = bat
+    ? ['#160e2b', '#36214e', '#56316e', '#9450a5', '#cc7abc', '#58254f', '#a73564', '#ec596c', '#ff9859', '#ffe57a', '#fff4ce', '#131027', '#79ede6']
+    : ['#191326', '#3a1d33', '#69283a', '#b0403a', '#e6683c', '#863840', '#bf563f', '#fe9954', '#c18b73', '#ffdf99', '#fff4d4', '#1d1727', '#83ffcb'];
+  function bar(dx, dy, width, height, tone)
+  {
+    pen.fillStyle = colors[tone];
+    pen.fillRect(half + dx, dy, width, height);
+    pen.fillRect(half - dx - width, dy, width, height);
+  }
+  function stripe(y, offset, tones)
+  {
+    for (let n = 0; n < tones.length; n++) bar(offset + n, y, 1, 1, parseInt(tones[n], 16));
+  }
+  const bounce = [0, 1, 2, 1, 0, 1, 2, 1][step];
+  if (bat)
+  {
+    // Arched wing ribs, translucent-looking red membranes and hooked tips.
+    const beat = [-11, -8, -2, 6, 11, 7, 1, -7][step];
+    for (let i = 0; i < 19; i++)
+    {
+      const k = i / 18,
+        dx = 7 + i,
+        top = round(15 + beat * k - 4 * sin(k * PI));
+      const depth = round((1 - k) * 8 + 5 * abs(cos(k * PI * 2.5)) + 1);
+      bar(dx, top, 1, depth + 1, 0);
+      bar(dx, top + 1, 1, depth - 1, 2);
+      if (depth > 4) bar(dx, top + 3, 1, depth - 4, 6);
+      if (depth > 6) bar(dx, top + 4, 1, depth - 6, 7);
+      if (i % 7 === 0) bar(dx, top + 2, 1, depth - 2, 1);
+      bar(dx, top + 1, 1, 1, i < 13 ? 4 : 3);
+    }
+    bar(1, 20, 5, 6, 0);
+    bar(2, 24, 2, 4, 1);
+    bar(3, 27, 2, 2, 0);
+    bar(0, 21, 4, 4, 2);
+    bar(0, 22, 2, 2, 3);
+    const rows = [
+      '........0',
+      '.......00',
+      '......030',
+      '.....0340',
+      '....03420',
+      '000003620',
+      '333324620',
+      '443332520',
+      '3332322210',
+      '2222222210',
+      '222111110',
+      '110000010',
+      '100998100',
+      '109aa900',
+      '00998010',
+      '211110210',
+      '30000030',
+      '0aa0500',
+      '0aa0500',
+      '.0a000',
+      '..000'
+    ];
+    rows.forEach((row, y) =>
+    {
+      for (let j = 0; j < row.length; j++) if (row[j] !== '.') bar(j, y + 4 + bounce, 1, 1, parseInt(row[j], 16));
+    });
+    bar(0, 19 + bounce, 2, 1, 1);
+    bar(0, 18 + bounce, 1, 1, 7);
+  } else
+  {
+    // Horns, plated shoulders, a bright eye slit and heavy boots.
+    for (const sign of [-1, 1])
+    {
+      const x = half + (sign === 1 ? 2 : -10),
+        lift = round(max(0, sign * sin((step * PI) / 4)) * 3);
+      pen.fillStyle = colors[0];
+      pen.fillRect(x, 28, 8, 12 - lift);
+      pen.fillStyle = colors[2];
+      pen.fillRect(x + 1, 29, 6, 7 - lift);
+      pen.fillStyle = colors[3];
+      pen.fillRect(x + 2, 30, 4, 3);
+      pen.fillStyle = colors[0];
+      pen.fillRect(x + (sign === 1 ? 0 : -2), 36 - lift, 10, 5);
+      pen.fillStyle = colors[1];
+      pen.fillRect(x + (sign === 1 ? 1 : -1), 37 - lift, 8, 3);
+      pen.fillStyle = colors[9];
+      pen.fillRect(x + (sign === 1 ? 6 : -1), 38 - lift, 2, 2);
+    }
+    const y = bounce;
+    bar(0, 16 + y, 13, 11, 0);
+    bar(0, 21 + y, 10, 10, 0);
+    bar(0, 18 + y, 10, 7, 3);
+    bar(0, 24 + y, 8, 5, 2);
+    bar(0, 26 + y, 6, 2, 1);
+    bar(0, 25 + y, 2, 3, 7);
+    bar(7, 15 + y, 9, 9, 0);
+    bar(11, 20 + y, 6, 12, 0);
+    bar(10, 26 + y, 8, 7, 0);
+    bar(8, 16 + y, 7, 6, 3);
+    bar(10, 16 + y, 4, 2, 4);
+    bar(9, 17 + y, 3, 1, 7);
+    bar(12, 23 + y, 4, 6, 2);
+    bar(12, 25 + y, 4, 2, 4);
+    bar(11, 28 + y, 6, 3, 1);
+    bar(11, 31 + y, 2, 3, 9);
+    bar(15, 31 + y, 2, 2, 8);
+    const rows = [
+      '..........00',
+      '.........0a0',
+      '........0aa0',
+      '...000000990',
+      '000344300980',
+      '344777430880',
+      '44344333420',
+      '3323322220',
+      '2322222230',
+      '2211111120',
+      '1000000010',
+      '10cccc010',
+      '10caa0010',
+      '110001220',
+      '222233320',
+      '300000230',
+      '20a00a00',
+      '20a55a00',
+      '11000010',
+      '0222220',
+      '..0000'
+    ];
+    rows.forEach((row, n) =>
+    {
+      for (let j = 0; j < row.length; j++) if (row[j] !== '.') bar(j, n + 1 + y, 1, 1, parseInt(row[j], 16));
+    });
+    stripe(25 + y, 0, '7743221');
+  }
+  return { canvas, mask: pen.getImageData(0, 0, canvas.width, canvas.height).data };
+}
+
+// ======================================================
+// PLACE MONSTERS ON THE SAME MAP IN BOTH CAMERA VIEWS
+// ======================================================
+function startMonsters()
+{
+  if (!monsterFrames)
+  {
+    monsterFrames = {};
+    for (const type of ['bat', 'brute']) monsterFrames[type] = Array.from({ length: 8 }, (_, i) => creatureFrame(type, i));
+  }
+  monsters = [];
+  monsterClock = monsterTick = monsterScore = hitTime = 0;
+  $('kills').textContent = '0';
+  function spawn(kind, X, Y)
+  {
+    if (!clearAt(X, Y) || monsters.some(m => hypot(m.x - X, m.y - Y) < 46)) return false;
+    const bat = kind === 'bat';
+    monsters.push({ kind, x: X, y: Y, homeX: X, homeY: Y, phase: monsters.length * 2.4, life: 1, returnAt: 0, width: bat ? 43 : 36, height: bat ? 27 : 40 });
+    return true;
+  }
+  spawn('bat', 2243, 309);
+  spawn('brute', 2179, 334);
+  spawn('brute', 2311, 322);
+  spawn('bat', 2195, 524);
+  spawn('brute', 2341, 445);
+  const random = seededRandom(207);
+  for (const building of mapObjects.filter(o => o.type === 'house'))
+  {
+    const [doorX, doorY] = building.entry;
+    const direction = (building.doorSide * PI) / 2;
+    spawn('bat', doorX + sin(direction) * 56, doorY - cos(direction) * 56);
+  }
+  for (let attempt = 0; attempt < 200 && monsters.length < 26; attempt++)
+  {
+    const X = 90 + random() * (W - 180),
+      Y = 90 + random() * (H - 180);
+    if (hypot(X - 2243, Y - 411) > 270 && !mapObjects.some(o => o.type === 'house' && X > o.x && X < o.x + o.w && Y > o.y && Y < o.y + o.h)) spawn(attempt % 2 ? 'bat' : 'brute', X, Y);
+  }
+}
+
+// A clear segment prevents both spotting and hits through solid cover.
+function clearView(monster)
+{
+  const dx = monster.x - x,
+    dy = monster.y - y;
+  for (const obstacle of solids)
+  {
+    const left = obstacle.x - x,
+      top = obstacle.y - y,
+      right = left + obstacle.w,
+      bottom = top + obstacle.h;
+    if (max(0, dx) < left || min(0, dx) > right || max(0, dy) < top || min(0, dy) > bottom) continue;
+    const a = left / (dx || 1e-9),
+      b = right / (dx || 1e-9),
+      c = top / (dy || 1e-9),
+      d = bottom / (dy || 1e-9);
+    if (max(0, min(a, b), min(c, d)) <= min(1, max(a, b), max(c, d))) return false;
+  }
+  return true;
+}
+function moveMonsters(dt)
+{
+  monsterClock += dt;
+  monsterTick = floor(monsterClock * (lightweight ? 20 : 30));
+  for (const m of monsters)
+  {
+    const range = hypot(m.x - x, m.y - y);
+    if (!m.life)
+    {
+      if (monsterClock > m.returnAt && hypot(m.homeX - x, m.homeY - y) > 68)
+      {
+        m.x = m.homeX;
+        m.y = m.homeY;
+        m.life = 1;
+      }
+      continue;
+    }
+    if (range > 420 || range < 0.1 || !clearView(m)) continue;
+    const bat = m.kind === 'bat';
+    const speed = bat ? 42 : 28;
+    const desired = bat ? 86 : 76;
+    const step = clamp(range - desired, -speed * dt, speed * dt);
+    const side = sin(monsterClock * 1.35 + m.phase) * (m.phase === 0 ? 2 : bat ? 14 : 6) * dt;
+    const X = m.x + ((x - m.x) * step + (y - m.y) * side) / range;
+    const Y = m.y + ((y - m.y) * step - (x - m.x) * side) / range;
+    if (monsters.some(other => other !== m && other.life && hypot(X - other.x, Y - other.y) < 36)) continue;
+    if (clearAt(X, m.y)) m.x = X;
+    if (clearAt(m.x, Y)) m.y = Y;
+  }
+}
+
+// ======================================================
+// DRAW MONSTERS AND CHECK WHAT THE CROSSHAIR ACTUALLY COVERS
+// 1. Reuse the world camera and depth order, including buildings.
+// 2. Save just the visible sprite rectangles for the next shot.
+// 3. Space hits the nearest painted pixel, never an empty corner.
+// ======================================================
+let visibleMonsters = [];
+function addMonstersToScene(list)
+{
+  visibleMonsters = [];
+  for (const monster of monsters)
+  {
+    const dx = monster.x - x,
+      dy = monster.y - y;
+    if (!monster.life || hypot(dx, dy) > 650) continue;
+    if (q > 0.9 && !clearView(monster)) continue;
+    list.push({ monster, D: dx * sa - dy * ca });
+  }
+}
+function paintMonster(m)
+{
+  const bat = m.kind === 'bat';
+  const t = monsterClock + m.phase;
+  const [r, u, d] = project(m.x, m.y, bat ? 34 + sin(t * 3) * (m.phase === 0 ? 1.5 : 3) : 20);
+  if (d < 9) return;
+  const scale = f / d;
+  const width = scale * m.width,
+    height = scale * m.height;
+  const center = w / 2 + r * scale,
+    level = mid + u * scale;
+  if (center + width * 0.5 < 0 || center - width * 0.5 > w || level + height * 0.5 < 0 || level - height * 0.5 > h) return;
+  const [groundX, groundY, depth] = project(m.x, m.y);
+  if (depth > 5)
+  {
+    const radius = (m.width * 0.32 * f) / depth;
+    ellipse(ctx, '#13162c60', w / 2 + (groundX * f) / depth, mid + (groundY * f) / depth, radius, radius * (0.14 + 0.26 * (1 - q)));
+  }
+  const frame = monsterFrames[m.kind][floor(t * (bat ? 18 : 9)) % 8];
+  const box = { monster: m, frame, left: center - width / 2, top: level - height / 2, width, height };
+  ctx.drawImage(frame.canvas, box.left, box.top, width, height);
+  visibleMonsters.push(box);
+}
+function shootMonster()
+{
+  if (view !== 'game' || !target || q < 0.9) return;
+  const shotX = w * (0.5 + 0.44 * aimAcross),
+    shotY = h * (0.5 - 0.4 * aimUp);
+  for (let i = visibleMonsters.length - 1; i >= 0; i--)
+  {
+    const box = visibleMonsters[i],
+      m = box.monster;
+    if (!m.life) continue;
+    const { canvas, mask } = box.frame;
+    const column = floor(((shotX - box.left) * canvas.width) / box.width);
+    const row = floor(((shotY - box.top) * canvas.height) / box.height);
+    if (column < 0 || column >= canvas.width || row < 0 || row >= canvas.height) continue;
+    if (mask[4 * (row * canvas.width + column) + 3] === 0 || !clearView(m)) continue;
+    m.life = 0;
+    m.returnAt = monsterClock + 9;
+    monsterScore++;
+    $('kills').textContent = String(monsterScore);
+    hitTime = monsterClock + 0.32;
+    hitAcross = aimAcross;
+    hitUp = aimUp;
+    state = '';
+    break;
+  }
+}
+function paintHit()
+{
+  if (hitTime <= monsterClock || q < 0.9) return;
+  const progress = 1 - (hitTime - monsterClock) / 0.32;
+  ctx.save();
+  ctx.translate(w * (0.5 + 0.44 * hitAcross), h * (0.5 - 0.4 * hitUp));
+  ctx.globalAlpha = 1 - progress;
+  const unit = min(w, h) / 300;
+  for (let n = 0; n < 12; n++)
+  {
+    const a = (n * PI) / 6 + 0.32,
+      d = (9 + progress * (n % 2 ? 31 : 21)) * unit;
+    rect(ctx, n % 2 ? '#fffac2' : '#ff813f', d * cos(a), d * sin(a), unit * 3, unit * 3);
+  }
+  ctx.restore();
+}
+
+// ======================================================
 // LOBBY AND CONTROLS
 // 1. Choose one Host (the screen) and one Player (the phone).
 // 2. The Host handles the keyboard. The Player aims.
@@ -2928,6 +3306,7 @@ function screen(name)
   if (game)
   {
     prepareWorld();
+    startMonsters();
     resize();
     gameFrame = requestAnimationFrame(tick);
     state = '';
@@ -2958,7 +3337,7 @@ function startSession()
   screen('game');
 }
 
-// Space checks the trigger input. No combat or hit detection yet.
+// Space fires once per press. Show a muzzle flash on both hits and misses.
 function flash()
 {
   $('hit').hidden = false;
@@ -2968,7 +3347,7 @@ function flash()
 
 // ======================================================
 // HOST KEYBOARD
-// 1. WASD moves the soldier. E changes views. Space tests fire.
+// 1. WASD moves the soldier. E changes views. Space shoots.
 // 2. Only the screen running the game handles keyboard events.
 // 3. Aim messages from the phone never overwrite held keys.
 // ======================================================
@@ -2985,6 +3364,7 @@ function applyKey(key, down)
   else if (key === 'Space')
   {
     acceptedShots++;
+    shootMonster();
     flash();
   } else keys[key] = true;
 }
