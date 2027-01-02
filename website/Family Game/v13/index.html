@@ -5311,7 +5311,9 @@ function setTouchSpeed(percent, save = true)
 {
   if (!Number.isFinite(percent) || percent < 5 || percent > 100) percent = defaultSwipePercent;
   percent = round(percent / 5) * 5;
-  swipeScale = percent / 100;
+  // Tune the 45% notch without changing the saved slider position.
+  const response = percent === 45 ? 1.1 : 1;
+  swipeScale = (percent / 100) * response;
   $('touchSpeed').value = String(percent);
   $('touchValue').textContent = percent + '%';
   if (save)
