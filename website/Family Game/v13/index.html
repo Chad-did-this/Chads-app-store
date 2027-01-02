@@ -1043,6 +1043,78 @@ body.holding #controller #padCenter.ready #motionInfo {
   }
 }
 
+.matchOptions {
+  margin: 8px 0 12px;
+}
+#front .matchOptions p {
+  margin: 4px 0 12px;
+  font-size: 13px;
+}
+#front .fireOption {
+  width: 100%;
+  font-size: 19px;
+}
+#front #joinFire {
+  margin: 8px 0 0;
+}
+#front button[data-enabled="yes"] {
+  color: #0e1823;
+  background: #ffb256;
+  border-color: #ffcf87;
+}
+.spawnTitle,
+.spawnButtons {
+  display: flex;
+  justify-content: space-between;
+  gap: 7px;
+  align-items: center;
+  margin: 7px 0;
+}
+#population {
+  font-size: 14px;
+  color: var(--gold);
+}
+#front .spawnButtons button {
+  flex: 1;
+  padding: 6px;
+  min-width: 0;
+}
+#front #tuning {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-height: 520px) and (min-width: 630px) {
+  #front #tuning {
+    width: min(94vw, 760px);
+    padding: 12px 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+    align-items: center;
+  }
+  #front #tuning > * {
+    grid-column: 1;
+  }
+  #front #tuning .matchOptions {
+    grid-column: 2;
+    grid-row: 1/6;
+    margin: 0;
+  }
+  #front #tuning #soundToggle {
+    grid-column: 2;
+    grid-row: 6;
+    width: 100%;
+  }
+  #front #tuning #phoneTest {
+    width: 100%;
+    grid-row: 6;
+  }
+  #front #tuning .nav {
+    grid-column: 1/3;
+    grid-row: 7;
+  }
+}
+
 </style>
 
 <!-- PeerJS: room setup and direct connection -->
@@ -1119,6 +1191,17 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
       <button type="button" id="faster" aria-label="Increase sensitivity">+</button>
     </div>
     <p id="speedHint">Higher sensitivity needs less tilt. Aim with the top edge of the phone.</p>
+    <div class="matchOptions">
+      <button class="fireOption" type="button" id="fireChoice">Auto Fire · Off</button>
+      <p>Hold your aim on a monster to fire. No auto-aim.</p>
+      <div class="spawnTitle">Spawn Amount <span id="population"></span></div>
+      <div class="spawnButtons" role="group" aria-label="Spawn amount">
+        <button type="button" id="spawn1">1</button>
+        <button type="button" id="spawn2">2</button>
+        <button type="button" id="spawn3">3</button>
+        <button type="button" id="spawn4">4</button>
+      </div>
+    </div>
     <button id="soundToggle" type="button">Sound · On [M]</button>
     <button id="phoneTest" type="button">Phone Test <span>1:1 ▸</span></button>
     <div class="nav">
@@ -1191,6 +1274,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     <button id="copyCode" class="action" hidden>Copy code</button>
     <form id="pinForm" hidden>
       <input id="pin" aria-label="Six-digit game code" inputmode="numeric" autocomplete="off" enterkeyhint="go" maxlength="6" placeholder="000000" required pattern="[0-9]{6}">
+      <button type="button" id="joinFire" class="fireOption">Auto Fire · Off</button>
       <button id="joinNow" type="submit" class="action" disabled>Join game</button>
     </form>
     <p id="notice" role="status"></p>
@@ -2951,6 +3035,7 @@ function tick(ms)
     state = v
   }
 
+  checkAutoFire();
   gameFrame = requestAnimationFrame(tick);
 }
 
@@ -3389,7 +3474,20 @@ function startMonsters()
   {
     if (!clearAt(X, Y) || monsters.some(m => hypot(m.x - X, m.y - Y) < 46)) return false;
     const bat = kind === 'bat';
-    monsters.push({ kind, x: X, y: Y, homeX: X, homeY: Y, phase: monsters.length * 2.4, life: 1, returnAt: 0, width: kind === 'spider' ? 86 : bat ? 43 : 36, height: kind === 'spider' ? 43 : bat ? 27 : 40 });
+    monsters.push({
+      kind,
+      x: X,
+      y: Y,
+      homeX: X,
+      homeY: Y,
+      phase: monsters.length * 2.4,
+      life: hitsRequired[kind],
+      lift: 0,
+      crouch: 0,
+      returnAt: 0,
+      width: kind === 'spider' ? 86 : bat ? 43 : 36,
+      height: kind === 'spider' ? 43 : bat ? 27 : 40
+    });
     return true;
   }
   spawn('bat', 2243, 309);
@@ -3411,6 +3509,7 @@ function startMonsters()
       Y = 90 + random() * (H - 180);
     if (hypot(X - 2243, Y - 411) > 270 && !mapObjects.some(o => o.type === 'house' && X > o.x && X < o.x + o.w && Y > o.y && Y < o.y + o.h)) spawn(attempt % 2 ? 'bat' : 'brute', X, Y);
   }
+  addGroups(spawn, random);
 }
 
 // A clear segment prevents both spotting and hits through solid cover.
@@ -3437,6 +3536,7 @@ function moveMonsters(dt)
 {
   monsterClock += dt;
   monsterTick = floor(monsterClock * (lightweight ? 20 : 30));
+  const activeBats = chooseBats();
   for (const m of monsters)
   {
     const range = hypot(m.x - x, m.y - y);
@@ -3446,11 +3546,40 @@ function moveMonsters(dt)
       {
         m.x = m.homeX;
         m.y = m.homeY;
-        m.life = 1;
+        m.life = hitsRequired[m.kind];
+        m.lift = m.crouch = 0;
       }
       continue;
     }
-    if (range > 420 || range < 0.1 || !clearView(m)) continue;
+    if (m.kind === 'spider')
+    {
+      if (m === attacker)
+      {
+        spiderLeap(m);
+        continue;
+      }
+      m.lift = m.crouch = 0;
+    }
+    if (range > 420 || !clearView(m)) continue;
+    if (range < 0.1)
+    {
+      if (m.kind === 'spider' && clearAt(m.x, m.y + 1)) m.y++;
+      continue;
+    }
+    if (m.kind === 'bat' && !activeBats.includes(m))
+    {
+      if (range < 230)
+      {
+        const X = m.x + ((m.x - x) / range) * 45 * dt,
+          Y = m.y + ((m.y - y) / range) * 45 * dt;
+        if (clearAt(X, Y))
+        {
+          m.x = X;
+          m.y = Y;
+        }
+      }
+      continue;
+    }
     const bat = m.kind === 'bat';
     const lunging = m === attacker && monsterClock - rushStart >= rushWarning;
     const spider = m.kind === 'spider';
@@ -3473,7 +3602,7 @@ function moveMonsters(dt)
 // 3. Keep the tracer aligned with the drawn arrow through impact.
 // ======================================================
 let overheadHit = false;
-function shootAlongArrow()
+function shootAlongArrow(checkOnly = false)
 {
   const [r, u, d] = project(x, y);
   const size = (55 * f) / d;
@@ -3506,6 +3635,7 @@ function shootAlongArrow()
     nearest = m;
     travel = ahead;
   }
+  if (checkOnly) return nearest;
   const barrel = min(size * 0.58, travel * 0.42);
   const shot = { start: monsterClock, overhead: true, ox: (originX + dx * barrel) / w, oy: (originY + dy * barrel) / h, tx: (originX + dx * travel) / w, ty: (originY + dy * travel) / h, hit: false };
   rounds.push(shot);
@@ -3515,16 +3645,21 @@ function shootAlongArrow()
 }
 function monsterHit(monster, shot)
 {
-  monster.life = 0;
-  monster.returnAt = monsterClock + 9;
-  monster.fadeAt = monsterClock + flightSeconds;
+  if (!monster.life) return;
+  monster.life--;
+  monster.hitAt = monsterClock;
+  if (!monster.life)
+  {
+    monster.returnAt = monsterClock + respawnDelay[monster.kind];
+    monster.fadeAt = monsterClock + flightSeconds;
+    monsterScore++;
+    $('kills').textContent = String(monsterScore);
+  }
   if (shot) shot.hit = true;
   overheadHit = Boolean(shot?.overhead);
   hitAcross = overheadHit ? (shot.tx - 0.5) / 0.44 : sightAcross;
   hitUp = overheadHit ? (0.5 - shot.ty) / 0.4 : sightUp;
   soundCue('hit', 0.48, clamp(hitAcross, -1, 1), 0.96 + Math.random() * 0.12, flightSeconds);
-  monsterScore++;
-  $('kills').textContent = String(monsterScore);
   hitTime = monsterClock + 0.32 + flightSeconds;
   state = '';
 }
@@ -3570,6 +3705,7 @@ function checkHealth()
       {
         m.x = m.homeX;
         m.y = m.homeY;
+        m.lift = m.crouch = 0;
       }
     }
     return;
@@ -3588,18 +3724,26 @@ function checkHealth()
     choices.sort((a, b) => hypot(a.x - x, a.y - y) - hypot(b.x - x, b.y - y));
     attacker = choices[0];
     rushStart = monsterClock;
+    if (attacker.kind === 'spider')
+    {
+      attacker.takeX = attacker.x;
+      attacker.takeY = attacker.y;
+      attacker.landX = x;
+      attacker.landY = y;
+      attacker.blocked = false;
+    }
     if (attacker.kind !== 'spider') soundCue(attacker.kind, 0.34, 0, 1.12);
     return;
   }
   const m = attacker;
-  if (!m.life || !clearView(m) || hypot(m.x - x, m.y - y) > 150)
+  if (!m.life || (m.kind !== 'spider' && (!clearView(m) || hypot(m.x - x, m.y - y) > 150)))
   {
     attacker = null;
     nextRush = monsterClock + rushRecovery;
     return;
   }
   if (monsterClock - rushStart < rushImpact) return;
-  if (hypot(m.x - x, m.y - y) < 49)
+  if (hypot(m.x - x, m.y - y) < (m.kind === 'spider' ? 32 : 49) && clearView(m) && !m.blocked)
   {
     health = max(0, health - monsterDamage[m.kind]);
     hurtUntil = monsterClock + 0.32;
@@ -3763,11 +3907,12 @@ function paintMonster(m)
 {
   const bat = m.kind === 'bat';
   const t = monsterClock + m.phase;
-  const [r, u, d] = project(m.x, m.y, bat ? 34 + sin(t * 3) * (m.phase === 0 ? 1.5 : 3) : m.height / 2);
+  const bodyHeight = m.height * (1 - (m.crouch || 0) * 0.34);
+  const [r, u, d] = project(m.x, m.y, bat ? 34 + sin(t * 3) * (m.phase === 0 ? 1.5 : 3) : bodyHeight / 2 + (m.lift || 0));
   if (d < 9) return;
   const scale = f / d;
   const width = scale * m.width,
-    height = scale * m.height;
+    height = scale * bodyHeight;
   const center = w / 2 + r * scale,
     level = mid + u * scale;
   if (center + width * 0.5 < 0 || center - width * 0.5 > w || level + height * 0.5 < 0 || level - height * 0.5 > h) return;
@@ -3792,6 +3937,12 @@ function paintMonster(m)
     ctx.fillText('!', center, above + marker * 0.34);
     ctx.restore();
   }
+  if (m.life > 0 && m.life < hitsRequired[m.kind] && monsterClock - m.hitAt < 2)
+  {
+    const n = hitsRequired[m.kind],
+      part = clamp((width * 0.65) / n, 5, 14);
+    for (let k = 0; k < n; k++) rect(ctx, k < m.life ? '#ffb34e' : '#281831', center + (k - n / 2) * part, box.top - 6, part - 1, 4);
+  }
   visibleMonsters.push(box);
 }
 function shootMonster(shot)
@@ -3803,6 +3954,11 @@ function shootMonster(shot)
     return;
   }
   if (!target || q < 0.9) return;
+  const m = monsterUnderSight();
+  if (m) monsterHit(m, shot);
+}
+function monsterUnderSight()
+{
   const shotX = w * (0.5 + 0.44 * sightAcross),
     shotY = h * (0.5 - 0.4 * sightUp);
   for (let i = visibleMonsters.length - 1; i >= 0; i--)
@@ -3815,8 +3971,7 @@ function shootMonster(shot)
     const row = floor(((shotY - box.top) * canvas.height) / box.height);
     if (column < 0 || column >= canvas.width || row < 0 || row >= canvas.height) continue;
     if (mask[4 * (row * canvas.width + column) + 3] === 0 || !clearView(m)) continue;
-    monsterHit(m, shot);
-    break;
+    return m;
   }
 }
 function paintHit()
@@ -3968,6 +4123,8 @@ function applyKey(key, down)
   if (key === 'KeyE') toggle();
   else if (key === 'Space')
   {
+    nextAutoShot = monsterClock + 0.11;
+    watchedMonster = null;
     acceptedShots++;
     const shot = fireRound();
     shootMonster(shot);
@@ -4509,6 +4666,7 @@ $('goHome').onclick = () => screen('home');
 $('solo').onclick = () =>
 {
   role = 'solo';
+  configureMatch();
   unlockSound();
   startSession();
 };
@@ -4553,6 +4711,142 @@ document.addEventListener('visibilitychange', () =>
     keepAwake();
   }
 });
+
+// ======================================================
+// MATCH OPTIONS / THE PLAYER CHOOSES BEFORE JOINING
+// 1. Save Auto Fire and Spawn Amount in this browser.
+// 2. Send the choices with the join request, before the world loads.
+// 3. Never adjust the aim vector. Only fire along a manual shot path.
+// ======================================================
+const hitsRequired = { bat: 1, brute: 3, spider: 6 };
+const respawnDelay = { bat: 7, brute: 11, spider: 17 };
+let autoChoice = 0,
+  spawnChoice = 0,
+  autoFire = false,
+  spawnAmount = 1;
+let watchedMonster = null,
+  watchSince = 0,
+  nextAutoShot = 0;
+try
+{
+  autoChoice = Number(localStorage.getItem('fangRun.fireChoice')) || 0;
+  spawnChoice = Number(localStorage.getItem('fangRun.spawnChoice')) || 0;
+} catch
+{}
+if (![0, 1, 2].includes(autoChoice)) autoChoice = 0;
+if (![0, 1, 2, 3, 4].includes(spawnChoice)) spawnChoice = 0;
+function paintOptions()
+{
+  for (const id of ['fireChoice', 'joinFire'])
+  {
+    $(id).textContent = 'Auto Fire · ' + (autoChoice === 2 ? 'On' : 'Off');
+    $(id).dataset.enabled = autoChoice === 2 ? 'yes' : 'no';
+  }
+  for (let n = 1; n <= 4; n++) $('spawn' + n).dataset.enabled = (spawnChoice || 1) === n ? 'yes' : 'no';
+  $('population').textContent = 27 * (spawnChoice || 1) + ' monsters';
+}
+function saveOptions()
+{
+  paintOptions();
+  try
+  {
+    localStorage.setItem('fangRun.fireChoice', String(autoChoice));
+    localStorage.setItem('fangRun.spawnChoice', String(spawnChoice));
+  } catch
+  {}
+}
+$('fireChoice').onclick = $('joinFire').onclick = () =>
+{
+  autoChoice = autoChoice === 2 ? 1 : 2;
+  saveOptions();
+};
+for (let n = 1; n <= 4; n++)
+  $('spawn' + n).onclick = () =>
+  {
+    spawnChoice = n;
+    saveOptions();
+  };
+paintOptions();
+
+function configureMatch(fire = 0, amountChoice = 0)
+{
+  autoFire = (fire || autoChoice) === 2;
+  spawnAmount = amountChoice || spawnChoice || 1;
+  watchedMonster = null;
+  nextAutoShot = 0;
+}
+function checkAutoFire()
+{
+  if (
+    !autoFire ||
+    view !== 'game' ||
+    document.hidden ||
+    !health ||
+    sightPaused ||
+    fingers.size ||
+    monsterClock < nextAutoShot ||
+    (role === 'solo' && needsCenter) ||
+    (role === 'host' && (playerHidden || !lastInputTime || performance.now() - lastInputTime > 650)) ||
+    (target ? q < 0.99 : q > 0.01)
+  )
+  {
+    watchedMonster = null;
+    return;
+  }
+  const pointed = target ? monsterUnderSight() : shootAlongArrow(true);
+  if (!pointed || pointed !== watchedMonster)
+  {
+    watchedMonster = pointed;
+    watchSince = monsterClock;
+    return;
+  }
+  if (monsterClock - watchSince < 0.16) return;
+  applyKey('Space', true);
+}
+
+// Each additional group repeats the original mix. Bats wait
+// outside the encounter if two are already in striking range.
+function addGroups(spawn, random)
+{
+  const original = monsters.map(m => m.kind);
+  for (let group = 1; group < spawnAmount; group++)
+  {
+    for (const kind of original)
+    {
+      for (let attempt = 0; attempt < 400; attempt++)
+      {
+        const X = 90 + random() * (W - 180),
+          Y = 90 + random() * (H - 180);
+        if (hypot(X - 2243, Y - 411) < 265) continue;
+        if (mapObjects.some(o => o.type === 'house' && X > o.x && X < o.x + o.w && Y > o.y && Y < o.y + o.h)) continue;
+        if (kind === 'bat' && monsters.filter(m => m.kind === 'bat' && hypot(m.x - X, m.y - Y) < 250).length >= 2) continue;
+        if (spawn(kind, X, Y)) break;
+      }
+    }
+  }
+}
+function chooseBats()
+{
+  const nearby = monsters.filter(m => m.kind === 'bat' && m.life && hypot(m.x - x, m.y - y) < 420 && clearView(m));
+  nearby.sort((a, b) => (a === attacker ? -1 : b === attacker ? 1 : hypot(a.x - x, a.y - y) - hypot(b.x - x, b.y - y)));
+  return nearby.slice(0, 2);
+}
+
+// Lock the landing point at the start of the crouch. There is
+// no tracking in flight and no alert sound or warning icon.
+function spiderLeap(m)
+{
+  const progress = clamp((monsterClock - rushStart - rushWarning) / (rushImpact - rushWarning), 0, 1);
+  m.lift = sin(progress * PI) * 36;
+  m.crouch = progress === 0 ? clamp((monsterClock - rushStart) / rushWarning, 0, 1) : 0;
+  const X = m.takeX + (m.landX - m.takeX) * progress,
+    Y = m.takeY + (m.landY - m.takeY) * progress;
+  if (!m.blocked && clearAt(X, Y))
+  {
+    m.x = X;
+    m.y = Y;
+  } else m.blocked = true;
+}
 
 // ======================================================
 // PHONE CONTROLLER / PLAYER
@@ -5409,7 +5703,7 @@ screen('home');
 // 4. Lock the room after one Player connects.
 // ======================================================
 
-const channelName = 'family-game-13-pad';
+const channelName = 'family-game-13-pad-opt';
 let socket = null,
   playerLink = null,
   joiningTimer = 0;
@@ -5509,7 +5803,7 @@ function linkToGame(attempt = 0)
         function identify()
         {
           if (!waiting() || !link.open) return;
-          link.send('player-ready');
+          link.send('player-ready:' + autoChoice + ':' + spawnChoice);
           setTimeout(identify, 400);
         }
         identify();
@@ -5518,10 +5812,15 @@ function linkToGame(attempt = 0)
     link.on('data', data =>
     {
       if (!current() || link !== playerLink) return;
-      if (data === 'player-ready' && host && link.open)
+      if (host && link.open && typeof data === 'string' && /^player-ready:[0-2]:[0-4]$/.test(data))
       {
         link.send('ready');
-        if (waiting()) start(link);
+        if (waiting())
+        {
+          const [, fire, amountChoice] = data.split(':');
+          configureMatch(Number(fire), Number(amountChoice));
+          start(link);
+        }
         return;
       }
       if (data === 'ready' && !host) return start(link);
