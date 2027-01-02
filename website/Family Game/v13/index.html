@@ -2871,6 +2871,7 @@ function prepareWorld()
 {
   if (pixels) return;
   generateMap(147);
+  prepareSpawnAreas();
   const houses = mapObjects.filter(o => o.type==='house');
   solids = [...walls];
   scenery = [];
@@ -3061,7 +3062,7 @@ function soldier(deg, step)
 // PLAYER POSITION AND CONTROLS
 // ======================================================
 
-let x = 2243, y = 411, yaw = 0, pitch = 0, amount = 0, target = 0, clock = 0, moving = false, keys = {};
+let x = 0, y = 0, yaw = 0, pitch = 0, amount = 0, target = 0, clock = 0, moving = false, keys = {};
 function toggle()
 {
   target=1-target;
@@ -3928,6 +3929,36 @@ const monsterMix = { bat: 16, brute: 10, spider: 3 };
 const monstersPerGroup = Object.values(monsterMix).reduce((sum, count) => sum + count, 0);
 let spawnObstacles = [];
 
+// Reserve open ground with extra room in front of the north-facing player.
+// Each square has space for a random offset without crossing into cover.
+const playerSpawnAreas = [];
+let lastPlayerSpawn = null;
+function prepareSpawnAreas()
+{
+  spawnObstacles = walls.concat(mapObjects.filter(o => o.collidable || o.type === 'house'));
+  playerSpawnAreas.length = 0;
+  for (let Y = 240; Y <= H - 180; Y += 64)
+  {
+    for (let X = 180; X <= W - 180; X += 64)
+    {
+      if (spawnObstacles.some(o => X > o.x - 120 && X < o.x + o.w + 120 && Y > o.y - 120 && Y < o.y + o.h + 220)) continue;
+      playerSpawnAreas.push({ x: X, y: Y });
+    }
+  }
+}
+
+function spawnPlayer()
+{
+  // Avoid both the last spawn and the spot where the player went down.
+  // Monsters are placed afterwards, using this new position as the safe zone.
+  const choices = lastPlayerSpawn ? playerSpawnAreas.filter(p => hypot(p.x - lastPlayerSpawn.x, p.y - lastPlayerSpawn.y) > 700 && hypot(p.x - x, p.y - y) > 700) : playerSpawnAreas;
+  const area = choices[floor(Math.random() * choices.length)];
+  x = area.x + Math.random() * 64 - 32;
+  y = area.y + Math.random() * 64 - 32;
+  lastPlayerSpawn = { x, y };
+  yaw = pitch = 0;
+}
+
 function startMonsters()
 {
   if (!monsterFrames)
@@ -3942,7 +3973,6 @@ function startMonsters()
   sightPaused = false;
   monsterClock = monsterTick = monsterScore = hitTime = 0;
   $('kills').textContent = '0';
-  spawnObstacles = walls.concat(mapObjects.filter(o => o.collidable || o.type === 'house'));
   for (const [kind, count] of Object.entries(monsterMix))
   {
     const bat = kind === 'bat',
@@ -4227,10 +4257,7 @@ function checkHealth()
   {
     if (monsterClock >= respawnTime)
     {
-      x = 2243;
-      y = 411;
-      yaw = 0;
-      pitch = 0;
+      spawnPlayer();
       resetHealth();
       waitForCenter = abs(aimAcross) > 0.78;
       edgeRate = 0;
@@ -4598,6 +4625,7 @@ function screen(name)
   if (game)
   {
     prepareWorld();
+    spawnPlayer();
     startMonsters();
     resetHealth();
     updateMix();
@@ -4620,8 +4648,6 @@ function startSession()
 {
   held.clear();
   keys = {};
-  x = 2243;
-  y = 411;
   playerHidden = false;
   target = 1;
   amount = yaw = pitch = clock = 0;
